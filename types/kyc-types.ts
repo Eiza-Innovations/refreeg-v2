@@ -131,11 +131,23 @@ export interface KycTabProps {
   initialError: string | null;
 }
 
+export interface OrgVerificationState {
+  success: boolean;
+  verificationStatus: string | null;
+  submission: {
+    status: string;
+    note: string | null;
+    submittedAt: string;
+  } | null;
+  error?: string;
+}
+
 export interface KycSettingsContentProps {
   profile: Profile | null;
   userId: string;
   initialKyc: KycVerification | null;
   initialError: string | null;
+  orgVerification?: OrgVerificationState | null;
 }
 
 export interface KycSetupClientProps {
