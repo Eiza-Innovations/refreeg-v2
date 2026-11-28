@@ -67,3 +67,16 @@ export function shouldRefreshCauseSlug(
   const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`^${escaped}-\\d+$`).test(currentSlug);
 }
+
+/** Formats Next.js `searchParams` into a leading `?query` string or `""`. */
+export function toQueryString(
+  searchParams: Record<string, string | string[] | undefined>,
+): string {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(searchParams)) {
+    if (Array.isArray(v)) v.forEach((item) => qs.append(k, item));
+    else if (v !== undefined) qs.set(k, v);
+  }
+  const str = qs.toString();
+  return str ? `?${str}` : "";
+}
