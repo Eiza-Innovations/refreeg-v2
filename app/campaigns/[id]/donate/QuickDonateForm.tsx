@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Icons } from "@/components/layout/Icons";
-import { H1, P, Small } from "@/components/marketing/Typography";
+import { H1, P, Small, Span } from "@/components/marketing/Typography";
 import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { FieldError } from "@/components/ui/field-error";
@@ -264,20 +264,20 @@ export default function QuickDonateForm({
         {donationAmount > 0 && (
           <div className="rounded-xl bg-slate-50 p-3 space-y-1 text-xs text-slate-500">
             <div className="flex justify-between">
-              <span>Donation</span>
-              <span>₦{donationAmount.toLocaleString()}</span>
+              <Span>Donation</Span>
+              <Span>₦{donationAmount.toLocaleString()}</Span>
             </div>
             <div className="flex justify-between">
-              <span>Service fee (max ₦10,000)</span>
-              <span>₦{serviceFee.toLocaleString()}</span>
+              <Span>Service fee (max ₦10,000)</Span>
+              <Span>₦{serviceFee.toLocaleString()}</Span>
             </div>
             <div className="flex justify-between">
-              <span>Payment processing</span>
-              <span>₦{processingFee.toLocaleString()}</span>
+              <Span>Payment processing</Span>
+              <Span>₦{processingFee.toLocaleString()}</Span>
             </div>
             <div className="flex justify-between border-t border-slate-200 pt-1 font-semibold text-slate-700">
-              <span>Total</span>
-              <span>₦{total.toLocaleString()}</span>
+              <Span>Total</Span>
+              <Span>₦{total.toLocaleString()}</Span>
             </div>
           </div>
         )}
