@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { DiscoverFilterRail } from "./discover-filter-rail";
-import { DiscoverTabs, presetForTab, type DiscoverTab } from "./discover-tabs";
+import { DiscoverTabs, presetForTab } from "./discover-tabs";
 import { DiscoverSort } from "./discover-sort";
 import { DiscoverGrid } from "./discover-grid";
 import {
@@ -29,6 +29,7 @@ import type {
   DiscoverFilters,
   DiscoverItem,
   DiscoverSort as DiscoverSortType,
+  DiscoverTab,
 } from "@/types/discover-types";
 import { buildDiscoverSearchParams } from "@/lib/causes/discover-url";
 import {

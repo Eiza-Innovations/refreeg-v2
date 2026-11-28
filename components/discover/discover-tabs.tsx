@@ -2,9 +2,11 @@
 
 import { cn } from "@/lib/utils";
 import { DISCOVER_TABS } from "@/lib/causes/discover-constants";
-import type { DiscoverFilters, DiscoverSort } from "@/types/discover-types";
-
-export type DiscoverTab = (typeof DISCOVER_TABS)[number]["id"];
+import type {
+  DiscoverFilters,
+  DiscoverSort,
+  DiscoverTab,
+} from "@/types/discover-types";
 
 export function presetForTab(tab: DiscoverTab): {
   filters: Partial<DiscoverFilters>;

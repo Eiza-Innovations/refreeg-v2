@@ -10,13 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
-type CampaignCategorySelectProps = {
-  value: string;
-  onValueChange: (value: string) => void;
-  invalid?: boolean;
-  className?: string;
-};
+import type { CampaignCategorySelectProps } from "@/types/cause-types";
 
 export function CampaignCategorySelect({
   value,

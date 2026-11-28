@@ -3,15 +3,7 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import { Progress } from "@/components/ui/progress";
 import { ShareModal } from "@/components/engagement/ShareModal";
 import { goalPercent } from "@/lib/progress";
-
-type Props = {
-  petitionId: string;
-  title: string;
-  url: string;
-  signatures: number;
-  goal: number;
-  daysLeft: number | null;
-};
+import type { PetitionProgressCardProps } from "@/types/petition-types";
 
 /** Signature count, progress toward the goal and the share action. */
 export function PetitionProgressCard({
@@ -21,7 +13,7 @@ export function PetitionProgressCard({
   signatures,
   goal,
   daysLeft,
-}: Props) {
+}: PetitionProgressCardProps) {
   const percent = goalPercent(signatures, goal);
 
   return (

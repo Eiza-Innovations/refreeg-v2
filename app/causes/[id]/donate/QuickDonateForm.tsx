@@ -28,23 +28,7 @@ import {
 import Image from "next/image";
 import { goalPercent } from "@/lib/progress";
 import { QUICK_DONATE_PRESETS } from "@/lib/causes/campaign-constants";
-
-interface QuickDonateFormProps {
-  causeId: string;
-  causeSlug?: string | null;
-  causeTitle: string;
-  causeImage?: string | null;
-  causeMultimedia?: string[];
-  goal: number;
-  raised: number;
-  subaccount?: string;
-  defaultName?: string;
-  defaultEmail?: string;
-  defaultAnonymous?: boolean;
-  userId?: string;
-
-  variant?: "page" | "modal";
-}
+import type { QuickDonateFormProps } from "@/types/cause-types";
 
 export default function QuickDonateForm({
   causeId,

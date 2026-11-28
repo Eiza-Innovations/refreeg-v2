@@ -5,17 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { CreatorSocials } from "./CreatorSocials";
 import { formatDate } from "@/lib/format-date";
-import type { SocialLinks } from "@/types/petition-types";
-
-type Props = {
-  title: string;
-  category: string;
-  createdAt: string;
-  creatorName?: string;
-  creatorHref: string;
-  status: string;
-  socials: SocialLinks;
-};
+import type { PetitionHeaderProps } from "@/types/petition-types";
 
 const notices: Record<string, string> = {
   pending: "Under review",
@@ -32,7 +22,7 @@ export function PetitionHeader({
   creatorHref,
   status,
   socials,
-}: Props) {
+}: PetitionHeaderProps) {
   return (
     <header className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">

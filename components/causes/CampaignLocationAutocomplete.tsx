@@ -9,19 +9,10 @@ import {
   PopoverContent,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-
-type LocationSuggestion = {
-  id: string;
-  label: string;
-  type: "city" | "state" | "country";
-};
-
-type CampaignLocationAutocompleteProps = {
-  value: string;
-  onChange: (value: string) => void;
-  invalid?: boolean;
-  className?: string;
-};
+import type {
+  CampaignLocationAutocompleteProps,
+  LocationSuggestion,
+} from "@/types/cause-types";
 
 export function CampaignLocationAutocomplete({
   value,

@@ -18,16 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import React from "react";
 import { ALL_COUNTRIES, getCountries } from "@/utils/countryUtils";
-
-interface LocationSelectorProps {
-  selected: string;
-  onChange: (value: string) => void;
-  mode: "country" | "state" | "city";
-  label?: string;
-  placeholder?: string;
-  countryName?: string;
-  stateName?: string;
-}
+import type { LocationSelectorProps } from "@/types/cause-types";
 
 const fetchLocations = async (url: string): Promise<string[]> => {
   const response = await fetch(url);

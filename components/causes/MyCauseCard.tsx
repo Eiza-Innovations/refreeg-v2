@@ -11,36 +11,16 @@ import { myCauseStatusOptions } from "@/lib/options/cause.options";
 import { optionLabel } from "@/lib/options/option-label";
 import { goalPercent } from "@/lib/progress";
 import { CAUSE_STATUS_VARIANT } from "@/lib/causes/campaign-constants";
-import type { Cause } from "@/types/cause-types";
+import type { CauseStatusKey, MyCauseCardProps } from "@/types/cause-types";
 
-type Props = {
-  cause: Pick<
-    Cause,
-    | "id"
-    | "slug"
-    | "title"
-    | "description"
-    | "category"
-    | "status"
-    | "compliance_paused"
-    | "goal"
-    | "raised"
-    | "created_at"
-    | "updated_at"
-    | "rejection_reason"
-  >;
-};
-
-type StatusKey = keyof typeof CAUSE_STATUS_VARIANT;
-
-function statusKey(cause: Props["cause"]): StatusKey {
+function statusKey(cause: MyCauseCardProps["cause"]): CauseStatusKey {
   if (cause.compliance_paused) return "suspended";
   return cause.status in CAUSE_STATUS_VARIANT
-    ? (cause.status as StatusKey)
+    ? (cause.status as CauseStatusKey)
     : "rejected";
 }
 
-function causeNotice(status: StatusKey, rejectionReason?: string | null) {
+function causeNotice(status: CauseStatusKey, rejectionReason?: string | null) {
   if (status === "suspended") {
     return (
       <CalloutBanner
@@ -62,7 +42,7 @@ function causeNotice(status: StatusKey, rejectionReason?: string | null) {
   return null;
 }
 
-function causeAction(status: StatusKey, causeId: string) {
+function causeAction(status: CauseStatusKey, causeId: string) {
   if (status === "approved") {
     return (
       <Button asChild variant="ink" className="h-10 w-full rounded-xl">
@@ -94,7 +74,7 @@ function causeAction(status: StatusKey, causeId: string) {
 }
 
 /** One campaign in the My campaigns grid. */
-export function MyCauseCard({ cause }: Props) {
+export function MyCauseCard({ cause }: MyCauseCardProps) {
   const raised = Number(cause.raised) || 0;
   const goal = Number(cause.goal) || 0;
   const status = statusKey(cause);

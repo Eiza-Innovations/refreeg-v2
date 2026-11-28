@@ -10,22 +10,10 @@ import { optionLabel } from "@/lib/options/option-label";
 import { myPetitionStatusOptions } from "@/lib/options/petition.options";
 import { goalPercent } from "@/lib/progress";
 import { PETITION_STATUS_VARIANT } from "@/lib/petitions/petition-constants";
-
-type Props = {
-  petition: {
-    id: string;
-    title: string;
-    category: string | null;
-    status: string;
-    goal: number;
-    signatures: number;
-    created_at: Date | string;
-    rejection_reason?: string | null;
-  };
-};
+import type { MyPetitionCardProps } from "@/types/petition-types";
 
 /** One petition in the My petitions grid. */
-export function MyPetitionCard({ petition }: Props) {
+export function MyPetitionCard({ petition }: MyPetitionCardProps) {
   const goal = Number(petition.goal) || 0;
   const status = (
     petition.status in PETITION_STATUS_VARIANT ? petition.status : "rejected"

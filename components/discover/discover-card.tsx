@@ -11,17 +11,7 @@ import { formatNairaShort } from "@/lib/causes/discover-summary";
 import { DISCOVER_AVATAR_TONES } from "@/lib/causes/discover-constants";
 import { BookmarkButton } from "@/components/saved/BookmarkButton";
 import { PetitionCard } from "@/components/petitions/PetitionCard";
-import type { DiscoverItem } from "@/types/discover-types";
-
-type CardProps = {
-  item: DiscoverItem;
-  view: "grid" | "list";
-  /** Server-rendered initial saved state for this item. */
-  initialBookmarked?: boolean;
-  onGiveClick: () => void;
-  onPledgeClick: () => void;
-  onSignClick: () => void;
-};
+import type { DiscoverCardProps, DiscoverItem } from "@/types/discover-types";
 
 function OrgAvatar({ name }: { name: string }) {
   const initials = getInitials(name, "RG");
@@ -85,7 +75,7 @@ function CampaignActions({
   onGiveClick,
   onPledgeClick,
   className,
-}: Pick<CardProps, "item" | "onGiveClick" | "onPledgeClick"> & {
+}: Pick<DiscoverCardProps, "item" | "onGiveClick" | "onPledgeClick"> & {
   className?: string;
 }) {
   if (item.paused) {
@@ -117,7 +107,11 @@ function CampaignActions({
   );
 }
 
-function PetitionGridCard({ item, onSignClick, initialBookmarked }: CardProps) {
+function PetitionGridCard({
+  item,
+  onSignClick,
+  initialBookmarked,
+}: DiscoverCardProps) {
   return (
     <PetitionCard
       id={item.id}
@@ -131,7 +125,7 @@ function PetitionGridCard({ item, onSignClick, initialBookmarked }: CardProps) {
   );
 }
 
-function CampaignGridCard(props: CardProps) {
+function CampaignGridCard(props: DiscoverCardProps) {
   const { item, initialBookmarked } = props;
   const imageUrl = getMediaUrl(item.image) || "/icons/placeholder.svg";
   const chip = statusChip(item, "solid");
@@ -197,7 +191,7 @@ function CampaignGridCard(props: CardProps) {
   );
 }
 
-function ListRow(props: CardProps) {
+function ListRow(props: DiscoverCardProps) {
   const { item, initialBookmarked } = props;
   const imageUrl = getMediaUrl(item.image) || "/icons/placeholder.svg";
   const chip = statusChip(item, "soft");
@@ -297,7 +291,7 @@ function ListRow(props: CardProps) {
   );
 }
 
-export function DiscoverCard(props: CardProps) {
+export function DiscoverCard(props: DiscoverCardProps) {
   if (props.view === "list") return <ListRow {...props} />;
   return props.item.type === "petition" ? (
     <PetitionGridCard {...props} />

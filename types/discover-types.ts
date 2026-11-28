@@ -1,3 +1,9 @@
+import type { DISCOVER_TABS } from "@/lib/causes/discover-constants";
+import type { getQuickDonateProps } from "@/actions/causes/cause-actions";
+import type { explainNoResults } from "@/actions/causes/discover-actions";
+
+export type DiscoverTab = (typeof DISCOVER_TABS)[number]["id"];
+
 export type DiscoverSort =
   | "most-urgent"
   | "closest-to-goal"
@@ -37,3 +43,23 @@ export interface DiscoverItem {
   /** Completed donations; null for petitions. */
   giftCount: number | null;
 }
+
+export type DiscoverCardProps = {
+  item: DiscoverItem;
+  view: "grid" | "list";
+  /** Server-rendered initial saved state for this item. */
+  initialBookmarked?: boolean;
+  onGiveClick: () => void;
+  onPledgeClick: () => void;
+  onSignClick: () => void;
+};
+
+export type DiscoverEmptyExplanation = Awaited<
+  ReturnType<typeof explainNoResults>
+>;
+
+export type QuickDonateModalProps = NonNullable<
+  Awaited<ReturnType<typeof getQuickDonateProps>>
+>;
+
+export type GivePaymentProvider = "paystack" | "flutterwave";

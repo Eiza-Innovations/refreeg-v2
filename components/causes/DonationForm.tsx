@@ -27,35 +27,7 @@ import { calculateServiceFee, calculateProviderFee, cn } from "@/lib/utils";
 import { sendUnfinishedDonationEmail } from "@/services/mail";
 
 import { MIN_DONATION_AMOUNT } from "@/lib/causes/campaign-constants";
-
-interface DonationFormProps {
-  causeId: string;
-  profile: {
-    email?: string;
-    name?: string;
-    id?: string;
-  };
-  subaccount?: string;
-  flutterwaveSubAccountId?: string;
-  status: CauseStatus;
-  causeName?: string;
-  causeUrl?: string;
-  recurring?: "one_time" | "weekly" | "monthly";
-  tip?: number;
-  onTipChange?: (tip: number) => void;
-  initialAmount?: number;
-  hideHeader?: boolean;
-  hideAmountField?: boolean;
-  hideCheckoutSummary?: boolean;
-  flush?: boolean;
-  beforeFields?: React.ReactNode;
-  afterFields?: React.ReactNode;
-  submitClassName?: string;
-  submitLabel?: string;
-  compactOptionalFields?: boolean;
-  optionalFieldsExtra?: React.ReactNode;
-  stickySubmit?: boolean;
-}
+import type { DonationFormProps } from "@/types/cause-types";
 
 export function DonationForm({
   causeId,

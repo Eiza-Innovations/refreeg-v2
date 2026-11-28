@@ -1,13 +1,12 @@
 import { Heading, P, Small } from "@/components/marketing/Typography";
-
-type Props = {
-  description?: string | null;
-  sections?: { heading: string; description: string }[];
-  videoLinks: string[];
-};
+import type { PetitionStoryProps } from "@/types/petition-types";
 
 /** The petition's written case: intro, sections, video links. */
-export function PetitionStory({ description, sections, videoLinks }: Props) {
+export function PetitionStory({
+  description,
+  sections,
+  videoLinks,
+}: PetitionStoryProps) {
   return (
     <div className="space-y-8">
       {description && (

@@ -2,12 +2,7 @@ import { getRankedPetitions } from "@/lib/causes/petitions-ranked";
 import { PaginationButton } from "@/components/engagement/PaginationButton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PetitionCard } from "@/components/petitions/PetitionCard";
-
-interface PetitionsListProps {
-  category: string;
-  page: number;
-  pageSize: number;
-}
+import type { PetitionsListProps } from "@/types/petition-types";
 
 export async function PetitionsList({
   category,

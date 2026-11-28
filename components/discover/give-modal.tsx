@@ -18,14 +18,13 @@ import { GIVE_MODAL_PRESETS } from "@/lib/causes/campaign-constants";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { calculateProviderFee, calculateServiceFee, cn } from "@/lib/utils";
 import { trackFunnelStep } from "@/lib/campaign-analytics/track-funnel";
-
-type QuickDonateProps = NonNullable<
-  Awaited<ReturnType<typeof getQuickDonateProps>>
->;
-type Provider = "paystack" | "flutterwave";
+import type {
+  GivePaymentProvider,
+  QuickDonateModalProps,
+} from "@/types/discover-types";
 
 const PROVIDERS: {
-  id: Provider;
+  id: GivePaymentProvider;
   label: string;
   detail: string;
   Icon: typeof CreditCard;
@@ -48,12 +47,12 @@ const naira = (n: number) => `₦${n.toLocaleString()}`;
 const label =
   "text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/55";
 
-function GiveForm({ props }: { props: QuickDonateProps }) {
+function GiveForm({ props }: { props: QuickDonateModalProps }) {
   const { initializePayment, isLoading } = usePayment();
   const [form, setForm] = useState({
     preset: 5000 as number | "other",
     other: "",
-    provider: "paystack" as Provider,
+    provider: "paystack" as GivePaymentProvider,
     name: props.defaultName,
     email: props.defaultEmail,
   });
@@ -290,7 +289,7 @@ export function GiveModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [props, setProps] = useState<QuickDonateProps | null>(null);
+  const [props, setProps] = useState<QuickDonateModalProps | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {

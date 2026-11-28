@@ -18,34 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { formatNaira } from "@/components/giving/format";
-
-type OrganizationDashboardProps = {
-  workspace: {
-    name: string;
-    industry: string;
-    address: string;
-    logoUrl: string;
-    currentUserRole: string;
-    members: Array<unknown>;
-    invitations: Array<unknown>;
-  };
-  profile: {
-    username?: string | null;
-    is_verified?: boolean;
-  } | null;
-  stats: {
-    totalRaised?: number | string | null;
-    totalDonors?: number | string | null;
-    activeCauses?: number | string | null;
-  } | null;
-  petitionStats: {
-    totalDonors?: number | string | null;
-    activePetitions?: number | string | null;
-  } | null;
-  donationTrends: Array<{ month: string; amount: number | string | null }>;
-  causes: any[];
-  petitions: any[];
-};
+import type { OrganizationDashboardProps } from "@/types/cause-types";
 
 export function OrganizationDashboard({
   workspace,
