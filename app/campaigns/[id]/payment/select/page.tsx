@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { useRouter } from "nextjs-toploader/app";
-import { usePayment } from "@/hooks/use-payment";
+import { usePaymentProviderSelect } from "@/hooks/use-payment";
 import { Icons } from "@/components/layout/Icons";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
@@ -11,55 +9,12 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import { Heading, P } from "@/components/marketing/Typography";
 import { calculateProviderFee } from "@/lib/utils";
 import Image from "next/image";
-import type { PaymentProviderType, TransactionData } from "@/types";
+import type { PaymentProviderType } from "@/types";
 
 export default function PaymentProviderSelectPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const { initializePayment, isLoading } = usePayment();
-  const [selectedProvider, setSelectedProvider] =
-    useState<PaymentProviderType | null>(null);
-
-  const [txData, setTxData] = useState<TransactionData | null>(null);
-
-  useEffect(() => {
-    const stored = sessionStorage.getItem("pending_payment_data");
-    if (!stored) {
-      const causeId = searchParams.get("causeId");
-      router.replace(causeId ? `/campaigns/${causeId}` : "/causes");
-      return;
-    }
-    setTxData(JSON.parse(stored));
-  }, [router, searchParams]);
-
-  const handleSelectProvider = async (provider: PaymentProviderType) => {
-    if (!txData || isLoading) return;
-    setSelectedProvider(provider);
-
-    try {
-      const data = { ...txData, paymentProvider: provider };
-
-      // If Flutterwave, swap the subaccount to the Flutterwave subaccount ID, or clear it if none
-      if (provider === "flutterwave") {
-        if ((txData as any)._flutterwaveSubAccountId) {
-          data.subaccounts = [
-            {
-              subaccount: (txData as any)._flutterwaveSubAccountId,
-              share: data.subaccounts?.[0]?.share || data.amount * 100,
-            },
-          ];
-        } else {
-          // DO NOT send Paystack subaccount IDs to Flutterwave!
-          data.subaccounts = [];
-        }
-      }
-
-      await initializePayment(data);
-    } catch {
-      // Error is handled by the hook (toast)
-      setSelectedProvider(null);
-    }
-  };
+  const { txData, total, selectedProvider, isLoading, handleSelectProvider } =
+    usePaymentProviderSelect();
 
   if (!txData) {
     return (
@@ -68,12 +23,6 @@ export default function PaymentProviderSelectPage() {
       </div>
     );
   }
-
-  const total =
-    txData.amount +
-    txData.serviceFee +
-    (txData.providerFee || 0) +
-    (txData.tipAmount || 0);
 
   const providers: { id: PaymentProviderType; name: string; logo: string }[] = [
     { id: "paystack", name: "Paystack", logo: "/paystack.png" },
@@ -97,9 +46,11 @@ export default function PaymentProviderSelectPage() {
 
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {providers.map((provider) => (
-            <button
+            <Button
               key={provider.id}
               type="button"
+              variant="bare"
+              size="bare"
               onClick={() => handleSelectProvider(provider.id)}
               disabled={isLoading}
               aria-label={`Pay with ${provider.name}`}
@@ -116,7 +67,7 @@ export default function PaymentProviderSelectPage() {
                   className="h-full w-full object-contain p-2 transition-transform group-hover:scale-105"
                 />
               )}
-            </button>
+            </Button>
           ))}
         </div>
 

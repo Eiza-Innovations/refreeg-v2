@@ -181,9 +181,11 @@ export default function QuickDonateForm({
           </Label>
           <div className="grid grid-cols-4 gap-2">
             {QUICK_DONATE_PRESETS.map((p) => (
-              <button
+              <Button
                 key={p}
                 type="button"
+                variant="bare"
+                size="bare"
                 onClick={() => setFormFields("amount", String(p))}
                 className={`rounded-xl border py-2 text-sm font-semibold transition-all ${
                   form.amount === String(p)
@@ -192,7 +194,7 @@ export default function QuickDonateForm({
                 }`}
               >
                 {p >= 1000 ? `${p / 1000}k` : p}
-              </button>
+              </Button>
             ))}
           </div>
           <Input

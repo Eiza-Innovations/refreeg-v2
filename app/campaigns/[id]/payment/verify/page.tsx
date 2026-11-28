@@ -1,32 +1,13 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { use } from "react";
 import Link from "next/link";
 import { AlertCircle, Check, Loader2 } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { Button } from "@/components/ui/button";
-import { usePayment } from "@/hooks/use-payment";
-import {
-  getGiftByReference,
-  type GiftDetails,
-} from "@/actions/donations/gift-actions";
+import { useVerifyDonationPayment } from "@/hooks/use-payment";
 import { GiftSuccess } from "@/components/giving/gift-success";
 import { Heading, P } from "@/components/marketing/Typography";
-
-const PROVIDER_NAMES: Record<string, string> = {
-  paystack: "Paystack",
-  flutterwave: "Flutterwave",
-};
-
-/** The donation row can land a moment after the provider redirects back. */
-async function loadGift(reference: string, attempts = 5) {
-  for (let i = 0; i < attempts; i++) {
-    const gift = await getGiftByReference(reference).catch(() => null);
-    if (gift) return gift;
-    await new Promise((r) => setTimeout(r, 1200));
-  }
-  return null;
-}
 
 export default function PaymentVerification({
   params,
@@ -39,79 +20,13 @@ export default function PaymentVerification({
   const [transactionId] = useQueryState("transaction_id");
   const [providerQuery] = useQueryState("provider");
   const [paymentStatus] = useQueryState("status");
-  const { verifyPayment } = usePayment();
-  const [status, setStatus] = useState<"loading" | "success" | "failed">(
-    "loading",
-  );
-  const [gift, setGift] = useState<GiftDetails | null>(null);
-  const [hasVerified, setHasVerified] = useState(false);
-  const [declined, setDeclined] = useState<{
-    amount: number | null;
-    provider: string;
-  }>({ amount: null, provider: "Paystack" });
-
-  useEffect(() => {
-    const finalReference = reference || txRef;
-    if (hasVerified) return;
-
-    const readPending = () => {
-      try {
-        const amount = Number(localStorage.getItem("payment_amount"));
-        const provider =
-          (providerQuery as string) ||
-          localStorage.getItem("payment_provider") ||
-          "paystack";
-        setDeclined({
-          amount: Number.isFinite(amount) && amount > 0 ? amount : null,
-          provider: PROVIDER_NAMES[provider] ?? "Paystack",
-        });
-      } catch {}
-    };
-
-    if (paymentStatus === "cancelled") {
-      setHasVerified(true);
-      readPending();
-      setStatus("failed");
-      return;
-    }
-
-    if (!finalReference) {
-      setStatus("failed");
-      return;
-    }
-    setHasVerified(true);
-
-    (async () => {
-      try {
-        const ok = await verifyPayment(
-          finalReference,
-          providerQuery as any,
-          transactionId || undefined,
-        );
-        if (!ok) {
-          readPending();
-          setStatus("failed");
-          return;
-        }
-        setGift(await loadGift(finalReference));
-        setStatus("success");
-        try {
-          localStorage.removeItem("payment_amount");
-        } catch {}
-      } catch {
-        readPending();
-        setStatus("failed");
-      }
-    })();
-  }, [
+  const { status, gift, declined } = useVerifyDonationPayment({
     reference,
     txRef,
-    paymentStatus,
-    providerQuery,
     transactionId,
-    verifyPayment,
-    hasVerified,
-  ]);
+    providerQuery,
+    paymentStatus,
+  });
 
   if (status === "loading") {
     return (
