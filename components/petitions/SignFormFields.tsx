@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { fieldClass } from "@/components/petitions/field-styles";
+import { fieldClass } from "@/components/ui/field-styles";
 import type { SignFormFieldsProps } from "@/types/petition-types";
 
 /** Name, email, message and anonymous switch of a petition signing form. */

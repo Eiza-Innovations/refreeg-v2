@@ -7,14 +7,20 @@ import Handlebars from "handlebars";
 import type { TemplateDelegate } from "handlebars";
 import { headers } from "next/headers";
 import { getClientIp } from "@/lib/api/client-ip";
+import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/actions/users/auth-actions";
 import { getProfile } from "@/actions/users/profile-actions";
 import { isTemplateEnabled } from "@/lib/email/triggers";
+import { isWishlistSeasonActive } from "@/lib/wishlist/season";
 
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST || "smtp.gmail.com",
   port: Number(process.env.SMTP_PORT) || 587,
   secure: process.env.SMTP_SECURE === "true",
+  // Reuse the authenticated connection: this provider's connect + login can
+  // take over ten seconds, which should be paid once rather than per email.
+  pool: true,
+  maxConnections: 3,
   auth: {
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASSWORD,
@@ -31,7 +37,7 @@ const TEMPLATE_DIR = path.join(process.cwd(), "services", "templates");
 // Sender identity policy: one table decides who sends what.
 // - noreply@: one-way system alerts (codes, reset links, security alerts).
 //   A reply thread would go nowhere, so the From sets that expectation; the
-//   footer still points to support@ for anyone who needs help.
+//   footer points to hello@ for anyone who needs help.
 // - support@: product and account mail a customer might answer (money,
 //   verification outcomes, campaign reviews, reminders).
 // - hello@: general communication (welcome, organization invitations).
@@ -46,12 +52,19 @@ const SENDERS = {
 type SenderKey = keyof typeof SENDERS;
 
 // Template name -> sender; anything not listed sends as support@.
+// Receipts and one-way alerts a customer cannot act on by replying go from
+// noreply@; the footer points at hello@ for anyone who needs help.
 const SENDER_BY_TEMPLATE: Partial<Record<string, SenderKey>> = {
   "otp-verification": "noreply",
   "password-reset": "noreply",
   "email-change-confirm": "noreply",
   "login-notification": "noreply",
   "bank-account-added": "noreply",
+  "donation-received": "noreply",
+  "cause-donation-receipt": "noreply",
+  "wishlist-contribution-received": "noreply",
+  "wishlist-item-funded": "noreply",
+  "wishlist-gift-receipt": "noreply",
   "welcome-email": "hello",
   announcement: "hello",
   "organization-invitation": "hello",
@@ -78,7 +91,11 @@ interface SendMailOptions {
   from?: string;
   cc?: string[];
   bcc?: string[];
+  /** How long to wait for the mail server. Callers that already answered the browser can allow more. */
+  timeoutMs?: number;
 }
+
+const DEFAULT_SEND_TIMEOUT_MS = 10_000;
 
 export async function sendMail({
   to,
@@ -88,6 +105,7 @@ export async function sendMail({
   from,
   cc,
   bcc,
+  timeoutMs = DEFAULT_SEND_TIMEOUT_MS,
 }: SendMailOptions) {
   try {
     // Admins can switch some events off on the Triggers tab.
@@ -99,7 +117,7 @@ export async function sendMail({
     const html = template(context);
     const resolvedFrom = from ?? senderFor(templateName);
 
-    // Enforce a strict 10-second timeout to prevent hanging the main thread
+    // Bounded wait so a stalled mail server cannot hang the request
     let timeout: NodeJS.Timeout | undefined;
     const info = (await Promise.race([
       transporter.sendMail({
@@ -111,7 +129,10 @@ export async function sendMail({
         html,
       }),
       new Promise((_, reject) => {
-        timeout = setTimeout(() => reject(new Error("SMTP Timeout")), 10000);
+        timeout = setTimeout(
+          () => reject(new Error("SMTP Timeout")),
+          timeoutMs,
+        );
       }),
     ]).finally(() => clearTimeout(timeout))) as any;
 
@@ -123,11 +144,14 @@ export async function sendMail({
   }
 }
 
-export async function sendOtpEmail(context: {
-  email: string;
-  userName: string;
-  otpCode: string;
-}) {
+export async function sendOtpEmail(
+  context: {
+    email: string;
+    userName: string;
+    otpCode: string;
+  },
+  options: { timeoutMs?: number } = {},
+) {
   const currentYear = new Date().getFullYear();
 
   return sendMail({
@@ -139,6 +163,7 @@ export async function sendOtpEmail(context: {
       otpCode: context.otpCode,
       currentYear,
     },
+    timeoutMs: options.timeoutMs,
   });
 }
 
@@ -157,10 +182,13 @@ export async function sendOrganizationInvitationEmail(context: {
   });
 }
 
-export async function sendPasswordResetEmail(context: {
-  email: string;
-  resetUrl: string;
-}) {
+export async function sendPasswordResetEmail(
+  context: {
+    email: string;
+    resetUrl: string;
+  },
+  options: { timeoutMs?: number } = {},
+) {
   const currentYear = new Date().getFullYear();
 
   return sendMail({
@@ -171,6 +199,7 @@ export async function sendPasswordResetEmail(context: {
       resetUrl: context.resetUrl,
       currentYear,
     },
+    timeoutMs: options.timeoutMs,
   });
 }
 
@@ -1051,7 +1080,7 @@ export async function sendDonationReceivedEmail({
 
   return sendMail({
     to,
-    subject: `💚 You just received a donation for "${causeTitle}"!`,
+    subject: `💙 You just received a donation for "${causeTitle}"!`,
     templateName: "donation-received",
     context: {
       ownerName,
@@ -1064,6 +1093,199 @@ export async function sendDonationReceivedEmail({
       goalAmount: goalAmount?.toLocaleString() ?? "0",
       percent,
       currentYear,
+    },
+  });
+}
+
+export async function sendWishlistContributionEmail({
+  to,
+  ownerName,
+  giverName,
+  wishlistTitle,
+  itemName,
+  amount,
+  wishlistUrl,
+  giftNote,
+}: {
+  to: string;
+  ownerName: string;
+  giverName: string;
+  wishlistTitle: string;
+  itemName: string;
+  amount: number;
+  wishlistUrl: string;
+  giftNote?: string | null;
+}) {
+  const note = giftNote?.trim();
+  return sendMail({
+    to,
+    subject: `💙 A gift was just given on "${wishlistTitle}"!`,
+    templateName: "wishlist-contribution-received",
+    context: {
+      ownerName,
+      giverName,
+      wishlistTitle,
+      itemName,
+      amount: amount.toLocaleString(),
+      wishlistUrl,
+      showNote: Boolean(note),
+      giftNote: note,
+      seasonal: isWishlistSeasonActive(),
+      currentYear: new Date().getFullYear(),
+    },
+  });
+}
+
+export async function sendWishlistItemFundedEmail({
+  to,
+  ownerName,
+  wishlistTitle,
+  itemName,
+  amount,
+  wishlistUrl,
+}: {
+  to: string;
+  ownerName: string;
+  wishlistTitle: string;
+  itemName: string;
+  amount: number;
+  wishlistUrl: string;
+}) {
+  return sendMail({
+    to,
+    subject: `🎉 "${itemName}" is fully funded!`,
+    templateName: "wishlist-item-funded",
+    context: {
+      ownerName,
+      wishlistTitle,
+      itemName,
+      amount: amount.toLocaleString(),
+      wishlistUrl,
+      seasonal: isWishlistSeasonActive(),
+      currentYear: new Date().getFullYear(),
+    },
+  });
+}
+
+// Receipts go from noreply@: the giver already has the context, and a reply
+// thread belongs on support@, which every receipt footer points to.
+export async function sendWishlistGiftReceiptEmail({
+  to,
+  giverName,
+  wishlistTitle,
+  itemName,
+  amount,
+  wishlistUrl,
+  reference,
+  giftNote,
+  isAnonymous,
+}: {
+  to: string;
+  giverName: string | null;
+  wishlistTitle: string;
+  itemName: string;
+  amount: number;
+  wishlistUrl: string;
+  reference?: string | null;
+  giftNote?: string | null;
+  isAnonymous?: boolean;
+}) {
+  const note = giftNote?.trim();
+  return sendMail({
+    to,
+    subject: `💙 Your gift to "${wishlistTitle}" went through`,
+    templateName: "wishlist-gift-receipt",
+    context: {
+      giverName: giverName?.trim() || "there",
+      wishlistTitle,
+      itemName,
+      amount: amount.toLocaleString(),
+      wishlistUrl,
+      reference: reference?.trim() || null,
+      showNote: Boolean(note),
+      giftNote: note,
+      isAnonymous: Boolean(isAnonymous),
+      seasonal: isWishlistSeasonActive(),
+      currentYear: new Date().getFullYear(),
+    },
+  });
+}
+
+export async function sendWishlistGiftReminderEmail(context: {
+  email: string;
+  giverName: string;
+  itemName: string;
+  wishlistTitle: string;
+  wishlistUrl: string;
+  attemptedAt: string;
+}) {
+  const attemptedAt = new Date(context.attemptedAt);
+  if (Number.isNaN(attemptedAt.getTime())) {
+    return { success: false, error: "Invalid reminder attempt time" };
+  }
+
+  const completedSince = await prisma.wishlist_contributions.count({
+    where: {
+      email: context.email,
+      status: "completed",
+      created_at: { gt: attemptedAt },
+    },
+  });
+  if (completedSince > 0) {
+    return { success: true, skipped: true };
+  }
+
+  return sendMail({
+    to: context.email,
+    subject: `You didn't finish your gift to "${context.wishlistTitle}" 🎁`,
+    templateName: "wishlist-gift-reminder",
+    context: {
+      giverName: context.giverName?.trim() || "there",
+      itemName: context.itemName,
+      wishlistTitle: context.wishlistTitle,
+      wishlistUrl: context.wishlistUrl,
+      currentYear: new Date().getFullYear(),
+    },
+  });
+}
+
+// The giver's own receipt for a cause donation, mirroring the wishlist
+// gift receipt. Sends from noreply@ per the sender table; the template
+// footer routes any problem to support@.
+export async function sendCauseDonationReceiptEmail({
+  to,
+  donorName,
+  causeTitle,
+  amount,
+  causeUrl,
+  reference,
+  donorMessage,
+  isAnonymous,
+}: {
+  to: string;
+  donorName: string | null;
+  causeTitle: string;
+  amount: number;
+  causeUrl: string;
+  reference?: string | null;
+  donorMessage?: string | null;
+  isAnonymous?: boolean;
+}) {
+  const message = donorMessage?.trim();
+  return sendMail({
+    to,
+    subject: `💙 Your donation to "${causeTitle}" went through`,
+    templateName: "cause-donation-receipt",
+    context: {
+      donorName: donorName?.trim() || "there",
+      causeTitle,
+      amount: amount.toLocaleString(),
+      causeUrl,
+      reference: reference?.trim() || null,
+      showMessage: Boolean(message),
+      donorMessage: message,
+      isAnonymous: Boolean(isAnonymous),
+      currentYear: new Date().getFullYear(),
     },
   });
 }

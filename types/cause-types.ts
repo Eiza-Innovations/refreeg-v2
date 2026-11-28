@@ -127,6 +127,7 @@ export type CampaignCategorySelectProps = {
   onValueChange: (value: string) => void;
   invalid?: boolean;
   className?: string;
+  variant?: "select" | "tiles";
 };
 
 export type LocationSuggestion = {
@@ -191,16 +192,6 @@ export interface DonationFormProps {
   compactOptionalFields?: boolean;
   optionalFieldsExtra?: ReactNode;
   stickySubmit?: boolean;
-}
-
-export interface LocationSelectorProps {
-  selected: string;
-  onChange: (value: string) => void;
-  mode: "country" | "state" | "city";
-  label?: string;
-  placeholder?: string;
-  countryName?: string;
-  stateName?: string;
 }
 
 export type CauseStatusKey = keyof typeof CAUSE_STATUS_VARIANT;
