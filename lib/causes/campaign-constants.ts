@@ -1,7 +1,16 @@
 export const DONATION_PRESETS = [1000, 10000, 100000, 1000000] as const;
+export const QUICK_DONATE_PRESETS = [500, 1000, 5000, 10000] as const;
+export const GIVE_MODAL_PRESETS = [2000, 5000, 10000] as const;
 export const TIP_PRESETS = [10, 100, 500] as const;
 export const TABS = ["Comments", "FAQ"] as const;
 export const MIN_DONATION_AMOUNT = 100;
+
+export const CAUSE_STATUS_VARIANT = {
+  approved: "live",
+  suspended: "held",
+  pending: "pending",
+  rejected: "critical",
+} as const;
 
 export const DEFAULT_FAQS = [
   {

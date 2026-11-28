@@ -1,19 +1,10 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { DISCOVER_TABS } from "@/lib/causes/discover-constants";
 import type { DiscoverFilters, DiscoverSort } from "@/types/discover-types";
 
-export type DiscoverTab =
-  "all" | "for-you" | "urgent" | "closing-soon" | "petitions" | "new";
-
-const TABS: { id: DiscoverTab; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "for-you", label: "For you" },
-  { id: "urgent", label: "Urgent" },
-  { id: "closing-soon", label: "Closing this week" },
-  { id: "petitions", label: "Petitions" },
-  { id: "new", label: "New" },
-];
+export type DiscoverTab = (typeof DISCOVER_TABS)[number]["id"];
 
 export function presetForTab(tab: DiscoverTab): {
   filters: Partial<DiscoverFilters>;
@@ -63,7 +54,7 @@ export function DiscoverTabs({
 }) {
   return (
     <div className="flex flex-wrap gap-2">
-      {TABS.map((tab) => (
+      {DISCOVER_TABS.map((tab) => (
         <button
           key={tab.id}
           type="button"

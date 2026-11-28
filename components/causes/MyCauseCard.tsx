@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/format-date";
 import { myCauseStatusOptions } from "@/lib/options/cause.options";
 import { optionLabel } from "@/lib/options/option-label";
 import { goalPercent } from "@/lib/progress";
+import { CAUSE_STATUS_VARIANT } from "@/lib/causes/campaign-constants";
 import type { Cause } from "@/types/cause-types";
 
 type Props = {
@@ -30,18 +31,11 @@ type Props = {
   >;
 };
 
-const statusVariant = {
-  approved: "live",
-  suspended: "held",
-  pending: "pending",
-  rejected: "critical",
-} as const;
-
-type StatusKey = keyof typeof statusVariant;
+type StatusKey = keyof typeof CAUSE_STATUS_VARIANT;
 
 function statusKey(cause: Props["cause"]): StatusKey {
   if (cause.compliance_paused) return "suspended";
-  return cause.status in statusVariant
+  return cause.status in CAUSE_STATUS_VARIANT
     ? (cause.status as StatusKey)
     : "rejected";
 }
@@ -110,7 +104,7 @@ export function MyCauseCard({ cause }: Props) {
       tone="surface"
       status={{
         label: optionLabel(myCauseStatusOptions, status),
-        variant: statusVariant[status],
+        variant: CAUSE_STATUS_VARIANT[status],
       }}
       eyebrow={cause.category}
       menu={<CauseDropdown causeId={cause.id} causeSlug={cause.slug} />}

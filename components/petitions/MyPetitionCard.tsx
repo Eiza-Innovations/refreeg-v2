@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/format-date";
 import { optionLabel } from "@/lib/options/option-label";
 import { myPetitionStatusOptions } from "@/lib/options/petition.options";
 import { goalPercent } from "@/lib/progress";
+import { PETITION_STATUS_VARIANT } from "@/lib/petitions/petition-constants";
 
 type Props = {
   petition: {
@@ -23,25 +24,19 @@ type Props = {
   };
 };
 
-const statusVariant = {
-  approved: "live",
-  pending: "pending",
-  rejected: "critical",
-} as const;
-
 /** One petition in the My petitions grid. */
 export function MyPetitionCard({ petition }: Props) {
   const goal = Number(petition.goal) || 0;
   const status = (
-    petition.status in statusVariant ? petition.status : "rejected"
-  ) as keyof typeof statusVariant;
+    petition.status in PETITION_STATUS_VARIANT ? petition.status : "rejected"
+  ) as keyof typeof PETITION_STATUS_VARIANT;
 
   return (
     <MyItemCard
       tone="parchment"
       status={{
         label: optionLabel(myPetitionStatusOptions, status),
-        variant: statusVariant[status],
+        variant: PETITION_STATUS_VARIANT[status],
       }}
       eyebrow={petition.category}
       menu={<PetitionDropdown petitionId={petition.id} />}

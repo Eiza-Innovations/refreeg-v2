@@ -11,9 +11,10 @@ import { PledgeModal } from "./pledge-modal";
 import { SignModal } from "./sign-modal";
 import { listDiscoverResults } from "@/actions/causes/discover-actions";
 import type { DiscoverFilters, DiscoverItem } from "@/types/discover-types";
-import { DISCOVER_RESULT_CAP } from "@/lib/causes/discover-constants";
-
-const PAGE_SIZE = 12;
+import {
+  DISCOVER_PAGE_SIZE,
+  DISCOVER_RESULT_CAP,
+} from "@/lib/causes/discover-constants";
 
 export function DiscoverGrid({
   filters,
@@ -71,7 +72,7 @@ export function DiscoverGrid({
     }
     let cancelled = false;
     setLoadingFresh(true);
-    listDiscoverResults(filters, { limit: PAGE_SIZE, offset: 0 })
+    listDiscoverResults(filters, { limit: DISCOVER_PAGE_SIZE, offset: 0 })
       .then((result) => {
         if (cancelled) return;
         setItems(result.items);
@@ -99,7 +100,7 @@ export function DiscoverGrid({
     setLoadingMore(true);
     try {
       const result = await listDiscoverResults(filters, {
-        limit: PAGE_SIZE,
+        limit: DISCOVER_PAGE_SIZE,
         offset: items.length,
       });
       setItems((prev) => [...prev, ...result.items]);

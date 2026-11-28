@@ -9,13 +9,14 @@ import { campaignCategoryStyles } from "@/lib/causes/campaign-categories";
 import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
 import { filterChips, formatNairaShort } from "@/lib/causes/discover-summary";
+import {
+  DISCOVER_AMOUNT_STEPS,
+  DISCOVER_VISIBLE_CATEGORY_COUNT,
+} from "@/lib/causes/discover-constants";
 import type { DiscoverFilters } from "@/types/discover-types";
 
 const inkCheckbox =
   "h-[18px] w-[18px] rounded-[5px] border-ink/25 data-[state=checked]:border-ink data-[state=checked]:bg-ink data-[state=checked]:text-ink-foreground";
-
-const VISIBLE_CATEGORY_COUNT = 4;
-const AMOUNT_STEPS = 100;
 
 function Section({
   label,
@@ -206,8 +207,9 @@ export function DiscoverFilterRail({
 
   const categories = expanded
     ? campaignCategoryStyles
-    : campaignCategoryStyles.slice(0, VISIBLE_CATEGORY_COUNT);
-  const hiddenCount = campaignCategoryStyles.length - VISIBLE_CATEGORY_COUNT;
+    : campaignCategoryStyles.slice(0, DISCOVER_VISIBLE_CATEGORY_COUNT);
+  const hiddenCount =
+    campaignCategoryStyles.length - DISCOVER_VISIBLE_CATEGORY_COUNT;
 
   return (
     <div className="space-y-6">
@@ -298,7 +300,7 @@ export function DiscoverFilterRail({
         <Slider
           min={0}
           max={amountCeiling}
-          step={Math.max(Math.round(amountCeiling / AMOUNT_STEPS), 1)}
+          step={Math.max(Math.round(amountCeiling / DISCOVER_AMOUNT_STEPS), 1)}
           value={pendingAmountRange}
           rangeClassName="bg-ink"
           thumbClassName="border-ink bg-surface"

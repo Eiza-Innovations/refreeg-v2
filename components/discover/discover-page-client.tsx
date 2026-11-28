@@ -17,7 +17,10 @@ import { DiscoverFilterRail } from "./discover-filter-rail";
 import { DiscoverTabs, presetForTab, type DiscoverTab } from "./discover-tabs";
 import { DiscoverSort } from "./discover-sort";
 import { DiscoverGrid } from "./discover-grid";
-import { campaignCategoryStyles } from "@/lib/causes/campaign-categories";
+import {
+  DISCOVER_CATEGORY_IDS,
+  DISCOVER_VIEW_STORAGE_KEY,
+} from "@/lib/causes/discover-constants";
 import {
   getDiscoverFacets,
   countDiscoverResults,
@@ -34,9 +37,6 @@ import {
   withoutChip,
   type FilterChip,
 } from "@/lib/causes/discover-summary";
-
-const CATEGORY_IDS = campaignCategoryStyles.map((c) => c.id);
-const VIEW_STORAGE_KEY = "discover:view";
 
 function updatedAgo(loadedAt: number, now: number) {
   const minutes = Math.floor((now - loadedAt) / 60_000);
@@ -170,7 +170,7 @@ export function DiscoverPageClient({
 
   useEffect(() => {
     try {
-      const stored = window.localStorage.getItem(VIEW_STORAGE_KEY);
+      const stored = window.localStorage.getItem(DISCOVER_VIEW_STORAGE_KEY);
       if (stored === "grid" || stored === "list") setView(stored);
     } catch {}
   }, []);
@@ -178,7 +178,7 @@ export function DiscoverPageClient({
   const changeView = (next: "grid" | "list") => {
     setView(next);
     try {
-      window.localStorage.setItem(VIEW_STORAGE_KEY, next);
+      window.localStorage.setItem(DISCOVER_VIEW_STORAGE_KEY, next);
     } catch {}
   };
 
@@ -189,7 +189,7 @@ export function DiscoverPageClient({
     if (facetsKey === lastFacetsKey.current) return;
     lastFacetsKey.current = facetsKey;
     const { categories: _categories, ...rest } = activeFilters;
-    getDiscoverFacets(rest, CATEGORY_IDS)
+    getDiscoverFacets(rest, DISCOVER_CATEGORY_IDS)
       .then(setFacets)
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps

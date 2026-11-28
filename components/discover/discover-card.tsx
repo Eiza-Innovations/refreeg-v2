@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { cn, getInitials } from "@/lib/utils";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { formatNairaShort } from "@/lib/causes/discover-summary";
+import { DISCOVER_AVATAR_TONES } from "@/lib/causes/discover-constants";
 import { BookmarkButton } from "@/components/saved/BookmarkButton";
 import { PetitionCard } from "@/components/petitions/PetitionCard";
 import type { DiscoverItem } from "@/types/discover-types";
@@ -22,20 +23,12 @@ type CardProps = {
   onSignClick: () => void;
 };
 
-const AVATAR_TONES = [
-  "bg-lime text-ink",
-  "bg-ink text-ink-foreground",
-  "bg-rust text-rust-foreground",
-  "bg-forest text-white",
-  "bg-cyan text-ink",
-];
-
 function OrgAvatar({ name }: { name: string }) {
   const initials = getInitials(name, "RG");
   const tone =
-    AVATAR_TONES[
+    DISCOVER_AVATAR_TONES[
       [...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) %
-        AVATAR_TONES.length
+        DISCOVER_AVATAR_TONES.length
     ];
   return (
     <span

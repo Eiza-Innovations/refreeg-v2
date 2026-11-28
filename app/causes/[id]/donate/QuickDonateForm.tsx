@@ -27,8 +27,7 @@ import {
 } from "@/components/ui/carousel";
 import Image from "next/image";
 import { goalPercent } from "@/lib/progress";
-
-const PRESETS = [500, 1000, 5000, 10000];
+import { QUICK_DONATE_PRESETS } from "@/lib/causes/campaign-constants";
 
 interface QuickDonateFormProps {
   causeId: string;
@@ -196,7 +195,7 @@ export default function QuickDonateForm({
             Choose amount (₦)
           </Label>
           <div className="grid grid-cols-4 gap-2">
-            {PRESETS.map((p) => (
+            {QUICK_DONATE_PRESETS.map((p) => (
               <button
                 key={p}
                 type="button"
