@@ -1,55 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter } from "nextjs-toploader/app";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { H2, P } from "@/components/marketing/Typography";
 import { Loader2, CheckCircle2, XCircle } from "lucide-react";
-import { usePayment } from "@/hooks/use-payment";
+import { useVerifyPledgePayment } from "@/hooks/use-payment";
 import { useQueryState } from "nuqs";
 
 export default function PledgePaymentVerification() {
   const router = useRouter();
   const [reference] = useQueryState("reference");
-  const { verifyPayment } = usePayment();
-  const [verificationStatus, setVerificationStatus] = useState<
-    "loading" | "success" | "failed"
-  >("loading");
-  const [errorMessage, setErrorMessage] = useState("");
-  const [hasVerified, setHasVerified] = useState(false);
+  const { isSuccess, isError, error } = useVerifyPledgePayment(reference);
 
-  useEffect(() => {
-    const verifyPaymentStatus = async () => {
-      if (hasVerified || !reference) {
-        if (!reference) {
-          setVerificationStatus("failed");
-          setErrorMessage("Invalid verification parameters");
-        }
-        return;
-      }
-
-      try {
-        setHasVerified(true);
-        const isSuccessful = await verifyPayment(reference);
-
-        if (isSuccessful) {
-          await new Promise((resolve) => setTimeout(resolve, 800));
-          setVerificationStatus("success");
-        } else {
-          setVerificationStatus("failed");
-          setErrorMessage("We could not verify your card. Please try again.");
-        }
-      } catch (error) {
-        console.error("Pledge payment verification error:", error);
-        setVerificationStatus("failed");
-        setErrorMessage("Verification failed. Please contact support.");
-      }
-    };
-
-    verifyPaymentStatus();
-  }, [reference, verifyPayment, hasVerified]);
+  const verificationStatus =
+    !reference || isError ? "failed" : isSuccess ? "success" : "loading";
+  const errorMessage = !reference
+    ? "Invalid verification parameters"
+    : (error?.message ?? "");
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">

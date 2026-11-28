@@ -1,5 +1,6 @@
 "use client";
 import { useState, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { TransactionData, PaymentProviderType } from "@/types";
 import { toast } from "@/hooks/use-toast";
 import { trackFunnelStep } from "@/lib/campaign-analytics/track-funnel";
@@ -17,6 +18,55 @@ interface UsePaymentReturn {
   ) => Promise<boolean>;
   isLoading: boolean;
   error: string | null;
+}
+
+async function verifyPaymentRequest(
+  reference: string,
+  provider?: PaymentProviderType,
+  transactionId?: string,
+): Promise<true> {
+  const resolvedProvider =
+    provider || localStorage.getItem("payment_provider") || "paystack";
+
+  const response = await fetch("/api/payments/verify", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      reference,
+      provider: resolvedProvider,
+      transaction_id: transactionId,
+    }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.error || "Failed to verify payment");
+  }
+
+  if (!result.verified) {
+    throw new Error("Payment verification failed");
+  }
+
+  localStorage.removeItem("payment_reference");
+  localStorage.removeItem("payment_provider");
+  return true;
+}
+
+export function useVerifyPledgePayment(reference: string | null) {
+  return useQuery({
+    queryKey: ["verify-pledge-payment", reference],
+    enabled: Boolean(reference),
+    retry: false,
+    staleTime: Infinity,
+    queryFn: async () => {
+      await verifyPaymentRequest(reference!);
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      return true;
+    },
+  });
 }
 
 export const usePayment = (): UsePaymentReturn => {
@@ -125,39 +175,12 @@ export const usePayment = (): UsePaymentReturn => {
       try {
         setIsLoading(true);
         setError(null);
-
-        const resolvedProvider =
-          provider || localStorage.getItem("payment_provider") || "paystack";
-
-        const response = await fetch("/api/payments/verify", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            reference,
-            provider: resolvedProvider,
-            transaction_id: transactionId,
-          }),
-        });
-
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
-          throw new Error(result.error || "Failed to verify payment");
-        }
-
-        if (result.verified) {
-          localStorage.removeItem("payment_reference");
-          localStorage.removeItem("payment_provider");
-          return true;
-        } else {
-          setError("Payment verification failed");
-          return false;
-        }
-      } catch (error) {
-        console.error("Payment verification failed:", error);
-        setError("Failed to verify payment");
+        return await verifyPaymentRequest(reference, provider, transactionId);
+      } catch (err) {
+        console.error("Payment verification failed:", err);
+        setError(
+          err instanceof Error ? err.message : "Failed to verify payment",
+        );
         return false;
       } finally {
         setIsLoading(false);
