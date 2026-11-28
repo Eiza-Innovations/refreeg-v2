@@ -5,6 +5,7 @@ import { Dialog, DialogTitle } from "@/components/ui/dialog";
 import { ResponsiveDialogContent } from "@/components/ui/responsive-dialog-content";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
+import { P } from "@/components/marketing/Typography";
 import { signPetitionQuick } from "@/actions/petitions/sign-petition-actions";
 import { SignFormFields } from "@/components/petitions/SignFormFields";
 import { usePetitionSignForm } from "@/hooks/use-petition-sign-form";
@@ -43,7 +44,9 @@ export function SignModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent className="sm:max-w-md max-h-[85vh] sm:max-h-none overflow-y-auto">
         <DialogTitle>Sign this petition</DialogTitle>
-        <p className="text-sm text-muted-foreground -mt-2">{petitionTitle}</p>
+        <P className="text-sm md:text-sm text-muted-foreground -mt-2">
+          {petitionTitle}
+        </P>
 
         {signed ? (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">

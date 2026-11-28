@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { formatNaira } from "@/components/giving/format";
+import { H1, H2, P, Small } from "@/components/marketing/Typography";
 import type { OrganizationDashboardProps } from "@/types/cause-types";
 
 export function OrganizationDashboard({
@@ -93,21 +94,21 @@ export function OrganizationDashboard({
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700">
+                <Small className="block font-semibold uppercase tracking-[0.14em] text-blue-700">
                   Organisation workspace
-                </p>
+                </Small>
                 <span className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-medium capitalize text-slate-500">
                   {workspace.currentUserRole}
                 </span>
               </div>
-              <h1 className="mt-2 truncate text-3xl font-semibold tracking-tight text-slate-950">
+              <H1 className="mt-2 truncate text-3xl md:text-3xl font-semibold tracking-tight text-slate-950">
                 {workspace.name}
-              </h1>
-              <p className="mt-1 text-sm text-slate-500">
+              </H1>
+              <P className="mt-1 text-sm md:text-sm text-slate-500">
                 {[workspace.industry, workspace.address]
                   .filter(Boolean)
                   .join(" · ") || "Manage your organisation activity and team."}
-              </p>
+              </P>
             </div>
           </div>
 
@@ -157,15 +158,17 @@ export function OrganizationDashboard({
                 } ${index === 2 ? "sm:border-l-0 xl:border-l" : ""}`}
               >
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+                  <Small className="block font-semibold uppercase tracking-[0.12em] text-slate-500">
                     {metric.label}
-                  </p>
+                  </Small>
                   <Icon className="h-4 w-4 text-blue-700" />
                 </div>
-                <p className="mt-3 text-2xl font-semibold text-slate-950">
+                <P className="mt-3 text-2xl md:text-2xl font-semibold text-slate-950">
                   {metric.value}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">{metric.detail}</p>
+                </P>
+                <Small className="mt-1 block text-slate-500">
+                  {metric.detail}
+                </Small>
               </div>
             );
           })}
@@ -177,14 +180,14 @@ export function OrganizationDashboard({
           <div className="flex items-start gap-3">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" />
             <div>
-              <h2 className="text-sm font-semibold text-slate-950">
+              <H2 className="text-sm md:text-sm font-semibold text-slate-950">
                 Workspace status
-              </h2>
-              <p className="mt-1 text-sm leading-6 text-slate-600">
+              </H2>
+              <P className="mt-1 text-sm md:text-sm leading-6 text-slate-600">
                 {profile?.is_verified
                   ? "The workspace owner is verified. Your organisation can access protected fundraising and payout features."
                   : "Owner verification is still required before the organisation can access fundraising and payouts."}
-              </p>
+              </P>
             </div>
           </div>
         </div>
@@ -210,12 +213,12 @@ export function OrganizationDashboard({
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
         <div className="border-b border-slate-200 pb-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+          <Small className="block font-semibold uppercase tracking-[0.14em] text-slate-500">
             Portfolio
-          </p>
-          <h2 className="mt-1 text-xl font-semibold text-slate-950">
+          </Small>
+          <H2 className="mt-1 text-xl md:text-xl font-semibold text-slate-950">
             Campaign performance
-          </h2>
+          </H2>
         </div>
 
         <Tabs defaultValue="campaigns" className="mt-5 space-y-5">

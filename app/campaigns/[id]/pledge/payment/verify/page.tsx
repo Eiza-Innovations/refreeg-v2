@@ -5,6 +5,7 @@ import { useRouter } from "nextjs-toploader/app";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { H2, P } from "@/components/marketing/Typography";
 import { Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { usePayment } from "@/hooks/use-payment";
 import { useQueryState } from "nuqs";
@@ -62,12 +63,12 @@ export default function PledgePaymentVerification() {
               className="text-center"
             >
               <Loader2 className="w-16 h-16 animate-spin text-primary mx-auto mb-4" />
-              <h2 className="text-2xl font-semibold text-foreground">
+              <H2 className="text-2xl md:text-2xl font-semibold text-foreground">
                 Verifying your card
-              </h2>
-              <p className="text-muted-foreground mt-2">
+              </H2>
+              <P className="text-muted-foreground mt-2">
                 Almost done, confirming with Paystack…
-              </p>
+              </P>
             </motion.div>
           )}
 
@@ -79,14 +80,14 @@ export default function PledgePaymentVerification() {
               className="text-center"
             >
               <CheckCircle2 className="w-16 h-16 text-brand mx-auto mb-4" />
-              <h2 className="text-2xl font-semibold text-foreground">
+              <H2 className="text-2xl md:text-2xl font-semibold text-foreground">
                 Card saved
-              </h2>
-              <p className="text-muted-foreground mt-2">
+              </H2>
+              <P className="text-muted-foreground mt-2">
                 Your pledge is secured. The full amount will be charged on your
                 reminder date and sent to the campaign. You will receive a
                 confirmation email shortly.
-              </p>
+              </P>
               <div className="mt-6 space-y-3">
                 <Button
                   onClick={() => router.push("/causes")}
@@ -113,10 +114,10 @@ export default function PledgePaymentVerification() {
               className="text-center"
             >
               <XCircle className="w-16 h-16 text-destructive mx-auto mb-4" />
-              <h2 className="text-2xl font-semibold text-foreground">
+              <H2 className="text-2xl md:text-2xl font-semibold text-foreground">
                 Verification failed
-              </h2>
-              <p className="text-muted-foreground mt-2">{errorMessage}</p>
+              </H2>
+              <P className="text-muted-foreground mt-2">{errorMessage}</P>
               <div className="mt-6 space-y-3">
                 <Button
                   onClick={() => router.back()}

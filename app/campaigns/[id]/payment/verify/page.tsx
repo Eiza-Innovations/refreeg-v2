@@ -11,6 +11,7 @@ import {
   type GiftDetails,
 } from "@/actions/donations/gift-actions";
 import { GiftSuccess } from "@/components/giving/gift-success";
+import { Heading, P } from "@/components/marketing/Typography";
 
 const PROVIDER_NAMES: Record<string, string> = {
   paystack: "Paystack",
@@ -116,10 +117,12 @@ export default function PaymentVerification({
     return (
       <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-4 text-center">
         <Loader2 className="h-8 w-8 animate-spin text-ink/60" />
-        <p className="font-fraunces text-2xl text-ink">Confirming your gift</p>
-        <p className="text-sm text-ink/60">
+        <Heading as="p" size="panel">
+          Confirming your gift
+        </Heading>
+        <P className="text-sm md:text-sm text-ink/60">
           This usually takes a few seconds. Please keep this page open.
-        </p>
+        </P>
       </div>
     );
   }
@@ -133,12 +136,12 @@ export default function PaymentVerification({
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-forest text-lime">
             <Check className="h-6 w-6" strokeWidth={2.5} />
           </span>
-          <h1 className="mt-5 font-fraunces text-3xl text-ink">
+          <Heading as="h1" size="block" className="mt-5">
             Your gift went through
-          </h1>
-          <p className="mt-2 text-sm text-ink/60">
+          </Heading>
+          <P className="mt-2 text-sm md:text-sm text-ink/60">
             It will appear in My giving with its receipt in a moment.
-          </p>
+          </P>
           <div className="mt-6 flex flex-col gap-2.5">
             <Link href="/dashboard/donations">
               <Button variant="ink" className="h-12 w-full rounded-2xl">
@@ -165,14 +168,14 @@ export default function PaymentVerification({
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-rust/10 text-rust">
           <AlertCircle className="h-5 w-5" />
         </span>
-        <h1 className="mt-5 font-fraunces text-3xl tracking-tight text-ink">
+        <Heading as="h1" size="block" className="mt-5 tracking-tight">
           Your payment didn&apos;t go through
-        </h1>
-        <p className="mt-3 text-sm leading-6 text-ink/70">
+        </Heading>
+        <P className="mt-3 text-sm md:text-sm leading-6 text-ink/70">
           {declined.provider} didn&apos;t confirm this payment, so the campaign
           has not been credited. If money did leave your account, the gift will
           show in My giving once it clears.
-        </p>
+        </P>
         {declined.amount && (
           <div className="mt-5 flex items-center justify-between rounded-2xl bg-bone px-4 py-3.5 text-sm">
             <span className="text-ink/70">Gift</span>

@@ -45,9 +45,9 @@ export function ProofTimeline({ updates }: { updates: ProofUpdate[] }) {
                   })}
                 </span>
               </div>
-              <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">
+              <P className="mt-2 whitespace-pre-line text-sm md:text-sm leading-6 text-slate-700">
                 {update.description}
-              </p>
+              </P>
               <ProofMediaGallery media={media} />
             </li>
           );

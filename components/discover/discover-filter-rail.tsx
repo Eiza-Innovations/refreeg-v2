@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import { H2 } from "@/components/marketing/Typography";
 import { campaignCategoryStyles } from "@/lib/causes/campaign-categories";
 import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
@@ -149,14 +150,14 @@ export function DiscoverFilterRail({
 
   const header = (
     <div className="flex items-center justify-between">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+      <H2 className="flex items-center gap-2 text-sm md:text-sm font-semibold text-ink">
         Filters
         {activeCount > 0 && (
           <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1.5 text-[11px] font-bold text-ink-foreground">
             {activeCount}
           </span>
         )}
-      </h2>
+      </H2>
       <button
         type="button"
         onClick={onClear}

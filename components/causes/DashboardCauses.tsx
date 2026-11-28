@@ -15,6 +15,7 @@ import { getSessionUser } from "@/lib/auth/session-user";
 import { getUserCausesWithStats } from "@/actions/users/dashboard-actions";
 import { causePublicPath } from "@/lib/causes/slug";
 import { formatNaira } from "@/components/giving/format";
+import { H3, H4, P, Small } from "@/components/marketing/Typography";
 
 const getCauseProgress = (raised: number, goal: number) => {
   if (!goal || goal <= 0) return 0;
@@ -48,16 +49,16 @@ export async function DashboardCauses({
     <section className="rounded-[24px] border border-slate-200/80 bg-[linear-gradient(180deg,#ffffff_0%,#f8fbff_100%)] p-4 shadow-[0_18px_40px_-34px_rgba(15,23,42,0.45)] sm:rounded-[28px] sm:p-6">
       <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">
+          <Small className="block font-semibold uppercase tracking-[0.22em] text-slate-500">
             Causes
-          </p>
-          <h3 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
+          </Small>
+          <H3 className="mt-2 text-2xl md:text-2xl font-semibold tracking-tight text-slate-950">
             Your fundraising pipeline
-          </h3>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
+          </H3>
+          <P className="mt-2 max-w-2xl text-sm md:text-sm leading-6 text-slate-600">
             Review how each cause is performing, check approval status, and jump
             into analytics or public view.
-          </p>
+          </P>
         </div>
         <Link href="/dashboard/causes/create" className="w-full sm:w-auto">
           <Button className="h-11 w-full rounded-2xl bg-blue-600 px-5 text-white hover:bg-blue-700 sm:w-auto">
@@ -72,13 +73,13 @@ export async function DashboardCauses({
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-blue-50 text-blue-600">
             <Plus className="h-7 w-7" />
           </div>
-          <h4 className="mt-5 text-xl font-semibold text-slate-950">
+          <H4 className="mt-5 text-xl md:text-xl font-semibold text-slate-950">
             No causes yet
-          </h4>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">
+          </H4>
+          <P className="mx-auto mt-2 max-w-md text-sm md:text-sm leading-6 text-slate-600">
             Start your first campaign and track donations, supporter momentum,
             and approval status from this dashboard.
-          </p>
+          </P>
           <Link
             href="/dashboard/causes/create"
             className="block sm:inline-block"
@@ -120,35 +121,35 @@ export async function DashboardCauses({
 
                 <CardContent className="space-y-5 pb-5">
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <div className="min-w-0 overflow-hidden rounded-2xl bg-slate-50 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                    <div
+                      className="min-w-0 overflow-hidden rounded-2xl bg-slate-50 p-4"
+                      title={formatNaira(cause.raised)}
+                    >
+                      <Small className="block font-semibold uppercase tracking-[0.18em] text-slate-500">
                         Raised
-                      </p>
-                      <p
-                        className="mt-2 break-words text-sm font-semibold leading-tight text-slate-950 sm:text-base lg:text-lg"
-                        title={formatNaira(cause.raised)}
-                      >
+                      </Small>
+                      <P className="mt-2 break-words text-sm font-semibold leading-tight text-slate-950 sm:text-base lg:text-lg">
                         {formatNaira(cause.raised)}
-                      </p>
+                      </P>
                     </div>
-                    <div className="min-w-0 overflow-hidden rounded-2xl bg-slate-50 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                    <div
+                      className="min-w-0 overflow-hidden rounded-2xl bg-slate-50 p-4"
+                      title={formatNaira(cause.goal)}
+                    >
+                      <Small className="block font-semibold uppercase tracking-[0.18em] text-slate-500">
                         Goal
-                      </p>
-                      <p
-                        className="mt-2 break-words text-sm font-semibold leading-tight text-slate-950 sm:text-base lg:text-lg"
-                        title={formatNaira(cause.goal)}
-                      >
+                      </Small>
+                      <P className="mt-2 break-words text-sm font-semibold leading-tight text-slate-950 sm:text-base lg:text-lg">
                         {formatNaira(cause.goal)}
-                      </p>
+                      </P>
                     </div>
                     <div className="col-span-2 min-w-0 overflow-hidden rounded-2xl bg-slate-50 p-4 sm:col-span-1">
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                      <Small className="block font-semibold uppercase tracking-[0.18em] text-slate-500">
                         Progress
-                      </p>
-                      <p className="mt-2 text-lg font-semibold text-slate-950">
+                      </Small>
+                      <P className="mt-2 text-lg md:text-lg font-semibold text-slate-950">
                         {progress.toFixed(0)}%
-                      </p>
+                      </P>
                     </div>
                   </div>
 

@@ -11,6 +11,7 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { getMediaUrl } from "@/lib/s3/media";
+import { P, Small } from "@/components/marketing/Typography";
 import type { useDiscoverSearch } from "@/hooks/use-discover-search";
 import type { DiscoverItem } from "@/types/discover-types";
 
@@ -56,13 +57,13 @@ function CampaignRow({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">
+        <P className="truncate text-sm md:text-sm font-medium">
           <HighlightedText text={item.title} query={query} />
-        </p>
-        <p className="truncate text-xs text-muted-foreground">
+        </P>
+        <Small className="block truncate">
           {item.orgName} · {item.percent}% funded
           {item.urgent ? " · Urgent" : ""}
-        </p>
+        </Small>
       </div>
     </CommandItem>
   );
@@ -141,13 +142,13 @@ export function DiscoverSearchResults({
                   >
                     <Flag className="h-4 w-4 text-amber-600" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">
+                      <P className="truncate text-sm md:text-sm font-medium">
                         <HighlightedText text={item.title} query={query} />
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">
+                      </P>
+                      <Small className="block truncate">
                         {item.raised.toLocaleString()} of{" "}
                         {item.goal.toLocaleString()} signatures
-                      </p>
+                      </Small>
                     </div>
                   </CommandItem>
                 ))}

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Icons } from "@/components/layout/Icons";
+import { H1, P, Small } from "@/components/marketing/Typography";
 import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { FieldError } from "@/components/ui/field-error";
@@ -114,15 +115,15 @@ export default function QuickDonateForm({
     <div className="w-full max-w-md space-y-6">
       {/* Header */}
       <div className="text-center">
-        <p className="text-xs uppercase tracking-widest text-slate-400 mb-1">
+        <Small className="block uppercase tracking-widest text-slate-400 mb-1">
           Quick donate
-        </p>
-        <h1 className="text-xl font-bold text-slate-900 leading-snug">
+        </Small>
+        <H1 className="text-xl md:text-xl font-bold text-slate-900 leading-snug">
           {causeTitle}
-        </h1>
-        <p className="mt-2 text-xs text-slate-400">
+        </H1>
+        <Small className="mt-2 block text-slate-400">
           ₦{raised.toLocaleString()} raised of ₦{goal.toLocaleString()} goal
-        </p>
+        </Small>
         <Progress value={percent} className="mt-2 h-1.5" />
       </div>
 
@@ -157,7 +158,7 @@ export default function QuickDonateForm({
 
       {/* Back link */}
       {variant === "page" && (
-        <p className="text-center text-xs text-slate-400">
+        <P className="text-center text-xs md:text-xs text-slate-400">
           Want to learn more?{" "}
           <Link
             href={`/campaigns/${causeSlug || causeId}`}
@@ -165,7 +166,7 @@ export default function QuickDonateForm({
           >
             View full campaign →
           </Link>
-        </p>
+        </P>
       )}
 
       {/* Form */}
@@ -205,9 +206,9 @@ export default function QuickDonateForm({
           {errors.amount ? (
             <FieldError message={errors.amount} />
           ) : (
-            <p className="mt-2 text-xs text-slate-500">
+            <Small className="mt-2 block text-slate-500">
               Minimum donation is ₦{MIN_DONATION_AMOUNT}.
-            </p>
+            </Small>
           )}
         </div>
 

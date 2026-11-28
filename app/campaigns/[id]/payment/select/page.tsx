@@ -8,6 +8,7 @@ import { Icons } from "@/components/layout/Icons";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import { Heading, P } from "@/components/marketing/Typography";
 import { calculateProviderFee } from "@/lib/utils";
 import Image from "next/image";
 import type { PaymentProviderType, TransactionData } from "@/types";
@@ -84,12 +85,15 @@ export default function PaymentProviderSelectPage() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-cream px-4 py-10">
       <div className="w-full max-w-2xl text-center">
         <Eyebrow>Choose payment method</Eyebrow>
-        <p className="mt-3 font-fraunces text-4xl font-medium text-ink sm:text-5xl">
+        <Heading
+          as="p"
+          className="mt-3 text-4xl font-medium text-ink sm:text-5xl"
+        >
           ₦{total.toLocaleString()}
-        </p>
-        <p className="mt-2 text-sm text-ink/70">
+        </Heading>
+        <P className="mt-2 text-sm md:text-sm text-ink/70">
           Pick how you&apos;d like to complete this donation.
-        </p>
+        </P>
 
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {providers.map((provider) => (
@@ -117,10 +121,12 @@ export default function PaymentProviderSelectPage() {
         </div>
 
         {isLoading && pendingName && (
-          <p className="mt-4 text-sm text-ink/70" role="status">
-            Taking you to {pendingName} to finish paying. This usually takes a
-            few seconds.
-          </p>
+          <div role="status" className="mt-4">
+            <P className="text-sm md:text-sm text-ink/70">
+              Taking you to {pendingName} to finish paying. This usually takes a
+              few seconds.
+            </P>
+          </div>
         )}
 
         {calculateProviderFee(txData.amount, "flutterwave") > 2000 && (

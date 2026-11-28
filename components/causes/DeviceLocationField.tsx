@@ -5,6 +5,7 @@ import { CheckCircle2, LocateFixed, Loader2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { Small } from "@/components/marketing/Typography";
 import type {
   DeviceLocation,
   DeviceLocationFieldProps,
@@ -136,9 +137,9 @@ export function DeviceLocationField({
         </Button>
       </div>
       {error && (
-        <p role="alert" className="text-xs font-medium text-red-600">
-          {error}
-        </p>
+        <div role="alert">
+          <Small className="block font-medium text-red-600">{error}</Small>
+        </div>
       )}
     </div>
   );

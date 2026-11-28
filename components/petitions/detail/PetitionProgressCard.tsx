@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { Progress } from "@/components/ui/progress";
+import { Heading, P } from "@/components/marketing/Typography";
 import { ShareModal } from "@/components/engagement/ShareModal";
 import { goalPercent } from "@/lib/progress";
 import type { PetitionProgressCardProps } from "@/types/petition-types";
@@ -19,12 +20,12 @@ export function PetitionProgressCard({
   return (
     <Card variant="parchment" className="p-6">
       <Eyebrow>Signatures</Eyebrow>
-      <p className="mt-2 font-fraunces text-5xl text-ink">
+      <Heading as="p" className="mt-2 text-5xl">
         {signatures.toLocaleString()}
-      </p>
-      <p className="mt-1 text-sm text-ink/60">
+      </Heading>
+      <P className="mt-1 text-sm md:text-sm text-ink/60">
         of {goal.toLocaleString()} needed
-      </p>
+      </P>
       <Progress
         value={percent}
         aria-label={`${percent}% of signature goal`}

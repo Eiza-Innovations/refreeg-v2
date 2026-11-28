@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useRouter } from "nextjs-toploader/app";
 import { LayoutGrid, List, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Heading, P } from "@/components/marketing/Typography";
 import {
   Sheet,
   SheetContent,
@@ -359,10 +360,15 @@ export function DiscoverPageClient({
             <>
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <h1 className="font-fraunces text-4xl tracking-tight text-ink sm:text-[40px] sm:leading-tight">
+                  <Heading
+                    as="h1"
+                    className="text-4xl tracking-tight sm:text-[40px] sm:leading-tight"
+                  >
                     {title}
-                  </h1>
-                  <p className="mt-2 text-sm text-ink/60">{subtitle}</p>
+                  </Heading>
+                  <P className="mt-2 text-sm md:text-sm text-ink/60">
+                    {subtitle}
+                  </P>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {mobileFilters}

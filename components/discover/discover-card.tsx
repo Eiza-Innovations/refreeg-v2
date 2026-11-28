@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Flag, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { Heading, P, Small } from "@/components/marketing/Typography";
 import { cn, getInitials } from "@/lib/utils";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { formatNairaShort } from "@/lib/causes/discover-summary";
@@ -157,9 +158,9 @@ function CampaignGridCard(props: DiscoverCardProps) {
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <h2 className="line-clamp-2 font-fraunces text-[19px] leading-snug text-ink">
+        <Heading as="h2" className="line-clamp-2 text-[19px] leading-snug">
           {item.title}
-        </h2>
+        </Heading>
         <div className="mt-2 flex items-center gap-1.5 text-xs text-ink/60">
           <OrgAvatar name={item.orgName} />
           <span className="truncate">{item.orgName}</span>
@@ -229,16 +230,16 @@ function ListRow(props: DiscoverCardProps) {
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="truncate font-fraunces text-xl text-ink">
+          <Heading as="h2" className="truncate text-xl">
             {item.title}
-          </h2>
+          </Heading>
           {chip && (
             <span className={cn(CHIP, chip.className)}>{chip.label}</span>
           )}
         </div>
-        <p className="mt-1 truncate text-xs text-ink/60">
+        <Small className="mt-1 block truncate text-ink/60">
           {meta.filter(Boolean).join(" · ")}
-        </p>
+        </Small>
         <Progress
           value={item.percent}
           aria-label={`${item.percent}% ${isCampaign ? "funded" : "of signature goal"}`}
@@ -249,11 +250,11 @@ function ListRow(props: DiscoverCardProps) {
       </div>
 
       <div className="hidden shrink-0 flex-col items-end gap-3 sm:flex">
-        <p className="text-sm font-semibold text-ink">
+        <P className="text-sm md:text-sm font-semibold text-ink">
           {isCampaign
             ? `${formatNairaShort(toGo)} to go`
             : `${item.raised.toLocaleString()} of ${item.goal.toLocaleString()} signed`}
-        </p>
+        </P>
         {isCampaign ? (
           item.paused ? (
             <Button variant="outline" disabled className="h-10 rounded-xl">
