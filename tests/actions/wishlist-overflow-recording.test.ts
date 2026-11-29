@@ -133,7 +133,7 @@ describe("recordWishlistContribution (overflow gifting)", () => {
     });
   });
 
-  it("records a single-item gift exactly as before (part 0 keeps the bare reference)", async () => {
+  it("records a single-item gift as one contribution row with the bare reference", async () => {
     const tx = makeTx();
     queueFill(tx, [{ filled: 27600, needBefore: 27600 }]);
     (prisma.$transaction as jest.Mock).mockImplementation((callback) =>
@@ -154,14 +154,12 @@ describe("recordWishlistContribution (overflow gifting)", () => {
     expect(created[0]).toMatchObject({
       item_id: "item-9",
       paystack_reference: "ref_1",
-      parent_reference: "ref_1",
-      part_index: 0,
       amount: 27600,
     });
     expect(created[0].message).toBe("Merry Christmas!");
   });
 
-  it("splits an oversized gift across open items, note riding on part 0", async () => {
+  it("splits an oversized gift across open items while recording one contribution row", async () => {
     const tx = makeTx();
     // The desk can only take ₦27,600 of the ₦30,000; the Generator takes ₦2,400.
     queueFill(tx, [
@@ -181,22 +179,12 @@ describe("recordWishlistContribution (overflow gifting)", () => {
     );
 
     const created = tx.__created as Record<string, unknown>[];
-    expect(created).toHaveLength(2);
+    expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({
       item_id: "item-9",
-      amount: 27600,
+      amount: 30000,
       paystack_reference: "ref_2",
-      parent_reference: "ref_2",
-      part_index: 0,
       message: "Merry Christmas!",
-    });
-    expect(created[1]).toMatchObject({
-      item_id: "item-2",
-      amount: 2400,
-      paystack_reference: "ref_2#1",
-      parent_reference: "ref_2",
-      part_index: 1,
-      message: null,
     });
     expect(result.paystack_reference).toBe("ref_2");
 
@@ -213,15 +201,23 @@ describe("recordWishlistContribution (overflow gifting)", () => {
     expect(sendWishlistContributionEmail).toHaveBeenCalledTimes(2);
     expect(sendWishlistContributionEmail).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ itemName: "Study desk", amount: 27600 }),
+      expect.objectContaining({
+        itemName: "Study desk",
+        amount: 27600,
+        giftNote: "Merry Christmas!",
+      }),
     );
     expect(sendWishlistContributionEmail).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ itemName: "Generator", amount: 2400 }),
+      expect.objectContaining({
+        itemName: "Generator",
+        amount: 2400,
+        giftNote: null,
+      }),
     );
   });
 
-  it("holds a residue no item can absorb as unallocated credit on the wishlist", async () => {
+  it("drops any unabsorbable residue in a race instead of creating a credit row", async () => {
     const tx = makeTx({
       target: { contributed: 78000 }, // desk needs ₦2,000 of the ₦30,000
       candidates: [
@@ -234,7 +230,6 @@ describe("recordWishlistContribution (overflow gifting)", () => {
         },
       ],
     });
-    void tx;
     queueFill(tx, [{ filled: 2000, needBefore: 2000 }]);
     (prisma.$transaction as jest.Mock).mockImplementation((callback) =>
       callback(tx),
@@ -249,25 +244,23 @@ describe("recordWishlistContribution (overflow gifting)", () => {
     );
 
     const created = tx.__created as Record<string, unknown>[];
-    expect(created).toHaveLength(2);
-    expect(created[1]).toMatchObject({
-      item_id: null,
-      wishlist_id: "w-1",
-      amount: 28000,
-      paystack_reference: "ref_3#1",
-      parent_reference: "ref_3",
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({
+      item_id: "item-9",
+      amount: 30000,
+      paystack_reference: "ref_3",
     });
-    // The public result is still the recorded gift part.
-    expect(result.amount).toBe(2000);
+    expect(result.amount).toBe(30000);
+    expect(sendWishlistContributionEmail).toHaveBeenCalledTimes(1);
     expect(sendWishlistContributionEmail).toHaveBeenCalledWith(
       expect.objectContaining({
-        itemName: "Unallocated gift credit on this wishlist",
-        amount: 28000,
+        itemName: "Study desk",
+        amount: 2000,
       }),
     );
   });
 
-  it("never records the same charge twice, whichever part a retry finds", async () => {
+  it("never records the same charge twice", async () => {
     (prisma.wishlist_contributions.findFirst as jest.Mock).mockResolvedValue({
       id: "c-1",
       item_id: "item-9",
@@ -277,8 +270,6 @@ describe("recordWishlistContribution (overflow gifting)", () => {
       message: null,
       is_anonymous: false,
       paystack_reference: "ref_2",
-      parent_reference: "ref_2",
-      part_index: 0,
       status: "completed",
       created_at: new Date(),
     });

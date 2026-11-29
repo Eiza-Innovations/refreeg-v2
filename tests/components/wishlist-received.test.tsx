@@ -119,16 +119,22 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
       });
 
       render(<WishlistReceived {...baseProps} />);
-      // Five 1.2s retries exhaust before the card stops polling.
-      await runTimers(7000);
+      // Eight 1.5s retries exhaust before the card stops polling.
+      await runTimers(12500);
 
       // No green screen without the gift (the ₦8,380 incident contract).
+      expect(screen.getByText("Confirming your gift")).toBeInTheDocument();
       expect(
-        screen.getByText("We're still confirming your payment"),
+        screen.getByText(
+          "We have the payment. The wishlist is catching up. Please keep this page open until it is confirmed.",
+        ),
       ).toBeInTheDocument();
       expect(screen.getByText("ref_1")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Check again" }),
+      ).toBeInTheDocument();
       expect(screen.queryByText("Your gift went through")).toBeNull();
-      expect(getWishlistGiftByReference).toHaveBeenCalledTimes(5);
+      expect(getWishlistGiftByReference).toHaveBeenCalledTimes(8);
     } finally {
       jest.useRealTimers();
     }
@@ -143,9 +149,14 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
     render(<WishlistReceived {...baseProps} />);
 
     expect(
-      await screen.findByText("We're still confirming your payment"),
+      await screen.findByText(
+        "We have the payment. The wishlist is catching up. Please keep this page open until it is confirmed.",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText("ref_1")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Check again" }),
+    ).toBeInTheDocument();
     // A pending recording is not a decline.
     expect(screen.queryByText("Your payment didn't go through")).toBeNull();
   });
@@ -193,8 +204,8 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
       await runTimers(400);
       expect(screen.getByText("Confirming your gift")).toBeInTheDocument();
 
-      // The 1.2s retry finds the row the webhook just wrote.
-      await runTimers(1400);
+      // The 1.5s retry finds the row the webhook just wrote.
+      await runTimers(1600);
       expect(screen.getByText("Your gift went through")).toBeInTheDocument();
       expect(getWishlistGiftByReference).toHaveBeenCalledTimes(2);
     } finally {

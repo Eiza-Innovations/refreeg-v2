@@ -69,10 +69,12 @@ export async function assertWishlistAcceptingGifts(
   }
 
   const owner = item.wishlist.user;
-  const remaining = itemRemaining({
-    price: Number(item.price),
-    contributed: Number(item.contributed),
-  });
+  const remaining = item.funded_at
+    ? 0
+    : itemRemaining({
+        price: Number(item.price),
+        contributed: Number(item.contributed),
+      });
 
   // Overflow: an amount above this item's remaining need may spill to other
   // open items on the same wishlist. otherRemaining is the total room left

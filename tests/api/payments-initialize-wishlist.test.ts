@@ -23,8 +23,7 @@ jest.mock("@/lib/prisma", () => ({
       findMany: jest.fn().mockResolvedValue([]),
     },
     wishlist_contributions: {
-      aggregate: jest.fn(),
-      groupBy: jest.fn().mockResolvedValue([]),
+      aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
     },
   },
 }));
@@ -83,7 +82,13 @@ function itemRow(overrides: Record<string, unknown> = {}) {
 const unverifiedOwner = { ...verifiedOwner, subAccountCode: null };
 
 function makeRequest(payload: Record<string, unknown>) {
-  return { json: jest.fn().mockResolvedValue(payload) } as any;
+  const cloned = {
+    ...payload,
+    ...(Array.isArray(payload.subaccounts)
+      ? { subaccounts: [...payload.subaccounts] }
+      : {}),
+  };
+  return { json: jest.fn().mockResolvedValue(cloned) } as any;
 }
 
 async function post(payload: Record<string, unknown>) {
@@ -108,6 +113,10 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (getSessionUser as jest.Mock).mockResolvedValue({ id: "giver-1" });
+    (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.wishlist_contributions.aggregate as jest.Mock).mockResolvedValue({
+      _sum: { amount: 0 },
+    });
     (initializeTransaction as jest.Mock).mockResolvedValue({
       authorization_url: "https://checkout.paystack.com/abc",
       reference: "ref_1",
@@ -115,7 +124,7 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
     });
   });
 
-  it("proposes an overflow split instead of charging when the item needs less", async () => {
+  it("charges the full amount when the item needs less and sibling items can absorb the overflow", async () => {
     // The item needs ₦2,000; the gift is ₦5,000; a sibling can take ₦3,000.
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
       itemRow({ price: 30000, contributed: 28000 }),
@@ -123,63 +132,22 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
     (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
       {
         id: "item-9",
-        name: "Study desk",
         price: 30000,
         contributed: 28000,
-        wishlist_id: "w-1",
       },
       {
         id: "item-2",
-        name: "Generator",
         price: 3000,
         contributed: 0,
-        wishlist_id: "w-1",
       },
     ]);
 
     const res = await post(basePayload);
 
     expect(res.status).toBe(200);
-    expect(res.body.code).toBe("overflow_split");
-    expect(res.body.quote).toEqual({
-      parts: [
-        { itemId: "item-9", itemName: "Study desk", amount: 2000 },
-        { itemId: "item-2", itemName: "Generator", amount: 3000 },
-      ],
-      residue: 0,
-      capacity: 5000,
-    });
-    // No charge happens until the giver confirms the split.
-    expect(initializeTransaction).not.toHaveBeenCalled();
-  });
-
-  it("charges the full amount once the giver confirms the split", async () => {
-    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
-      itemRow({ price: 30000, contributed: 28000 }),
-    );
-    (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
-      {
-        id: "item-9",
-        name: "Study desk",
-        price: 30000,
-        contributed: 28000,
-        wishlist_id: "w-1",
-      },
-      {
-        id: "item-2",
-        name: "Generator",
-        price: 3000,
-        contributed: 0,
-        wishlist_id: "w-1",
-      },
-    ]);
-
-    const res = await post({ ...basePayload, confirmSplit: true });
-
-    expect(res.status).toBe(200);
-    // The FULL ₦5,000 is charged once; fees stay calculated on the full charge.
+    expect(res.body.success).toBe(true);
     expect(initializeTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: 5000, confirmSplit: true }),
+      expect.objectContaining({ amount: 5000, wishlistItemId: "item-9" }),
       "paystack",
     );
   });
@@ -192,19 +160,15 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
     (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
       {
         id: "item-9",
-        name: "Study desk",
         price: 30000,
         contributed: 28000,
-        wishlist_id: "w-1",
       },
     ]);
 
     const res = await post(basePayload);
 
-    expect(res.status).toBe(403);
-    expect(res.body.error).toBe(
-      "This item only needs ₦2,000 more and this wishlist can only take ₦2,000 more in total right now.",
-    );
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("Only ₦2,000 can be given to this item.");
     expect(initializeTransaction).not.toHaveBeenCalled();
   });
 
@@ -231,8 +195,8 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
 
     const res = await post(basePayload);
 
-    expect(res.status).toBe(403);
-    expect(res.body.error).toBe("This item is already fully funded.");
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("This item is fully funded.");
     expect(initializeTransaction).not.toHaveBeenCalled();
   });
 
@@ -244,19 +208,15 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
     (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
       {
         id: "item-9",
-        name: "Study desk",
         price: 80000,
         contributed: 52400,
-        wishlist_id: "w-1",
       },
     ]);
 
     const res = await post({ ...basePayload, amount: 30000 });
 
-    expect(res.status).toBe(403);
-    expect(res.body.error).toBe(
-      "This item only needs ₦27,600 more and this wishlist can only take ₦27,600 more in total right now.",
-    );
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("Only ₦27,600 can be given to this item.");
     expect(initializeTransaction).not.toHaveBeenCalled();
   });
 
@@ -264,13 +224,13 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
       itemRow({ wishlist: { status: "active", user: unverifiedOwner } }),
     );
-    (prisma.wishlist_contributions.groupBy as jest.Mock).mockResolvedValue([
-      { parent_reference: null, _sum: { amount: 498000 } },
-    ]);
+    (prisma.wishlist_contributions.aggregate as jest.Mock).mockResolvedValue({
+      _sum: { amount: 498000 },
+    });
 
     const res = await post({ ...basePayload, amount: 3000 });
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(400);
     expect(res.body.error).toContain("₦500,000 collection cap");
     expect(initializeTransaction).not.toHaveBeenCalled();
   });
@@ -306,11 +266,9 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
       itemRow({ wishlist: { status: "active", user: unverifiedOwner } }),
     );
-    // groupBy (the split-aware cap aggregate) defaults to empty per test —
-    // set it explicitly so no earlier test's value leaks in.
-    (prisma.wishlist_contributions.groupBy as jest.Mock).mockResolvedValue([
-      { parent_reference: null, _sum: { amount: 0 } },
-    ]);
+    (prisma.wishlist_contributions.aggregate as jest.Mock).mockResolvedValue({
+      _sum: { amount: 0 },
+    });
 
     const res = await post(basePayload);
 

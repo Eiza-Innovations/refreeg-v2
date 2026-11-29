@@ -36,15 +36,30 @@ const item: WishlistItem = {
   updated_at: "2026-11-01T10:00:00Z",
 };
 
+const siblingItem: WishlistItem = {
+  id: "item-2",
+  wishlist_id: "w-1",
+  name: "Generator",
+  price: 50_000,
+  contributed: 0,
+  note: null,
+  sort_order: 1,
+  funded_at: null,
+  created_at: "2026-11-01T10:00:00Z",
+  updated_at: "2026-11-01T10:00:00Z",
+};
+
 const initializePaymentMock = usePayment()
   .initializePayment as unknown as jest.Mock;
 
 const renderSheet = (
   props: Partial<Parameters<typeof ContributeSheet>[0]> = {},
-) =>
-  render(
+) => {
+  const activeItem = props.item ?? item;
+  return render(
     <ContributeSheet
-      item={item}
+      item={activeItem}
+      items={props.items ?? [activeItem]}
       wishlistTitle="Nomso's Wishlist"
       wishlistSlug="nomsos-wishlist"
       ownerUsername="nomso"
@@ -54,6 +69,7 @@ const renderSheet = (
       {...props}
     />,
   );
+};
 
 describe("ContributeSheet", () => {
   beforeEach(() => {
@@ -167,8 +183,10 @@ describe("ContributeSheet", () => {
   });
 
   it("proposes the server's split for confirmation when the gift overshoots", async () => {
+    const lowItem = { ...item, price: 30_000, contributed: 28_000 };
     renderSheet({
-      item: { ...item, price: 30_000, contributed: 28_000 },
+      item: lowItem,
+      items: [lowItem, siblingItem],
       viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
     });
 
@@ -221,8 +239,10 @@ describe("ContributeSheet", () => {
       })
       .mockResolvedValue(undefined);
 
+    const lowItem = { ...item, price: 30_000, contributed: 28_000 };
     renderSheet({
-      item: { ...item, price: 30_000, contributed: 28_000 },
+      item: lowItem,
+      items: [lowItem, siblingItem],
       viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
     });
 
@@ -253,8 +273,10 @@ describe("ContributeSheet", () => {
       ),
     );
 
+    const lowItem = { ...item, price: 30_000, contributed: 28_000 };
     renderSheet({
-      item: { ...item, price: 30_000, contributed: 28_000 },
+      item: lowItem,
+      items: [lowItem, siblingItem],
       viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
     });
 
@@ -291,15 +313,16 @@ describe("ContributeSheet", () => {
   });
 
   it("explains when the leftovers are smaller than the minimum", () => {
+    const nearlyFunded = { ...item, price: 80_000, contributed: 79_950 };
     renderSheet({
-      item: { ...item, price: 80_000, contributed: 79_950 },
+      item: nearlyFunded,
+      items: [nearlyFunded, siblingItem],
       viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
     });
 
     // ₦50 left is smaller than the ₦100 floor: the sheet says so outright.
     expect(screen.getByText(/can't take another gift/)).toBeInTheDocument();
-    // Overshooting no longer hard-stops at review — the server proposes a
-    // split (or refuses) once the giver hands off.
+    // Overshooting is allowed when sibling items have room — the overflow spills over.
     fireEvent.click(screen.getByRole("button", { name: "Review gift" }));
     expect(
       screen.getByRole("button", { name: /Give ₦2,500/ }),
@@ -334,6 +357,7 @@ describe("ContributeSheet", () => {
     try {
       const props = {
         item,
+        items: [item],
         wishlistTitle: "Nomso's Wishlist",
         wishlistSlug: "nomsos-wishlist",
         ownerUsername: "nomso",
