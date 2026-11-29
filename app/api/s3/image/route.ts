@@ -1,26 +1,48 @@
 import { NextResponse } from "next/server";
 import {
   CLEAN_PRESENTATION,
-  isCauseImageKey,
-  loadCauseImage,
+  isProcessedImageKey,
+  loadProcessedImage,
   normalizeMediaKey,
 } from "@/lib/media/cause-image-render";
 import { generatePresignedGetUrl } from "@/lib/s3/s3-utils";
 
-const CAUSE_IMAGE_CACHE_CONTROL =
+const IMAGE_CACHE_CONTROL =
   "public, max-age=2592000, s-maxage=31536000, stale-while-revalidate=86400";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-async function presentCauseImage(key: string) {
-  const image = await loadCauseImage(key);
+async function streamObjectBytes(key: string) {
+  const url = await generatePresignedGetUrl(key);
+  const upstream = await fetch(url);
+
+  if (!upstream.ok || !upstream.body) {
+    return NextResponse.json(
+      { error: "Failed to load image" },
+      { status: 404 },
+    );
+  }
+
+  const headers: Record<string, string> = {
+    "Cache-Control": IMAGE_CACHE_CONTROL,
+  };
+  const contentType = upstream.headers.get("content-type");
+  if (contentType) headers["Content-Type"] = contentType;
+  const contentLength = upstream.headers.get("content-length");
+  if (contentLength) headers["Content-Length"] = contentLength;
+
+  return new Response(upstream.body, { headers });
+}
+
+async function presentImage(key: string) {
+  const image = await loadProcessedImage(key);
 
   return new Response(
     image.kind === "cached" ? image.body : new Uint8Array(image.output),
     {
       headers: {
-        "Cache-Control": CAUSE_IMAGE_CACHE_CONTROL,
+        "Cache-Control": IMAGE_CACHE_CONTROL,
         "Content-Type":
           image.kind === "cached" ? image.contentType : "image/jpeg",
         "X-RefreeG-Media-Presentation":
@@ -44,17 +66,29 @@ export async function GET(req: Request) {
 
     const key = normalizeMediaKey(rawKey);
 
+    if (searchParams.get("presentation") === "raw") {
+      try {
+        return await streamObjectBytes(key);
+      } catch (error) {
+        console.error("S3 raw streaming failed:", error);
+        return NextResponse.json(
+          { error: "Failed to load image" },
+          { status: 500 },
+        );
+      }
+    }
+
+    // Cause covers, wishlist covers and wishlist item photos all use the
+    // clean-v3 presentation: rendered once with sharp, cached on disk, and
+    // streamed as bytes the Next.js optimizer can resize.
     if (
       searchParams.get("presentation") === CLEAN_PRESENTATION &&
-      isCauseImageKey(key)
+      isProcessedImageKey(key)
     ) {
       try {
-        return await presentCauseImage(key);
+        return await presentImage(key);
       } catch (error) {
-        console.error(
-          "Cause image presentation failed, serving original:",
-          error,
-        );
+        console.error("Image presentation failed, serving original:", error);
       }
     }
 

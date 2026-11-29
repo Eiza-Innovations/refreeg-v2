@@ -12,6 +12,10 @@ jest.mock("@/actions/donations/donation-actions", () => ({
   createDonation: (...args: any[]) => mockCreateDonation(...args),
 }));
 
+jest.mock("@/actions/wishlists/wishlist-actions", () => ({
+  recordWishlistContribution: jest.fn(),
+}));
+
 jest.mock("@/services/payment-provider", () => ({
   verifyTransactionFull: (...args: any[]) => mockVerifyTransactionFull(...args),
 }));

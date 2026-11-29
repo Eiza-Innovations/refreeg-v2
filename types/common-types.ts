@@ -94,6 +94,11 @@ export interface TransactionData extends Partial<
   reminderDate?: string;
   _flutterwaveSubAccountId?: string;
   referrer_code?: string;
+  /**
+   * Overflow gifting: set after the giver confirms the proposed split (the
+   * route only charges once this flag is present for an overflow quote).
+   */
+  confirmSplit?: boolean;
 }
 
 export interface ICreateSubaccount {

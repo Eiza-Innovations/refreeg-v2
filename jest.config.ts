@@ -75,7 +75,13 @@ const config: Config = {
 // untransformed, so tests that render a DataTable failed to parse it. next/jest
 // lets a config append to transformIgnorePatterns but not change its defaults,
 // so the resolved config is adjusted here.
-const esmPackages = ["@tanstack/react-table", "@tanstack/table-core"];
+const esmPackages = [
+  "@tanstack/react-table",
+  "@tanstack/table-core",
+  "@auth/prisma-adapter",
+  "@auth/core",
+  "next-auth",
+];
 
 const jestConfig = createJestConfig(config);
 

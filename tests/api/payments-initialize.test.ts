@@ -51,6 +51,11 @@ describe("POST /api/payments/initialize", () => {
   });
 
   it("should perform JIT Flutterwave subaccount creation for existing users with valid bank details", async () => {
+    // Flutterwave is fallback-only: with Paystack healthy the route rejects
+    // the provider before the JIT block, so these cases run with the
+    // PAYSTACK_DISABLED kill switch on.
+    process.env.PAYSTACK_DISABLED = "true";
+    process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
     // Setup mocks. prisma.cause.findUnique is called twice with different
     // `select`s (compliance gate, then the JIT lookup) but it's the same
     // mocked fn, so return a superset covering both call sites.
@@ -116,9 +121,14 @@ describe("POST /api/payments/initialize", () => {
     );
 
     expect(json.success).toBe(true);
+
+    delete process.env.PAYSTACK_DISABLED;
+    delete process.env.FLUTTERWAVE_SECRET_KEY;
   });
 
   it("should NOT perform JIT creation if subaccount already provided", async () => {
+    process.env.PAYSTACK_DISABLED = "true";
+    process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
     // The compliance gate (assertCauseAcceptingDonations) still looks up the
     // cause on every request, regardless of the JIT path.
     (prisma.cause.findUnique as jest.Mock).mockResolvedValue({
@@ -142,6 +152,9 @@ describe("POST /api/payments/initialize", () => {
     // Verify no JIT-specific work was done — the cause lookup was only for
     // the compliance gate, not the JIT subaccount-creation block.
     expect(prisma.cause.findUnique).toHaveBeenCalledTimes(1);
+
+    delete process.env.PAYSTACK_DISABLED;
+    delete process.env.FLUTTERWAVE_SECRET_KEY;
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
     expect(Flutterwave.createSubaccount).not.toHaveBeenCalled();
   });

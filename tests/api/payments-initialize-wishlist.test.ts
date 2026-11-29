@@ -20,9 +20,10 @@ jest.mock("@/lib/prisma", () => ({
     },
     wishlist_items: {
       findUnique: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     wishlist_contributions: {
-      aggregate: jest.fn(),
+      aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
     },
   },
 }));
@@ -41,6 +42,12 @@ jest.mock("@/services/flutterwave", () => ({
 jest.mock("@/services/payment-provider", () => ({
   initializeTransaction: jest.fn(),
 }));
+
+jest.mock("@/lib/auth/session-user", () => ({
+  getSessionUser: jest.fn(),
+}));
+
+import { getSessionUser } from "@/lib/auth/session-user";
 
 import { POST } from "@/app/api/payments/initialize/route";
 import { prisma } from "@/lib/prisma";
@@ -61,6 +68,9 @@ const verifiedOwner = {
 
 function itemRow(overrides: Record<string, unknown> = {}) {
   return {
+    id: "item-9",
+    name: "Study desk",
+    wishlist_id: "w-1",
     price: 80000,
     contributed: 52400,
     funded_at: null,
@@ -72,7 +82,13 @@ function itemRow(overrides: Record<string, unknown> = {}) {
 const unverifiedOwner = { ...verifiedOwner, subAccountCode: null };
 
 function makeRequest(payload: Record<string, unknown>) {
-  return { json: jest.fn().mockResolvedValue(payload) } as any;
+  const cloned = {
+    ...payload,
+    ...(Array.isArray(payload.subaccounts)
+      ? { subaccounts: [...payload.subaccounts] }
+      : {}),
+  };
+  return { json: jest.fn().mockResolvedValue(cloned) } as any;
 }
 
 async function post(payload: Record<string, unknown>) {
@@ -96,11 +112,64 @@ const basePayload = {
 describe("POST /api/payments/initialize — wishlist gifts", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (getSessionUser as jest.Mock).mockResolvedValue({ id: "giver-1" });
+    (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.wishlist_contributions.aggregate as jest.Mock).mockResolvedValue({
+      _sum: { amount: 0 },
+    });
     (initializeTransaction as jest.Mock).mockResolvedValue({
       authorization_url: "https://checkout.paystack.com/abc",
       reference: "ref_1",
       access_code: "acc_1",
     });
+  });
+
+  it("charges the full amount when the item needs less and sibling items can absorb the overflow", async () => {
+    // The item needs ₦2,000; the gift is ₦5,000; a sibling can take ₦3,000.
+    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+      itemRow({ price: 30000, contributed: 28000 }),
+    );
+    (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: "item-9",
+        price: 30000,
+        contributed: 28000,
+      },
+      {
+        id: "item-2",
+        price: 3000,
+        contributed: 0,
+      },
+    ]);
+
+    const res = await post(basePayload);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(initializeTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 5000, wishlistItemId: "item-9" }),
+      "paystack",
+    );
+  });
+
+  it("refuses an overflow the wishlist cannot absorb, before charging", async () => {
+    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+      itemRow({ price: 30000, contributed: 28000 }),
+    );
+    // No other open items: the wishlist can only take ₦2,000 more.
+    (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: "item-9",
+        price: 30000,
+        contributed: 28000,
+      },
+    ]);
+
+    const res = await post(basePayload);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("Only ₦2,000 can be given to this item.");
+    expect(initializeTransaction).not.toHaveBeenCalled();
   });
 
   it("rejects a payload that targets neither a cause nor a wishlist item", async () => {
@@ -126,20 +195,28 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
 
     const res = await post(basePayload);
 
-    expect(res.status).toBe(403);
-    expect(res.body.error).toBe("This item is already fully funded.");
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("This item is fully funded.");
     expect(initializeTransaction).not.toHaveBeenCalled();
   });
 
-  it("hard-refuses a gift that would overshoot the item's goal", async () => {
+  it("hard-refuses an overshoot when no other item can absorb it", async () => {
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
       itemRow(),
     );
+    // No open siblings: the wishlist's total room equals the item's own.
+    (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: "item-9",
+        price: 80000,
+        contributed: 52400,
+      },
+    ]);
 
     const res = await post({ ...basePayload, amount: 30000 });
 
-    expect(res.status).toBe(403);
-    expect(res.body.error).toBe("This item only needs ₦27,600 more.");
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("Only ₦27,600 can be given to this item.");
     expect(initializeTransaction).not.toHaveBeenCalled();
   });
 
@@ -153,7 +230,7 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
 
     const res = await post({ ...basePayload, amount: 3000 });
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(400);
     expect(res.body.error).toContain("₦500,000 collection cap");
     expect(initializeTransaction).not.toHaveBeenCalled();
   });
@@ -203,66 +280,106 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
   });
 
   it("splits to an existing Flutterwave subaccount without re-creating one", async () => {
-    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
-      itemRow({
-        wishlist: {
-          status: "active",
-          user: {
-            ...verifiedOwner,
-            flutterwaveSubAccountId: "RS_flw_existing",
+    // Flutterwave is fallback-only: these cases run with Paystack down.
+    process.env.PAYSTACK_DISABLED = "true";
+    process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
+    try {
+      (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+        itemRow({
+          wishlist: {
+            status: "active",
+            user: {
+              ...verifiedOwner,
+              flutterwaveSubAccountId: "RS_flw_existing",
+            },
           },
-        },
-      }),
-    );
+        }),
+      );
 
-    const res = await post({
-      ...basePayload,
-      paymentProvider: "flutterwave",
-    });
+      const res = await post({
+        ...basePayload,
+        paymentProvider: "flutterwave",
+      });
 
-    expect(res.status).toBe(200);
-    expect(Flutterwave.createSubaccount).not.toHaveBeenCalled();
-    expect(prisma.user.update).not.toHaveBeenCalled();
-    expect(initializeTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        subaccounts: [{ subaccount: "RS_flw_existing", share: 500000 }],
-      }),
-      "flutterwave",
-    );
+      expect(res.status).toBe(200);
+      expect(Flutterwave.createSubaccount).not.toHaveBeenCalled();
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(initializeTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subaccounts: [{ subaccount: "RS_flw_existing", share: 500000 }],
+        }),
+        "flutterwave",
+      );
+    } finally {
+      delete process.env.PAYSTACK_DISABLED;
+      delete process.env.FLUTTERWAVE_SECRET_KEY;
+    }
   });
 
   it("JIT-creates the Flutterwave subaccount for a paystack-verified owner", async () => {
+    process.env.PAYSTACK_DISABLED = "true";
+    process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
+    try {
+      (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+        itemRow(),
+      );
+      (Flutterwave.getBankCode as jest.Mock).mockResolvedValue("044");
+      (Flutterwave.createSubaccount as jest.Mock).mockResolvedValue({
+        subaccount_id: "RS_flw_new",
+      });
+
+      const res = await post({
+        ...basePayload,
+        paymentProvider: "flutterwave",
+      });
+
+      expect(res.status).toBe(200);
+      expect(Flutterwave.createSubaccount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          account_number: "1234567890",
+          business_name: "Nomso Okeke",
+        }),
+      );
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "owner-1" },
+          data: { flutterwaveSubAccountId: "RS_flw_new" },
+        }),
+      );
+      expect(initializeTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subaccounts: [{ subaccount: "RS_flw_new", share: 500000 }],
+        }),
+        "flutterwave",
+      );
+    } finally {
+      delete process.env.PAYSTACK_DISABLED;
+      delete process.env.FLUTTERWAVE_SECRET_KEY;
+    }
+  });
+
+  it("refuses a wishlist gift from a signed-out visitor", async () => {
+    (getSessionUser as jest.Mock).mockResolvedValue(null);
+
+    const res = await post(basePayload);
+
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe("auth_required");
+    expect(res.body.error).toBe("Sign in to give to a wishlist.");
+    expect(initializeTransaction).not.toHaveBeenCalled();
+  });
+
+  it("binds the gift to the session user, not the client-sent id", async () => {
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
       itemRow(),
     );
-    (Flutterwave.getBankCode as jest.Mock).mockResolvedValue("044");
-    (Flutterwave.createSubaccount as jest.Mock).mockResolvedValue({
-      subaccount_id: "RS_flw_new",
-    });
 
-    const res = await post({
-      ...basePayload,
-      paymentProvider: "flutterwave",
-    });
+    const res = await post({ ...basePayload, id: "spoofed-user" });
 
     expect(res.status).toBe(200);
-    expect(Flutterwave.createSubaccount).toHaveBeenCalledWith(
-      expect.objectContaining({
-        account_number: "1234567890",
-        business_name: "Nomso Okeke",
-      }),
-    );
-    expect(prisma.user.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: "owner-1" },
-        data: { flutterwaveSubAccountId: "RS_flw_new" },
-      }),
-    );
     expect(initializeTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        subaccounts: [{ subaccount: "RS_flw_new", share: 500000 }],
-      }),
-      "flutterwave",
+      expect.objectContaining({ id: "giver-1" }),
+      "paystack",
     );
   });
 

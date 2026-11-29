@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { WISHLIST_KYC_THRESHOLD_NAIRA } from "@/lib/schemas/wishlist.schema";
+import { itemRemaining, otherRemaining } from "@/lib/wishlist/remaining";
 
 export function wishlistGiftDonorFilter(
   userId: string,
@@ -25,13 +26,18 @@ export interface WishlistOwnerSnapshot {
 export async function assertWishlistAcceptingGifts(
   itemId: string,
   amount: number,
-): Promise<{ owner: WishlistOwnerSnapshot }> {
+): Promise<{
+  owner: WishlistOwnerSnapshot;
+  remaining: number;
+  otherRemaining: number;
+}> {
   const item = await prisma.wishlist_items.findUnique({
     where: { id: itemId },
     select: {
       price: true,
       contributed: true,
       funded_at: true,
+      wishlist_id: true,
       wishlist: {
         select: {
           status: true,
@@ -62,24 +68,57 @@ export async function assertWishlistAcceptingGifts(
     );
   }
 
-  if (item.funded_at || Number(item.contributed) >= Number(item.price)) {
-    throw new Error("This item is already fully funded.");
-  }
+  const owner = item.wishlist.user;
+  const remaining = item.funded_at
+    ? 0
+    : itemRemaining({
+        price: Number(item.price),
+        contributed: Number(item.contributed),
+      });
 
-  const remaining = Number(item.price) - Number(item.contributed);
-  if (amount > remaining) {
+  // Overflow: an amount above this item's remaining need may spill to other
+  // open items on the same wishlist. otherRemaining is the total room left
+  // across them. The gift is refused when it exceeds remaining + otherRemaining,
+  // so nothing is ever charged that the wishlist cannot absorb.
+  const siblings = await prisma.wishlist_items.findMany({
+    where: { wishlist_id: item.wishlist_id, funded_at: null },
+    select: { id: true, price: true, contributed: true },
+  });
+  const otherRoom = otherRemaining(
+    siblings.map((sibling) => ({
+      id: sibling.id,
+      price: Number(sibling.price),
+      contributed: Number(sibling.contributed),
+    })),
+    itemId,
+  );
+
+  if (amount > remaining + otherRoom) {
+    if (remaining <= 0) {
+      throw new Error(
+        otherRoom > 0
+          ? "This item is fully funded. Your gift can only go to other items on this wishlist, and the amount you entered is more than they can take right now."
+          : "This item is fully funded.",
+      );
+    }
     throw new Error(
-      `This item only needs ₦${remaining.toLocaleString()} more.`,
+      otherRoom > 0
+        ? `This item only needs ₦${remaining.toLocaleString()} more; the rest can go to other items, but ₦${amount.toLocaleString()} is more than this wishlist can take right now.`
+        : `Only ₦${remaining.toLocaleString()} can be given to this item.`,
     );
   }
 
-  const owner = item.wishlist.user;
   if (!owner.subAccountCode) {
-    const collected = await prisma.wishlist_contributions.aggregate({
+    // One contribution row per charge now, so a plain sum is the collected
+    // total. Credit rows no longer exist.
+    const agg = await prisma.wishlist_contributions.aggregate({
       _sum: { amount: true },
-      where: { item: { wishlist: { user_id: owner.id } } },
+      where: {
+        status: "completed",
+        item: { wishlist: { user_id: owner.id } },
+      },
     });
-    const total = Number(collected._sum.amount ?? 0);
+    const total = Number(agg._sum.amount ?? 0);
     if (total + amount > WISHLIST_KYC_THRESHOLD_NAIRA) {
       throw new Error(
         "This wishlist has reached the ₦500,000 collection cap for owners without verified payout details. The owner can reopen giving by finishing verification in Settings.",
@@ -87,5 +126,5 @@ export async function assertWishlistAcceptingGifts(
     }
   }
 
-  return { owner };
+  return { owner, remaining, otherRemaining: otherRoom };
 }

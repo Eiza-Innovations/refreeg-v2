@@ -15,6 +15,7 @@ import { getMediaUrl } from "@/lib/s3/media";
 
 interface WishlistPageProps {
   params: Promise<{ username: string; slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com";
@@ -63,12 +64,31 @@ export async function generateMetadata({
   };
 }
 
-export default async function WishlistSharePage({ params }: WishlistPageProps) {
-  const { username, slug } = await params;
+export default async function WishlistSharePage({
+  params,
+  searchParams,
+}: WishlistPageProps) {
+  const [{ username, slug }, query] = await Promise.all([params, searchParams]);
   const result = await getWishlistByUsernameAndSlug(username, slug);
   if (!result.success || !result.data) {
     notFound();
   }
+
+  // Post-login return: /auth/signin redirects back with ?item=&amount= so
+  // the gift the visitor was giving to reopens prefilled.
+  const returnItemId =
+    typeof query.item === "string" && query.item.trim()
+      ? query.item.trim()
+      : null;
+  const returnAmountRaw = Number(
+    typeof query.amount === "string" ? query.amount : "",
+  );
+  const initialGift =
+    returnItemId && Number.isFinite(returnAmountRaw) && returnAmountRaw > 0
+      ? { itemId: returnItemId, amount: Math.round(returnAmountRaw) }
+      : returnItemId
+        ? { itemId: returnItemId }
+        : null;
 
   const {
     wishlist,
@@ -103,9 +123,10 @@ export default async function WishlistSharePage({ params }: WishlistPageProps) {
           : null
       }
       seasonal={isWishlistSeasonActive()}
+      initialGift={initialGift}
       givers={
         givers.success && givers.data ? (
-          <WishlistGivers contributors={givers.data} />
+          <WishlistGivers contributors={givers.data} isOwner={viewerIsOwner} />
         ) : undefined
       }
     />

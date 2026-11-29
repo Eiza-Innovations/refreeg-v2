@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Calculate exact fees
-    const serviceFee = calculateServiceFee(numAmount);
+    const serviceFee = calculateServiceFee(numAmount, "paystack");
     const providerFee = calculateProviderFee(numAmount, "paystack", tip);
     const totalFees = serviceFee + providerFee + tip;
 

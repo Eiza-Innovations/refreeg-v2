@@ -6,6 +6,7 @@ import {
   processFlutterwaveCharge,
   verifyFlutterwaveTransaction,
 } from "@/lib/payments/flutterwave-charge-processing";
+import { isTerminalChargeFailure } from "@/lib/payments/webhook-outcomes";
 import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";
 
 export async function POST(request: NextRequest) {
@@ -56,6 +57,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: true, verified: false });
       }
 
+      // verified:true must mean "verified AND recorded" — the giver's
+      // confirmation screen depends on it. A charge the provider took but we
+      // could not record is reported as pending, never as verified.
       try {
         const result = await processFlutterwaveCharge({
           txRef: reference,
@@ -64,15 +68,28 @@ export async function POST(request: NextRequest) {
         });
 
         if (!result.ok) {
-          return NextResponse.json({ success: true, verified: false });
+          console.error(
+            `[verify] Flutterwave charge not recorded for ${reference}: ${result.reason}`,
+          );
+          if (isTerminalChargeFailure(result.reason)) {
+            return NextResponse.json({ success: true, verified: false });
+          }
+          return NextResponse.json({
+            success: true,
+            verified: false,
+            pending: true,
+          });
         }
       } catch (donationErr) {
-        console.warn(
-          "Flutterwave verify fallback donation creation skipped:",
-          donationErr instanceof Error
-            ? donationErr.message
-            : String(donationErr),
+        console.error(
+          `[verify] Flutterwave recording failed for ${reference}:`,
+          donationErr,
         );
+        return NextResponse.json({
+          success: true,
+          verified: false,
+          pending: true,
+        });
       }
 
       return NextResponse.json({ success: true, verified: true });
@@ -84,20 +101,43 @@ export async function POST(request: NextRequest) {
       console.error("Funnel outcome not recorded:", error),
     );
 
-    if (isSuccessful) {
-      try {
-        await processSuccessfulCharge(reference);
-      } catch (processingError) {
+    if (!isSuccessful) {
+      return NextResponse.json({ success: true, verified: false });
+    }
+
+    // Same contract as the Flutterwave path: money left the giver's account,
+    // so a recording failure is "pending", not "declined" and never
+    // "verified" without a ledger row.
+    try {
+      const result = await processSuccessfulCharge(reference);
+      if (!result.ok) {
         console.error(
-          "Failed to record donation during payment verification:",
-          processingError,
+          `[verify] Paystack charge not recorded for ${reference}: ${result.reason}`,
         );
+        if (isTerminalChargeFailure(result.reason)) {
+          return NextResponse.json({ success: true, verified: false });
+        }
+        return NextResponse.json({
+          success: true,
+          verified: false,
+          pending: true,
+        });
       }
+    } catch (processingError) {
+      console.error(
+        `[verify] Paystack recording failed for ${reference}:`,
+        processingError,
+      );
+      return NextResponse.json({
+        success: true,
+        verified: false,
+        pending: true,
+      });
     }
 
     return NextResponse.json({
       success: true,
-      verified: isSuccessful,
+      verified: true,
     });
   } catch (error: unknown) {
     console.error("Payment verification error:", error);
