@@ -46,7 +46,9 @@ export const calculateProviderFee = (
   if (provider === "flutterwave") {
     const totalNeeded = donationAmount / 0.986;
     const fee = Math.ceil(totalNeeded - donationAmount);
-    return fee;
+    // The giver's combined fee (service + provider) must stay within
+    // TOTAL_FEE_CAP_NAIRA, so the provider share alone can never exceed it.
+    return Math.min(fee, TOTAL_FEE_CAP_NAIRA);
   }
 
   const percentageFee = Math.round(donationAmount * 0.015);

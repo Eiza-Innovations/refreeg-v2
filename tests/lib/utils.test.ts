@@ -99,5 +99,54 @@ describe("lib/utils", () => {
     it("caps the Paystack fee at ₦2,000", () => {
       expect(calculateProviderFee(1_000_000, "paystack")).toBe(2000);
     });
+
+    it("caps the Flutterwave fee at the ₦10,000 total cap", () => {
+      // 1.42% of ₦5,000,000 would be ≈ ₦71,400 uncapped.
+      expect(calculateProviderFee(5_000_000, "flutterwave")).toBe(10_000);
+    });
+  });
+
+  describe("combined fee cap (one logic for campaigns and wishlists)", () => {
+    const original = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+
+    beforeEach(() => {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+    });
+
+    afterAll(() => {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = original;
+    });
+
+    it.each(["paystack", "flutterwave"] as const)(
+      "keeps service + provider fees at or under ₦10,000 on %s for any amount",
+      (provider) => {
+        for (const amount of [1000, 2_500, 50_000, 690_000, 5_000_000]) {
+          const total =
+            calculateServiceFee(amount, provider) +
+            calculateProviderFee(amount, provider);
+          expect(total).toBeLessThanOrEqual(10_000);
+        }
+      },
+    );
+
+    it("caps the ₦690,000 gift from the fee incident at ₦10,000 on both providers", () => {
+      const paystack =
+        calculateServiceFee(690_000, "paystack") +
+        calculateProviderFee(690_000, "paystack");
+      const flutterwave =
+        calculateServiceFee(690_000, "flutterwave") +
+        calculateProviderFee(690_000, "flutterwave");
+      expect(paystack).toBe(10_000);
+      expect(flutterwave).toBe(10_000);
+    });
+
+    it("charges provider fee only when no service fee percentage is configured", () => {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "0";
+
+      expect(
+        calculateServiceFee(690_000, "paystack") +
+          calculateProviderFee(690_000, "paystack"),
+      ).toBe(2_000);
+    });
   });
 });

@@ -7,12 +7,63 @@ import {
   WishlistOwnerSnapshot,
 } from "@/lib/wishlist/giving";
 import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  isFlutterwaveConfigured,
+  isPaystackAvailable,
+  recordPaystackFailure,
+  recordPaystackSuccess,
+} from "@/lib/payments/paystack-availability";
 
 const MIN_DONATION_AMOUNT = 100;
+
+const PAYSTACK_UNAVAILABLE_RESPONSE = (fallbackAvailable: boolean) =>
+  NextResponse.json(
+    {
+      success: false,
+      error:
+        "Paystack is unavailable right now. You can finish this payment with our backup provider.",
+      code: "provider_unavailable",
+      fallbackAvailable,
+    },
+    { status: 503 },
+  );
 
 export async function POST(request: NextRequest) {
   try {
     const data: TransactionData = await request.json();
+
+    // Paystack is the default and the only provider shown in the UI.
+    // Flutterwave is a fallback: clients may select it only while Paystack
+    // cannot take payments (kill switch or open circuit breaker).
+    const provider =
+      data.paymentProvider === "flutterwave" ? "flutterwave" : "paystack";
+    data.paymentProvider = provider;
+
+    if (provider === "paystack" && !isPaystackAvailable()) {
+      return PAYSTACK_UNAVAILABLE_RESPONSE(isFlutterwaveConfigured());
+    }
+    if (provider === "flutterwave") {
+      if (isPaystackAvailable()) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Flutterwave is only available while Paystack is down.",
+            code: "fallback_not_active",
+          },
+          { status: 403 },
+        );
+      }
+      if (!isFlutterwaveConfigured()) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "No backup provider is configured.",
+            code: "fallback_unavailable",
+          },
+          { status: 503 },
+        );
+      }
+    }
 
     // Cause donations carry causeId; wishlist gifts carry wishlistItemId.
     // A payload with both is malformed and must not pick a ledger by luck.
@@ -91,7 +142,10 @@ export async function POST(request: NextRequest) {
 
     // Force recalculate fees on the server to prevent spoofing
     // and correctly apply Flutterwave vs Paystack logic
-    data.serviceFee = calculateServiceFee(Number(data.amount));
+    data.serviceFee = calculateServiceFee(
+      Number(data.amount),
+      data.paymentProvider as "paystack" | "flutterwave",
+    );
     data.providerFee = calculateProviderFee(
       Number(data.amount),
       data.paymentProvider as "paystack" | "flutterwave",
@@ -204,7 +258,32 @@ export async function POST(request: NextRequest) {
       ];
     }
 
-    const response = await initializeTransaction(data, data.paymentProvider);
+    // A throw from the provider call itself is provider-side (timeout,
+    // network error, 5xx, rejected credentials) — never a user mistake.
+    // On Paystack it counts toward the circuit breaker and offers the
+    // Flutterwave fallback; in-flight Flutterwave payments keep initializing
+    // exactly as before.
+    let response;
+    try {
+      response = await initializeTransaction(data, provider);
+    } catch (providerError: any) {
+      if (provider === "paystack") {
+        recordPaystackFailure();
+        console.error("Paystack initialization failed:", providerError);
+        return PAYSTACK_UNAVAILABLE_RESPONSE(isFlutterwaveConfigured());
+      }
+      console.error("Flutterwave initialization failed:", providerError);
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Failed to initialize payment",
+        },
+        { status: 502 },
+      );
+    }
+    if (provider === "paystack") {
+      recordPaystackSuccess();
+    }
 
     return NextResponse.json({
       success: true,

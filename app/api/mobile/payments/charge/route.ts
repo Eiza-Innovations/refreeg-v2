@@ -221,7 +221,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const serviceFee = isCardSetup ? 0 : calculateServiceFee(numAmount);
+    const serviceFee = isCardSetup
+      ? 0
+      : calculateServiceFee(numAmount, "paystack");
     const providerFee = isCardSetup
       ? 0
       : calculateProviderFee(numAmount, "paystack");

@@ -203,67 +203,82 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
   });
 
   it("splits to an existing Flutterwave subaccount without re-creating one", async () => {
-    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
-      itemRow({
-        wishlist: {
-          status: "active",
-          user: {
-            ...verifiedOwner,
-            flutterwaveSubAccountId: "RS_flw_existing",
+    // Flutterwave is fallback-only: these cases run with Paystack down.
+    process.env.PAYSTACK_DISABLED = "true";
+    process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
+    try {
+      (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+        itemRow({
+          wishlist: {
+            status: "active",
+            user: {
+              ...verifiedOwner,
+              flutterwaveSubAccountId: "RS_flw_existing",
+            },
           },
-        },
-      }),
-    );
+        }),
+      );
 
-    const res = await post({
-      ...basePayload,
-      paymentProvider: "flutterwave",
-    });
+      const res = await post({
+        ...basePayload,
+        paymentProvider: "flutterwave",
+      });
 
-    expect(res.status).toBe(200);
-    expect(Flutterwave.createSubaccount).not.toHaveBeenCalled();
-    expect(prisma.user.update).not.toHaveBeenCalled();
-    expect(initializeTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        subaccounts: [{ subaccount: "RS_flw_existing", share: 500000 }],
-      }),
-      "flutterwave",
-    );
+      expect(res.status).toBe(200);
+      expect(Flutterwave.createSubaccount).not.toHaveBeenCalled();
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(initializeTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subaccounts: [{ subaccount: "RS_flw_existing", share: 500000 }],
+        }),
+        "flutterwave",
+      );
+    } finally {
+      delete process.env.PAYSTACK_DISABLED;
+      delete process.env.FLUTTERWAVE_SECRET_KEY;
+    }
   });
 
   it("JIT-creates the Flutterwave subaccount for a paystack-verified owner", async () => {
-    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
-      itemRow(),
-    );
-    (Flutterwave.getBankCode as jest.Mock).mockResolvedValue("044");
-    (Flutterwave.createSubaccount as jest.Mock).mockResolvedValue({
-      subaccount_id: "RS_flw_new",
-    });
+    process.env.PAYSTACK_DISABLED = "true";
+    process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
+    try {
+      (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+        itemRow(),
+      );
+      (Flutterwave.getBankCode as jest.Mock).mockResolvedValue("044");
+      (Flutterwave.createSubaccount as jest.Mock).mockResolvedValue({
+        subaccount_id: "RS_flw_new",
+      });
 
-    const res = await post({
-      ...basePayload,
-      paymentProvider: "flutterwave",
-    });
+      const res = await post({
+        ...basePayload,
+        paymentProvider: "flutterwave",
+      });
 
-    expect(res.status).toBe(200);
-    expect(Flutterwave.createSubaccount).toHaveBeenCalledWith(
-      expect.objectContaining({
-        account_number: "1234567890",
-        business_name: "Nomso Okeke",
-      }),
-    );
-    expect(prisma.user.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: "owner-1" },
-        data: { flutterwaveSubAccountId: "RS_flw_new" },
-      }),
-    );
-    expect(initializeTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        subaccounts: [{ subaccount: "RS_flw_new", share: 500000 }],
-      }),
-      "flutterwave",
-    );
+      expect(res.status).toBe(200);
+      expect(Flutterwave.createSubaccount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          account_number: "1234567890",
+          business_name: "Nomso Okeke",
+        }),
+      );
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "owner-1" },
+          data: { flutterwaveSubAccountId: "RS_flw_new" },
+        }),
+      );
+      expect(initializeTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subaccounts: [{ subaccount: "RS_flw_new", share: 500000 }],
+        }),
+        "flutterwave",
+      );
+    } finally {
+      delete process.env.PAYSTACK_DISABLED;
+      delete process.env.FLUTTERWAVE_SECRET_KEY;
+    }
   });
 
   it("never consults the cause tables on the wishlist path", async () => {

@@ -70,7 +70,7 @@ export default function QuickDonateForm({
   };
 
   const serviceFee = useMemo(
-    () => calculateServiceFee(donationAmount),
+    () => calculateServiceFee(donationAmount, "paystack"),
     [donationAmount],
   );
   // This form always pays through Paystack, whose fee the server adds too.

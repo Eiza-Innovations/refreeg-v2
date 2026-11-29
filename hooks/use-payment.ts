@@ -164,6 +164,14 @@ export function useVerifyDonationPayment({
   };
 }
 
+/** Failure shape attached by initializePayment for provider-side problems. */
+export interface PaymentInitializeError extends Error {
+  /** "provider_unavailable" ⇒ Paystack could not take the payment. */
+  code?: string;
+  /** True when the server says Flutterwave may take over right now. */
+  fallbackAvailable?: boolean;
+}
+
 export function usePaymentProviderSelect() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -171,6 +179,7 @@ export function usePaymentProviderSelect() {
   const [selectedProvider, setSelectedProvider] =
     useState<PaymentProviderType | null>(null);
   const [txData, setTxData] = useState<TransactionData | null>(null);
+  const [fallbackAvailable, setFallbackAvailable] = useState(false);
 
   useEffect(() => {
     const stored = sessionStorage.getItem("pending_payment_data");
@@ -208,10 +217,27 @@ export function usePaymentProviderSelect() {
       }
 
       await initializePayment(data);
-    } catch {
+    } catch (error) {
+      const initError = error as PaymentInitializeError;
+      if (
+        initError?.code === "provider_unavailable" &&
+        initError?.fallbackAvailable
+      ) {
+        // Paystack is down: surface the backup-provider choice instead of
+        // leaving the donor stuck on the loading state.
+        setFallbackAvailable(true);
+      }
       setSelectedProvider(null);
     }
   };
+
+  // Paystack is the default: start the payment as soon as the pending
+  // donation loads, instead of asking the donor to pick a provider.
+  useEffect(() => {
+    if (!txData || selectedProvider || isLoading) return;
+    handleSelectProvider("paystack");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [txData]);
 
   const total = txData
     ? txData.amount +
@@ -225,6 +251,7 @@ export function usePaymentProviderSelect() {
     total,
     selectedProvider,
     isLoading,
+    fallbackAvailable,
     handleSelectProvider,
   };
 }
@@ -252,10 +279,42 @@ export const usePayment = (): UsePaymentReturn => {
         body: JSON.stringify(data),
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || "Failed to initialize payment");
+      if (!response.ok || !result?.success) {
+        const initError: PaymentInitializeError = new Error(
+          result?.error || "Failed to initialize payment",
+        );
+        initError.code = result?.code;
+        initError.fallbackAvailable = result?.fallbackAvailable;
+
+        // A 5xx without a server-assigned code is still provider-side
+        // (our infra failing in front of Paystack), so the fallback rules
+        // apply; 4xx responses are user/business errors and never fall back.
+        // A failed Flutterwave attempt must not re-offer Flutterwave.
+        if (
+          !initError.code &&
+          response.status >= 500 &&
+          (data.paymentProvider || "paystack") === "paystack"
+        ) {
+          initError.code = "provider_unavailable";
+          initError.fallbackAvailable = result?.fallbackAvailable ?? true;
+        }
+
+        // Provider-side failures get dedicated UI (the fallback card);
+        // only other failures need the generic toast.
+        if (!(
+          initError.code === "provider_unavailable" &&
+          initError.fallbackAvailable
+        )) {
+          setError("Failed to initialize payment. Please try again.");
+          toast({
+            title: "Failed to initialize payment. Please try again.",
+            description: "Please try again.",
+            variant: "destructive",
+          });
+        }
+        throw initError;
       }
 
       if (data.causeId) {
@@ -277,13 +336,25 @@ export const usePayment = (): UsePaymentReturn => {
       window.location.href = result.data.authorization_url;
     } catch (error) {
       console.error("Payment initialization failed:", error);
-      setError("Failed to initialize payment. Please try again.");
-      toast({
-        title: "Failed to initialize payment. Please try again.",
-        description: "Please try again.",
-        variant: "destructive",
-      });
-      throw error;
+      const initError = error as PaymentInitializeError;
+      if (!initError.code) {
+        // No response at all (network error / timeout): provider-side from
+        // the giver's perspective, but the server never confirmed a
+        // fallback, so the UI retries instead of offering Flutterwave.
+        initError.code = "provider_unavailable";
+        initError.fallbackAvailable = false;
+      }
+      if (!(
+        initError.code === "provider_unavailable" && initError.fallbackAvailable
+      )) {
+        setError("Failed to initialize payment. Please try again.");
+        toast({
+          title: "Failed to initialize payment. Please try again.",
+          description: "Please try again.",
+          variant: "destructive",
+        });
+      }
+      throw initError;
     } finally {
       setIsLoading(false);
     }

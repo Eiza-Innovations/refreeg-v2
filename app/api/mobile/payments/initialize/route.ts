@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
     const normalizedEmail = String(data.email).trim().toLowerCase();
 
     // Recalculate fees on the server to prevent spoofing
-    const serviceFee = calculateServiceFee(numAmount);
+    const serviceFee = calculateServiceFee(numAmount, "paystack");
     const providerFee = calculateProviderFee(numAmount, "paystack");
 
     const effectiveDonorName = data.isAnonymous

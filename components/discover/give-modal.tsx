@@ -3,15 +3,15 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, Clock3, CreditCard, Landmark, X } from "lucide-react";
+import { Clock3, X } from "lucide-react";
 import { Dialog, DialogClose, DialogTitle } from "@/components/ui/dialog";
 import { ResponsiveDialogContent } from "@/components/ui/responsive-dialog-content";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
-import { P, Small, Span } from "@/components/marketing/Typography";
+import { P, Small } from "@/components/marketing/Typography";
 import { Icons } from "@/components/layout/Icons";
 import { getQuickDonateProps } from "@/actions/causes/cause-actions";
-import { usePayment } from "@/hooks/use-payment";
+import { usePayment, type PaymentInitializeError } from "@/hooks/use-payment";
 import { useValidator } from "@/hooks/use-validator";
 import { MIN_DONATION_AMOUNT, giveSchema } from "@/lib/schemas/donation.schema";
 import { GIVE_MODAL_PRESETS } from "@/lib/causes/campaign-constants";
@@ -22,26 +22,6 @@ import type {
   GivePaymentProvider,
   QuickDonateModalProps,
 } from "@/types/discover-types";
-
-const PROVIDERS: {
-  id: GivePaymentProvider;
-  label: string;
-  detail: string;
-  Icon: typeof CreditCard;
-}[] = [
-  {
-    id: "paystack",
-    label: "Card, transfer or USSD",
-    detail: "Paystack",
-    Icon: CreditCard,
-  },
-  {
-    id: "flutterwave",
-    label: "Card or bank transfer",
-    detail: "Flutterwave",
-    Icon: Landmark,
-  },
-];
 
 const naira = (n: number) => `₦${n.toLocaleString()}`;
 const label =
@@ -57,6 +37,7 @@ function GiveForm({ props }: { props: QuickDonateModalProps }) {
     email: props.defaultEmail,
   });
   const { preset, provider } = form;
+  const [showFallback, setShowFallback] = useState(false);
 
   const amount = preset === "other" ? Number(form.other) || 0 : preset;
   const { errors, validate, clearError } = useValidator({
@@ -71,12 +52,14 @@ function GiveForm({ props }: { props: QuickDonateModalProps }) {
   ) => setForm((current) => ({ ...current, [key]: value }));
 
   const fees =
-    calculateServiceFee(amount) + calculateProviderFee(amount, provider);
+    calculateServiceFee(amount, provider) +
+    calculateProviderFee(amount, provider);
   const imageUrl = getMediaUrl(props.causeImage) || "/icons/placeholder.svg";
   const causeHref = `/campaigns/${props.causeSlug || props.causeId}`;
   const isGuest = !props.userId;
 
-  const give = async () => {
+  const give = async (providerOverride?: GivePaymentProvider) => {
+    const payWith = providerOverride ?? provider;
     if (!validate()) return;
     try {
       await initializePayment({
@@ -85,19 +68,28 @@ function GiveForm({ props }: { props: QuickDonateModalProps }) {
         causeId: props.causeId,
         id: props.userId || "",
         full_name: form.name.trim() || "Supporter",
-        serviceFee: calculateServiceFee(amount),
-        paymentProvider: provider,
+        serviceFee: calculateServiceFee(amount, payWith),
+        paymentProvider: payWith,
         // Flutterwave needs its own sub-account; the server creates or looks
         // it up when none is sent. Never send the Paystack one there.
         subaccounts:
-          provider === "paystack" && props.subaccount
+          payWith === "paystack" && props.subaccount
             ? [{ subaccount: props.subaccount, share: amount * 100 }]
             : [],
         message: "",
         isAnonymous: props.defaultAnonymous,
       });
-    } catch {
-      // usePayment shows the toast.
+    } catch (error) {
+      const initError = error as PaymentInitializeError;
+      // Only a failed Paystack attempt (with the server confirming the
+      // fallback) opens the Flutterwave card — never a failed fallback.
+      if (
+        payWith === "paystack" &&
+        initError?.code === "provider_unavailable" &&
+        initError?.fallbackAvailable
+      ) {
+        setShowFallback(true);
+      }
     }
   };
 
@@ -195,56 +187,52 @@ function GiveForm({ props }: { props: QuickDonateModalProps }) {
         </div>
       )}
 
-      <P className={cn(label, "mt-5 md:text-[13px]")}>Pay with</P>
-      <div className="mt-3 space-y-2.5" role="radiogroup" aria-label="Pay with">
-        {PROVIDERS.map(({ id, label: title, detail, Icon }) => {
-          const selected = provider === id;
-          return (
+      {showFallback && (
+        <div
+          role="alert"
+          className="mt-5 rounded-2xl border border-hairline bg-cream-muted/50 p-4"
+        >
+          <P className="font-semibold text-ink md:text-sm">
+            Paystack is unavailable right now
+          </P>
+          <Small className="mt-1 block text-[13px] leading-5 text-ink/55">
+            Your donation is safe — you can finish this payment with our backup
+            provider, Flutterwave, or try Paystack again in a moment.
+          </Small>
+          <div className="mt-3 flex flex-wrap gap-2">
             <Button
-              key={id}
-              type="button"
-              variant="bare"
-              size="bare"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => setFormFields("provider", id)}
-              className={cn(
-                "flex w-full items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-colors",
-                selected
-                  ? "border-blue-accent bg-blue-accent/[0.03]"
-                  : "border-hairline hover:border-ink/30",
-              )}
+              variant="ink"
+              size="sm"
+              disabled={isLoading}
+              onClick={() => {
+                setShowFallback(false);
+                setFormFields("provider", "flutterwave");
+                give("flutterwave");
+              }}
             >
-              <span
-                className={cn(
-                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-                  selected
-                    ? "bg-ink text-ink-foreground"
-                    : "bg-bone text-ink/70",
-                )}
-              >
-                <Icon className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <Span className="block font-semibold text-ink">{title}</Span>
-                <Small className="block text-[13px] text-ink/55">
-                  {detail}
-                </Small>
-              </span>
-              <span
-                className={cn(
-                  "flex h-6 w-6 items-center justify-center rounded-full border",
-                  selected
-                    ? "border-blue-accent bg-blue-accent text-white"
-                    : "border-hairline",
-                )}
-              >
-                {selected && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
-              </span>
+              {isLoading ? (
+                <>
+                  <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
+                  Opening payment…
+                </>
+              ) : (
+                "Continue with Flutterwave"
+              )}
             </Button>
-          );
-        })}
-      </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isLoading}
+              onClick={() => {
+                setShowFallback(false);
+                give("paystack");
+              }}
+            >
+              Try Paystack again
+            </Button>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div role="alert">
@@ -254,7 +242,7 @@ function GiveForm({ props }: { props: QuickDonateModalProps }) {
 
       <Button
         variant="ink"
-        onClick={give}
+        onClick={() => give()}
         disabled={isLoading || amount < MIN_DONATION_AMOUNT}
         className="mt-6 h-14 w-full rounded-2xl text-base font-semibold shadow-[0_10px_24px_-10px_hsl(var(--ink)/0.6)]"
       >

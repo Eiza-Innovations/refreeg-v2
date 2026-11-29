@@ -13,7 +13,7 @@ jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn(), refresh: jest.fn() }),
 }));
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ContributeSheet } from "@/components/wishlist/contribute-sheet";
 import { usePayment } from "@/hooks/use-payment";
 import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
@@ -121,6 +121,8 @@ describe("ContributeSheet", () => {
         wishlistItemId: "item-9",
         email: "adaeze@example.com",
         isAnonymous: false,
+        // Paystack is the default; Flutterwave is only a fallback.
+        paymentProvider: "paystack",
         callbackUrl: expect.stringContaining(
           "/nomso/w/nomsos-wishlist/received",
         ),
@@ -259,5 +261,69 @@ describe("ContributeSheet", () => {
     } finally {
       __setLoading(false);
     }
+  });
+
+  it("charges with Paystack by default and shows no provider picker", () => {
+    renderSheet({
+      viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
+    });
+
+    expect(screen.queryByRole("radiogroup", { name: "Pay with" })).toBeNull();
+    expect(screen.queryByText("Paystack")).not.toBeInTheDocument();
+  });
+
+  it("offers Flutterwave only after a provider-side Paystack failure", async () => {
+    const { initializePayment } = usePayment();
+    (initializePayment as jest.Mock)
+      .mockRejectedValueOnce(
+        Object.assign(new Error("Paystack is unavailable right now."), {
+          code: "provider_unavailable",
+          fallbackAvailable: true,
+        }),
+      )
+      .mockResolvedValue({});
+
+    renderSheet({
+      viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
+    });
+
+    // Walk to the confirm step and hand off — the failure surfaces there.
+    fireEvent.click(screen.getByRole("button", { name: "Review gift" }));
+    fireEvent.click(screen.getByRole("button", { name: "Give ₦2,500" }));
+
+    const fallback = await screen.findByRole("alert");
+    expect(fallback).toHaveTextContent("Paystack is unavailable right now");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Continue with Flutterwave" }),
+    );
+
+    await waitFor(() => expect(initializePayment).toHaveBeenCalledTimes(2));
+    expect(initializePayment).toHaveBeenLastCalledWith(
+      expect.objectContaining({ paymentProvider: "flutterwave" }),
+    );
+  });
+
+  it("does not offer Flutterwave when the server rejects the gift for business reasons", async () => {
+    // A 403 from the guards (funded item, overshoot, auth) arrives without a
+    // provider code: the hook toasts it and no fallback card may appear.
+    (usePayment().initializePayment as jest.Mock).mockRejectedValue(
+      new Error("This item is already fully funded."),
+    );
+
+    renderSheet({
+      viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Review gift" }));
+    fireEvent.click(screen.getByRole("button", { name: "Give ₦2,500" }));
+
+    await waitFor(() =>
+      expect(usePayment().initializePayment).toHaveBeenCalled(),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Continue with Flutterwave" }),
+    ).toBeNull();
   });
 });
