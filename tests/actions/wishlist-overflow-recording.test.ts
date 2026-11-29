@@ -4,7 +4,14 @@ jest.mock("@/lib/prisma", () => ({
     wishlist_contributions: {
       findFirst: jest.fn(),
     },
+    wishlist_items: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+    },
     wishlists: {
+      findUnique: jest.fn(),
+    },
+    user: {
       findUnique: jest.fn(),
     },
   },
@@ -35,7 +42,7 @@ import {
 } from "@/services/mail";
 
 /**
- * The recorder plans inside its transaction and takes each part with an
+ * The recorder plans before its transaction and takes each part with an
  * atomic conditional UPDATE ($queryRaw). This harness replays queued fill
  * results, mirroring what Postgres would RETURN for each take.
  */
@@ -62,16 +69,21 @@ function makeTx(
       wishlist_id: "w-1",
     },
   ];
+  const target = {
+    id: "item-9",
+    name: "Study desk",
+    price: 80000,
+    contributed: 52400,
+    wishlist_id: "w-1",
+    ...overrides.target,
+  };
+
+  (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(target);
+  (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue(candidates);
+
   const tx = {
     wishlist_items: {
-      findUnique: jest.fn().mockResolvedValue({
-        id: "item-9",
-        name: "Study desk",
-        price: 80000,
-        contributed: 52400,
-        wishlist_id: "w-1",
-        ...overrides.target,
-      }),
+      findUnique: jest.fn().mockResolvedValue(target),
       findMany: jest.fn().mockResolvedValue(candidates),
     },
     $queryRaw: jest.fn(),
@@ -121,6 +133,7 @@ describe("recordWishlistContribution (overflow gifting)", () => {
     (prisma.wishlist_contributions.findFirst as jest.Mock).mockResolvedValue(
       null,
     );
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
     (prisma.$transaction as jest.Mock).mockImplementation(
       async (callback: (tx: unknown) => Promise<unknown>) => callback,
     );

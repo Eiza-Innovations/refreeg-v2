@@ -54,7 +54,12 @@ export interface WishlistViewProps {
   ownerPayoutReady?: boolean;
   ownerPayoutState?: WishlistOwnerPayoutState;
   initialSaved?: boolean;
-  viewer: { id: string; name: string; email: string } | null;
+  viewer: {
+    id: string;
+    name: string;
+    email: string;
+    defaultAnonymous?: boolean;
+  } | null;
   seasonal: boolean;
   givers?: React.ReactNode;
   /** Restored from ?item=&amount= after the post-login redirect. */

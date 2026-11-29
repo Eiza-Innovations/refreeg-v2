@@ -58,7 +58,7 @@ describe("getWishlistGiftByReference (received-page lookup)", () => {
     });
     expect(prisma.wishlist_contributions.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { paystack_reference: "ref_1" },
+        where: { paystack_reference: "ref_1", status: "completed" },
       }),
     );
   });

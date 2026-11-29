@@ -43,7 +43,12 @@ export interface ContributeSheetProps {
   ownerUsername: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  viewer: { id: string; name: string; email: string } | null;
+  viewer: {
+    id: string;
+    name: string;
+    email: string;
+    defaultAnonymous?: boolean;
+  } | null;
   /** Amount restored from a ?amount= URL (post-login return). */
   initialAmount?: number;
 }
@@ -85,7 +90,7 @@ export function ContributeSheet({
     name: "",
     email: "",
     message: "",
-    isAnonymous: false,
+    isAnonymous: Boolean(viewer?.defaultAnonymous),
   }));
 
   const busy = isLoading || redirecting;
@@ -168,8 +173,6 @@ export function ContributeSheet({
         setSplitQuote(outcome.quote);
         setStage("split");
       }
-      // When redirecting to the provider URL, keep `redirecting` true so the
-      // button stays disabled with "Opening payment…" until the page unloads.
     } catch (error) {
       setRedirecting(false);
       const initError = error as PaymentInitializeError;

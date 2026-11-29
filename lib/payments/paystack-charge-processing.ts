@@ -131,7 +131,7 @@ export async function processSuccessfulCharge(
       "paystack",
     );
 
-    const summary = await getWishlistGiftByReference(reference).catch(
+    const summary = await getWishlistGiftByReference?.(reference)?.catch(
       () => null,
     );
 
@@ -177,7 +177,7 @@ export async function processSuccessfulCharge(
         "paystack",
       );
 
-      const summary = await getWishlistGiftByReference(reference).catch(
+      const summary = await getWishlistGiftByReference?.(reference)?.catch(
         () => null,
       );
 

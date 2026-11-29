@@ -12,6 +12,7 @@ import { slugifyWishlistTitle } from "@/lib/wishlist/slug";
 import { wishlistGiftDonorFilter } from "@/lib/wishlist/giving";
 import { buildFillPlan, fillItemUpToNeed } from "@/lib/wishlist/overflow";
 import { sortWishlistItemsByProgress } from "@/lib/wishlist/remaining";
+import { resolvePublicDisplayName } from "@/lib/users/display-name";
 import {
   revalidateSharePath,
   resolveOwnerPayoutState,
@@ -40,6 +41,13 @@ import type {
   WishlistWithItems,
   PaymentProviderType,
 } from "@/types";
+
+const publicUserSelect = {
+  displayName: true,
+  fullName: true,
+  username: true,
+  donationPreference: true,
+} as const;
 
 function isSlugTakenForUser(userId: string, slug: string) {
   return prisma.wishlists
@@ -652,7 +660,7 @@ export async function listDiscoverableWishlists(limit = 12): Promise<{
       },
       include: {
         items: { orderBy: { sort_order: "asc" } },
-        user: { select: { username: true, fullName: true } },
+        user: { select: { username: true, displayName: true, fullName: true } },
       },
       orderBy: { created_at: "desc" },
       take: Math.min(Math.max(limit, 1), 24),
@@ -671,7 +679,7 @@ export async function listDiscoverableWishlists(limit = 12): Promise<{
               title: w.title,
               slug: w.slug,
               ownerUsername,
-              ownerName: w.user.fullName,
+              ownerName: resolvePublicDisplayName(w.user, ownerUsername),
               created_at: toIso(w.created_at),
               item_count: sortedItems.length,
               funded_count: sortedItems.filter((i) => i.funded_at).length,
@@ -718,31 +726,35 @@ export async function getWishlistGivers(wishlistId: string): Promise<{
         is_anonymous: true,
         created_at: true,
         user_id: true,
-        user: { select: { fullName: true } },
+        user: { select: publicUserSelect },
         item: { select: { name: true } },
       },
     });
 
     return {
       success: true,
-      data: rows.flatMap((row) =>
-        row.item
-          ? [
-              {
-                id: row.id,
-                itemName: row.item.name,
-                amount: Number(row.amount),
-                name:
-                  row.user_id && !row.is_anonymous
-                    ? row.user?.fullName || row.name
-                    : row.name,
-                message: row.message,
-                isAnonymous: row.is_anonymous,
-                createdAt: toIso(row.created_at),
-              },
-            ]
-          : [],
-      ),
+      data: rows.flatMap((row) => {
+        if (!row.item) return [];
+        const anonymous =
+          Boolean(row.is_anonymous) ||
+          row.user?.donationPreference === "anonymous";
+        const resolvedName = anonymous
+          ? "Anonymous"
+          : row.user_id && row.user
+            ? resolvePublicDisplayName(row.user, row.name || "A giver")
+            : row.name;
+        return [
+          {
+            id: row.id,
+            itemName: row.item.name,
+            amount: Number(row.amount),
+            name: resolvedName,
+            message: row.message,
+            isAnonymous: anonymous,
+            createdAt: toIso(row.created_at),
+          },
+        ];
+      }),
     };
   } catch (error) {
     console.error("Error listing wishlist givers:", error);
@@ -770,7 +782,7 @@ export async function listWishlistGiftsByUsername(
         is_anonymous: true,
         created_at: true,
         user_id: true,
-        user: { select: { fullName: true } },
+        user: { select: publicUserSelect },
         item: {
           select: {
             name: true,
@@ -786,28 +798,32 @@ export async function listWishlistGiftsByUsername(
       },
     });
 
-    return rows.flatMap((row) =>
-      row.item
-        ? [
-            {
-              id: row.id,
-              itemName: row.item.name,
-              wishlistTitle: row.item.wishlist.title,
-              wishlistPath: wishlistSharePath(
-                row.item.wishlist.user.username,
-                row.item.wishlist.slug,
-              ),
-              amount: Number(row.amount),
-              giverName:
-                row.user_id && !row.is_anonymous
-                  ? row.user?.fullName || row.name
-                  : row.name,
-              isAnonymous: row.is_anonymous,
-              createdAt: toIso(row.created_at),
-            },
-          ]
-        : [],
-    );
+    return rows.flatMap((row) => {
+      if (!row.item) return [];
+      const anonymous =
+        Boolean(row.is_anonymous) ||
+        row.user?.donationPreference === "anonymous";
+      const resolvedName = anonymous
+        ? "Anonymous"
+        : row.user_id && row.user
+          ? resolvePublicDisplayName(row.user, row.name || "A giver")
+          : row.name;
+      return [
+        {
+          id: row.id,
+          itemName: row.item.name,
+          wishlistTitle: row.item.wishlist.title,
+          wishlistPath: wishlistSharePath(
+            row.item.wishlist.user.username,
+            row.item.wishlist.slug,
+          ),
+          amount: Number(row.amount),
+          giverName: resolvedName,
+          isAnonymous: anonymous,
+          createdAt: toIso(row.created_at),
+        },
+      ];
+    });
   } catch (error) {
     console.error("Error listing wishlist gifts:", error);
     return [];
@@ -837,31 +853,35 @@ export async function getWishlistContributors(wishlistId: string): Promise<{
         is_anonymous: true,
         created_at: true,
         user_id: true,
-        user: { select: { fullName: true } },
+        user: { select: publicUserSelect },
         item: { select: { name: true } },
       },
     });
 
     return {
       success: true,
-      data: rows.flatMap((row) =>
-        row.item
-          ? [
-              {
-                id: row.id,
-                itemName: row.item.name,
-                amount: Number(row.amount),
-                name:
-                  row.user_id && !row.is_anonymous
-                    ? row.user?.fullName || row.name
-                    : row.name,
-                message: row.message,
-                isAnonymous: row.is_anonymous,
-                createdAt: toIso(row.created_at),
-              },
-            ]
-          : [],
-      ),
+      data: rows.flatMap((row) => {
+        if (!row.item) return [];
+        const anonymous =
+          Boolean(row.is_anonymous) ||
+          row.user?.donationPreference === "anonymous";
+        const resolvedName = anonymous
+          ? "Anonymous"
+          : row.user_id && row.user
+            ? resolvePublicDisplayName(row.user, row.name || "A giver")
+            : row.name;
+        return [
+          {
+            id: row.id,
+            itemName: row.item.name,
+            amount: Number(row.amount),
+            name: resolvedName,
+            message: row.message,
+            isAnonymous: anonymous,
+            createdAt: toIso(row.created_at),
+          },
+        ];
+      }),
     };
   } catch (error) {
     console.error("Error loading wishlist contributors:", error);
@@ -954,6 +974,27 @@ export async function recordWishlistContribution(
     }
   }
 
+  let effectiveAnonymous = Boolean(data.isAnonymous);
+  let effectiveName = data.name;
+
+  if (userId) {
+    const giverProfile = await prisma.user?.findUnique({
+      where: { id: userId },
+      select: publicUserSelect,
+    });
+    if (giverProfile) {
+      if (giverProfile.donationPreference === "anonymous") {
+        effectiveAnonymous = true;
+      }
+      if (!effectiveAnonymous) {
+        effectiveName = resolvePublicDisplayName(
+          giverProfile,
+          data.name || "A giver",
+        );
+      }
+    }
+  }
+
   const target = await prisma.wishlist_items.findUnique({
     where: { id: itemId },
     select: {
@@ -993,10 +1034,10 @@ export async function recordWishlistContribution(
         ...(paystackReference ? { paystack_reference: paystackReference } : {}),
         payment_provider: paymentProvider,
         amount,
-        name: data.isAnonymous ? "Anonymous" : data.name || null,
+        name: effectiveAnonymous ? "Anonymous" : effectiveName || null,
         email: data.email,
         message: data.message || null,
-        is_anonymous: data.isAnonymous,
+        is_anonymous: effectiveAnonymous,
         status: "completed" as const,
       };
 
@@ -1108,14 +1149,14 @@ export async function recordWishlistContribution(
     if (data.email) {
       sendWishlistGiftReceiptEmail({
         to: data.email,
-        giverName: data.name || null,
+        giverName: effectiveAnonymous ? null : effectiveName || null,
         wishlistTitle: wishlist.title,
         itemName: result.itemName,
         amount,
         wishlistUrl,
         reference: paystackReference ?? null,
         giftNote: data.message,
-        isAnonymous: data.isAnonymous,
+        isAnonymous: effectiveAnonymous,
         splits: isSplit ? breakdown : undefined,
       }).catch((err) =>
         console.error("Error sending wishlist gift receipt email:", err),
@@ -1124,9 +1165,9 @@ export async function recordWishlistContribution(
 
     if (!wishlist.user.email) return result.contribution;
 
-    const giverName = data.isAnonymous
+    const giverName = effectiveAnonymous
       ? "An anonymous giver"
-      : data.name || "A giver";
+      : effectiveName || "A giver";
 
     sendWishlistContributionEmail({
       to: wishlist.user.email,
@@ -1176,6 +1217,7 @@ export async function getWishlistGiftByReference(reference: string): Promise<{
         name: true,
         is_anonymous: true,
         created_at: true,
+        user: { select: publicUserSelect },
         item: {
           select: {
             name: true,
@@ -1194,12 +1236,20 @@ export async function getWishlistGiftByReference(reference: string): Promise<{
       return { success: false, error: "Gift not found" };
     }
 
+    const anonymous =
+      Boolean(row.is_anonymous) || row.user?.donationPreference === "anonymous";
+    const giverName = anonymous
+      ? "Anonymous"
+      : row.user
+        ? resolvePublicDisplayName(row.user, row.name || "A giver")
+        : row.name || "A giver";
+
     return {
       success: true,
       data: {
         itemName: row.item.name,
         amount: Number(row.amount),
-        giverName: row.is_anonymous ? "Anonymous" : row.name || "A giver",
+        giverName,
         wishlistTitle: row.item.wishlist.title,
         sharePath: wishlistSharePath(
           row.item.wishlist.user.username,
