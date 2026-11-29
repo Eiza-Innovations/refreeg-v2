@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
 
     // Recalculate fees on the server to prevent spoofing
     const serviceFee = calculateServiceFee(numAmount);
-    const providerFee = calculateProviderFee(numAmount, "paystack");
+    const providerFee = calculateProviderFee(numAmount, "paystack", tipAmount);
 
     const effectiveDonorName = data.isAnonymous
       ? "Anonymous"

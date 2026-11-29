@@ -22,7 +22,11 @@ jest.mock("@/lib/payments/pledge-provider", () => ({
 }));
 
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateLegacyProviderFee,
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/utils";
 
 // The processor cross-checks the charged kobo against the total implied by
 // the metadata; both success fixtures must report a consistent amount.
@@ -30,7 +34,7 @@ function expectedKoboFor(donationNaira: number, tipNaira = 0): number {
   return Math.round(
     (donationNaira +
       calculateServiceFee(donationNaira) +
-      calculateProviderFee(donationNaira, "paystack") +
+      calculateProviderFee(donationNaira, "paystack", tipNaira) +
       tipNaira) *
       100,
   );
@@ -125,6 +129,46 @@ describe("Paystack Charge Processing - Referral Attribution", () => {
     const result = await processSuccessfulCharge("paystack_ref_003");
 
     expect(result.ok).toBe(false);
+    expect(mockCreateDonation).not.toHaveBeenCalled();
+  });
+
+  it("still accepts legacy non-grossed-up totals for in-flight rollout transactions", async () => {
+    const legacyKobo = Math.round(
+      (5000 +
+        calculateServiceFee(5000) +
+        calculateLegacyProviderFee(5000, "paystack")) *
+        100,
+    );
+    mockVerifyTransactionFull.mockResolvedValue({
+      status: "success",
+      amount: legacyKobo,
+      metadata: {
+        cause_id: "cause-paystack-123",
+        amount: 5000,
+        email: "donor@paystack.com",
+      },
+    });
+
+    const result = await processSuccessfulCharge("paystack_legacy_ref");
+
+    expect(result.ok).toBe(true);
+    expect(mockCreateDonation).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects negative tip_amount or non-positive donation amount even if charged total matches", async () => {
+    mockVerifyTransactionFull.mockResolvedValueOnce({
+      status: "success",
+      amount: 9_634_600,
+      metadata: {
+        cause_id: "cause-paystack-123",
+        amount: 100_000,
+        tip_amount: -3_654,
+        email: "attacker@example.com",
+      },
+    });
+
+    const negTipResult = await processSuccessfulCharge("paystack_neg_tip");
+    expect(negTipResult).toEqual({ ok: false, reason: "amount_mismatch" });
     expect(mockCreateDonation).not.toHaveBeenCalled();
   });
 });

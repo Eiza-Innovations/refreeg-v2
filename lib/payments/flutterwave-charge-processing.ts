@@ -1,6 +1,10 @@
 import crypto from "crypto";
 import Flutterwave from "@/services/flutterwave";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateLegacyProviderFee,
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/utils";
 import type {
   FlutterwaveChargeInput,
   FlutterwaveChargeResult,
@@ -61,11 +65,18 @@ function hasExpectedFlutterwaveTotal(
   baseAmount: number,
   tipAmount: number,
 ): { ok: boolean; expectedTotal: number } {
+  const serviceFee = calculateServiceFee(baseAmount);
   const expectedTotal =
     baseAmount +
-    calculateServiceFee(baseAmount) +
-    calculateProviderFee(baseAmount, "flutterwave") +
+    serviceFee +
+    calculateProviderFee(baseAmount, "flutterwave", tipAmount) +
     tipAmount;
+  const legacyTotal =
+    baseAmount +
+    serviceFee +
+    calculateLegacyProviderFee(baseAmount, "flutterwave") +
+    tipAmount;
+  const chargedKobo = Math.round(chargedAmount * 100);
 
   return {
     ok:
@@ -74,9 +85,8 @@ function hasExpectedFlutterwaveTotal(
       baseAmount > 0 &&
       Number.isFinite(tipAmount) &&
       tipAmount >= 0 &&
-      Math.abs(
-        Math.round(chargedAmount * 100) - Math.round(expectedTotal * 100),
-      ) <= 1,
+      (Math.abs(chargedKobo - Math.round(expectedTotal * 100)) <= 1 ||
+        Math.abs(chargedKobo - Math.round(legacyTotal * 100)) <= 1),
     expectedTotal,
   };
 }
