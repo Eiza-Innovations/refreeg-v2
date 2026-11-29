@@ -9,6 +9,8 @@ import { listBookmarkedKeys } from "@/actions/users/saved-actions";
 import { WishlistGivers } from "@/components/wishlist/wishlist-givers";
 import { WishlistView } from "@/components/wishlist/wishlist-view";
 import { getSessionUser } from "@/lib/auth/session-user";
+import { prisma } from "@/lib/prisma";
+import { resolvePublicDisplayName } from "@/lib/users/display-name";
 import { isWishlistSeasonActive } from "@/lib/wishlist/season";
 import { wishlistPublicPath } from "@/lib/wishlist/slug";
 import { getMediaUrl } from "@/lib/s3/media";
@@ -74,8 +76,6 @@ export default async function WishlistSharePage({
     notFound();
   }
 
-  // Post-login return: /auth/signin redirects back with ?item=&amount= so
-  // the gift the visitor was giving to reopens prefilled.
   const returnItemId =
     typeof query.item === "string" && query.item.trim()
       ? query.item.trim()
@@ -97,11 +97,22 @@ export default async function WishlistSharePage({
     ownerPayoutReady,
     ownerPayoutState,
   } = result.data;
-  const viewer = await getSessionUser();
+  const sessionViewer = await getSessionUser();
 
-  const [givers, bookmarkKeys] = await Promise.all([
+  const [givers, bookmarkKeys, viewerProfile] = await Promise.all([
     getWishlistGivers(wishlist.id),
     listBookmarkedKeys().catch(() => [] as string[]),
+    sessionViewer
+      ? prisma.user.findUnique({
+          where: { id: sessionViewer.id },
+          select: {
+            displayName: true,
+            fullName: true,
+            username: true,
+            donationPreference: true,
+          },
+        })
+      : Promise.resolve(null),
   ]);
   const initialSaved = bookmarkKeys.includes(`wishlist:${wishlist.id}`);
 
@@ -114,11 +125,16 @@ export default async function WishlistSharePage({
       ownerPayoutState={ownerPayoutState}
       initialSaved={initialSaved}
       viewer={
-        viewer
+        sessionViewer
           ? {
-              id: viewer.id,
-              name: viewer.name ?? "",
-              email: viewer.email ?? "",
+              id: sessionViewer.id,
+              name: resolvePublicDisplayName(
+                viewerProfile ?? { fullName: sessionViewer.name },
+                "",
+              ),
+              email: sessionViewer.email ?? "",
+              defaultAnonymous:
+                viewerProfile?.donationPreference === "anonymous",
             }
           : null
       }

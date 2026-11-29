@@ -22,7 +22,9 @@ async function loadGift(reference: string, attempts = 8) {
       () => null,
     );
     if (result?.success && result.data) return result.data;
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (i < attempts - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
   }
   return null;
 }
@@ -94,7 +96,7 @@ export function WishlistReceived({
         setStatus("failed");
         return;
       }
-      const loadedGift = await loadGift(finalReference);
+      const loadedGift = outcome.gift ?? (await loadGift(finalReference));
       setGift(loadedGift);
       // No success message without the gift: the ledger row must exist
       // before the giver sees a green screen.
@@ -134,9 +136,21 @@ export function WishlistReceived({
             Confirming your gift
           </h1>
           <p className="mt-3 text-sm leading-6 text-ink/70">
-            {confirming
-              ? "We have the payment. The wishlist is catching up. Please keep this page open until it is confirmed."
-              : "This takes a few seconds. Keep this page open."}
+            {confirming ? (
+              <>
+                We have the payment. The wishlist is catching up.{" "}
+                <span className="font-medium text-rust">
+                  Please keep this page open until it is confirmed.
+                </span>
+              </>
+            ) : (
+              <>
+                This takes a few seconds.{" "}
+                <span className="font-medium text-rust">
+                  Keep this page open.
+                </span>
+              </>
+            )}
           </p>
           {confirming && (reference || txRef) && (
             <p className="mt-4 rounded-2xl bg-bone px-4 py-3 text-xs text-ink/60">

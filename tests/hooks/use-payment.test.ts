@@ -218,7 +218,7 @@ describe("usePayment", () => {
       outcome = await result.current.verifyPayment("ref-123");
     });
 
-    expect(outcome).toEqual({ verified: true, pending: false });
+    expect(outcome).toEqual({ verified: true, pending: false, gift: null });
     expect(localStorage.getItem("payment_reference")).toBeNull();
   });
 

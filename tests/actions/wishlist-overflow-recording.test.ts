@@ -4,7 +4,14 @@ jest.mock("@/lib/prisma", () => ({
     wishlist_contributions: {
       findFirst: jest.fn(),
     },
+    wishlist_items: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+    },
     wishlists: {
+      findUnique: jest.fn(),
+    },
+    user: {
       findUnique: jest.fn(),
     },
   },
@@ -35,7 +42,7 @@ import {
 } from "@/services/mail";
 
 /**
- * The recorder plans inside its transaction and takes each part with an
+ * The recorder plans before its transaction and takes each part with an
  * atomic conditional UPDATE ($queryRaw). This harness replays queued fill
  * results, mirroring what Postgres would RETURN for each take.
  */
@@ -62,20 +69,28 @@ function makeTx(
       wishlist_id: "w-1",
     },
   ];
+  const target = {
+    id: "item-9",
+    name: "Study desk",
+    price: 80000,
+    contributed: 52400,
+    wishlist_id: "w-1",
+    ...overrides.target,
+  };
+
+  (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(target);
+  (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue(candidates);
+
   const tx = {
     wishlist_items: {
-      findUnique: jest.fn().mockResolvedValue({
-        id: "item-9",
-        name: "Study desk",
-        price: 80000,
-        contributed: 52400,
-        wishlist_id: "w-1",
-        ...overrides.target,
-      }),
+      findUnique: jest.fn().mockResolvedValue(target),
       findMany: jest.fn().mockResolvedValue(candidates),
     },
     $queryRaw: jest.fn(),
     wishlist_contributions: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      findFirst: jest.fn().mockResolvedValue(null),
+      findFirstOrThrow: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockImplementation(({ data }: any) => {
         const row = {
           id: `c-${created.length + 1}`,
@@ -118,6 +133,7 @@ describe("recordWishlistContribution (overflow gifting)", () => {
     (prisma.wishlist_contributions.findFirst as jest.Mock).mockResolvedValue(
       null,
     );
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
     (prisma.$transaction as jest.Mock).mockImplementation(
       async (callback: (tx: unknown) => Promise<unknown>) => callback,
     );
@@ -188,7 +204,7 @@ describe("recordWishlistContribution (overflow gifting)", () => {
     });
     expect(result.paystack_reference).toBe("ref_2");
 
-    // ONE receipt per charge, listing the split; ONE owner email per item.
+    // ONE receipt per charge to the giver and ONE consolidated email to the owner.
     expect(sendWishlistGiftReceiptEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         amount: 30000,
@@ -198,21 +214,16 @@ describe("recordWishlistContribution (overflow gifting)", () => {
         ],
       }),
     );
-    expect(sendWishlistContributionEmail).toHaveBeenCalledTimes(2);
-    expect(sendWishlistContributionEmail).toHaveBeenNthCalledWith(
-      1,
+    expect(sendWishlistContributionEmail).toHaveBeenCalledTimes(1);
+    expect(sendWishlistContributionEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         itemName: "Study desk",
-        amount: 27600,
+        amount: 30000,
         giftNote: "Merry Christmas!",
-      }),
-    );
-    expect(sendWishlistContributionEmail).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        itemName: "Generator",
-        amount: 2400,
-        giftNote: null,
+        splits: [
+          { itemName: "Study desk", amount: 27600 },
+          { itemName: "Generator", amount: 2400 },
+        ],
       }),
     );
   });
@@ -255,7 +266,11 @@ describe("recordWishlistContribution (overflow gifting)", () => {
     expect(sendWishlistContributionEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         itemName: "Study desk",
-        amount: 2000,
+        amount: 30000,
+        splits: [
+          { itemName: "Study desk", amount: 2000 },
+          { itemName: "Not applied (wishlist filled up)", amount: 28000 },
+        ],
       }),
     );
   });

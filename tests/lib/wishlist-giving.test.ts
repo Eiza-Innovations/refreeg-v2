@@ -75,14 +75,27 @@ describe("assertWishlistAcceptingGifts (checkout guards)", () => {
       itemRow({ funded_at: new Date() }),
     );
     await expect(assertWishlistAcceptingGifts("item-9", 2500)).rejects.toThrow(
-      "fully funded",
+      "This item is fully funded, kindly pick another",
     );
 
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
       itemRow({ contributed: 80000 }),
     );
     await expect(assertWishlistAcceptingGifts("item-9", 2500)).rejects.toThrow(
-      "fully funded",
+      "This item is fully funded, kindly pick another",
+    );
+  });
+
+  it("refuses a funded item even when other open items exist on the wishlist", async () => {
+    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+      itemRow({ contributed: 80000 }),
+    );
+    (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
+      { id: "item-2", price: 5000, contributed: 0 },
+    ]);
+
+    await expect(assertWishlistAcceptingGifts("item-9", 4400)).rejects.toThrow(
+      "This item is fully funded, kindly pick another",
     );
   });
 
@@ -124,33 +137,6 @@ describe("assertWishlistAcceptingGifts (checkout guards)", () => {
 
     await expect(assertWishlistAcceptingGifts("item-9", 35000)).rejects.toThrow(
       "This item only needs ₦27,600 more; the rest can go to other items, but ₦35,000 is more than this wishlist can take right now.",
-    );
-  });
-
-  it("routes a fully funded item's gift when other items on the wishlist are open", async () => {
-    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
-      itemRow({ contributed: 80000 }),
-    );
-    (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
-      { id: "item-2", price: 5000, contributed: 0 },
-    ]);
-
-    const result = await assertWishlistAcceptingGifts("item-9", 4400);
-
-    expect(result.remaining).toBe(0);
-    expect(result.otherRemaining).toBe(5000);
-  });
-
-  it("refuses a fully funded item when the entered amount exceeds other open items", async () => {
-    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
-      itemRow({ contributed: 80000 }),
-    );
-    (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
-      { id: "item-2", price: 2000, contributed: 0 },
-    ]);
-
-    await expect(assertWishlistAcceptingGifts("item-9", 5000)).rejects.toThrow(
-      "This item is fully funded. Your gift can only go to other items on this wishlist, and the amount you entered is more than they can take right now.",
     );
   });
 

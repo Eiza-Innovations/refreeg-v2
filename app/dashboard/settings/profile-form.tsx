@@ -1,8 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-// import Link from "next/link";
-import { Check, /* Eye, */ Upload } from "lucide-react";
+import { Check, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +12,7 @@ import type { ProfileFormData } from "@/types";
 import { useProfile } from "@/hooks/use-profile";
 import { compressImage } from "@/utils/image-compression";
 import { getMediaUrl } from "@/lib/s3/media";
+import { deriveShortDisplayName } from "@/lib/users/display-name";
 import { cn } from "@/lib/utils";
 import {
   interestLabel,
@@ -61,13 +61,6 @@ interface ProfileFormProps {
   };
 }
 
-function shortDisplayName(fullName: string) {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "You";
-  if (parts.length === 1) return parts[0];
-  return `${parts[0]} ${parts[parts.length - 1][0]}.`;
-}
-
 function formatGivingSince(createdAt?: string | null) {
   if (!createdAt) return null;
   const date = new Date(createdAt);
@@ -92,7 +85,9 @@ export function ProfileForm({ profile, user }: ProfileFormProps) {
     bio: profile?.bio || "",
     username: profile?.username || "",
     display_name:
-      profile?.display_name || shortDisplayName(profile?.full_name || "") || "",
+      profile?.display_name ||
+      deriveShortDisplayName(profile?.full_name || "", "") ||
+      "",
     location: profile?.location || "",
     interests: profile?.interests ?? [],
   });
@@ -153,7 +148,7 @@ export function ProfileForm({ profile, user }: ProfileFormProps) {
     donationPreference: AppearanceMode = appearance,
   ): ProfileFormData => {
     const displayName =
-      data.display_name.trim() || shortDisplayName(data.full_name || "You");
+      data.display_name.trim() || deriveShortDisplayName(data.full_name, "You");
 
     return {
       name: data.full_name,
@@ -192,7 +187,7 @@ export function ProfileForm({ profile, user }: ProfileFormProps) {
 
     const displayName =
       formData.display_name.trim() ||
-      shortDisplayName(formData.full_name || "You");
+      deriveShortDisplayName(formData.full_name, "You");
     const nextData = { ...formData, display_name: displayName };
 
     try {
@@ -259,20 +254,12 @@ export function ProfileForm({ profile, user }: ProfileFormProps) {
 
   const previewName =
     formData.display_name.trim() ||
-    shortDisplayName(formData.full_name || "You");
+    deriveShortDisplayName(formData.full_name, "You");
   const givingSince = formatGivingSince(profile.created_at);
   const campaignsCount = profile.causes_count ?? 0;
-  // const publicProfileHref = formData.username
-  //   ? profile.account_type === "organization"
-  //     ? `/${formData.username}?view=personal`
-  //     : `/${formData.username}`
-  //   : "";
 
-  const namedPreview = formData.location
-    ? `${previewName}, ${formData.location}`
-    : previewName;
-
-  const displayNameHelper = `Shown on the ${campaignsCount} campaign${campaignsCount === 1 ? "" : "s"} you have funded. Changing it updates all of them.`;
+  const displayNameHelper =
+    "Shown publicly when you donate to campaigns or give toward wishlists.";
 
   return (
     <>
@@ -286,23 +273,6 @@ export function ProfileForm({ profile, user }: ProfileFormProps) {
               Editing one row at a time. Switches apply on flip.
             </p>
           </div>
-          {/* Hidden until the public profile page gets its styling update.
-          {publicProfileHref ? (
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="border-ink/20"
-            >
-              <Link
-                href={publicProfileHref}
-                className="flex items-center gap-2"
-              >
-                <Eye className="h-4 w-4" />
-                View public profile
-              </Link>
-            </Button>
-          ) : null} */}
         </div>
 
         <Card className="overflow-hidden rounded-2xl border border-hairline bg-white shadow-none">
@@ -553,11 +523,11 @@ export function ProfileForm({ profile, user }: ProfileFormProps) {
           <CardContent className="space-y-4 p-5 sm:p-6">
             <div>
               <h2 className="text-base font-semibold text-ink">
-                How you appear on campaigns you fund
+                How you appear when you give
               </h2>
               <p className="mt-1 text-sm text-ink/55">
-                Applies to every gift, past and future. Amounts are never shown
-                publicly.
+                Applies to every campaign donation and wishlist gift, past and
+                future. Amounts are never shown publicly.
               </p>
             </div>
 
@@ -565,15 +535,15 @@ export function ProfileForm({ profile, user }: ProfileFormProps) {
               <AppearanceOption
                 selected={appearance === "named"}
                 onSelect={() => selectAppearance("named")}
-                title={namedPreview}
-                description="Display name and state"
+                title={previewName}
+                description="Your public display name"
                 disabled={savingAppearance || !!editingField}
               />
               <AppearanceOption
                 selected={appearance === "anonymous"}
                 onSelect={() => selectAppearance("anonymous")}
                 title="Anonymous"
-                description="The NGO still gets a receipt, without your name"
+                description="The recipient still gets a receipt, without your name"
                 disabled={savingAppearance || !!editingField}
               />
             </div>

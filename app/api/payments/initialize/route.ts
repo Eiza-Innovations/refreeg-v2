@@ -342,6 +342,29 @@ export async function POST(request: NextRequest) {
       recordPaystackSuccess();
     }
 
+    // Wishlist gifts: record a server-side payment intent in the background,
+    // keyed by the provider reference, so the redirect is never blocked on an
+    // extra database write before opening checkout.
+    if (data.wishlistItemId) {
+      const donorEmail = data.email;
+      import("@/actions/wishlists/wishlist-actions")
+        .then(({ createWishlistPaymentIntent }) =>
+          createWishlistPaymentIntent(response.reference, {
+            itemId: data.wishlistItemId!,
+            userId: data.id || null,
+            amount: Number(data.amount),
+            name: data.full_name || "",
+            email: donorEmail,
+            isAnonymous: Boolean(data.isAnonymous),
+            message: data.message || "",
+            paymentProvider: provider,
+          }),
+        )
+        .catch((intentError) => {
+          console.error("Wishlist payment intent not recorded:", intentError);
+        });
+    }
+
     return NextResponse.json({
       success: true,
       data: response,

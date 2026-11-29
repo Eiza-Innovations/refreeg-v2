@@ -1,16 +1,9 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { WISHLIST_KYC_THRESHOLD_NAIRA } from "@/lib/schemas/wishlist.schema";
-import { itemRemaining, otherRemaining } from "@/lib/wishlist/remaining";
+import { WISHLIST_CONTRIBUTION_MIN } from "@/lib/schemas/wishlist.schema";
+import { buildFillPlan } from "@/lib/wishlist/overflow";
 
-export function wishlistGiftDonorFilter(
-  userId: string,
-  email: string | null | undefined,
-): { status: string; OR: Record<string, unknown>[] } {
-  return {
-    status: "completed",
-    OR: [{ user_id: userId }, ...(email ? [{ email, user_id: null }] : [])],
-  };
-}
+export const UNVERIFIED_WISHLIST_CAP = 500_000;
 
 export interface WishlistOwnerSnapshot {
   id: string;
@@ -23,8 +16,15 @@ export interface WishlistOwnerSnapshot {
   bankName: string | null;
 }
 
+/**
+ * Checks every invariant before a wishlist gift touches a payment provider:
+ * the item exists on an active wishlist, it is not already fully funded,
+ * the requested amount fits within the wishlist's total remaining room
+ * (this item plus any open siblings it can overflow onto), and an
+ * unverified owner has not passed their ₦500k cap. Throws on failure.
+ */
 export async function assertWishlistAcceptingGifts(
-  itemId: string,
+  wishlistItemId: string,
   amount: number,
 ): Promise<{
   owner: WishlistOwnerSnapshot;
@@ -32,8 +32,10 @@ export async function assertWishlistAcceptingGifts(
   otherRemaining: number;
 }> {
   const item = await prisma.wishlist_items.findUnique({
-    where: { id: itemId },
+    where: { id: wishlistItemId },
     select: {
+      id: true,
+      name: true,
       price: true,
       contributed: true,
       funded_at: true,
@@ -59,72 +61,102 @@ export async function assertWishlistAcceptingGifts(
   });
 
   if (!item) {
-    throw new Error("This gift is no longer listed on the wishlist.");
+    throw new Error("This wishlist item is no longer listed.");
   }
 
   if (item.wishlist.status !== "active") {
-    throw new Error(
-      "This wishlist is archived, so it is not accepting gifts right now.",
-    );
+    throw new Error("This wishlist is archived, so giving is paused.");
   }
 
-  const owner = item.wishlist.user;
-  const remaining = item.funded_at
-    ? 0
-    : itemRemaining({
-        price: Number(item.price),
-        contributed: Number(item.contributed),
-      });
+  const remaining = Math.max(Number(item.price) - Number(item.contributed), 0);
 
-  // Overflow: an amount above this item's remaining need may spill to other
-  // open items on the same wishlist. otherRemaining is the total room left
-  // across them. The gift is refused when it exceeds remaining + otherRemaining,
-  // so nothing is ever charged that the wishlist cannot absorb.
-  const siblings = await prisma.wishlist_items.findMany({
+  if (item.funded_at || remaining <= 0) {
+    throw new Error("This item is fully funded, kindly pick another");
+  }
+
+  const openItems = await prisma.wishlist_items.findMany({
     where: { wishlist_id: item.wishlist_id, funded_at: null },
-    select: { id: true, price: true, contributed: true },
+    select: { id: true, name: true, price: true, contributed: true },
   });
-  const otherRoom = otherRemaining(
-    siblings.map((sibling) => ({
-      id: sibling.id,
-      price: Number(sibling.price),
-      contributed: Number(sibling.contributed),
+
+  const otherRemaining = openItems.reduce((sum, other) => {
+    if (other.id === item.id) return sum;
+    return sum + Math.max(Number(other.price) - Number(other.contributed), 0);
+  }, 0);
+
+  if (remaining < WISHLIST_CONTRIBUTION_MIN && otherRemaining <= 0) {
+    throw new Error("This item is fully funded, kindly pick another");
+  }
+
+  const plan = buildFillPlan(
+    {
+      id: item.id,
+      name: item.name,
+      price: Number(item.price),
+      contributed: Number(item.contributed),
+    },
+    amount,
+    openItems.map((other) => ({
+      id: other.id,
+      name: other.name,
+      price: Number(other.price),
+      contributed: Number(other.contributed),
     })),
-    itemId,
   );
 
-  if (amount > remaining + otherRoom) {
-    if (remaining <= 0) {
-      throw new Error(
-        otherRoom > 0
-          ? "This item is fully funded. Your gift can only go to other items on this wishlist, and the amount you entered is more than they can take right now."
-          : "This item is fully funded.",
-      );
-    }
+  if (plan.residue > 0) {
     throw new Error(
-      otherRoom > 0
+      otherRemaining > 0
         ? `This item only needs ₦${remaining.toLocaleString()} more; the rest can go to other items, but ₦${amount.toLocaleString()} is more than this wishlist can take right now.`
         : `Only ₦${remaining.toLocaleString()} can be given to this item.`,
     );
   }
 
+  const owner: WishlistOwnerSnapshot = item.wishlist.user;
+
   if (!owner.subAccountCode) {
-    // One contribution row per charge now, so a plain sum is the collected
-    // total. Credit rows no longer exist.
-    const agg = await prisma.wishlist_contributions.aggregate({
-      _sum: { amount: true },
+    const totals = await prisma.wishlist_contributions.aggregate({
       where: {
         status: "completed",
         item: { wishlist: { user_id: owner.id } },
       },
+      _sum: { amount: true },
     });
-    const total = Number(agg._sum.amount ?? 0);
-    if (total + amount > WISHLIST_KYC_THRESHOLD_NAIRA) {
+    const collected = Number(totals._sum.amount ?? 0);
+    if (collected + amount > UNVERIFIED_WISHLIST_CAP) {
+      const capLeft = Math.max(UNVERIFIED_WISHLIST_CAP - collected, 0);
       throw new Error(
-        "This wishlist has reached the ₦500,000 collection cap for owners without verified payout details. The owner can reopen giving by finishing verification in Settings.",
+        capLeft > 0
+          ? `This wishlist has ₦${capLeft.toLocaleString()} left under its ₦${UNVERIFIED_WISHLIST_CAP.toLocaleString()} collection cap.`
+          : "This wishlist has reached its ₦500,000 collection cap until the owner verifies their identity.",
       );
     }
   }
 
-  return { owner, remaining, otherRemaining: otherRoom };
+  return { owner, remaining, otherRemaining };
+}
+
+/**
+ * Where clause matching every completed gift a user has sent — by user_id
+ * when they gave signed in, and by email (case-insensitive) for any guest
+ * gifts sent from the same address.
+ */
+export function wishlistGiftDonorFilter(
+  userId: string,
+  email: string | null | undefined,
+): Prisma.wishlist_contributionsWhereInput {
+  const byUser: Prisma.wishlist_contributionsWhereInput = { user_id: userId };
+  const trimmedEmail = email?.trim();
+
+  return {
+    status: "completed",
+    ...(trimmedEmail
+      ? {
+          OR: [
+            byUser,
+            { email: { equals: trimmedEmail, mode: "insensitive" } },
+          ],
+        }
+      : byUser),
+  };
 }

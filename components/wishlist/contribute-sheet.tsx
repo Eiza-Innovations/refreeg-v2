@@ -43,7 +43,12 @@ export interface ContributeSheetProps {
   ownerUsername: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  viewer: { id: string; name: string; email: string } | null;
+  viewer: {
+    id: string;
+    name: string;
+    email: string;
+    defaultAnonymous?: boolean;
+  } | null;
   /** Amount restored from a ?amount= URL (post-login return). */
   initialAmount?: number;
 }
@@ -74,6 +79,7 @@ export function ContributeSheet({
 }: ContributeSheetProps) {
   const { initializePayment, isLoading } = usePayment();
   const [stage, setStage] = useState<"form" | "confirm" | "split">("form");
+  const [redirecting, setRedirecting] = useState(false);
   const [splitQuote, setSplitQuote] = useState<
     InitializePaymentOutcome["quote"] | null
   >(null);
@@ -84,29 +90,28 @@ export function ContributeSheet({
     name: "",
     email: "",
     message: "",
-    isAnonymous: false,
+    isAnonymous: Boolean(viewer?.defaultAnonymous),
   }));
+
+  const busy = isLoading || redirecting;
 
   const amount =
     form.preset === "other" ? Number(form.other) || 0 : form.preset;
   const remaining = itemRemaining(item);
   const otherRoom = otherRemaining(items, item.id);
-  // Cases (PATCHES 0003): the button is enabled only when the wishlist can
-  // absorb the amount (cases 1, 2, 4a). Cases 3 and 4b disable it.
-  const overfundBlocked = otherRoom === 0 && amount > remaining;
-  const capMessage =
-    otherRoom === 0
-      ? remaining <= 0
-        ? "This item is fully funded."
-        : amount > remaining
-          ? `Only ${formatNaira(remaining)} can be given.`
-          : null
+  const itemAlreadyFunded = Boolean(item.funded_at) || remaining <= 0;
+  const totalCapacity = remaining + otherRoom;
+  const overfundBlocked = itemAlreadyFunded || amount > totalCapacity;
+  const capMessage = itemAlreadyFunded
+    ? "This item is fully funded, kindly pick another"
+    : overfundBlocked
+      ? otherRoom === 0
+        ? `Only ${formatNaira(remaining)} can be given.`
+        : `Only ${formatNaira(totalCapacity)} can be given to this wishlist right now.`
       : null;
   const splitNotice =
-    otherRoom > 0 && amount > remaining
-      ? remaining > 0
-        ? `${formatNaira(remaining)} goes to this item, ${formatNaira(amount - remaining)} goes to other items on this wishlist.`
-        : "This item is fully funded. Your gift will go to other items on this wishlist."
+    !overfundBlocked && amount > remaining
+      ? `${formatNaira(remaining)} goes to this item, ${formatNaira(amount - remaining)} goes to other items on this wishlist.`
       : null;
   const { errors, validate, clearError } = useValidator({
     store: {
@@ -137,15 +142,14 @@ export function ContributeSheet({
       : (viewer?.name || form.name).trim();
 
   const review = () => {
-    // An amount above this item's remaining need is allowed: the server
-    // proposes a split across open items for the giver to confirm (or
-    // refuses with a clear message when nothing fits).
-    if (!validate()) return;
+    if (overfundBlocked || !validate()) return;
     setStage("confirm");
   };
 
   const give = async (providerOverride?: Provider, confirmSplit = false) => {
+    if (busy) return;
     const payWith = providerOverride ?? form.provider;
+    setRedirecting(true);
     try {
       const outcome = await initializePayment({
         email: (viewer?.email || form.email).trim(),
@@ -165,13 +169,13 @@ export function ContributeSheet({
         })}/received`,
       });
       if (outcome?.code === "overflow_split") {
+        setRedirecting(false);
         setSplitQuote(outcome.quote);
         setStage("split");
       }
     } catch (error) {
+      setRedirecting(false);
       const initError = error as PaymentInitializeError;
-      // Only a failed Paystack attempt (with the server confirming the
-      // fallback) opens the Flutterwave card — never a failed fallback.
       if (
         payWith === "paystack" &&
         initError?.code === "provider_unavailable" &&
@@ -185,6 +189,7 @@ export function ContributeSheet({
   const close = (next: boolean) => {
     if (!next) {
       setStage("form");
+      setRedirecting(false);
       setSplitQuote(null);
       const giverEmail = (viewer?.email || form.email).trim();
       if (giverEmail) {
@@ -204,8 +209,6 @@ export function ContributeSheet({
     onOpenChange(next);
   };
 
-  // Shown after Paystack could not take the payment and the server allowed
-  // the backup. One card, reused on both sheet stages.
   const fallbackCard = showFallback ? (
     <div
       role="alert"
@@ -222,14 +225,14 @@ export function ContributeSheet({
         <Button
           variant="ink"
           size="sm"
-          disabled={isLoading}
+          disabled={busy}
           onClick={() => {
             setShowFallback(false);
             setField("provider", "flutterwave");
             give("flutterwave");
           }}
         >
-          {isLoading ? (
+          {busy ? (
             <>
               <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
               Opening payment…
@@ -241,7 +244,7 @@ export function ContributeSheet({
         <Button
           variant="outline"
           size="sm"
-          disabled={isLoading}
+          disabled={busy}
           onClick={() => {
             setShowFallback(false);
             give("paystack");
@@ -253,9 +256,6 @@ export function ContributeSheet({
     </div>
   ) : null;
 
-  // Wishlist gifts are account-bound (campaigns stay guest-friendly), so a
-  // signed-out visitor gets a sign-in card instead of the form. The link
-  // carries the item and amount so sign-in lands right back here.
   const backPath = wishlistPublicPath({ ownerUsername, slug: wishlistSlug });
   const returnParams = new URLSearchParams({ item: item.id });
   if (amount >= WISHLIST_CONTRIBUTION_MIN) {
@@ -334,7 +334,8 @@ export function ContributeSheet({
               aria-label="Choose an amount"
             >
               {[...PRESETS, "other" as const].map((value) => {
-                const over = value !== "other" && value > remaining;
+                const over =
+                  itemAlreadyFunded || (value !== "other" && value > remaining);
                 return (
                   <button
                     key={value}
@@ -363,18 +364,21 @@ export function ContributeSheet({
                 );
               })}
             </div>
-            {remaining < WISHLIST_CONTRIBUTION_MIN && !capMessage && (
-              <p className="mt-2 text-[13px] leading-5 text-ink/55">
-                Only ₦{remaining.toLocaleString()} of this goal is left, smaller
-                than the ₦{WISHLIST_CONTRIBUTION_MIN} minimum, so this item
-                can&apos;t take another gift.
-              </p>
-            )}
+            {remaining > 0 &&
+              remaining < WISHLIST_CONTRIBUTION_MIN &&
+              !capMessage && (
+                <p className="mt-2 text-[13px] leading-5 text-ink/55">
+                  Only ₦{remaining.toLocaleString()} of this goal is left,
+                  smaller than the ₦{WISHLIST_CONTRIBUTION_MIN} minimum, so this
+                  item can&apos;t take another gift.
+                </p>
+              )}
             {form.preset === "other" && (
               <input
                 type="number"
                 inputMode="numeric"
                 min={WISHLIST_CONTRIBUTION_MIN}
+                disabled={itemAlreadyFunded}
                 autoFocus
                 value={form.other}
                 onChange={(e) => {
@@ -383,7 +387,7 @@ export function ContributeSheet({
                 }}
                 placeholder="Amount in naira"
                 aria-label="Amount in naira"
-                className="mt-2.5 h-12 w-full rounded-xl border border-hairline bg-bone px-4 text-[15px] text-ink outline-none focus:border-ink/40"
+                className="mt-2.5 h-12 w-full rounded-xl border border-hairline bg-bone px-4 text-[15px] text-ink outline-none focus:border-ink/40 disabled:cursor-not-allowed disabled:opacity-50"
               />
             )}
             {errors.amount && (
@@ -403,8 +407,7 @@ export function ContributeSheet({
                   Give anonymously
                 </p>
                 <p className="mt-0.5 text-[13px] leading-5 text-ink/55">
-                  Hide your name publicly. The owner still sees your contact so
-                  they can thank you.
+                  Hide your name publicly.
                 </p>
               </div>
               <Switch
@@ -442,21 +445,21 @@ export function ContributeSheet({
               variant="ink"
               onClick={review}
               disabled={
-                isLoading ||
-                amount < WISHLIST_CONTRIBUTION_MIN ||
-                overfundBlocked
+                busy || amount < WISHLIST_CONTRIBUTION_MIN || overfundBlocked
               }
               className="mt-6 h-14 w-full rounded-2xl text-base font-semibold"
             >
               Review gift
             </Button>
             {fallbackCard}
-            {amount >= WISHLIST_CONTRIBUTION_MIN && fees > 0 && (
-              <p className="mt-2 text-center text-xs text-ink/55">
-                {formatNaira(amount + fees)} total, including{" "}
-                {formatNaira(fees)} in fees
-              </p>
-            )}
+            {!itemAlreadyFunded &&
+              amount >= WISHLIST_CONTRIBUTION_MIN &&
+              fees > 0 && (
+                <p className="mt-2 text-center text-xs text-ink/55">
+                  {formatNaira(amount + fees)} total, including{" "}
+                  {formatNaira(fees)} in fees
+                </p>
+              )}
           </div>
         ) : stage === "split" && splitQuote ? (
           <div className="rounded-3xl bg-surface p-6 sm:p-7">
@@ -508,11 +511,11 @@ export function ContributeSheet({
             <Button
               variant="lime"
               onClick={() => give(undefined, true)}
-              disabled={isLoading}
-              aria-busy={isLoading}
+              disabled={busy}
+              aria-busy={busy}
               className="mt-6 h-14 w-full rounded-2xl text-base font-semibold text-ink shadow-[0_10px_24px_-10px_hsl(var(--forest)/0.6)]"
             >
-              {isLoading ? (
+              {busy ? (
                 <>
                   <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
                   Opening payment…
@@ -524,11 +527,12 @@ export function ContributeSheet({
             {fallbackCard}
             <button
               type="button"
+              disabled={busy}
               onClick={() => {
                 setSplitQuote(null);
                 setStage("form");
               }}
-              className="mt-3 w-full text-center text-[13px] font-semibold text-blue-accent hover:underline"
+              className="mt-3 w-full text-center text-[13px] font-semibold text-blue-accent hover:underline disabled:pointer-events-none disabled:opacity-50"
             >
               Back to edit
             </button>
@@ -589,11 +593,11 @@ export function ContributeSheet({
             <Button
               variant="lime"
               onClick={() => give()}
-              disabled={isLoading}
-              aria-busy={isLoading}
+              disabled={busy}
+              aria-busy={busy}
               className="mt-6 h-14 w-full rounded-2xl text-base font-semibold text-ink shadow-[0_10px_24px_-10px_hsl(var(--forest)/0.6)]"
             >
-              {isLoading ? (
+              {busy ? (
                 <>
                   <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
                   Opening payment…
@@ -605,8 +609,9 @@ export function ContributeSheet({
             {fallbackCard}
             <button
               type="button"
+              disabled={busy}
               onClick={() => setStage("form")}
-              className="mt-3 w-full text-center text-[13px] font-semibold text-blue-accent hover:underline"
+              className="mt-3 w-full text-center text-[13px] font-semibold text-blue-accent hover:underline disabled:pointer-events-none disabled:opacity-50"
             >
               Back to edit
             </button>
