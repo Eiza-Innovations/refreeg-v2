@@ -74,6 +74,7 @@ export function ContributeSheet({
 }: ContributeSheetProps) {
   const { initializePayment, isLoading } = usePayment();
   const [stage, setStage] = useState<"form" | "confirm" | "split">("form");
+  const [redirecting, setRedirecting] = useState(false);
   const [splitQuote, setSplitQuote] = useState<
     InitializePaymentOutcome["quote"] | null
   >(null);
@@ -86,6 +87,8 @@ export function ContributeSheet({
     message: "",
     isAnonymous: false,
   }));
+
+  const busy = isLoading || redirecting;
 
   const amount =
     form.preset === "other" ? Number(form.other) || 0 : form.preset;
@@ -139,7 +142,9 @@ export function ContributeSheet({
   };
 
   const give = async (providerOverride?: Provider, confirmSplit = false) => {
+    if (busy) return;
     const payWith = providerOverride ?? form.provider;
+    setRedirecting(true);
     try {
       const outcome = await initializePayment({
         email: (viewer?.email || form.email).trim(),
@@ -159,10 +164,14 @@ export function ContributeSheet({
         })}/received`,
       });
       if (outcome?.code === "overflow_split") {
+        setRedirecting(false);
         setSplitQuote(outcome.quote);
         setStage("split");
       }
+      // When redirecting to the provider URL, keep `redirecting` true so the
+      // button stays disabled with "Opening payment…" until the page unloads.
     } catch (error) {
+      setRedirecting(false);
       const initError = error as PaymentInitializeError;
       if (
         payWith === "paystack" &&
@@ -177,6 +186,7 @@ export function ContributeSheet({
   const close = (next: boolean) => {
     if (!next) {
       setStage("form");
+      setRedirecting(false);
       setSplitQuote(null);
       const giverEmail = (viewer?.email || form.email).trim();
       if (giverEmail) {
@@ -212,14 +222,14 @@ export function ContributeSheet({
         <Button
           variant="ink"
           size="sm"
-          disabled={isLoading}
+          disabled={busy}
           onClick={() => {
             setShowFallback(false);
             setField("provider", "flutterwave");
             give("flutterwave");
           }}
         >
-          {isLoading ? (
+          {busy ? (
             <>
               <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
               Opening payment…
@@ -231,7 +241,7 @@ export function ContributeSheet({
         <Button
           variant="outline"
           size="sm"
-          disabled={isLoading}
+          disabled={busy}
           onClick={() => {
             setShowFallback(false);
             give("paystack");
@@ -432,9 +442,7 @@ export function ContributeSheet({
               variant="ink"
               onClick={review}
               disabled={
-                isLoading ||
-                amount < WISHLIST_CONTRIBUTION_MIN ||
-                overfundBlocked
+                busy || amount < WISHLIST_CONTRIBUTION_MIN || overfundBlocked
               }
               className="mt-6 h-14 w-full rounded-2xl text-base font-semibold"
             >
@@ -500,11 +508,11 @@ export function ContributeSheet({
             <Button
               variant="lime"
               onClick={() => give(undefined, true)}
-              disabled={isLoading}
-              aria-busy={isLoading}
+              disabled={busy}
+              aria-busy={busy}
               className="mt-6 h-14 w-full rounded-2xl text-base font-semibold text-ink shadow-[0_10px_24px_-10px_hsl(var(--forest)/0.6)]"
             >
-              {isLoading ? (
+              {busy ? (
                 <>
                   <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
                   Opening payment…
@@ -516,11 +524,12 @@ export function ContributeSheet({
             {fallbackCard}
             <button
               type="button"
+              disabled={busy}
               onClick={() => {
                 setSplitQuote(null);
                 setStage("form");
               }}
-              className="mt-3 w-full text-center text-[13px] font-semibold text-blue-accent hover:underline"
+              className="mt-3 w-full text-center text-[13px] font-semibold text-blue-accent hover:underline disabled:pointer-events-none disabled:opacity-50"
             >
               Back to edit
             </button>
@@ -581,11 +590,11 @@ export function ContributeSheet({
             <Button
               variant="lime"
               onClick={() => give()}
-              disabled={isLoading}
-              aria-busy={isLoading}
+              disabled={busy}
+              aria-busy={busy}
               className="mt-6 h-14 w-full rounded-2xl text-base font-semibold text-ink shadow-[0_10px_24px_-10px_hsl(var(--forest)/0.6)]"
             >
-              {isLoading ? (
+              {busy ? (
                 <>
                   <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
                   Opening payment…
@@ -597,8 +606,9 @@ export function ContributeSheet({
             {fallbackCard}
             <button
               type="button"
+              disabled={busy}
               onClick={() => setStage("form")}
-              className="mt-3 w-full text-center text-[13px] font-semibold text-blue-accent hover:underline"
+              className="mt-3 w-full text-center text-[13px] font-semibold text-blue-accent hover:underline disabled:pointer-events-none disabled:opacity-50"
             >
               Back to edit
             </button>

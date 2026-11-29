@@ -9,9 +9,18 @@ import {
   processPledgeAuthorizationSuccess,
   processPledgeScheduledChargeSuccess,
 } from "@/lib/payments/pledge-provider";
+import type { WishlistGiftSummary } from "@/types";
 
 type ChargeResult =
-  { ok: true; reason: string } | { ok: false; reason: string };
+  | { ok: true; reason: string; gift?: WishlistGiftSummary | null }
+  | { ok: false; reason: string };
+
+type VerifiedPaystackTx = {
+  status?: string;
+  amount?: number;
+  currency?: string;
+  metadata?: Record<string, string | number | boolean | undefined>;
+};
 
 // Cross-check the amount the provider actually charged against the total the
 // server-side fee formulas imply from the metadata. metadata.amount is the
@@ -58,13 +67,14 @@ function expectedKoboFor(
 
 export async function processSuccessfulCharge(
   reference: string,
+  verifiedTransaction?: VerifiedPaystackTx,
 ): Promise<ChargeResult> {
-  const full = (await verifyTransactionFull(reference, "paystack")) as {
-    status?: string;
-    amount?: number;
-    currency?: string;
-    metadata?: Record<string, string | number | boolean | undefined>;
-  };
+  const full =
+    verifiedTransaction ??
+    ((await verifyTransactionFull(
+      reference,
+      "paystack",
+    )) as VerifiedPaystackTx);
 
   if (full.status !== "success") {
     return { ok: false, reason: "not_success" };
@@ -105,7 +115,7 @@ export async function processSuccessfulCharge(
       return { ok: false, reason: "amount_mismatch" };
     }
 
-    const { recordWishlistContribution } =
+    const { recordWishlistContribution, getWishlistGiftByReference } =
       await import("@/actions/wishlists/wishlist-actions");
     await recordWishlistContribution(
       String(meta.wishlist_item_id),
@@ -121,14 +131,25 @@ export async function processSuccessfulCharge(
       "paystack",
     );
 
-    return { ok: true, reason: "wishlist_contribution_created" };
+    const summary = await getWishlistGiftByReference(reference).catch(
+      () => null,
+    );
+
+    return {
+      ok: true,
+      reason: "wishlist_contribution_created",
+      gift: summary?.success ? summary.data : null,
+    };
   }
 
   // No wishlist metadata. Before giving up, recover the gift from the
   // server-side payment intent (covers metadata stripped in transit).
   if (reference) {
-    const { findWishlistPaymentIntent, recordWishlistContribution } =
-      await import("@/actions/wishlists/wishlist-actions");
+    const {
+      findWishlistPaymentIntent,
+      recordWishlistContribution,
+      getWishlistGiftByReference,
+    } = await import("@/actions/wishlists/wishlist-actions");
     const intent = await findWishlistPaymentIntent(reference);
 
     if (intent && intent.item_id) {
@@ -156,7 +177,15 @@ export async function processSuccessfulCharge(
         "paystack",
       );
 
-      return { ok: true, reason: "wishlist_contribution_created" };
+      const summary = await getWishlistGiftByReference(reference).catch(
+        () => null,
+      );
+
+      return {
+        ok: true,
+        reason: "wishlist_contribution_created",
+        gift: summary?.success ? summary.data : null,
+      };
     }
   }
 

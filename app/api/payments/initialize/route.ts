@@ -342,27 +342,27 @@ export async function POST(request: NextRequest) {
       recordPaystackSuccess();
     }
 
-    // Wishlist gifts: record a server-side payment intent now, keyed by the
-    // provider reference, so the webhook and verify flow can record the gift
-    // even if the provider strips the transaction metadata. Best-effort: a
-    // failure here only means recording falls back to the metadata path.
+    // Wishlist gifts: record a server-side payment intent in the background,
+    // keyed by the provider reference, so the redirect is never blocked on an
+    // extra database write before opening checkout.
     if (data.wishlistItemId) {
-      try {
-        const { createWishlistPaymentIntent } =
-          await import("@/actions/wishlists/wishlist-actions");
-        await createWishlistPaymentIntent(response.reference, {
-          itemId: data.wishlistItemId,
-          userId: data.id || null,
-          amount: Number(data.amount),
-          name: data.full_name || "",
-          email: data.email,
-          isAnonymous: Boolean(data.isAnonymous),
-          message: data.message || "",
-          paymentProvider: provider,
+      const donorEmail = data.email;
+      import("@/actions/wishlists/wishlist-actions")
+        .then(({ createWishlistPaymentIntent }) =>
+          createWishlistPaymentIntent(response.reference, {
+            itemId: data.wishlistItemId!,
+            userId: data.id || null,
+            amount: Number(data.amount),
+            name: data.full_name || "",
+            email: donorEmail,
+            isAnonymous: Boolean(data.isAnonymous),
+            message: data.message || "",
+            paymentProvider: provider,
+          }),
+        )
+        .catch((intentError) => {
+          console.error("Wishlist payment intent not recorded:", intentError);
         });
-      } catch (intentError) {
-        console.error("Wishlist payment intent not recorded:", intentError);
-      }
     }
 
     return NextResponse.json({

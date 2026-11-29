@@ -82,20 +82,6 @@ export function WishlistReceived({
     }
 
     try {
-      // Fast path: check if the webhook already recorded the completed gift
-      // while kicking off verification in parallel.
-      const quickLookup = await getWishlistGiftByReference(
-        finalReference,
-      ).catch(() => null);
-      if (quickLookup?.success && quickLookup.data) {
-        setGift(quickLookup.data);
-        setStatus("success");
-        try {
-          localStorage.removeItem("payment_amount");
-        } catch {}
-        return;
-      }
-
       const outcome = await verifyPayment(
         finalReference,
         provider as "paystack" | "flutterwave" | undefined,
@@ -110,8 +96,10 @@ export function WishlistReceived({
         setStatus("failed");
         return;
       }
-      const loadedGift = await loadGift(finalReference);
+      const loadedGift = outcome.gift ?? (await loadGift(finalReference));
       setGift(loadedGift);
+      // No success message without the gift: the ledger row must exist
+      // before the giver sees a green screen.
       setStatus(loadedGift ? "success" : "confirming");
       try {
         localStorage.removeItem("payment_amount");
@@ -127,6 +115,9 @@ export function WishlistReceived({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cancelled, provider, reference, transactionId, txRef]);
 
+  // Manual re-check from the confirming screen: the webhook may land a beat
+  // after the first verify, so let the giver nudge it instead of staring at a
+  // spinner.
   const recheck = async () => {
     if (!finalReference) return;
     setRechecking(true);
@@ -145,9 +136,21 @@ export function WishlistReceived({
             Confirming your gift
           </h1>
           <p className="mt-3 text-sm leading-6 text-ink/70">
-            {confirming
-              ? "We have the payment. The wishlist is catching up. Please keep this page open until it is confirmed."
-              : "This takes a few seconds. Keep this page open."}
+            {confirming ? (
+              <>
+                We have the payment. The wishlist is catching up.{" "}
+                <span className="font-medium text-rust">
+                  Please keep this page open until it is confirmed.
+                </span>
+              </>
+            ) : (
+              <>
+                This takes a few seconds.{" "}
+                <span className="font-medium text-rust">
+                  Keep this page open.
+                </span>
+              </>
+            )}
           </p>
           {confirming && (reference || txRef) && (
             <p className="mt-4 rounded-2xl bg-bone px-4 py-3 text-xs text-ink/60">
