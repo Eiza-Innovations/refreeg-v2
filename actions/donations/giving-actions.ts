@@ -233,20 +233,27 @@ export async function getGivingOverview({
       }),
     ];
   });
-  const wishlistRows = wishlistGifts.map((g) => ({
-    id: g.id,
-    kind: "wishlist-gift" as const,
-    title: g.item.name,
-    owner: g.item.wishlist.title,
-    image: null,
-    href:
-      wishlistSharePath(username, g.item.wishlist.slug) ??
-      "/dashboard/wishlists",
-    amount: Number(g.amount),
-    date: (g.created_at ?? now).toISOString(),
-    status: "given" as const,
-    reference: null,
-  }));
+  // flatMap skips overflow-credit rows, which carry no item.
+  const wishlistRows = wishlistGifts.flatMap((g) =>
+    g.item
+      ? [
+          {
+            id: g.id,
+            kind: "wishlist-gift" as const,
+            title: g.item.name,
+            owner: g.item.wishlist.title,
+            image: null,
+            href:
+              wishlistSharePath(username, g.item.wishlist.slug) ??
+              "/dashboard/wishlists",
+            amount: Number(g.amount),
+            date: (g.created_at ?? now).toISOString(),
+            status: "given" as const,
+            reference: null,
+          },
+        ]
+      : [],
+  );
   const sum = (rows: GiftRow[]) => rows.reduce((t, r) => t + r.amount, 0);
   const periodDonations = donationRows.filter((r) =>
     inPeriod(new Date(r.date), period, now),

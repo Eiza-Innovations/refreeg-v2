@@ -10,6 +10,7 @@ import {
 } from "@/lib/schemas/wishlist.schema";
 import { slugifyWishlistTitle } from "@/lib/wishlist/slug";
 import { wishlistGiftDonorFilter } from "@/lib/wishlist/giving";
+import { buildFillPlan, fillItemUpToNeed } from "@/lib/wishlist/overflow";
 import {
   revalidateSharePath,
   resolveOwnerPayoutState,
@@ -717,15 +718,22 @@ export async function getWishlistGivers(wishlistId: string): Promise<{
 
     return {
       success: true,
-      data: rows.map((row) => ({
-        id: row.id,
-        itemName: row.item.name,
-        amount: Number(row.amount),
-        name: row.name,
-        message: row.message,
-        isAnonymous: row.is_anonymous,
-        createdAt: toIso(row.created_at),
-      })),
+      // flatMap skips unallocated credit rows, which carry no item.
+      data: rows.flatMap((row) =>
+        row.item
+          ? [
+              {
+                id: row.id,
+                itemName: row.item.name,
+                amount: Number(row.amount),
+                name: row.name,
+                message: row.message,
+                isAnonymous: row.is_anonymous,
+                createdAt: toIso(row.created_at),
+              },
+            ]
+          : [],
+      ),
     };
   } catch (error) {
     console.error("Error listing wishlist givers:", error);
@@ -767,19 +775,26 @@ export async function listWishlistGiftsByUsername(
       },
     });
 
-    return rows.map((row) => ({
-      id: row.id,
-      itemName: row.item.name,
-      wishlistTitle: row.item.wishlist.title,
-      wishlistPath: wishlistSharePath(
-        row.item.wishlist.user.username,
-        row.item.wishlist.slug,
-      ),
-      amount: Number(row.amount),
-      giverName: row.name,
-      isAnonymous: row.is_anonymous,
-      createdAt: toIso(row.created_at),
-    }));
+    // flatMap skips unallocated credit rows, which carry no item.
+    return rows.flatMap((row) =>
+      row.item
+        ? [
+            {
+              id: row.id,
+              itemName: row.item.name,
+              wishlistTitle: row.item.wishlist.title,
+              wishlistPath: wishlistSharePath(
+                row.item.wishlist.user.username,
+                row.item.wishlist.slug,
+              ),
+              amount: Number(row.amount),
+              giverName: row.name,
+              isAnonymous: row.is_anonymous,
+              createdAt: toIso(row.created_at),
+            },
+          ]
+        : [],
+    );
   } catch (error) {
     console.error("Error listing wishlist gifts:", error);
     return [];
@@ -814,15 +829,22 @@ export async function getWishlistContributors(wishlistId: string): Promise<{
 
     return {
       success: true,
-      data: rows.map((row) => ({
-        id: row.id,
-        itemName: row.item.name,
-        amount: Number(row.amount),
-        name: row.name,
-        message: row.message,
-        isAnonymous: row.is_anonymous,
-        createdAt: toIso(row.created_at),
-      })),
+      // flatMap skips unallocated credit rows, which carry no item.
+      data: rows.flatMap((row) =>
+        row.item
+          ? [
+              {
+                id: row.id,
+                itemName: row.item.name,
+                amount: Number(row.amount),
+                name: row.name,
+                message: row.message,
+                isAnonymous: row.is_anonymous,
+                createdAt: toIso(row.created_at),
+              },
+            ]
+          : [],
+      ),
     };
   } catch (error) {
     console.error("Error loading wishlist contributors:", error);
@@ -839,144 +861,263 @@ export async function recordWishlistContribution(
 ): Promise<WishlistContribution> {
   const amount = Number(data.amount);
 
+  // A retried webhook or a verify-fallback race may already have recorded
+  // any part of this charge — one charge never records twice.
   if (paystackReference) {
     const existing = await prisma.wishlist_contributions.findFirst({
-      where: { paystack_reference: paystackReference },
+      where: {
+        OR: [
+          { paystack_reference: paystackReference },
+          { parent_reference: paystackReference },
+        ],
+      },
     });
     if (existing) return mapPrismaToWishlistContribution(existing);
   }
 
   const result = await prisma.$transaction(async (tx) => {
-    const contribution = await tx.wishlist_contributions.create({
-      data: {
-        item_id: itemId,
-        ...(userId ? { user_id: userId } : {}),
-        ...(paystackReference ? { paystack_reference: paystackReference } : {}),
-        payment_provider: paymentProvider,
-        amount,
-        name: data.isAnonymous ? "Anonymous" : data.name || null,
-        email: data.email,
-        message: data.message || null,
-        is_anonymous: data.isAnonymous,
-        status: "completed",
+    const target = await tx.wishlist_items.findUnique({
+      where: { id: itemId },
+      select: {
+        id: true,
+        name: true,
+        price: true,
+        contributed: true,
+        wishlist_id: true,
       },
     });
+    if (!target) throw new Error("Wishlist item no longer exists.");
 
-    await tx.wishlist_items.update({
-      where: { id: itemId },
-      data: { contributed: { increment: amount } },
+    // Spill candidates: open items on the same wishlist, planned nearest to
+    // fully funded first. Read inside the transaction so the plan reflects
+    // the world as of the write.
+    const candidates = await tx.wishlist_items.findMany({
+      where: { wishlist_id: target.wishlist_id, funded_at: null },
+      select: { id: true, name: true, price: true, contributed: true },
     });
 
-    const item = await tx.wishlist_items.findUnique({
-      where: { id: itemId },
-      select: { price: true, contributed: true, funded_at: true },
-    });
+    const plan = buildFillPlan(
+      {
+        id: target.id,
+        name: target.name,
+        price: Number(target.price),
+        contributed: Number(target.contributed),
+      },
+      amount,
+      candidates.map((candidate) => ({
+        ...candidate,
+        price: Number(candidate.price),
+        contributed: Number(candidate.contributed),
+      })),
+    );
 
-    let newlyFunded = false;
-    if (
-      item &&
-      !item.funded_at &&
-      Number(item.contributed) >= Number(item.price)
-    ) {
-      await tx.wishlist_items.update({
-        where: { id: itemId },
-        data: { funded_at: new Date() },
+    const recorded: {
+      contribution: WishlistContribution;
+      itemName: string;
+      newlyFunded: boolean;
+    }[] = [];
+    let partIndex = 0;
+    for (const part of plan.parts) {
+      // Atomic take: a clash loses this item and moves on, never overfills.
+      const fill = await fillItemUpToNeed(tx, part.itemId, part.amount);
+      if (!fill || fill.filled <= 0) continue;
+
+      const reference = paystackReference
+        ? partIndex === 0
+          ? paystackReference
+          : `${paystackReference}#${partIndex}`
+        : null;
+      const contribution = await tx.wishlist_contributions.create({
+        data: {
+          item_id: part.itemId,
+          wishlist_id: target.wishlist_id,
+          ...(userId ? { user_id: userId } : {}),
+          ...(reference
+            ? {
+                paystack_reference: reference,
+                parent_reference: paystackReference,
+              }
+            : {}),
+          part_index: partIndex,
+          payment_provider: paymentProvider,
+          amount: fill.filled,
+          name: data.isAnonymous ? "Anonymous" : data.name || null,
+          email: data.email,
+          // The giver's note travels with the first part of the charge.
+          message: partIndex === 0 ? data.message || null : null,
+          is_anonymous: data.isAnonymous,
+          status: "completed",
+        },
       });
-      newlyFunded = true;
+      recorded.push({
+        contribution: mapPrismaToWishlistContribution(contribution),
+        itemName: part.itemName,
+        newlyFunded: fill.newlyFunded,
+      });
+      partIndex += 1;
     }
 
-    return { contribution, newlyFunded };
+    // Residue: nothing open can absorb it (two clashing gifts, or the
+    // wishlist filled up mid-flight). Hold it as unallocated credit on the
+    // wishlist — a record is never lost and no item ever overfills.
+    let creditRow: Record<string, unknown> | null = null;
+    let creditAmount = 0;
+    if (plan.residue > 0) {
+      const creditReference = paystackReference
+        ? `${paystackReference}#${partIndex}`
+        : null;
+      creditRow = await tx.wishlist_contributions.create({
+        data: {
+          item_id: null,
+          wishlist_id: target.wishlist_id,
+          ...(userId ? { user_id: userId } : {}),
+          ...(creditReference
+            ? {
+                paystack_reference: creditReference,
+                parent_reference: paystackReference,
+              }
+            : {}),
+          part_index: partIndex,
+          payment_provider: paymentProvider,
+          amount: plan.residue,
+          name: data.isAnonymous ? "Anonymous" : data.name || null,
+          email: data.email,
+          message: null,
+          is_anonymous: data.isAnonymous,
+          status: "completed",
+        },
+      });
+      creditAmount = plan.residue;
+    }
+
+    if (recorded.length === 0 && creditAmount === 0) {
+      throw new Error("This wishlist can no longer take this gift.");
+    }
+
+    return {
+      recorded,
+      creditAmount,
+      creditContribution: creditRow
+        ? mapPrismaToWishlistContribution(creditRow as never)
+        : null,
+      wishlistId: target.wishlist_id,
+    };
   });
 
   try {
-    const itemWithWishlist = await prisma.wishlist_items.findUnique({
-      where: { id: itemId },
+    const wishlist = await prisma.wishlists.findUnique({
+      where: { id: result.wishlistId },
       select: {
-        name: true,
-        price: true,
-        wishlist: {
-          select: {
-            title: true,
-            slug: true,
-            user: { select: { fullName: true, email: true, username: true } },
-          },
-        },
+        title: true,
+        slug: true,
+        user: { select: { fullName: true, email: true, username: true } },
       },
     });
-
-    if (itemWithWishlist) {
-      revalidateSharePath(
-        itemWithWishlist.wishlist.user.username,
-        itemWithWishlist.wishlist.slug,
+    if (!wishlist) {
+      return (
+        result.recorded[0]?.contribution ??
+        (result.creditContribution as WishlistContribution)
       );
     }
 
-    const owner = itemWithWishlist?.wishlist.user;
+    revalidateSharePath(wishlist.user.username, wishlist.slug);
+
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com";
-    const sharePath = itemWithWishlist?.wishlist.user.username
-      ? wishlistSharePath(
-          itemWithWishlist.wishlist.user.username,
-          itemWithWishlist.wishlist.slug,
-        )
+    const sharePath = wishlist.user.username
+      ? wishlistSharePath(wishlist.user.username, wishlist.slug)
       : null;
     const wishlistUrl = sharePath
       ? `${appUrl}${sharePath}`
       : `${appUrl}/dashboard/wishlists`;
 
-    if (itemWithWishlist && data.email) {
+    const splitParts = result.recorded.map((part) => ({
+      itemName: part.itemName,
+      amount: Number(part.contribution.amount),
+    }));
+    const primaryName =
+      result.recorded[0]?.itemName ?? "unallocated gift credit";
+    const isSplit = result.recorded.length > 1 || result.creditAmount > 0;
+
+    // ONE receipt per charge, listing how the gift was shared.
+    if (data.email) {
       sendWishlistGiftReceiptEmail({
         to: data.email,
         giverName: data.name || null,
-        wishlistTitle: itemWithWishlist.wishlist.title,
-        itemName: itemWithWishlist.name,
+        wishlistTitle: wishlist.title,
+        itemName: primaryName,
         amount,
         wishlistUrl,
-        reference:
-          result.contribution.paystack_reference ?? paystackReference ?? null,
+        reference: paystackReference ?? null,
         giftNote: data.message,
         isAnonymous: data.isAnonymous,
+        splits: isSplit ? splitParts : undefined,
       }).catch((err) =>
         console.error("Error sending wishlist gift receipt email:", err),
       );
     }
 
-    if (!owner?.email || !itemWithWishlist)
-      return mapPrismaToWishlistContribution(result.contribution);
+    if (!wishlist.user.email)
+      return result.recorded[0]?.contribution ?? ({} as WishlistContribution);
 
-    const giverName = data.isAnonymous
-      ? "An anonymous giver"
-      : data.name || "A giver";
+    // ONE owner email per affected item.
+    for (const [index, part] of result.recorded.entries()) {
+      const giverName = data.isAnonymous
+        ? "An anonymous giver"
+        : data.name || "A giver";
 
-    sendWishlistContributionEmail({
-      to: owner.email,
-      ownerName: owner.fullName || "Wishlist Owner",
-      giverName,
-      wishlistTitle: itemWithWishlist.wishlist.title,
-      itemName: itemWithWishlist.name,
-      amount,
-      wishlistUrl,
-      giftNote: data.message,
-    }).catch((err) =>
-      console.error("Error sending wishlist contribution email:", err),
-    );
-
-    if (result.newlyFunded) {
-      sendWishlistItemFundedEmail({
-        to: owner.email,
-        ownerName: owner.fullName || "Wishlist Owner",
-        wishlistTitle: itemWithWishlist.wishlist.title,
-        itemName: itemWithWishlist.name,
-        amount: Number(itemWithWishlist.price),
+      sendWishlistContributionEmail({
+        to: wishlist.user.email,
+        ownerName: wishlist.user.fullName || "Wishlist Owner",
+        giverName,
+        wishlistTitle: wishlist.title,
+        itemName: part.itemName,
+        amount: Number(part.contribution.amount),
         wishlistUrl,
+        // The note rides with the first part; later parts say it's a split.
+        giftNote: index === 0 ? data.message : null,
       }).catch((err) =>
-        console.error("Error sending wishlist funded email:", err),
+        console.error("Error sending wishlist contribution email:", err),
+      );
+
+      if (part.newlyFunded) {
+        sendWishlistItemFundedEmail({
+          to: wishlist.user.email,
+          ownerName: wishlist.user.fullName || "Wishlist Owner",
+          wishlistTitle: wishlist.title,
+          itemName: part.itemName,
+          amount: Number(part.contribution.amount),
+          wishlistUrl,
+        }).catch((err) =>
+          console.error("Error sending wishlist funded email:", err),
+        );
+      }
+    }
+
+    if (result.creditAmount > 0 && wishlist.user.email) {
+      sendWishlistContributionEmail({
+        to: wishlist.user.email,
+        ownerName: wishlist.user.fullName || "Wishlist Owner",
+        giverName: data.isAnonymous
+          ? "An anonymous giver"
+          : data.name || "A giver",
+        wishlistTitle: wishlist.title,
+        itemName: "Unallocated gift credit on this wishlist",
+        amount: result.creditAmount,
+        wishlistUrl,
+        giftNote:
+          "This extra arrived because the wishlist filled up while your giver was paying. Allocate it to an item from your wishlist page.",
+      }).catch((err) =>
+        console.error("Error sending wishlist credit email:", err),
       );
     }
   } catch (emailError) {
     console.error("Error fetching wishlist owner for email:", emailError);
   }
 
-  return mapPrismaToWishlistContribution(result.contribution);
+  return (
+    result.recorded[0]?.contribution ??
+    (result.creditContribution as WishlistContribution)
+  );
 }
 
 export async function getWishlistGiftByReference(reference: string): Promise<{
@@ -985,13 +1126,23 @@ export async function getWishlistGiftByReference(reference: string): Promise<{
   data?: WishlistGiftSummary;
 }> {
   try {
+    // Part 0 carries the bare reference; later parts are "<ref>#<n>" and all
+    // parts share parent_reference — so any part's reference finds the charge.
+    // A credit-only charge has no item, so the wishlist is also read directly.
     const row = await prisma.wishlist_contributions.findFirst({
-      where: { paystack_reference: reference },
+      where: {
+        OR: [
+          { paystack_reference: reference },
+          { parent_reference: reference },
+        ],
+      },
+      orderBy: { part_index: "asc" },
       select: {
         amount: true,
         name: true,
         is_anonymous: true,
         created_at: true,
+        parent_reference: true,
         item: {
           select: {
             name: true,
@@ -1004,24 +1155,197 @@ export async function getWishlistGiftByReference(reference: string): Promise<{
             },
           },
         },
+        wishlist: {
+          select: {
+            title: true,
+            slug: true,
+            user: { select: { username: true } },
+          },
+        },
       },
     });
     if (!row) return { success: false, error: "Gift not found" };
 
-    const username = row.item.wishlist.user.username;
+    if (!row.item && !row.wishlist) {
+      return { success: false, error: "Gift not found" };
+    }
+    const source = row.item
+      ? {
+          title: row.item.wishlist.title,
+          slug: row.item.wishlist.slug,
+          username: row.item.wishlist.user.username,
+        }
+      : {
+          title: row.wishlist!.title,
+          slug: row.wishlist!.slug,
+          username: row.wishlist!.user.username,
+          isCredit: true,
+        };
+
+    // A split charge shows the whole split on the confirmation screen.
+    let splits: { itemName: string; amount: number }[] | undefined;
+    if (row.parent_reference) {
+      const siblings = await prisma.wishlist_contributions.findMany({
+        where: {
+          parent_reference: row.parent_reference,
+          item_id: { not: null },
+        },
+        orderBy: { part_index: "asc" },
+        select: { amount: true, item: { select: { name: true } } },
+      });
+      if (siblings.length > 1) {
+        // flatMap skips credit rows, which carry no item.
+        splits = siblings.flatMap((part) =>
+          part.item
+            ? [{ itemName: part.item.name, amount: Number(part.amount) }]
+            : [],
+        );
+        if ((splits?.length ?? 0) <= 1) splits = undefined;
+      }
+    }
+
+    const username = source.username;
     return {
       success: true,
       data: {
-        itemName: row.item.name,
+        itemName: row.item?.name ?? "Unallocated gift credit",
         amount: Number(row.amount),
         giverName: row.is_anonymous ? "Anonymous" : row.name || "A giver",
-        wishlistTitle: row.item.wishlist.title,
-        sharePath: wishlistSharePath(username, row.item.wishlist.slug),
+        wishlistTitle: source.title,
+        sharePath: wishlistSharePath(username, source.slug),
         createdAt: toIso(row.created_at),
+        splits,
       },
     };
   } catch (error) {
     console.error("Error loading wishlist gift:", error);
     return { success: false, error: "Could not load the gift" };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Overflow credit: residue no open item could absorb is held on the wishlist
+// (item_id NULL, wishlist_id set) until the owner allocates it to an item.
+// ---------------------------------------------------------------------------
+
+export async function listWishlistCredits(wishlistId: string): Promise<{
+  success: boolean;
+  data?: { id: string; amount: number; createdAt: string | null }[];
+  error?: string;
+}> {
+  try {
+    const rows = await prisma.wishlist_contributions.findMany({
+      where: { wishlist_id: wishlistId, item_id: null },
+      orderBy: { created_at: "asc" },
+      select: { id: true, amount: true, created_at: true },
+    });
+    return {
+      success: true,
+      data: rows.map((row) => ({
+        id: row.id,
+        amount: Number(row.amount),
+        createdAt: toIso(row.created_at),
+      })),
+    };
+  } catch (error) {
+    console.error("Error listing wishlist credits:", error);
+    return { success: false, error: "Could not load the wishlist credits" };
+  }
+}
+
+export async function allocateWishlistCredit(
+  creditId: string,
+  targetItemId: string,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return { success: false, error: "Sign in to allocate credit." };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      const credit = await tx.wishlist_contributions.findUnique({
+        where: { id: creditId },
+        select: {
+          id: true,
+          amount: true,
+          item_id: true,
+          wishlist: {
+            select: {
+              id: true,
+              user_id: true,
+              slug: true,
+              user: { select: { username: true } },
+            },
+          },
+        },
+      });
+      if (!credit || credit.item_id !== null || !credit.wishlist) {
+        throw new Error("This credit is not available to allocate.");
+      }
+      if (credit.wishlist.user_id !== session.user!.id) {
+        throw new Error("Only the wishlist owner can allocate credit.");
+      }
+
+      const item = await tx.wishlist_items.findUnique({
+        where: { id: targetItemId },
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          contributed: true,
+          funded_at: true,
+          wishlist_id: true,
+        },
+      });
+      if (!item || item.wishlist_id !== credit.wishlist.id) {
+        throw new Error("Pick an item on the same wishlist.");
+      }
+      const need = Number(item.price) - Number(item.contributed);
+      if (item.funded_at || need < Number(credit.amount)) {
+        throw new Error(
+          `"${item.name}" can't absorb the full ₦${Number(credit.amount).toLocaleString()} — pick an item that needs at least that much.`,
+        );
+      }
+
+      // The same atomic take the recorder uses: a concurrent gift that
+      // slipped in first makes this allocation fail loudly, never overfill.
+      const fill = await fillItemUpToNeed(
+        tx,
+        targetItemId,
+        Number(credit.amount),
+      );
+      if (!fill || fill.filled < Number(credit.amount)) {
+        throw new Error(
+          `"${item.name}" can't absorb the full ₦${Number(credit.amount).toLocaleString()} — try again.`,
+        );
+      }
+
+      await tx.wishlist_contributions.update({
+        where: { id: creditId },
+        data: { item_id: targetItemId },
+      });
+    });
+
+    const item = await prisma.wishlist_items.findUnique({
+      where: { id: targetItemId },
+      select: {
+        wishlist: {
+          select: { slug: true, user: { select: { username: true } } },
+        },
+      },
+    });
+    if (item) {
+      revalidateSharePath(item.wishlist.user.username, item.wishlist.slug);
+    }
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Could not allocate the credit",
+    };
   }
 }

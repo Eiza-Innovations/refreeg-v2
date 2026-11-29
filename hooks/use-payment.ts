@@ -18,8 +18,21 @@ export interface VerifyPaymentOutcome {
   pending: boolean;
 }
 
+/** Returned by initializePayment instead of redirecting when the server
+ * proposes an overflow split for the giver to confirm. */
+export interface InitializePaymentOutcome {
+  code: "overflow_split";
+  quote: {
+    parts: { itemId: string; itemName: string; amount: number }[];
+    residue: number;
+    capacity: number;
+  };
+}
+
 interface UsePaymentReturn {
-  initializePayment: (data: TransactionData) => Promise<void>;
+  initializePayment: (
+    data: TransactionData,
+  ) => Promise<InitializePaymentOutcome | void>;
   initializePledgeCheckout: (input: {
     pledgeId: string;
     guestToken?: string | null;
@@ -275,49 +288,101 @@ export const usePayment = (): UsePaymentReturn => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const initializePayment = useCallback(async (data: TransactionData) => {
-    try {
-      setIsLoading(true);
-      setError(null);
+  const initializePayment = useCallback(
+    async (data: TransactionData): Promise<InitializePaymentOutcome | void> => {
+      try {
+        setIsLoading(true);
+        setError(null);
 
-      if (data.causeId) {
-        trackFunnelStep(data.causeId, "amount", {
-          amount: Number(data.amount),
-        });
-      }
-
-      const response = await fetch("/api/payments/initialize", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(data),
-      });
-
-      const result = await response.json().catch(() => null);
-
-      if (!response.ok || !result?.success) {
-        const initError: PaymentInitializeError = new Error(
-          result?.error || "Failed to initialize payment",
-        );
-        initError.code = result?.code;
-        initError.fallbackAvailable = result?.fallbackAvailable;
-
-        // A 5xx without a server-assigned code is still provider-side
-        // (our infra failing in front of Paystack), so the fallback rules
-        // apply; 4xx responses are user/business errors and never fall back.
-        // A failed Flutterwave attempt must not re-offer Flutterwave.
-        if (
-          !initError.code &&
-          response.status >= 500 &&
-          (data.paymentProvider || "paystack") === "paystack"
-        ) {
-          initError.code = "provider_unavailable";
-          initError.fallbackAvailable = result?.fallbackAvailable ?? true;
+        if (data.causeId) {
+          trackFunnelStep(data.causeId, "amount", {
+            amount: Number(data.amount),
+          });
         }
 
-        // Provider-side failures get dedicated UI (the fallback card);
-        // only other failures need the generic toast.
+        const response = await fetch("/api/payments/initialize", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(data),
+        });
+
+        const result = await response.json().catch(() => null);
+
+        if (!response.ok || !result?.success) {
+          const initError: PaymentInitializeError = new Error(
+            result?.error || "Failed to initialize payment",
+          );
+          initError.code = result?.code;
+          initError.fallbackAvailable = result?.fallbackAvailable;
+
+          // A 5xx without a server-assigned code is still provider-side
+          // (our infra failing in front of Paystack), so the fallback rules
+          // apply; 4xx responses are user/business errors and never fall back.
+          // A failed Flutterwave attempt must not re-offer Flutterwave.
+          if (
+            !initError.code &&
+            response.status >= 500 &&
+            (data.paymentProvider || "paystack") === "paystack"
+          ) {
+            initError.code = "provider_unavailable";
+            initError.fallbackAvailable = result?.fallbackAvailable ?? true;
+          }
+
+          // Provider-side failures get dedicated UI (the fallback card);
+          // only other failures need the generic toast — and the guard's own
+          // message ("This item only needs ₦2,000 more…") beats a generic one.
+          if (!(
+            initError.code === "provider_unavailable" &&
+            initError.fallbackAvailable
+          )) {
+            const guardMessage = result?.error;
+            setError("Failed to initialize payment. Please try again.");
+            toast({
+              title:
+                guardMessage ||
+                "Failed to initialize payment. Please try again.",
+              description: guardMessage ? undefined : "Please try again.",
+              variant: "destructive",
+            });
+          }
+          throw initError;
+        }
+
+        // Overflow gifting: the route proposes a split instead of a charge.
+        // The caller shows it for confirmation and retries with confirmSplit.
+        if (result.code === "overflow_split" && result.quote) {
+          return { code: "overflow_split", quote: result.quote };
+        }
+
+        if (data.causeId) {
+          trackFunnelStep(data.causeId, "payment", {
+            amount: Number(data.amount),
+            reference: result.data.reference,
+          });
+        }
+
+        localStorage.setItem("payment_reference", result.data.reference);
+        localStorage.setItem(
+          "payment_provider",
+          data.paymentProvider || "paystack",
+        );
+
+        // Shown on the declined screen, where no donation record exists.
+        localStorage.setItem("payment_amount", String(data.amount));
+
+        window.location.href = result.data.authorization_url;
+      } catch (error) {
+        console.error("Payment initialization failed:", error);
+        const initError = error as PaymentInitializeError;
+        if (!initError.code) {
+          // No response at all (network error / timeout): provider-side from
+          // the giver's perspective, but the server never confirmed a
+          // fallback, so the UI retries instead of offering Flutterwave.
+          initError.code = "provider_unavailable";
+          initError.fallbackAvailable = false;
+        }
         if (!(
           initError.code === "provider_unavailable" &&
           initError.fallbackAvailable
@@ -330,50 +395,12 @@ export const usePayment = (): UsePaymentReturn => {
           });
         }
         throw initError;
+      } finally {
+        setIsLoading(false);
       }
-
-      if (data.causeId) {
-        trackFunnelStep(data.causeId, "payment", {
-          amount: Number(data.amount),
-          reference: result.data.reference,
-        });
-      }
-
-      localStorage.setItem("payment_reference", result.data.reference);
-      localStorage.setItem(
-        "payment_provider",
-        data.paymentProvider || "paystack",
-      );
-
-      // Shown on the declined screen, where no donation record exists.
-      localStorage.setItem("payment_amount", String(data.amount));
-
-      window.location.href = result.data.authorization_url;
-    } catch (error) {
-      console.error("Payment initialization failed:", error);
-      const initError = error as PaymentInitializeError;
-      if (!initError.code) {
-        // No response at all (network error / timeout): provider-side from
-        // the giver's perspective, but the server never confirmed a
-        // fallback, so the UI retries instead of offering Flutterwave.
-        initError.code = "provider_unavailable";
-        initError.fallbackAvailable = false;
-      }
-      if (!(
-        initError.code === "provider_unavailable" && initError.fallbackAvailable
-      )) {
-        setError("Failed to initialize payment. Please try again.");
-        toast({
-          title: "Failed to initialize payment. Please try again.",
-          description: "Please try again.",
-          variant: "destructive",
-        });
-      }
-      throw initError;
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    },
+    [],
+  );
 
   const initializePledgeCheckout = useCallback(
     async (input: { pledgeId: string; guestToken?: string | null }) => {

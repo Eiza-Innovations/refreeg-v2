@@ -11,6 +11,7 @@ image_url  String?          @db.VarChar(500)
   created_at DateTime         @default(now()) @db.Timestamptz(6)
   updated_at DateTime         @default(now()) @updatedAt @db.Timestamptz(6)
   items      wishlist_items[]
+  contributions wishlist_contributions[]
   user       User             @relation(fields: [user_id], references: [id])
 
   @@unique([user_id, slug], map: "uq_wishlists_user_slug")
@@ -37,21 +38,34 @@ model wishlist_items {
 }
 
 model wishlist_contributions {
-  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  item_id            String         @db.Uuid
-  user_id            String?        @db.Uuid
-  amount             Decimal        @db.Decimal
+  id                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // Nullable for overflow credit: a residue no item can absorb is held on
+  // the wishlist (wishlist_id set) until the owner allocates it.
+  item_id            String?         @db.Uuid
+  wishlist_id        String?         @db.Uuid
+  user_id            String?         @db.Uuid
+  amount             Decimal         @db.Decimal
   name               String?
   email              String
-  message            String?        @db.VarChar(280)
-  is_anonymous       Boolean        @default(false)
-  status             String         @default("completed")
-  paystack_reference String?        @unique @db.VarChar
-  payment_provider   String         @default("paystack") @db.VarChar
-  created_at         DateTime       @default(now()) @db.Timestamptz(6)
-  item               wishlist_items @relation(fields: [item_id], references: [id])
-  user               User?          @relation(fields: [user_id], references: [id])
+  message            String?         @db.VarChar(280)
+  is_anonymous       Boolean         @default(false)
+  status             String          @default("completed")
+  paystack_reference String?         @unique @db.VarChar
+  // Overflow gifting: one provider charge may be recorded as several
+  // contribution parts. All parts share parent_reference; part 0 keeps the
+  // bare reference, later parts are "<reference>#<part_index>". The
+  // (parent_reference, part_index) uniqueness is a partial index created in
+  // the migration (Prisma cannot express partial indexes).
+  parent_reference   String?         @db.VarChar
+  part_index         Int             @default(0)
+  payment_provider   String          @default("paystack") @db.VarChar
+  created_at         DateTime        @default(now()) @db.Timestamptz(6)
+  item               wishlist_items? @relation(fields: [item_id], references: [id])
+  wishlist           wishlists?      @relation(fields: [wishlist_id], references: [id])
+  user               User?           @relation(fields: [user_id], references: [id])
 
   @@index([item_id], map: "idx_wishlist_contributions_item_id")
   @@index([user_id], map: "idx_wishlist_contributions_user_id")
+  @@index([wishlist_id], map: "idx_wishlist_contributions_wishlist_id")
+  @@index([parent_reference], map: "idx_wishlist_contributions_parent_reference")
 }

@@ -178,12 +178,28 @@ export function WishlistReceived({
                 {gift.giverName} · {gift.wishlistTitle}
               </p>
               <p className="mt-4 font-fraunces text-5xl tracking-tight text-ink">
-                {formatNaira(gift.amount)}
+                {formatNaira(
+                  gift.splits && gift.splits.length > 1
+                    ? gift.splits.reduce((sum, part) => sum + part.amount, 0)
+                    : gift.amount,
+                )}
               </p>
               <p className="mt-2 text-sm text-ink/60">
                 toward{" "}
                 <span className="font-semibold text-ink">{gift.itemName}</span>
               </p>
+              {gift.splits && gift.splits.length > 1 && (
+                <ul className="mt-4 space-y-1.5 text-sm text-ink/70">
+                  {gift.splits.map((part) => (
+                    <li key={`${part.itemName}-${part.amount}`}>
+                      {formatNaira(part.amount)} toward{" "}
+                      <span className="font-semibold text-ink">
+                        {part.itemName}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           ) : (
             <p className="mt-2 text-sm text-ink/60">

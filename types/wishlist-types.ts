@@ -70,6 +70,15 @@ export interface WishlistGiftSummary {
   wishlistTitle: string;
   sharePath: string | null;
   createdAt: string | null;
+  /** Overflow gifting: the other items the same charge finished funding. */
+  splits?: { itemName: string; amount: number }[];
+}
+
+/** How one charge would be shared across open wishlist items. */
+export interface OverflowSplitQuote {
+  parts: { itemId: string; itemName: string; amount: number }[];
+  residue: number;
+  capacity: number;
 }
 
 export interface PublicWishlistSummary {

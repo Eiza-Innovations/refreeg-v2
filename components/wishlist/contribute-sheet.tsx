@@ -10,7 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { Icons } from "@/components/layout/Icons";
-import { usePayment, type PaymentInitializeError } from "@/hooks/use-payment";
+import {
+  usePayment,
+  type PaymentInitializeError,
+  type InitializePaymentOutcome,
+} from "@/hooks/use-payment";
 import { useValidator } from "@/hooks/use-validator";
 import { rememberAbandonedGift } from "@/lib/wishlist/gift-reminder";
 import { wishlistPublicPath } from "@/lib/wishlist/slug";
@@ -65,7 +69,10 @@ export function ContributeSheet({
   initialAmount,
 }: ContributeSheetProps) {
   const { initializePayment, isLoading } = usePayment();
-  const [stage, setStage] = useState<"form" | "confirm">("form");
+  const [stage, setStage] = useState<"form" | "confirm" | "split">("form");
+  const [splitQuote, setSplitQuote] = useState<
+    InitializePaymentOutcome["quote"] | null
+  >(null);
   const [showFallback, setShowFallback] = useState(false);
   const [form, setForm] = useState(() => ({
     ...initialStateFor(initialAmount),
@@ -79,7 +86,7 @@ export function ContributeSheet({
   const amount =
     form.preset === "other" ? Number(form.other) || 0 : form.preset;
   const remaining = Math.max(item.price - item.contributed, 0);
-  const { errors, validate, clearError, setErrors } = useValidator({
+  const { errors, validate, clearError } = useValidator({
     store: {
       amount,
       name: viewer?.name || form.name,
@@ -108,21 +115,17 @@ export function ContributeSheet({
       : (viewer?.name || form.name).trim();
 
   const review = () => {
-    if (amount > remaining) {
-      setErrors((current) => ({
-        ...current,
-        amount: `This item only needs ₦${remaining.toLocaleString()} more.`,
-      }));
-      return;
-    }
+    // An amount above this item's remaining need is allowed: the server
+    // proposes a split across open items for the giver to confirm (or
+    // refuses with a clear message when nothing fits).
     if (!validate()) return;
     setStage("confirm");
   };
 
-  const give = async (providerOverride?: Provider) => {
+  const give = async (providerOverride?: Provider, confirmSplit = false) => {
     const payWith = providerOverride ?? form.provider;
     try {
-      await initializePayment({
+      const outcome = await initializePayment({
         email: (viewer?.email || form.email).trim(),
         amount,
         wishlistItemId: item.id,
@@ -133,11 +136,16 @@ export function ContributeSheet({
         subaccounts: [],
         message: form.message.trim(),
         isAnonymous: form.isAnonymous,
+        confirmSplit: confirmSplit || undefined,
         callbackUrl: `${window.location.origin}${wishlistPublicPath({
           ownerUsername: ownerUsername,
           slug: wishlistSlug,
         })}/received`,
       });
+      if (outcome?.code === "overflow_split") {
+        setSplitQuote(outcome.quote);
+        setStage("split");
+      }
     } catch (error) {
       const initError = error as PaymentInitializeError;
       // Only a failed Paystack attempt (with the server confirming the
@@ -155,6 +163,7 @@ export function ContributeSheet({
   const close = (next: boolean) => {
     if (!next) {
       setStage("form");
+      setSplitQuote(null);
       const giverEmail = (viewer?.email || form.email).trim();
       if (giverEmail) {
         rememberAbandonedGift({
@@ -242,7 +251,9 @@ export function ContributeSheet({
             ? "Sign in to give"
             : stage === "form"
               ? `Give toward ${item.name}`
-              : "Confirm your gift"}
+              : stage === "split"
+                ? "Share your gift across items"
+                : "Confirm your gift"}
         </DialogTitle>
 
         {!viewer ? (
@@ -264,9 +275,8 @@ export function ContributeSheet({
             <div className="py-8 text-center">
               <p className="font-fraunces text-2xl text-ink">Sign in to give</p>
               <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-ink/70">
-                Gifts are tied to an account so the owner can thank you and your
-                receipt follows you. It takes a minute, and you&apos;ll come
-                straight back to this gift.
+                It takes a minute, and you&apos;ll come straight back to this
+                gift.
               </p>
               <Link href={signInHref}>
                 <Button variant="ink" className="mt-6 h-12 w-full rounded-2xl">
@@ -411,6 +421,81 @@ export function ContributeSheet({
                 {formatNaira(fees)} in fees
               </p>
             )}
+          </div>
+        ) : stage === "split" && splitQuote ? (
+          <div className="rounded-3xl bg-surface p-6 sm:p-7">
+            <div className="flex items-start justify-between gap-4 border-b border-hairline pb-5">
+              <Eyebrow className="text-forest">Share your gift</Eyebrow>
+              <DialogClose
+                className="rounded-full p-1 text-ink/60 transition-colors hover:bg-ink/5 hover:text-ink"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </DialogClose>
+            </div>
+
+            <div className="mt-5">
+              <p className="font-fraunces text-2xl leading-snug text-ink">
+                &ldquo;{item.name}&rdquo; can&apos;t take all of{" "}
+                {formatNaira(amount)} right now
+              </p>
+              <p className="mt-2 text-sm leading-6 text-ink/70">
+                Someone else may have funded it while you were paying. Your
+                whole gift stays on this wishlist — here is how it would be
+                shared. Nothing is charged until you confirm.
+              </p>
+            </div>
+
+            <ul className="mt-5 space-y-2.5">
+              {splitQuote.parts.map((part) => (
+                <li
+                  key={part.itemId}
+                  className="flex items-baseline justify-between gap-3 rounded-2xl border border-hairline px-4 py-3"
+                >
+                  <span className="min-w-0 text-sm text-ink">
+                    {part.itemId === item.id ? "Finish " : "Give toward "}
+                    <span className="font-semibold">{part.itemName}</span>
+                  </span>
+                  <span className="shrink-0 text-sm font-semibold text-forest">
+                    {formatNaira(part.amount)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {splitQuote.residue > 0 && (
+              <p className="mt-3 text-sm text-rust" role="alert">
+                This wishlist can only take {formatNaira(splitQuote.capacity)}{" "}
+                more right now. Nothing will be charged.
+              </p>
+            )}
+
+            <Button
+              variant="lime"
+              onClick={() => give(undefined, true)}
+              disabled={isLoading}
+              aria-busy={isLoading}
+              className="mt-6 h-14 w-full rounded-2xl text-base font-semibold text-ink shadow-[0_10px_24px_-10px_hsl(var(--forest)/0.6)]"
+            >
+              {isLoading ? (
+                <>
+                  <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
+                  Opening payment…
+                </>
+              ) : (
+                `Confirm split & pay ${formatNaira(amount)}`
+              )}
+            </Button>
+            {fallbackCard}
+            <button
+              type="button"
+              onClick={() => {
+                setSplitQuote(null);
+                setStage("form");
+              }}
+              className="mt-3 w-full text-center text-[13px] font-semibold text-blue-accent hover:underline"
+            >
+              Back to edit
+            </button>
           </div>
         ) : (
           <div className="rounded-3xl bg-surface p-6 sm:p-7">
