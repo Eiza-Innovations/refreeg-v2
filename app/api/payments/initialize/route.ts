@@ -85,6 +85,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Wishlist gifts are account-bound (campaign donations stay
+    // guest-friendly). The session is the source of truth — a spoofed
+    // data.id from the client never decides who gave. Lazy import keeps the
+    // auth/prisma graph off the cause-donation path entirely.
+    if (data.wishlistItemId) {
+      const { getSessionUser } = await import("@/lib/auth/session-user");
+      const sessionUser = await getSessionUser();
+      if (!sessionUser) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Sign in to give to a wishlist.",
+            code: "auth_required",
+          },
+          { status: 401 },
+        );
+      }
+      data.id = sessionUser.id;
+    }
+
     if (Number(data.amount) < MIN_DONATION_AMOUNT) {
       return NextResponse.json(
         { error: `Minimum donation amount is ₦${MIN_DONATION_AMOUNT}` },

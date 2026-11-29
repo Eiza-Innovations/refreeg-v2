@@ -49,6 +49,8 @@ export interface WishlistViewProps {
   viewer: { id: string; name: string; email: string } | null;
   seasonal: boolean;
   givers?: React.ReactNode;
+  /** Restored from ?item=&amount= after the post-login redirect. */
+  initialGift?: { itemId: string; amount?: number } | null;
 }
 
 export function WishlistView({
@@ -61,10 +63,17 @@ export function WishlistView({
   viewer,
   seasonal,
   givers,
+  initialGift,
 }: WishlistViewProps) {
   const [wishlist, setWishlist] = useState(initialWishlist);
   const [items, setItems] = useState<WishlistItem[]>(initialWishlist.items);
-  const [giveItem, setGiveItem] = useState<WishlistItem | null>(null);
+  const [giveItem, setGiveItem] = useState<WishlistItem | null>(() => {
+    if (!initialGift) return null;
+    return (
+      initialWishlist.items.find((item) => item.id === initialGift.itemId) ??
+      null
+    );
+  });
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorItem, setEditorItem] = useState<WishlistItem | null>(null);
   const [deleteItem, setDeleteItem] = useState<WishlistItem | null>(null);
@@ -294,6 +303,7 @@ export function WishlistView({
             if (!open) setGiveItem(null);
           }}
           viewer={viewer}
+          initialAmount={initialGift?.amount}
         />
       )}
 

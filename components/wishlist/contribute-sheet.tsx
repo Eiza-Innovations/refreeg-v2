@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { X } from "lucide-react";
 
 import { Dialog, DialogClose, DialogTitle } from "@/components/ui/dialog";
@@ -36,6 +37,21 @@ export interface ContributeSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   viewer: { id: string; name: string; email: string } | null;
+  /** Amount restored from a ?amount= URL (post-login return). */
+  initialAmount?: number;
+}
+
+function initialStateFor(initialAmount?: number) {
+  if (
+    initialAmount &&
+    PRESETS.includes(initialAmount as (typeof PRESETS)[number])
+  ) {
+    return { preset: initialAmount as number | "other", other: "" };
+  }
+  if (initialAmount && initialAmount > 0) {
+    return { preset: "other" as const, other: String(initialAmount) };
+  }
+  return { preset: 2500 as number | "other", other: "" };
 }
 
 export function ContributeSheet({
@@ -46,19 +62,19 @@ export function ContributeSheet({
   open,
   onOpenChange,
   viewer,
+  initialAmount,
 }: ContributeSheetProps) {
   const { initializePayment, isLoading } = usePayment();
   const [stage, setStage] = useState<"form" | "confirm">("form");
   const [showFallback, setShowFallback] = useState(false);
-  const [form, setForm] = useState({
-    preset: 2500 as number | "other",
-    other: "",
+  const [form, setForm] = useState(() => ({
+    ...initialStateFor(initialAmount),
     provider: "paystack" as Provider,
     name: "",
     email: "",
     message: "",
     isAnonymous: false,
-  });
+  }));
 
   const amount =
     form.preset === "other" ? Number(form.other) || 0 : form.preset;
@@ -206,14 +222,63 @@ export function ContributeSheet({
     </div>
   ) : null;
 
+  // Wishlist gifts are account-bound (campaigns stay guest-friendly), so a
+  // signed-out visitor gets a sign-in card instead of the form. The link
+  // carries the item and amount so sign-in lands right back here.
+  const backPath = wishlistPublicPath({ ownerUsername, slug: wishlistSlug });
+  const returnParams = new URLSearchParams({ item: item.id });
+  if (amount >= WISHLIST_CONTRIBUTION_MIN) {
+    returnParams.set("amount", String(amount));
+  }
+  const signInHref = `/auth/signin?redirect=${encodeURIComponent(
+    `${backPath}?${returnParams.toString()}`,
+  )}`;
+
   return (
     <Dialog open={open} onOpenChange={close}>
       <ResponsiveDialogContent className="max-h-[92vh] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-none bg-transparent p-0 shadow-none sm:max-w-[452px] [&>button]:hidden">
         <DialogTitle className="sr-only">
-          {stage === "form" ? `Give toward ${item.name}` : "Confirm your gift"}
+          {!viewer
+            ? "Sign in to give"
+            : stage === "form"
+              ? `Give toward ${item.name}`
+              : "Confirm your gift"}
         </DialogTitle>
 
-        {stage === "form" ? (
+        {!viewer ? (
+          <div className="rounded-3xl bg-surface p-6 sm:p-7">
+            <div className="flex items-start gap-4 border-b border-hairline pb-5">
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] text-ink/55">{wishlistTitle}</p>
+                <p className="mt-0.5 font-semibold leading-snug text-ink">
+                  {item.name}
+                </p>
+              </div>
+              <DialogClose
+                className="rounded-full p-1 text-ink/60 transition-colors hover:bg-ink/5 hover:text-ink"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </DialogClose>
+            </div>
+            <div className="py-8 text-center">
+              <p className="font-fraunces text-2xl text-ink">Sign in to give</p>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-ink/70">
+                Gifts are tied to an account so the owner can thank you and your
+                receipt follows you. It takes a minute, and you&apos;ll come
+                straight back to this gift.
+              </p>
+              <Link href={signInHref}>
+                <Button variant="ink" className="mt-6 h-12 w-full rounded-2xl">
+                  Sign in to give
+                </Button>
+              </Link>
+              <p className="mt-3 text-xs text-ink/50">
+                New here? The same link takes you to sign-up and back.
+              </p>
+            </div>
+          </div>
+        ) : stage === "form" ? (
           <div className="rounded-3xl bg-surface p-6 sm:p-7">
             <div className="flex items-start gap-4 border-b border-hairline pb-5">
               <div className="min-w-0 flex-1">
@@ -292,57 +357,6 @@ export function ContributeSheet({
             {errors.amount && (
               <p className="mt-2 text-sm font-medium text-rust" role="alert">
                 {errors.amount}
-              </p>
-            )}
-
-            {!viewer && !form.isAnonymous && (
-              <div className="mt-5">
-                <input
-                  value={form.name}
-                  onChange={(e) => {
-                    setField("name", e.target.value);
-                    clearError("name");
-                  }}
-                  placeholder="Your name"
-                  aria-label="Your name"
-                  className="h-11 w-full rounded-xl border border-hairline bg-bone px-4 text-sm text-ink outline-none focus:border-ink/40"
-                />
-                {errors.name && (
-                  <p
-                    className="mt-1.5 text-sm font-medium text-rust"
-                    role="alert"
-                  >
-                    {errors.name}
-                  </p>
-                )}
-              </div>
-            )}
-            {!viewer && (
-              <div className={form.isAnonymous ? "mt-5" : "mt-2.5"}>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => {
-                    setField("email", e.target.value);
-                    clearError("email");
-                  }}
-                  placeholder="Email for your receipt"
-                  aria-label="Email for your receipt"
-                  className="h-11 w-full rounded-xl border border-hairline bg-bone px-4 text-sm text-ink outline-none focus:border-ink/40"
-                />
-                {errors.email && (
-                  <p
-                    className="mt-1.5 text-sm font-medium text-rust"
-                    role="alert"
-                  >
-                    {errors.email}
-                  </p>
-                )}
-              </div>
-            )}
-            {viewer && errors.email && (
-              <p className="mt-2 text-sm font-medium text-rust" role="alert">
-                {errors.email}
               </p>
             )}
 

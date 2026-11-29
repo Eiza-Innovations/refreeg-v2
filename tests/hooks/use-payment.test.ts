@@ -142,12 +142,12 @@ describe("usePayment", () => {
 
     const { result } = renderHook(() => usePayment());
 
-    let verified = false;
+    let outcome: { verified: boolean; pending: boolean } | null = null;
     await act(async () => {
-      verified = await result.current.verifyPayment("ref-123");
+      outcome = await result.current.verifyPayment("ref-123");
     });
 
-    expect(verified).toBe(true);
+    expect(outcome).toEqual({ verified: true, pending: false });
     expect(localStorage.getItem("payment_reference")).toBeNull();
   });
 

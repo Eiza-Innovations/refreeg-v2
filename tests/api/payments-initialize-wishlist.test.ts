@@ -42,6 +42,12 @@ jest.mock("@/services/payment-provider", () => ({
   initializeTransaction: jest.fn(),
 }));
 
+jest.mock("@/lib/auth/session-user", () => ({
+  getSessionUser: jest.fn(),
+}));
+
+import { getSessionUser } from "@/lib/auth/session-user";
+
 import { POST } from "@/app/api/payments/initialize/route";
 import { prisma } from "@/lib/prisma";
 import Flutterwave from "@/services/flutterwave";
@@ -96,6 +102,7 @@ const basePayload = {
 describe("POST /api/payments/initialize — wishlist gifts", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (getSessionUser as jest.Mock).mockResolvedValue({ id: "giver-1" });
     (initializeTransaction as jest.Mock).mockResolvedValue({
       authorization_url: "https://checkout.paystack.com/abc",
       reference: "ref_1",
@@ -279,6 +286,31 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
       delete process.env.PAYSTACK_DISABLED;
       delete process.env.FLUTTERWAVE_SECRET_KEY;
     }
+  });
+
+  it("refuses a wishlist gift from a signed-out visitor", async () => {
+    (getSessionUser as jest.Mock).mockResolvedValue(null);
+
+    const res = await post(basePayload);
+
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe("auth_required");
+    expect(res.body.error).toBe("Sign in to give to a wishlist.");
+    expect(initializeTransaction).not.toHaveBeenCalled();
+  });
+
+  it("binds the gift to the session user, not the client-sent id", async () => {
+    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+      itemRow(),
+    );
+
+    const res = await post({ ...basePayload, id: "spoofed-user" });
+
+    expect(res.status).toBe(200);
+    expect(initializeTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "giver-1" }),
+      "paystack",
+    );
   });
 
   it("never consults the cause tables on the wishlist path", async () => {

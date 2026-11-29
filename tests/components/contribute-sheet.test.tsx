@@ -71,17 +71,20 @@ describe("ContributeSheet", () => {
     expect(screen.getByRole("button", { name: "Review gift" })).toBeDisabled();
   });
 
-  it("suppresses the name field for anonymous guests and requires it otherwise", () => {
-    renderSheet();
+  it("takes the giver identity from the account, with no name or email fields", () => {
+    renderSheet({
+      viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
+    });
 
-    // Guest, not anonymous yet: the name field is present.
-    expect(screen.getByLabelText("Your name")).toBeInTheDocument();
+    // Giving is account-bound: guests meet the sign-in gate instead.
+    expect(screen.queryByLabelText("Your name")).toBeNull();
+    expect(screen.queryByLabelText("Email for your receipt")).toBeNull();
 
+    // The anonymous switch only governs public display of the account name.
     fireEvent.click(screen.getByRole("switch", { name: "Give anonymously" }));
-
-    // Anonymous: the name field hides; only the receipt email stays.
-    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Email for your receipt")).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Give anonymously" }),
+    ).toHaveAttribute("aria-checked", "true");
   });
 
   it("restates the exact amount, item and giver on the confirm step", () => {
@@ -214,7 +217,9 @@ describe("ContributeSheet", () => {
   });
 
   it("exposes the amount presets as one labelled radiogroup", () => {
-    renderSheet();
+    renderSheet({
+      viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
+    });
 
     const group = screen.getByRole("radiogroup", { name: "Choose an amount" });
     expect(group).toBeInTheDocument();
@@ -301,6 +306,38 @@ describe("ContributeSheet", () => {
     await waitFor(() => expect(initializePayment).toHaveBeenCalledTimes(2));
     expect(initializePayment).toHaveBeenLastCalledWith(
       expect.objectContaining({ paymentProvider: "flutterwave" }),
+    );
+  });
+
+  it("asks signed-out visitors to sign in instead of taking a gift form", () => {
+    renderSheet({ viewer: null });
+
+    // No giving UI leaks: no amount presets, no message box, no review.
+    expect(screen.queryByLabelText("Amount in naira")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review gift" })).toBeNull();
+
+    const link = screen.getByRole("link", { name: "Sign in to give" });
+    expect(link).toHaveAttribute(
+      "href",
+      expect.stringContaining("/auth/signin?redirect="),
+    );
+    // The redirect carries the item back so sign-in returns to this gift.
+    expect(link.getAttribute("href")).toContain(
+      encodeURIComponent("/nomso/w/nomsos-wishlist?item=item-9"),
+    );
+  });
+
+  it("restores the amount from the post-login redirect", () => {
+    renderSheet({
+      viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
+      initialAmount: 3000,
+    });
+
+    // ₦3,000 is not a preset, so it lands in the Other box preselected.
+    expect(screen.getByLabelText("Amount in naira")).toHaveValue(3000);
+    expect(screen.getByRole("radio", { name: "Other" })).toHaveAttribute(
+      "aria-checked",
+      "true",
     );
   });
 
