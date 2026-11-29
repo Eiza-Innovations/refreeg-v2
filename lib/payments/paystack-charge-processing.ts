@@ -64,6 +64,14 @@ export async function processSuccessfulCharge(
 
   // Wishlist gifts ride the same rails but land in their own ledger, so the
   // branch must come before the cause_id guard.
+  //
+  // Recording must not depend on Paystack preserving the transaction metadata:
+  // a charge whose metadata was stripped (a Paystack quirk, an older deploy,
+  // or a flow that did not attach it) still has to land on the wishlist. So
+  // when the metadata is missing we look up the server-side payment intent
+  // that was written at initialization (keyed by reference) and treat it as
+  // the source of truth. The intent lookup only runs in that fallback case, so
+  // cause donations (which carry cause_id) pay nothing for it.
   if (meta.wishlist_item_id) {
     const giftNaira = Number(meta.amount);
     const check = expectedKoboFor(full, giftNaira, 0);
@@ -75,8 +83,6 @@ export async function processSuccessfulCharge(
       return { ok: false, reason: "amount_mismatch" };
     }
 
-    // Dynamic import keeps the auth/prisma graph out of every consumer of
-    // this module (the donation path does the same for referral attribution).
     const { recordWishlistContribution } =
       await import("@/actions/wishlists/wishlist-actions");
     await recordWishlistContribution(
@@ -94,6 +100,41 @@ export async function processSuccessfulCharge(
     );
 
     return { ok: true, reason: "wishlist_contribution_created" };
+  }
+
+  // No wishlist metadata. Before giving up, recover the gift from the
+  // server-side payment intent (covers metadata stripped in transit).
+  if (reference) {
+    const { findWishlistPaymentIntent, recordWishlistContribution } =
+      await import("@/actions/wishlists/wishlist-actions");
+    const intent = await findWishlistPaymentIntent(reference);
+    if (intent && intent.item_id) {
+      const giftNaira = Number(intent.amount);
+      const check = expectedKoboFor(full, giftNaira, 0);
+
+      if (!check.ok) {
+        console.error(
+          `[Paystack] Amount mismatch for ${reference}: charged ${check.chargedKobo} kobo, intent implies ${Math.round(check.expectedTotalNaira * 100)} kobo (service fee env: ${process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE ?? "unset"}) - not recording contribution`,
+        );
+        return { ok: false, reason: "amount_mismatch" };
+      }
+
+      await recordWishlistContribution(
+        intent.item_id,
+        intent.user_id,
+        {
+          amount: giftNaira,
+          name: intent.name ?? "",
+          email: intent.email ?? "",
+          message: intent.message ?? "",
+          isAnonymous: intent.is_anonymous,
+        },
+        reference,
+        "paystack",
+      );
+
+      return { ok: true, reason: "wishlist_contribution_created" };
+    }
   }
 
   if (!meta.cause_id) {
