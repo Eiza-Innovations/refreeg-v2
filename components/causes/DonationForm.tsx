@@ -255,7 +255,9 @@ export function DonationForm({
   // Use the higher of the two provider fees (Paystack) as the default shown,
   // since we don't know which provider the donor will pick yet.
   const providerFee =
-    donationAmount > 0 ? calculateProviderFee(donationAmount, "paystack") : 0;
+    donationAmount > 0
+      ? calculateProviderFee(donationAmount, "paystack", tipAmount)
+      : 0;
   const totalAmount = donationAmount + serviceFee + tipAmount + providerFee;
 
   return (

@@ -69,7 +69,11 @@ const Paystack = {
         data.serviceFee +
         (data.providerFee || 0) +
         (data.tipAmount || 0);
-      const feePlusTip = data.serviceFee + (data.tipAmount || 0);
+      // With bearer: "account", Paystack deducts its processing fee from the main
+      // account's `transaction_charge` share. Include `providerFee` so the campaign
+      // subaccount receives exactly `data.amount` and RefreeG retains `serviceFee + tipAmount`.
+      const mainAccountCharge =
+        data.serviceFee + (data.providerFee || 0) + (data.tipAmount || 0);
       const primarySubaccount = data.subaccounts?.find(
         (entry) => entry?.subaccount?.trim().length,
       )?.subaccount;
@@ -85,11 +89,11 @@ const Paystack = {
           (data.causeId
             ? `${baseUrl}/causes/${data.causeId}/payment/verify`
             : undefined),
-        transaction_charge: Math.round(feePlusTip * 100),
         ...(primarySubaccount
           ? {
               subaccount: primarySubaccount,
               bearer: "account",
+              transaction_charge: Math.round(mainAccountCharge * 100),
             }
           : {}),
         ...(data.plan ? { plan: data.plan } : {}),

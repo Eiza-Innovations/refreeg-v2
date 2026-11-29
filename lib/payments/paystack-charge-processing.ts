@@ -1,6 +1,10 @@
 import { createDonation } from "@/actions/donations/donation-actions";
 import { verifyTransactionFull } from "@/services/payment-provider";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateLegacyProviderFee,
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/utils";
 import {
   processPledgeAuthorizationSuccess,
   processPledgeScheduledChargeSuccess,
@@ -19,10 +23,18 @@ function expectedKoboFor(
   giftNaira: number,
   tipNaira: number,
 ): { ok: boolean; chargedKobo: number } {
+  const serviceFee = calculateServiceFee(giftNaira);
   const expectedTotalKobo = Math.round(
     (giftNaira +
-      calculateServiceFee(giftNaira) +
-      calculateProviderFee(giftNaira, "paystack") +
+      serviceFee +
+      calculateProviderFee(giftNaira, "paystack", tipNaira) +
+      tipNaira) *
+      100,
+  );
+  const legacyTotalKobo = Math.round(
+    (giftNaira +
+      serviceFee +
+      calculateLegacyProviderFee(giftNaira, "paystack") +
       tipNaira) *
       100,
   );
@@ -32,7 +44,10 @@ function expectedKoboFor(
     ok:
       Number.isFinite(chargedKobo) &&
       Number.isFinite(giftNaira) &&
-      chargedKobo === expectedTotalKobo,
+      giftNaira > 0 &&
+      Number.isFinite(tipNaira) &&
+      tipNaira >= 0 &&
+      (chargedKobo === expectedTotalKobo || chargedKobo === legacyTotalKobo),
     chargedKobo,
   };
 }
@@ -43,11 +58,16 @@ export async function processSuccessfulCharge(
   const full = (await verifyTransactionFull(reference, "paystack")) as {
     status?: string;
     amount?: number;
+    currency?: string;
     metadata?: Record<string, string | number | boolean | undefined>;
   };
 
   if (full.status !== "success") {
     return { ok: false, reason: "not_success" };
+  }
+
+  if (full.currency && String(full.currency).toUpperCase() !== "NGN") {
+    return { ok: false, reason: "currency_mismatch" };
   }
 
   const meta = full.metadata || {};
