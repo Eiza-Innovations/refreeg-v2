@@ -101,22 +101,16 @@ export async function assertWishlistAcceptingGifts(
 
   const owner = item.wishlist.user;
   if (!owner.subAccountCode) {
-    // Group by parent_reference so a split charge counts once, and include
-    // unallocated credit rows (they hold real money on the wishlist).
-    const chargeGroups = await prisma.wishlist_contributions.groupBy({
-      by: ["parent_reference"],
+    // One contribution row per charge now, so a plain sum is the collected
+    // total. Credit rows no longer exist.
+    const agg = await prisma.wishlist_contributions.aggregate({
       _sum: { amount: true },
       where: {
-        OR: [
-          { item: { wishlist: { user_id: owner.id } } },
-          { wishlist: { user_id: owner.id } },
-        ],
+        status: "completed",
+        item: { wishlist: { user_id: owner.id } },
       },
     });
-    const total = chargeGroups.reduce(
-      (sum, group) => sum + Number(group._sum.amount ?? 0),
-      0,
-    );
+    const total = Number(agg._sum.amount ?? 0);
     if (total + amount > WISHLIST_KYC_THRESHOLD_NAIRA) {
       throw new Error(
         "This wishlist has reached the ₦500,000 collection cap for owners without verified payout details. The owner can reopen giving by finishing verification in Settings.",

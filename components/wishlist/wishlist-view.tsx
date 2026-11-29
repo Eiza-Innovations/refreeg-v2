@@ -27,7 +27,6 @@ import { ItemEditorSheet } from "@/components/wishlist/item-editor-sheet";
 import { OwnerToolbar } from "@/components/wishlist/owner-toolbar";
 import { ShareLinkRow } from "@/components/wishlist/share-link-row";
 import { WishlistSaveButton } from "@/components/wishlist/wishlist-save-button";
-import { WishlistCredits } from "@/components/wishlist/wishlist-credits";
 import { WishlistItemCard } from "@/components/wishlist/wishlist-item-card";
 import { WishlistSummaryPanel } from "@/components/wishlist/wishlist-summary-panel";
 import { toast } from "@/hooks/use-toast";
@@ -275,9 +274,6 @@ export function WishlistView({
 
           <aside className="space-y-6">
             <WishlistSummaryPanel wishlist={{ ...wishlist, items }} />
-            {viewerIsOwner && (
-              <WishlistCredits wishlistId={wishlist.id} items={items} />
-            )}
             <ShareLinkRow slug={wishlist.slug} ownerUsername={ownerUsername} />
             {/* Save works for everyone; owners manage visibility in Edit details. */}
             <WishlistSaveButton

@@ -172,3 +172,6 @@ export async function warmProcessedImage(
   await renderAndCache(key);
   return "rendered";
 }
+
+export const loadCauseImage = loadProcessedImage;
+export const warmCauseImage = warmProcessedImage;
