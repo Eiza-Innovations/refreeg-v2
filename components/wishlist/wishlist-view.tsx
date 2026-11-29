@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Gift, Landmark } from "lucide-react";
 
 import { deleteWishlistItem } from "@/actions/wishlists/wishlist-actions";
+import { Icons } from "@/components/layout/Icons";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -86,6 +87,7 @@ export function WishlistView({
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorItem, setEditorItem] = useState<WishlistItem | null>(null);
   const [deleteItem, setDeleteItem] = useState<WishlistItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const itemsColRef = useRef<HTMLDivElement>(null);
   const asideTopRef = useRef<HTMLDivElement>(null);
@@ -154,18 +156,24 @@ export function WishlistView({
   const patchMeta = (patch: Partial<Wishlist>) =>
     setWishlist((current) => ({ ...current, ...patch }));
 
-  const handleDelete = async () => {
-    if (!deleteItem) return;
-    const result = await deleteWishlistItem(deleteItem.id);
-    if (!result.success) {
-      toast({ title: result.error || "Could not remove the item" });
-      return;
+  const handleDelete = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    if (!deleteItem || deleting) return;
+    setDeleting(true);
+    try {
+      const result = await deleteWishlistItem(deleteItem.id);
+      if (!result.success) {
+        toast({ title: result.error || "Could not remove the item" });
+        return;
+      }
+      setItems((current) =>
+        current.filter((entry) => entry.id !== deleteItem.id),
+      );
+      toast({ title: "Item removed" });
+      setDeleteItem(null);
+    } finally {
+      setDeleting(false);
     }
-    setItems((current) =>
-      current.filter((entry) => entry.id !== deleteItem.id),
-    );
-    toast({ title: "Item removed" });
-    setDeleteItem(null);
   };
 
   const handleSaved = (saved: WishlistItem) => {
@@ -357,7 +365,7 @@ export function WishlistView({
       <AlertDialog
         open={Boolean(deleteItem)}
         onOpenChange={(open) => {
-          if (!open) setDeleteItem(null);
+          if (!open && !deleting) setDeleteItem(null);
         }}
       >
         <AlertDialogContent className="rounded-3xl sm:max-w-md">
@@ -379,15 +387,28 @@ export function WishlistView({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-10 rounded-lg px-4 text-sm font-semibold">
+            <AlertDialogCancel
+              disabled={deleting}
+              className="h-10 rounded-lg px-4 text-sm font-semibold"
+            >
               Keep it
             </AlertDialogCancel>
             <AlertDialogAction
-              disabled={Boolean(deleteItem && deleteItem.contributed > 0)}
+              disabled={
+                deleting || Boolean(deleteItem && deleteItem.contributed > 0)
+              }
+              aria-busy={deleting}
               onClick={handleDelete}
               className="h-10 rounded-lg bg-rust px-4 text-sm font-semibold text-rust-foreground hover:bg-rust/90"
             >
-              Remove item
+              {deleting ? (
+                <>
+                  <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
+                  Removing…
+                </>
+              ) : (
+                "Remove item"
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
