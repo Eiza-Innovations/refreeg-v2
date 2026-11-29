@@ -82,17 +82,17 @@ describe("GiveModal (Paystack by default, Flutterwave only as fallback)", () => 
     renderModal();
     await screen.findByRole("button", { name: "Give ₦5,000" });
 
-    const total =
-      5000 +
-      calculateServiceFee(5000, "paystack") +
-      calculateProviderFee(5000, "paystack");
+    const serviceFee = calculateServiceFee(5000, "paystack");
+    const providerFee = calculateProviderFee(5000, "paystack");
+    const total = 5000 + serviceFee + providerFee;
+    const fees = serviceFee + providerFee;
+
     expect(
       screen.getByText(
-        `₦${total.toLocaleString()} total, including ₦175 in fees`,
+        `₦${total.toLocaleString()} total, including ₦${fees.toLocaleString()} in fees`,
       ),
     ).toBeInTheDocument();
   });
-
   it("does not offer Flutterwave when initialization fails on the client side", async () => {
     (usePayment().initializePayment as jest.Mock).mockRejectedValue(
       Object.assign(new Error("Failed to initialize payment"), {
