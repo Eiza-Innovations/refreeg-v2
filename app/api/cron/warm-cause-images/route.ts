@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { warmCauseImage } from "@/lib/media/cause-image-render";
+import { warmProcessedImage } from "@/lib/media/cause-image-render";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,27 +24,44 @@ function isAuthorized(req: NextRequest): boolean {
   return timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
 }
 
-/** Renders every cause cover into the disk cache, one at a time. */
+/** Renders every cause cover, wishlist cover and wishlist item photo into the
+ * disk cache, one at a time, so the first page view is never a cache miss. */
 export async function POST(req: NextRequest) {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const causes = await prisma.cause.findMany({
-    where: { image: { not: null } },
-    select: { image: true },
-  });
-  const images = [...new Set(causes.map((c) => c.image as string))];
+  const [causes, wishlists, items] = await Promise.all([
+    prisma.cause.findMany({
+      where: { image: { not: null } },
+      select: { image: true },
+    }),
+    prisma.wishlists.findMany({
+      where: { image_url: { not: null } },
+      select: { image_url: true },
+    }),
+    prisma.wishlist_items.findMany({
+      where: { image_url: { not: null } },
+      select: { image_url: true },
+    }),
+  ]);
+
+  const images = [
+    ...causes.map((c) => c.image),
+    ...wishlists.map((w) => w.image_url),
+    ...items.map((i) => i.image_url),
+  ].filter((value): value is string => Boolean(value));
+  const unique = [...new Set(images)];
 
   const counts = { rendered: 0, cached: 0, skipped: 0, failed: 0 };
-  for (const image of images) {
+  for (const image of unique) {
     try {
-      counts[await warmCauseImage(image)]++;
+      counts[await warmProcessedImage(image)]++;
     } catch (error) {
       counts.failed++;
-      console.error("Cause image warm failed:", image, error);
+      console.error("Image warm failed:", image, error);
     }
   }
 
-  return NextResponse.json({ total: images.length, ...counts });
+  return NextResponse.json({ total: unique.length, ...counts });
 }

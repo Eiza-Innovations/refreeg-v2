@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSubscription } from "@/actions";
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
+import { webhookStatusForCharge } from "@/lib/payments/webhook-outcomes";
 import crypto from "crypto";
 
 interface PaystackWebhookData {
@@ -87,19 +88,31 @@ export async function POST(request: Request) {
           );
         }
 
-        Promise.resolve().then(async () => {
-          try {
-            await processSuccessfulCharge(reference);
-          } catch (bgError) {
-            console.error("[Paystack Webhook Background] Failed:", bgError);
-          }
-        });
-
+        // Awaiting the recording is the point of this handler. The old
+        // fire-and-forget answered 200 before the promise ran, so a frozen
+        // serverless invocation could silently drop the donation (the
+        // ₦8,380 bank-transfer incident). A thrown error or unknown reason
+        // now returns 500 and Paystack redelivers; recording is idempotent
+        // by reference, so retries are safe.
+        const result = await processSuccessfulCharge(reference);
+        if (result.ok) {
+          return new NextResponse(
+            JSON.stringify({
+              message: "Charge recorded",
+              reason: result.reason,
+            }),
+            { status: 200 },
+          );
+        }
+        console.error(
+          `[Paystack Webhook] Charge not recorded for ${reference}: ${result.reason}`,
+        );
         return new NextResponse(
           JSON.stringify({
-            message: "Donation received, processing in background",
+            message: "Charge not recorded",
+            reason: result.reason,
           }),
-          { status: 200 },
+          { status: webhookStatusForCharge(result.reason) },
         );
       }
 
@@ -112,23 +125,16 @@ export async function POST(request: Request) {
           );
         }
 
-        Promise.resolve().then(async () => {
-          try {
-            await createSubscription({
-              user_id: metadata.user_id || undefined,
-              cause_id: String(metadata.cause_id),
-              paystack_subscription_code: data.subscription_code!,
-              paystack_email_token: data.email_token,
-              amount: Number(metadata.amount),
-              interval: data.plan?.interval || "monthly",
-              status: "active",
-            });
-          } catch (bgError) {
-            console.error(
-              "[Paystack Webhook Background] Subscription failed:",
-              bgError,
-            );
-          }
+        // Awaited for the same reason as charge.success: a frozen invocation
+        // must not silently drop the subscription row.
+        await createSubscription({
+          user_id: metadata.user_id || undefined,
+          cause_id: String(metadata.cause_id),
+          paystack_subscription_code: data.subscription_code!,
+          paystack_email_token: data.email_token,
+          amount: Number(metadata.amount),
+          interval: data.plan?.interval || "monthly",
+          status: "active",
         });
 
         return new NextResponse(

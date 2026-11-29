@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, Check, Loader2 } from "lucide-react";
+import { AlertCircle, Check, Loader2, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { getWishlistGiftByReference } from "@/actions/wishlists/wishlist-actions";
@@ -16,13 +16,13 @@ const PROVIDER_NAMES: Record<string, string> = {
   flutterwave: "Flutterwave",
 };
 
-async function loadGift(reference: string, attempts = 5) {
+async function loadGift(reference: string, attempts = 8) {
   for (let i = 0; i < attempts; i++) {
     const result = await getWishlistGiftByReference(reference).catch(
       () => null,
     );
     if (result?.success && result.data) return result.data;
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await new Promise((resolve) => setTimeout(resolve, 1500));
   }
   return null;
 }
@@ -48,81 +48,118 @@ export function WishlistReceived({
 }: WishlistReceivedProps) {
   const backHref = wishlistPublicPath({ ownerUsername: username, slug });
   const { verifyPayment } = usePayment();
-  const [status, setStatus] = useState<"loading" | "success" | "failed">(
-    "loading",
-  );
+  const [status, setStatus] = useState<
+    "loading" | "success" | "failed" | "confirming"
+  >("loading");
   const [gift, setGift] = useState<WishlistGiftSummary | null>(null);
-  const [hasVerified, setHasVerified] = useState(false);
   const [declined, setDeclined] = useState<{
     amount: number | null;
     provider: string;
   }>({ amount: null, provider: "Paystack" });
+  const [rechecking, setRechecking] = useState(false);
 
-  useEffect(() => {
-    if (hasVerified) return;
+  const finalReference = reference || txRef;
 
-    const finalReference = reference || txRef;
+  const readPending = () => {
+    try {
+      const amount = Number(localStorage.getItem("payment_amount"));
+      const resolved =
+        provider || localStorage.getItem("payment_provider") || "paystack";
+      setDeclined({
+        amount: Number.isFinite(amount) && amount > 0 ? amount : null,
+        provider: PROVIDER_NAMES[resolved] ?? "Paystack",
+      });
+    } catch {}
+  };
 
-    const readPending = () => {
-      try {
-        const amount = Number(localStorage.getItem("payment_amount"));
-        const resolved =
-          provider || localStorage.getItem("payment_provider") || "paystack";
-        setDeclined({
-          amount: Number.isFinite(amount) && amount > 0 ? amount : null,
-          provider: PROVIDER_NAMES[resolved] ?? "Paystack",
-        });
-      } catch {}
-    };
-
+  const runVerification = async () => {
     if (cancelled || !finalReference) {
-      setHasVerified(true);
       readPending();
       setStatus("failed");
       return;
     }
-    setHasVerified(true);
 
-    (async () => {
-      try {
-        const ok = await verifyPayment(
-          finalReference,
-          provider as "paystack" | "flutterwave" | undefined,
-          transactionId || undefined,
-        );
-        if (!ok) {
-          readPending();
-          setStatus("failed");
+    try {
+      const outcome = await verifyPayment(
+        finalReference,
+        provider as "paystack" | "flutterwave" | undefined,
+        transactionId || undefined,
+      );
+      if (!outcome.verified) {
+        if (outcome.pending) {
+          setStatus("confirming");
           return;
         }
-        setGift(await loadGift(finalReference));
-        setStatus("success");
-        try {
-          localStorage.removeItem("payment_amount");
-        } catch {}
-      } catch {
         readPending();
         setStatus("failed");
+        return;
       }
-    })();
-  }, [
-    cancelled,
-    provider,
-    reference,
-    transactionId,
-    txRef,
-    verifyPayment,
-    hasVerified,
-  ]);
+      const loadedGift = await loadGift(finalReference);
+      setGift(loadedGift);
+      // No success message without the gift: the ledger row must exist
+      // before the giver sees a green screen.
+      setStatus(loadedGift ? "success" : "confirming");
+      try {
+        localStorage.removeItem("payment_amount");
+      } catch {}
+    } catch {
+      readPending();
+      setStatus("failed");
+    }
+  };
 
-  if (status === "loading") {
+  useEffect(() => {
+    runVerification();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cancelled, provider, reference, transactionId, txRef]);
+
+  // Manual re-check from the confirming screen: the webhook may land a beat
+  // after the first verify, so let the giver nudge it instead of staring at a
+  // spinner.
+  const recheck = async () => {
+    if (!finalReference) return;
+    setRechecking(true);
+    setStatus("loading");
+    await runVerification();
+    setRechecking(false);
+  };
+
+  if (status === "loading" || status === "confirming") {
+    const confirming = status === "confirming";
     return (
-      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-4 text-center">
-        <Loader2 className="h-8 w-8 animate-spin text-ink/60" />
-        <p className="font-fraunces text-2xl text-ink">Confirming your gift</p>
-        <p className="text-sm text-ink/60">
-          This usually takes a few seconds. Please keep this page open.
-        </p>
+      <div className="flex min-h-[70vh] items-center justify-center px-4">
+        <div className="w-full max-w-md rounded-3xl bg-surface p-7 text-center">
+          <Loader2 className="mx-auto h-8 w-8 animate-spin text-ink/60" />
+          <h1 className="mt-5 font-fraunces text-3xl tracking-tight text-ink">
+            Confirming your gift
+          </h1>
+          <p className="mt-3 text-sm leading-6 text-ink/70">
+            {confirming
+              ? "We have the payment. The wishlist is catching up. Please keep this page open until it is confirmed."
+              : "This takes a few seconds. Keep this page open."}
+          </p>
+          {confirming && (reference || txRef) && (
+            <p className="mt-4 rounded-2xl bg-bone px-4 py-3 text-xs text-ink/60">
+              Reference{" "}
+              <span className="font-semibold text-ink">
+                {reference || txRef}
+              </span>
+            </p>
+          )}
+          {confirming && (
+            <div className="mt-6">
+              <Button
+                variant="outline"
+                onClick={recheck}
+                disabled={rechecking}
+                className="h-12 w-full rounded-2xl"
+              >
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Check again
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
     );
   }
@@ -143,12 +180,28 @@ export function WishlistReceived({
                 {gift.giverName} · {gift.wishlistTitle}
               </p>
               <p className="mt-4 font-fraunces text-5xl tracking-tight text-ink">
-                {formatNaira(gift.amount)}
+                {formatNaira(
+                  gift.splits && gift.splits.length > 1
+                    ? gift.splits.reduce((sum, part) => sum + part.amount, 0)
+                    : gift.amount,
+                )}
               </p>
               <p className="mt-2 text-sm text-ink/60">
                 toward{" "}
                 <span className="font-semibold text-ink">{gift.itemName}</span>
               </p>
+              {gift.splits && gift.splits.length > 1 && (
+                <ul className="mt-4 space-y-1.5 text-sm text-ink/70">
+                  {gift.splits.map((part) => (
+                    <li key={`${part.itemName}-${part.amount}`}>
+                      {formatNaira(part.amount)} toward{" "}
+                      <span className="font-semibold text-ink">
+                        {part.itemName}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           ) : (
             <p className="mt-2 text-sm text-ink/60">
@@ -162,8 +215,7 @@ export function WishlistReceived({
               </Button>
             </Link>
             <p className="mt-3 text-xs text-ink/50">
-              {PROVIDER_NAMES[provider ?? ""] ?? "The provider"} emailed you a
-              receipt.
+              Refreeg emailed you a receipt.
             </p>
           </div>
         </div>
@@ -193,7 +245,18 @@ export function WishlistReceived({
             </span>
           </div>
         )}
-        <div className="mt-6">
+        <div className="mt-6 flex flex-col gap-2">
+          {finalReference && (
+            <Button
+              variant="outline"
+              onClick={recheck}
+              disabled={rechecking}
+              className="h-12 w-full rounded-2xl"
+            >
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Try confirming again
+            </Button>
+          )}
           <Link href={backHref}>
             <Button
               variant="ink"

@@ -22,15 +22,17 @@ function expectedKoboFor(
   full: { amount?: number },
   giftNaira: number,
   tipNaira: number,
-): { ok: boolean; chargedKobo: number } {
-  const serviceFee = calculateServiceFee(giftNaira);
-  const expectedTotalKobo = Math.round(
-    (giftNaira +
-      serviceFee +
-      calculateProviderFee(giftNaira, "paystack", tipNaira) +
-      tipNaira) *
-      100,
-  );
+): { ok: boolean; chargedKobo: number; expectedTotalNaira: number } {
+  // The provider argument must match the one used at initialization, or the
+  // recomputed fee drifts and legitimate charges fail the cross-check.
+  const serviceFee = calculateServiceFee(giftNaira, "paystack");
+  const expectedTotalNaira =
+    giftNaira +
+    serviceFee +
+    calculateProviderFee(giftNaira, "paystack", tipNaira) +
+    tipNaira;
+
+  const expectedTotalKobo = Math.round(expectedTotalNaira * 100);
   const legacyTotalKobo = Math.round(
     (giftNaira +
       serviceFee +
@@ -38,6 +40,7 @@ function expectedKoboFor(
       tipNaira) *
       100,
   );
+
   const chargedKobo = Number(full.amount);
 
   return {
@@ -49,6 +52,7 @@ function expectedKoboFor(
       tipNaira >= 0 &&
       (chargedKobo === expectedTotalKobo || chargedKobo === legacyTotalKobo),
     chargedKobo,
+    expectedTotalNaira,
   };
 }
 
@@ -88,13 +92,11 @@ export async function processSuccessfulCharge(
 
     if (!check.ok) {
       console.error(
-        `[Paystack] Amount mismatch for ${reference}: charged ${check.chargedKobo} kobo, wishlist metadata implies a different total - not recording contribution`,
+        `[Paystack] Amount mismatch for ${reference}: charged ${check.chargedKobo} kobo, metadata implies ${Math.round(check.expectedTotalNaira * 100)} kobo (service fee env: ${process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE ?? "unset"}) - not recording contribution`,
       );
       return { ok: false, reason: "amount_mismatch" };
     }
 
-    // Dynamic import keeps the auth/prisma graph out of every consumer of
-    // this module (the donation path does the same for referral attribution).
     const { recordWishlistContribution } =
       await import("@/actions/wishlists/wishlist-actions");
     await recordWishlistContribution(
@@ -124,7 +126,7 @@ export async function processSuccessfulCharge(
 
   if (!check.ok) {
     console.error(
-      `[Paystack] Amount mismatch for ${reference}: charged ${check.chargedKobo} kobo, metadata implies a different total - not recording donation`,
+      `[Paystack] Amount mismatch for ${reference}: charged ${check.chargedKobo} kobo, metadata implies ${Math.round(check.expectedTotalNaira * 100)} kobo (service fee env: ${process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE ?? "unset"}) - not recording donation`,
     );
     return { ok: false, reason: "amount_mismatch" };
   }

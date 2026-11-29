@@ -21,13 +21,18 @@ describe("lib/utils", () => {
     process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
 
     expect(calculateServiceFee(1000)).toBe(20);
+
     // The giver's combined fee (service + provider) is capped at ₦10,000.
     // On Paystack the provider fee caps at ₦2,000, so even when 2% of
     // 1,000,000 (₦20,000) exceeds the cap, the service fee can only take
     // the remaining ₦8,000 of room.
     expect(calculateServiceFee(1_000_000)).toBe(8_000);
 
-    process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = original;
+    if (original === undefined) {
+      delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+    } else {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = original;
+    }
   });
 
   it("returns configured base URL", () => {
@@ -36,7 +41,11 @@ describe("lib/utils", () => {
 
     expect(getBaseURL()).toBe("https://apps.refreeg.com");
 
-    process.env.NEXT_PUBLIC_BASE_URL = original;
+    if (original === undefined) {
+      delete process.env.NEXT_PUBLIC_BASE_URL;
+    } else {
+      process.env.NEXT_PUBLIC_BASE_URL = original;
+    }
   });
 
   it("falls back to localhost when base URL is unset", () => {
@@ -45,7 +54,11 @@ describe("lib/utils", () => {
 
     expect(getBaseURL()).toBe("http://localhost:3000");
 
-    process.env.NEXT_PUBLIC_BASE_URL = original;
+    if (original === undefined) {
+      delete process.env.NEXT_PUBLIC_BASE_URL;
+    } else {
+      process.env.NEXT_PUBLIC_BASE_URL = original;
+    }
   });
 
   it("adds a https:// scheme when the configured base URL is missing one", () => {
@@ -54,7 +67,11 @@ describe("lib/utils", () => {
 
     expect(getBaseURL()).toBe("https://apps.refreeg.com");
 
-    process.env.NEXT_PUBLIC_BASE_URL = original;
+    if (original === undefined) {
+      delete process.env.NEXT_PUBLIC_BASE_URL;
+    } else {
+      process.env.NEXT_PUBLIC_BASE_URL = original;
+    }
   });
 
   it("returns zero fee when service fee percentage is unset", () => {
@@ -63,7 +80,11 @@ describe("lib/utils", () => {
 
     expect(calculateServiceFee(10_000)).toBe(0);
 
-    process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = original;
+    if (original === undefined) {
+      delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+    } else {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = original;
+    }
   });
 
   it("returns zero fee when donation amount is zero", () => {
@@ -72,7 +93,11 @@ describe("lib/utils", () => {
 
     expect(calculateServiceFee(0)).toBe(0);
 
-    process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = original;
+    if (original === undefined) {
+      delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+    } else {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = original;
+    }
   });
 
   describe("calculateProviderFee", () => {
@@ -86,8 +111,9 @@ describe("lib/utils", () => {
       }
     });
 
-    it("grosses up the Flutterwave fee so the creator and platform receive full target", () => {
+    it("grosses up the Flutterwave fee so the creator and platform receive the full target", () => {
       delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+
       expect(calculateProviderFee(10_000, "flutterwave")).toBe(
         Math.ceil(10_000 / 0.986 - 10_000),
       );
@@ -95,37 +121,87 @@ describe("lib/utils", () => {
 
     it("grosses up Paystack 1.5% with no flat fee under ₦2,500", () => {
       delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+
       expect(calculateProviderFee(1000, "paystack")).toBe(16);
     });
 
     it("grosses up Paystack 1.5% + ₦100 above ₦2,500", () => {
       delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+
       expect(calculateProviderFee(5000, "paystack")).toBe(178);
     });
 
     it("covers Paystack fee on service fee and tip for ₦100,000 donations", () => {
       process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+
       expect(calculateProviderFee(100_000, "paystack")).toBe(1655);
       expect(calculateProviderFee(100_000, "paystack", 10)).toBe(1655);
     });
 
     it("defaults to Paystack when no provider is given", () => {
       delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+
       expect(calculateProviderFee(1000)).toBe(16);
     });
 
     it("caps the Paystack fee at ₦2,000", () => {
       process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+
       expect(calculateProviderFee(200_000, "paystack")).toBe(2000);
       expect(calculateProviderFee(1_000_000, "paystack")).toBe(2000);
     });
 
     it("returns 0 for non-positive or NaN donation amounts", () => {
       process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+
       expect(calculateServiceFee(-1000)).toBe(0);
       expect(calculateServiceFee(Number.NaN)).toBe(0);
       expect(calculateProviderFee(-1000, "paystack")).toBe(0);
       expect(calculateProviderFee(Number.NaN, "flutterwave")).toBe(0);
+    });
+  });
+
+  describe("combined fee cap for Paystack", () => {
+    const original = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+
+    beforeEach(() => {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+    });
+
+    afterAll(() => {
+      if (original === undefined) {
+        delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+      } else {
+        process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = original;
+      }
+    });
+
+    it.each([1000, 2500, 50_000, 690_000, 5_000_000])(
+      "keeps Paystack service + provider fees at or under ₦10,000 for ₦%s",
+      (amount) => {
+        const total =
+          calculateServiceFee(amount, "paystack") +
+          calculateProviderFee(amount, "paystack");
+
+        expect(total).toBeLessThanOrEqual(10_000);
+      },
+    );
+
+    it("caps the ₦690,000 gift from the fee incident at ₦10,000", () => {
+      const total =
+        calculateServiceFee(690_000, "paystack") +
+        calculateProviderFee(690_000, "paystack");
+
+      expect(total).toBe(10_000);
+    });
+
+    it("charges provider fee only when no service fee percentage is configured", () => {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "0";
+
+      expect(
+        calculateServiceFee(690_000, "paystack") +
+          calculateProviderFee(690_000, "paystack"),
+      ).toBe(2000);
     });
   });
 });

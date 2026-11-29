@@ -36,8 +36,12 @@ jest.mock("@/services/flutterwave", () => ({
 }));
 
 jest.mock("@/lib/payments/pledge-provider", () => ({
-  processPledgeAuthorizationSuccess: jest.fn(),
-  processPledgeScheduledChargeSuccess: jest.fn(),
+  processPledgeAuthorizationSuccess: jest
+    .fn()
+    .mockResolvedValue({ ok: true, reason: "pledge_authorization_recorded" }),
+  processPledgeScheduledChargeSuccess: jest
+    .fn()
+    .mockResolvedValue({ ok: true, reason: "pledge_charge_recorded" }),
 }));
 
 async function flushBackgroundTasks() {
@@ -303,6 +307,23 @@ describe("Flutterwave Webhook", () => {
     expect(res.status).toBe(200);
     await flushBackgroundTasks();
     expect(createDonation).not.toHaveBeenCalled();
+  });
+
+  it("answers 500 when processing throws so Flutterwave redelivers", async () => {
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const req = mockRequest({
+      event: "charge.completed",
+      data: { tx_ref: "flw_boom" },
+    });
+
+    // Transient outage: the verification call itself fails mid-processing.
+    (Flutterwave.verifyByReferenceFull as jest.Mock).mockRejectedValueOnce(
+      new Error("connect ECONNRESET"),
+    );
+
+    const res = await POST(req);
+    expect(res.status).toBe(500);
+    errorSpy.mockRestore();
   });
 
   it("should return 400 on empty body or missing tx_ref and 200 on unsupported events", async () => {
