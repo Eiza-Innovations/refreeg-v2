@@ -2,11 +2,7 @@
 
 import { MyItemMenu } from "@/components/dashboard/MyItemMenu";
 import { deleteCause } from "@/actions/causes/cause-actions";
-
-interface CauseDropdownProps {
-  causeId: string;
-  causeSlug?: string | null;
-}
+import type { CauseDropdownProps } from "@/types/cause-types";
 
 export function CauseDropdown({ causeId, causeSlug }: CauseDropdownProps) {
   return (

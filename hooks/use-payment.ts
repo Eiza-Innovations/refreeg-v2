@@ -1,7 +1,13 @@
 "use client";
-
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
+import { useQuery } from "@tanstack/react-query";
 import { TransactionData, PaymentProviderType } from "@/types";
+import {
+  getGiftByReference,
+  type GiftDetails,
+} from "@/actions/donations/gift-actions";
 import { toast } from "@/hooks/use-toast";
 import { trackFunnelStep } from "@/lib/campaign-analytics/track-funnel";
 
@@ -18,6 +24,209 @@ interface UsePaymentReturn {
   ) => Promise<boolean>;
   isLoading: boolean;
   error: string | null;
+}
+
+async function verifyPaymentRequest(
+  reference: string,
+  provider?: PaymentProviderType,
+  transactionId?: string,
+): Promise<true> {
+  const resolvedProvider =
+    provider || localStorage.getItem("payment_provider") || "paystack";
+
+  const response = await fetch("/api/payments/verify", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      reference,
+      provider: resolvedProvider,
+      transaction_id: transactionId,
+    }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.error || "Failed to verify payment");
+  }
+
+  if (!result.verified) {
+    throw new Error("Payment verification failed");
+  }
+
+  localStorage.removeItem("payment_reference");
+  localStorage.removeItem("payment_provider");
+  return true;
+}
+
+export function useVerifyPledgePayment(reference: string | null) {
+  return useQuery({
+    queryKey: ["verify-pledge-payment", reference],
+    enabled: Boolean(reference),
+    retry: false,
+    staleTime: Infinity,
+    queryFn: async () => {
+      await verifyPaymentRequest(reference!);
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      return true;
+    },
+  });
+}
+
+const PROVIDER_NAMES: Record<string, string> = {
+  paystack: "Paystack",
+  flutterwave: "Flutterwave",
+};
+
+/** The donation row can land a moment after the provider redirects back. */
+async function loadGift(reference: string, attempts = 5) {
+  for (let i = 0; i < attempts; i++) {
+    const gift = await getGiftByReference(reference).catch(() => null);
+    if (gift) return gift;
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+  return null;
+}
+
+function readPendingPaymentMeta(providerQuery: string | null) {
+  try {
+    const amount = Number(localStorage.getItem("payment_amount"));
+    const provider =
+      providerQuery || localStorage.getItem("payment_provider") || "paystack";
+    return {
+      amount: Number.isFinite(amount) && amount > 0 ? amount : null,
+      provider: PROVIDER_NAMES[provider] ?? "Paystack",
+    };
+  } catch {
+    return { amount: null, provider: "Paystack" };
+  }
+}
+
+export function useVerifyDonationPayment({
+  reference,
+  txRef,
+  transactionId,
+  providerQuery,
+  paymentStatus,
+}: {
+  reference: string | null;
+  txRef: string | null;
+  transactionId: string | null;
+  providerQuery: string | null;
+  paymentStatus: string | null;
+}) {
+  const finalReference = reference || txRef;
+  const cancelled = paymentStatus === "cancelled";
+  const shouldVerify = !cancelled && Boolean(finalReference);
+
+  const query = useQuery({
+    queryKey: [
+      "verify-donation-payment",
+      finalReference,
+      providerQuery,
+      transactionId,
+    ],
+    enabled: shouldVerify,
+    retry: false,
+    staleTime: Infinity,
+    queryFn: async (): Promise<{ gift: GiftDetails | null }> => {
+      await verifyPaymentRequest(
+        finalReference!,
+        (providerQuery as PaymentProviderType | null) ?? undefined,
+        transactionId || undefined,
+      );
+      const gift = await loadGift(finalReference!);
+      try {
+        localStorage.removeItem("payment_amount");
+      } catch {}
+      return { gift };
+    },
+  });
+
+  const status: "loading" | "success" | "failed" =
+    cancelled || !finalReference || query.isError
+      ? "failed"
+      : query.isSuccess
+        ? "success"
+        : "loading";
+
+  const declined =
+    status === "failed"
+      ? readPendingPaymentMeta(providerQuery)
+      : { amount: null, provider: "Paystack" };
+
+  return {
+    status,
+    gift: query.data?.gift ?? null,
+    declined,
+  };
+}
+
+export function usePaymentProviderSelect() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { initializePayment, isLoading } = usePayment();
+  const [selectedProvider, setSelectedProvider] =
+    useState<PaymentProviderType | null>(null);
+  const [txData, setTxData] = useState<TransactionData | null>(null);
+
+  useEffect(() => {
+    const stored = sessionStorage.getItem("pending_payment_data");
+    if (!stored) {
+      const causeId = searchParams.get("causeId");
+      router.replace(causeId ? `/campaigns/${causeId}` : "/causes");
+      return;
+    }
+    setTxData(JSON.parse(stored));
+  }, [router, searchParams]);
+
+  const handleSelectProvider = async (provider: PaymentProviderType) => {
+    if (!txData || isLoading) return;
+    setSelectedProvider(provider);
+
+    try {
+      const data = { ...txData, paymentProvider: provider };
+
+      // If Flutterwave, swap the subaccount to the Flutterwave subaccount ID, or clear it if none
+      if (provider === "flutterwave") {
+        const flwSub = (
+          txData as TransactionData & { _flutterwaveSubAccountId?: string }
+        )._flutterwaveSubAccountId;
+        if (flwSub) {
+          data.subaccounts = [
+            {
+              subaccount: flwSub,
+              share: data.subaccounts?.[0]?.share || data.amount * 100,
+            },
+          ];
+        } else {
+          // DO NOT send Paystack subaccount IDs to Flutterwave!
+          data.subaccounts = [];
+        }
+      }
+
+      await initializePayment(data);
+    } catch {
+      setSelectedProvider(null);
+    }
+  };
+
+  const total = txData
+    ? txData.amount +
+      txData.serviceFee +
+      (txData.providerFee || 0) +
+      (txData.tipAmount || 0)
+    : 0;
+
+  return {
+    txData,
+    total,
+    selectedProvider,
+    isLoading,
+    handleSelectProvider,
+  };
 }
 
 export const usePayment = (): UsePaymentReturn => {
@@ -134,39 +343,12 @@ export const usePayment = (): UsePaymentReturn => {
       try {
         setIsLoading(true);
         setError(null);
-
-        const resolvedProvider =
-          provider || localStorage.getItem("payment_provider") || "paystack";
-
-        const response = await fetch("/api/payments/verify", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            reference,
-            provider: resolvedProvider,
-            transaction_id: transactionId,
-          }),
-        });
-
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
-          throw new Error(result.error || "Failed to verify payment");
-        }
-
-        if (result.verified) {
-          localStorage.removeItem("payment_reference");
-          localStorage.removeItem("payment_provider");
-          return true;
-        } else {
-          setError("Payment verification failed");
-          return false;
-        }
-      } catch (error) {
-        console.error("Payment verification failed:", error);
-        setError("Failed to verify payment");
+        return await verifyPaymentRequest(reference, provider, transactionId);
+      } catch (err) {
+        console.error("Payment verification failed:", err);
+        setError(
+          err instanceof Error ? err.message : "Failed to verify payment",
+        );
         return false;
       } finally {
         setIsLoading(false);

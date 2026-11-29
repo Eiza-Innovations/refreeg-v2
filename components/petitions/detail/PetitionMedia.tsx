@@ -1,15 +1,10 @@
 import Image from "next/image";
 import MultimediaCarousel from "@/components/marketing/MultimediaCarousel";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
-
-type Props = {
-  title: string;
-  cover?: string | null;
-  media: string[];
-};
+import type { PetitionMediaProps } from "@/types/petition-types";
 
 /** Gallery carousel when there are extras, otherwise the cover image. */
-export function PetitionMedia({ title, cover, media }: Props) {
+export function PetitionMedia({ title, cover, media }: PetitionMediaProps) {
   if (media.length > 0) {
     return (
       <MultimediaCarousel

@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import type {
   CauseStatus,
   Category,
   subHeadings,
   subHeadingWithSubDescription,
 } from "./common-types";
+import type { CAUSE_STATUS_VARIANT } from "@/lib/causes/campaign-constants";
 
 export type DeviceLocation = {
   latitude: number;
@@ -103,3 +105,144 @@ export interface CauseFilterOptions {
   minAmountNeeded?: number;
   maxAmountNeeded?: number;
 }
+
+export interface QuickDonateFormProps {
+  causeId: string;
+  causeSlug?: string | null;
+  causeTitle: string;
+  causeImage?: string | null;
+  causeMultimedia?: string[];
+  goal: number;
+  raised: number;
+  subaccount?: string;
+  defaultName?: string;
+  defaultEmail?: string;
+  defaultAnonymous?: boolean;
+  userId?: string;
+  variant?: "page" | "modal";
+}
+
+export type CampaignCategorySelectProps = {
+  value: string;
+  onValueChange: (value: string) => void;
+  invalid?: boolean;
+  className?: string;
+  variant?: "select" | "tiles";
+};
+
+export type LocationSuggestion = {
+  id: string;
+  label: string;
+  type: "city" | "state" | "country";
+};
+
+export type CampaignLocationAutocompleteProps = {
+  value: string;
+  onChange: (value: string) => void;
+  invalid?: boolean;
+  className?: string;
+};
+
+export interface CauseDropdownProps {
+  causeId: string;
+  causeSlug?: string | null;
+}
+
+export type DeviceLocationFieldProps = {
+  value: string;
+  invalid?: boolean;
+  className?: string;
+  onVerified: (location: string, deviceLocation: DeviceLocation) => void;
+  onVerificationStarted?: () => void;
+};
+
+export interface DonateButtonProps {
+  type?: "cause" | "petition";
+  id?: string;
+  href?: string;
+  fullWidth?: boolean;
+  onClick?: () => void;
+  disableLink?: boolean;
+}
+
+export interface DonationFormProps {
+  causeId: string;
+  profile: {
+    email?: string;
+    name?: string;
+    id?: string;
+  };
+  subaccount?: string;
+  flutterwaveSubAccountId?: string;
+  status: CauseStatus;
+  causeName?: string;
+  causeUrl?: string;
+  recurring?: "one_time" | "weekly" | "monthly";
+  tip?: number;
+  onTipChange?: (tip: number) => void;
+  initialAmount?: number;
+  hideHeader?: boolean;
+  hideAmountField?: boolean;
+  hideCheckoutSummary?: boolean;
+  flush?: boolean;
+  beforeFields?: ReactNode;
+  afterFields?: ReactNode;
+  submitClassName?: string;
+  submitLabel?: string;
+  compactOptionalFields?: boolean;
+  optionalFieldsExtra?: ReactNode;
+  stickySubmit?: boolean;
+}
+
+export type CauseStatusKey = keyof typeof CAUSE_STATUS_VARIANT;
+
+export type MyCauseCardProps = {
+  cause: Pick<
+    Cause,
+    | "id"
+    | "slug"
+    | "title"
+    | "description"
+    | "category"
+    | "status"
+    | "compliance_paused"
+    | "goal"
+    | "raised"
+    | "created_at"
+    | "updated_at"
+    | "rejection_reason"
+  >;
+};
+
+export interface MyCausesListProps {
+  status: string;
+  userId: string;
+}
+
+export type OrganizationDashboardProps = {
+  workspace: {
+    name: string;
+    industry: string;
+    address: string;
+    logoUrl: string;
+    currentUserRole: string;
+    members: Array<unknown>;
+    invitations: Array<unknown>;
+  };
+  profile: {
+    username?: string | null;
+    is_verified?: boolean;
+  } | null;
+  stats: {
+    totalRaised?: number | string | null;
+    totalDonors?: number | string | null;
+    activeCauses?: number | string | null;
+  } | null;
+  petitionStats: {
+    totalDonors?: number | string | null;
+    activePetitions?: number | string | null;
+  } | null;
+  donationTrends: Array<{ month: string; amount: number | string | null }>;
+  causes: unknown[];
+  petitions: unknown[];
+};

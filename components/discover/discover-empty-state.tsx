@@ -5,10 +5,11 @@ import { Bell, Search } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import {
-  explainNoResults,
-  type DiscoverFilters,
-} from "@/actions/causes/discover-actions";
+import { explainNoResults } from "@/actions/causes/discover-actions";
+import type {
+  DiscoverEmptyExplanation,
+  DiscoverFilters,
+} from "@/types/discover-types";
 import { createSavedSearchAlert } from "@/actions/users/saved-search-actions";
 import { getCampaignCategoryStyle } from "@/lib/causes/campaign-categories";
 import {
@@ -18,8 +19,6 @@ import {
   withoutChip,
   type FilterChip,
 } from "@/lib/causes/discover-summary";
-
-type Explanation = Awaited<ReturnType<typeof explainNoResults>>;
 
 const plural = (n: number, word: string) =>
   `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
@@ -56,7 +55,8 @@ export function DiscoverEmptyState({
   onClearAll: () => void;
 }) {
   const { toast } = useToast();
-  const [explanation, setExplanation] = useState<Explanation | null>(null);
+  const [explanation, setExplanation] =
+    useState<DiscoverEmptyExplanation | null>(null);
   const [savingAlert, setSavingAlert] = useState(false);
   const [alertSaved, setAlertSaved] = useState(false);
 

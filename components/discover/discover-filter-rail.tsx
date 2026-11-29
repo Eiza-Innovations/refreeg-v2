@@ -5,17 +5,19 @@ import { Search } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import { H2 } from "@/components/marketing/Typography";
 import { campaignCategoryStyles } from "@/lib/causes/campaign-categories";
 import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
 import { filterChips, formatNairaShort } from "@/lib/causes/discover-summary";
-import type { DiscoverFilters } from "@/actions/causes/discover-actions";
+import {
+  DISCOVER_AMOUNT_STEPS,
+  DISCOVER_VISIBLE_CATEGORY_COUNT,
+} from "@/lib/causes/discover-constants";
+import type { DiscoverFilters } from "@/types/discover-types";
 
 const inkCheckbox =
   "h-[18px] w-[18px] rounded-[5px] border-ink/25 data-[state=checked]:border-ink data-[state=checked]:bg-ink data-[state=checked]:text-ink-foreground";
-
-const VISIBLE_CATEGORY_COUNT = 4;
-const AMOUNT_STEPS = 100;
 
 function Section({
   label,
@@ -148,14 +150,14 @@ export function DiscoverFilterRail({
 
   const header = (
     <div className="flex items-center justify-between">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+      <H2 className="flex items-center gap-2 text-sm md:text-sm font-semibold text-ink">
         Filters
         {activeCount > 0 && (
           <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1.5 text-[11px] font-bold text-ink-foreground">
             {activeCount}
           </span>
         )}
-      </h2>
+      </H2>
       <button
         type="button"
         onClick={onClear}
@@ -206,8 +208,9 @@ export function DiscoverFilterRail({
 
   const categories = expanded
     ? campaignCategoryStyles
-    : campaignCategoryStyles.slice(0, VISIBLE_CATEGORY_COUNT);
-  const hiddenCount = campaignCategoryStyles.length - VISIBLE_CATEGORY_COUNT;
+    : campaignCategoryStyles.slice(0, DISCOVER_VISIBLE_CATEGORY_COUNT);
+  const hiddenCount =
+    campaignCategoryStyles.length - DISCOVER_VISIBLE_CATEGORY_COUNT;
 
   return (
     <div className="space-y-6">
@@ -298,7 +301,7 @@ export function DiscoverFilterRail({
         <Slider
           min={0}
           max={amountCeiling}
-          step={Math.max(Math.round(amountCeiling / AMOUNT_STEPS), 1)}
+          step={Math.max(Math.round(amountCeiling / DISCOVER_AMOUNT_STEPS), 1)}
           value={pendingAmountRange}
           rangeClassName="bg-ink"
           thumbClassName="border-ink bg-surface"

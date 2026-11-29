@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { LayoutGrid, List, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Heading, P } from "@/components/marketing/Typography";
 import {
   Sheet,
   SheetContent,
@@ -13,17 +14,23 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { DiscoverFilterRail } from "./discover-filter-rail";
-import { DiscoverTabs, presetForTab, type DiscoverTab } from "./discover-tabs";
+import { DiscoverTabs, presetForTab } from "./discover-tabs";
 import { DiscoverSort } from "./discover-sort";
 import { DiscoverGrid } from "./discover-grid";
-import { campaignCategoryStyles } from "@/lib/causes/campaign-categories";
+import {
+  DISCOVER_CATEGORY_IDS,
+  DISCOVER_VIEW_STORAGE_KEY,
+} from "@/lib/causes/discover-constants";
 import {
   getDiscoverFacets,
   countDiscoverResults,
-  type DiscoverFilters,
-  type DiscoverItem,
-  type DiscoverSort as DiscoverSortType,
 } from "@/actions/causes/discover-actions";
+import type {
+  DiscoverFilters,
+  DiscoverItem,
+  DiscoverSort as DiscoverSortType,
+  DiscoverTab,
+} from "@/types/discover-types";
 import { buildDiscoverSearchParams } from "@/lib/causes/discover-url";
 import {
   filterChips,
@@ -31,9 +38,6 @@ import {
   withoutChip,
   type FilterChip,
 } from "@/lib/causes/discover-summary";
-
-const CATEGORY_IDS = campaignCategoryStyles.map((c) => c.id);
-const VIEW_STORAGE_KEY = "discover:view";
 
 function updatedAgo(loadedAt: number, now: number) {
   const minutes = Math.floor((now - loadedAt) / 60_000);
@@ -166,7 +170,7 @@ export function DiscoverPageClient({
 
   useEffect(() => {
     try {
-      const stored = window.localStorage.getItem(VIEW_STORAGE_KEY);
+      const stored = window.localStorage.getItem(DISCOVER_VIEW_STORAGE_KEY);
       if (stored === "grid" || stored === "list") setView(stored);
     } catch {}
   }, []);
@@ -174,7 +178,7 @@ export function DiscoverPageClient({
   const changeView = (next: "grid" | "list") => {
     setView(next);
     try {
-      window.localStorage.setItem(VIEW_STORAGE_KEY, next);
+      window.localStorage.setItem(DISCOVER_VIEW_STORAGE_KEY, next);
     } catch {}
   };
 
@@ -185,7 +189,7 @@ export function DiscoverPageClient({
     if (facetsKey === lastFacetsKey.current) return;
     lastFacetsKey.current = facetsKey;
     const { categories: _categories, ...rest } = activeFilters;
-    getDiscoverFacets(rest, CATEGORY_IDS)
+    getDiscoverFacets(rest, DISCOVER_CATEGORY_IDS)
       .then(setFacets)
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -356,10 +360,15 @@ export function DiscoverPageClient({
             <>
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <h1 className="font-fraunces text-4xl tracking-tight text-ink sm:text-[40px] sm:leading-tight">
+                  <Heading
+                    as="h1"
+                    className="text-4xl tracking-tight sm:text-[40px] sm:leading-tight"
+                  >
                     {title}
-                  </h1>
-                  <p className="mt-2 text-sm text-ink/60">{subtitle}</p>
+                  </Heading>
+                  <P className="mt-2 text-sm md:text-sm text-ink/60">
+                    {subtitle}
+                  </P>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {mobileFilters}
