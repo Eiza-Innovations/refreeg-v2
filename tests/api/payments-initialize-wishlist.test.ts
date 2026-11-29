@@ -196,7 +196,9 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
     const res = await post(basePayload);
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe("This item is fully funded.");
+    expect(res.body.error).toBe(
+      "This item is fully funded, kindly pick another",
+    );
     expect(initializeTransaction).not.toHaveBeenCalled();
   });
 

@@ -91,21 +91,19 @@ export function ContributeSheet({
     form.preset === "other" ? Number(form.other) || 0 : form.preset;
   const remaining = itemRemaining(item);
   const otherRoom = otherRemaining(items, item.id);
-
+  const itemAlreadyFunded = Boolean(item.funded_at) || remaining <= 0;
   const totalCapacity = remaining + otherRoom;
-  const overfundBlocked = amount > totalCapacity;
-  const capMessage = overfundBlocked
-    ? remaining <= 0 && otherRoom === 0
-      ? "This item is fully funded."
-      : otherRoom === 0
+  const overfundBlocked = itemAlreadyFunded || amount > totalCapacity;
+  const capMessage = itemAlreadyFunded
+    ? "This item is fully funded, kindly pick another"
+    : overfundBlocked
+      ? otherRoom === 0
         ? `Only ${formatNaira(remaining)} can be given.`
         : `Only ${formatNaira(totalCapacity)} can be given to this wishlist right now.`
-    : null;
+      : null;
   const splitNotice =
     !overfundBlocked && amount > remaining
-      ? remaining > 0
-        ? `${formatNaira(remaining)} goes to this item, ${formatNaira(amount - remaining)} goes to other items on this wishlist.`
-        : "This item is fully funded. Your gift will go to other items on this wishlist."
+      ? `${formatNaira(remaining)} goes to this item, ${formatNaira(amount - remaining)} goes to other items on this wishlist.`
       : null;
   const { errors, validate, clearError } = useValidator({
     store: {
@@ -136,10 +134,7 @@ export function ContributeSheet({
       : (viewer?.name || form.name).trim();
 
   const review = () => {
-    // An amount above this item's remaining need is allowed: the server
-    // proposes a split across open items for the giver to confirm (or
-    // refuses with a clear message when nothing fits).
-    if (!validate()) return;
+    if (overfundBlocked || !validate()) return;
     setStage("confirm");
   };
 
@@ -169,8 +164,6 @@ export function ContributeSheet({
       }
     } catch (error) {
       const initError = error as PaymentInitializeError;
-      // Only a failed Paystack attempt (with the server confirming the
-      // fallback) opens the Flutterwave card — never a failed fallback.
       if (
         payWith === "paystack" &&
         initError?.code === "provider_unavailable" &&
@@ -203,8 +196,6 @@ export function ContributeSheet({
     onOpenChange(next);
   };
 
-  // Shown after Paystack could not take the payment and the server allowed
-  // the backup. One card, reused on both sheet stages.
   const fallbackCard = showFallback ? (
     <div
       role="alert"
@@ -252,9 +243,6 @@ export function ContributeSheet({
     </div>
   ) : null;
 
-  // Wishlist gifts are account-bound (campaigns stay guest-friendly), so a
-  // signed-out visitor gets a sign-in card instead of the form. The link
-  // carries the item and amount so sign-in lands right back here.
   const backPath = wishlistPublicPath({ ownerUsername, slug: wishlistSlug });
   const returnParams = new URLSearchParams({ item: item.id });
   if (amount >= WISHLIST_CONTRIBUTION_MIN) {
@@ -333,7 +321,8 @@ export function ContributeSheet({
               aria-label="Choose an amount"
             >
               {[...PRESETS, "other" as const].map((value) => {
-                const over = value !== "other" && value > remaining;
+                const over =
+                  itemAlreadyFunded || (value !== "other" && value > remaining);
                 return (
                   <button
                     key={value}
@@ -362,18 +351,21 @@ export function ContributeSheet({
                 );
               })}
             </div>
-            {remaining < WISHLIST_CONTRIBUTION_MIN && !capMessage && (
-              <p className="mt-2 text-[13px] leading-5 text-ink/55">
-                Only ₦{remaining.toLocaleString()} of this goal is left, smaller
-                than the ₦{WISHLIST_CONTRIBUTION_MIN} minimum, so this item
-                can&apos;t take another gift.
-              </p>
-            )}
+            {remaining > 0 &&
+              remaining < WISHLIST_CONTRIBUTION_MIN &&
+              !capMessage && (
+                <p className="mt-2 text-[13px] leading-5 text-ink/55">
+                  Only ₦{remaining.toLocaleString()} of this goal is left,
+                  smaller than the ₦{WISHLIST_CONTRIBUTION_MIN} minimum, so this
+                  item can&apos;t take another gift.
+                </p>
+              )}
             {form.preset === "other" && (
               <input
                 type="number"
                 inputMode="numeric"
                 min={WISHLIST_CONTRIBUTION_MIN}
+                disabled={itemAlreadyFunded}
                 autoFocus
                 value={form.other}
                 onChange={(e) => {
@@ -382,7 +374,7 @@ export function ContributeSheet({
                 }}
                 placeholder="Amount in naira"
                 aria-label="Amount in naira"
-                className="mt-2.5 h-12 w-full rounded-xl border border-hairline bg-bone px-4 text-[15px] text-ink outline-none focus:border-ink/40"
+                className="mt-2.5 h-12 w-full rounded-xl border border-hairline bg-bone px-4 text-[15px] text-ink outline-none focus:border-ink/40 disabled:cursor-not-allowed disabled:opacity-50"
               />
             )}
             {errors.amount && (
@@ -402,8 +394,7 @@ export function ContributeSheet({
                   Give anonymously
                 </p>
                 <p className="mt-0.5 text-[13px] leading-5 text-ink/55">
-                  Hide your name publicly. The owner still sees your contact so
-                  they can thank you.
+                  Hide your name publicly.
                 </p>
               </div>
               <Switch
@@ -450,12 +441,14 @@ export function ContributeSheet({
               Review gift
             </Button>
             {fallbackCard}
-            {amount >= WISHLIST_CONTRIBUTION_MIN && fees > 0 && (
-              <p className="mt-2 text-center text-xs text-ink/55">
-                {formatNaira(amount + fees)} total, including{" "}
-                {formatNaira(fees)} in fees
-              </p>
-            )}
+            {!itemAlreadyFunded &&
+              amount >= WISHLIST_CONTRIBUTION_MIN &&
+              fees > 0 && (
+                <p className="mt-2 text-center text-xs text-ink/55">
+                  {formatNaira(amount + fees)} total, including{" "}
+                  {formatNaira(fees)} in fees
+                </p>
+              )}
           </div>
         ) : stage === "split" && splitQuote ? (
           <div className="rounded-3xl bg-surface p-6 sm:p-7">

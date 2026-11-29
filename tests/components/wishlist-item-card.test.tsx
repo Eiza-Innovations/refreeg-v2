@@ -21,8 +21,6 @@ const item = (patch: Partial<WishlistItem> = {}): WishlistItem => ({
 
 const baseProps = {
   isOwner: false,
-  index: 0,
-  itemCount: 1,
   onGive: jest.fn(),
 };
 
@@ -63,19 +61,23 @@ describe("WishlistItemCard (visitor state)", () => {
     expect(screen.getByText(/₦27,600 to go/)).toBeInTheDocument();
   });
 
-  it("retires the give button and shows the funded badge once funded_at is set", () => {
+  it("shows the funded badge once funded_at is set and lets visitors open the sheet", () => {
+    const onGive = jest.fn();
     render(
       <WishlistItemCard
         item={item({ contributed: 85_000, funded_at: "2026-11-20T10:00:00Z" })}
         {...baseProps}
+        onGive={onGive}
       />,
     );
 
-    expect(
-      screen.queryByRole("button", { name: "Give to this gift" }),
-    ).not.toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Give to this gift" });
+    expect(button).toBeInTheDocument();
     expect(screen.getByText("FULLY FUNDED")).toBeInTheDocument();
     expect(screen.queryByText(/to go/)).not.toBeInTheDocument();
+
+    fireEvent.click(button);
+    expect(onGive).toHaveBeenCalledTimes(1);
   });
 
   it("pauses giving with a notice when the wishlist is archived", () => {
@@ -89,7 +91,7 @@ describe("WishlistItemCard (visitor state)", () => {
 });
 
 describe("WishlistItemCard (owner state)", () => {
-  it("shows reorder, edit and remove controls only for the owner", () => {
+  it("shows edit and remove controls only for the owner without reorder buttons", () => {
     const onEdit = jest.fn();
     render(
       <WishlistItemCard item={item()} {...baseProps} isOwner onEdit={onEdit} />,
@@ -102,30 +104,14 @@ describe("WishlistItemCard (owner state)", () => {
       screen.getByRole("button", { name: "Remove A new study desk" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Move A new study desk up/ }),
-    ).toBeDisabled();
+      screen.queryByRole("button", { name: /Move A new study desk up/ }),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Move A new study desk down/ }),
-    ).toBeDisabled();
+      screen.queryByRole("button", { name: /Move A new study desk down/ }),
+    ).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Edit A new study desk" }),
     );
     expect(onEdit).toHaveBeenCalledTimes(1);
-  });
-
-  it("enables the move-down control when there is a next item", () => {
-    render(
-      <WishlistItemCard
-        item={item()}
-        {...baseProps}
-        isOwner
-        index={0}
-        itemCount={2}
-      />,
-    );
-
-    expect(
-      screen.getByRole("button", { name: /Move A new study desk down/ }),
-    ).toBeEnabled();
   });
 });

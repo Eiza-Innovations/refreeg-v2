@@ -4,10 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Gift, Landmark } from "lucide-react";
 
-import {
-  deleteWishlistItem,
-  reorderWishlistItems,
-} from "@/actions/wishlists/wishlist-actions";
+import { deleteWishlistItem } from "@/actions/wishlists/wishlist-actions";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -32,6 +29,7 @@ import { WishlistSummaryPanel } from "@/components/wishlist/wishlist-summary-pan
 import { toast } from "@/hooks/use-toast";
 import { formatNaira } from "@/components/giving/format";
 import { scheduleWishlistGiftReminder } from "@/lib/wishlist/gift-reminder";
+import { sortWishlistItemsByProgress } from "@/lib/wishlist/remaining";
 import type {
   Wishlist,
   WishlistItem,
@@ -75,7 +73,9 @@ export function WishlistView({
   initialGift,
 }: WishlistViewProps) {
   const [wishlist, setWishlist] = useState(initialWishlist);
-  const [items, setItems] = useState<WishlistItem[]>(initialWishlist.items);
+  const [items, setItems] = useState<WishlistItem[]>(() =>
+    sortWishlistItemsByProgress(initialWishlist.items),
+  );
   const [giveItem, setGiveItem] = useState<WishlistItem | null>(() => {
     if (!initialGift) return null;
     return (
@@ -154,26 +154,6 @@ export function WishlistView({
   const patchMeta = (patch: Partial<Wishlist>) =>
     setWishlist((current) => ({ ...current, ...patch }));
 
-  const handleMove = async (item: WishlistItem, direction: -1 | 1) => {
-    const index = items.findIndex((entry) => entry.id === item.id);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= items.length) return;
-
-    const previous = items;
-    const next = [...items];
-    [next[index], next[target]] = [next[target], next[index]];
-    setItems(next);
-
-    const result = await reorderWishlistItems(
-      wishlist.id,
-      next.map((entry) => entry.id),
-    );
-    if (!result.success) {
-      setItems(previous);
-      toast({ title: result.error || "Could not reorder the items" });
-    }
-  };
-
   const handleDelete = async () => {
     if (!deleteItem) return;
     const result = await deleteWishlistItem(deleteItem.id);
@@ -191,9 +171,10 @@ export function WishlistView({
   const handleSaved = (saved: WishlistItem) => {
     setItems((current) => {
       const exists = current.some((entry) => entry.id === saved.id);
-      return exists
+      const updated = exists
         ? current.map((entry) => (entry.id === saved.id ? saved : entry))
         : [...current, saved];
+      return sortWishlistItemsByProgress(updated);
     });
   };
 
@@ -300,22 +281,18 @@ export function WishlistView({
                 }
               />
             ) : (
-              items.map((item, index) => (
+              items.map((item) => (
                 <WishlistItemCard
                   key={item.id}
                   item={item}
-                  items={items}
                   isOwner={viewerIsOwner}
                   archived={archived}
-                  index={index}
-                  itemCount={items.length}
                   onGive={setGiveItem}
                   onEdit={(entry) => {
                     setEditorItem(entry);
                     setEditorOpen(true);
                   }}
                   onDelete={setDeleteItem}
-                  onMove={handleMove}
                 />
               ))
             )}
