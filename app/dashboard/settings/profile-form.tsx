@@ -259,7 +259,7 @@ export function ProfileForm({ profile, user }: ProfileFormProps) {
   const campaignsCount = profile.causes_count ?? 0;
 
   const displayNameHelper =
-    "Shown publicly when you donate to campaigns or give toward wishlists. Changing it updates all of them.";
+    "Shown publicly when you donate to campaigns or give toward wishlists.";
 
   return (
     <>
