@@ -105,7 +105,7 @@ export default async function WishlistSharePage({ params }: WishlistPageProps) {
       seasonal={isWishlistSeasonActive()}
       givers={
         givers.success && givers.data ? (
-          <WishlistGivers contributors={givers.data} />
+          <WishlistGivers contributors={givers.data} isOwner={viewerIsOwner} />
         ) : undefined
       }
     />

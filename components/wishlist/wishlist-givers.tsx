@@ -5,12 +5,17 @@ import type { WishlistContributor } from "@/types";
 
 export function WishlistGivers({
   contributors,
+  isOwner = false,
 }: {
   contributors: WishlistContributor[];
+  /** Only the owner's own page says "Your givers". */
+  isOwner?: boolean;
 }) {
   return (
     <div className="rounded-2xl border border-hairline bg-surface p-5">
-      <Eyebrow className="text-ink/45">Your givers</Eyebrow>
+      <Eyebrow className="text-ink/45">
+        {isOwner ? "Your givers" : "Givers"}
+      </Eyebrow>
 
       <ul className="mt-2 space-y-4">
         {contributors.map((giver) => (
