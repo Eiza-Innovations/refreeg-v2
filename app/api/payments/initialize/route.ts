@@ -34,12 +34,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (Number(data.amount) < MIN_DONATION_AMOUNT) {
+    const numAmount = Number(data.amount);
+    if (!Number.isFinite(numAmount) || numAmount < MIN_DONATION_AMOUNT) {
       return NextResponse.json(
         { error: `Minimum donation amount is ₦${MIN_DONATION_AMOUNT}` },
         { status: 400 },
       );
     }
+
+    const parsedTip = data.wishlistItemId ? 0 : Number(data.tipAmount ?? 0);
+    if (!Number.isFinite(parsedTip) || parsedTip < 0) {
+      return NextResponse.json(
+        { error: "Invalid tip amount" },
+        { status: 400 },
+      );
+    }
+    data.amount = numAmount;
+    data.tipAmount = parsedTip;
 
     // Wishlist gifts re-check their guards server-side and resolve the
     // owner's payout destination here — the giver never sends a subaccount
@@ -95,6 +106,7 @@ export async function POST(request: NextRequest) {
     data.providerFee = calculateProviderFee(
       Number(data.amount),
       data.paymentProvider as "paystack" | "flutterwave",
+      Number(data.tipAmount || 0),
     );
 
     // JIT Flutterwave Subaccount Creation for existing users
