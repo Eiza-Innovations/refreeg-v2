@@ -22,7 +22,9 @@ async function loadGift(reference: string, attempts = 8) {
       () => null,
     );
     if (result?.success && result.data) return result.data;
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (i < attempts - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
   }
   return null;
 }
@@ -80,6 +82,20 @@ export function WishlistReceived({
     }
 
     try {
+      // Fast path: check if the webhook already recorded the completed gift
+      // while kicking off verification in parallel.
+      const quickLookup = await getWishlistGiftByReference(
+        finalReference,
+      ).catch(() => null);
+      if (quickLookup?.success && quickLookup.data) {
+        setGift(quickLookup.data);
+        setStatus("success");
+        try {
+          localStorage.removeItem("payment_amount");
+        } catch {}
+        return;
+      }
+
       const outcome = await verifyPayment(
         finalReference,
         provider as "paystack" | "flutterwave" | undefined,
@@ -96,8 +112,6 @@ export function WishlistReceived({
       }
       const loadedGift = await loadGift(finalReference);
       setGift(loadedGift);
-      // No success message without the gift: the ledger row must exist
-      // before the giver sees a green screen.
       setStatus(loadedGift ? "success" : "confirming");
       try {
         localStorage.removeItem("payment_amount");
@@ -113,9 +127,6 @@ export function WishlistReceived({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cancelled, provider, reference, transactionId, txRef]);
 
-  // Manual re-check from the confirming screen: the webhook may land a beat
-  // after the first verify, so let the giver nudge it instead of staring at a
-  // spinner.
   const recheck = async () => {
     if (!finalReference) return;
     setRechecking(true);

@@ -954,108 +954,114 @@ export async function recordWishlistContribution(
     }
   }
 
-  const result = await prisma.$transaction(async (tx) => {
-    const contributionData = {
-      ...(userId ? { user_id: userId } : {}),
-      ...(paystackReference ? { paystack_reference: paystackReference } : {}),
-      payment_provider: paymentProvider,
-      amount,
-      name: data.isAnonymous ? "Anonymous" : data.name || null,
-      email: data.email,
-      message: data.message || null,
-      is_anonymous: data.isAnonymous,
-      status: "completed" as const,
-    };
+  const target = await prisma.wishlist_items.findUnique({
+    where: { id: itemId },
+    select: {
+      id: true,
+      name: true,
+      price: true,
+      contributed: true,
+      wishlist_id: true,
+    },
+  });
+  if (!target) throw new Error("Wishlist item no longer exists.");
 
-    let contribution: any;
+  const candidates = await prisma.wishlist_items.findMany({
+    where: { wishlist_id: target.wishlist_id, funded_at: null },
+    select: { id: true, name: true, price: true, contributed: true },
+  });
 
-    if (paystackReference) {
-      const claimed = await tx.wishlist_contributions.updateMany({
-        where: { paystack_reference: paystackReference, status: "pending" },
-        data: contributionData,
-      });
+  const plan = buildFillPlan(
+    {
+      id: target.id,
+      name: target.name,
+      price: Number(target.price),
+      contributed: Number(target.contributed),
+    },
+    amount,
+    candidates.map((candidate) => ({
+      ...candidate,
+      price: Number(candidate.price),
+      contributed: Number(candidate.contributed),
+    })),
+  );
 
-      if (claimed.count === 1) {
-        contribution = await tx.wishlist_contributions.findFirstOrThrow({
-          where: { paystack_reference: paystackReference },
+  const result = await prisma.$transaction(
+    async (tx) => {
+      const contributionData = {
+        ...(userId ? { user_id: userId } : {}),
+        ...(paystackReference ? { paystack_reference: paystackReference } : {}),
+        payment_provider: paymentProvider,
+        amount,
+        name: data.isAnonymous ? "Anonymous" : data.name || null,
+        email: data.email,
+        message: data.message || null,
+        is_anonymous: data.isAnonymous,
+        status: "completed" as const,
+      };
+
+      let contribution: any;
+
+      if (paystackReference) {
+        const claimed = await tx.wishlist_contributions.updateMany({
+          where: { paystack_reference: paystackReference, status: "pending" },
+          data: contributionData,
         });
-      } else {
-        const alreadyCompleted = await tx.wishlist_contributions.findFirst({
-          where: { paystack_reference: paystackReference, status: "completed" },
-        });
-        if (alreadyCompleted) {
-          return {
-            alreadyRecorded: true as const,
-            contribution: mapPrismaToWishlistContribution(alreadyCompleted),
-          };
+
+        if (claimed.count === 1) {
+          contribution = await tx.wishlist_contributions.findFirstOrThrow({
+            where: { paystack_reference: paystackReference },
+          });
+        } else {
+          const alreadyCompleted = await tx.wishlist_contributions.findFirst({
+            where: {
+              paystack_reference: paystackReference,
+              status: "completed",
+            },
+          });
+          if (alreadyCompleted) {
+            return {
+              alreadyRecorded: true as const,
+              contribution: mapPrismaToWishlistContribution(alreadyCompleted),
+            };
+          }
+
+          contribution = await tx.wishlist_contributions.create({
+            data: { item_id: itemId, ...contributionData },
+          });
         }
-
+      } else {
         contribution = await tx.wishlist_contributions.create({
           data: { item_id: itemId, ...contributionData },
         });
       }
-    } else {
-      contribution = await tx.wishlist_contributions.create({
-        data: { item_id: itemId, ...contributionData },
-      });
-    }
 
-    const target = await tx.wishlist_items.findUnique({
-      where: { id: itemId },
-      select: {
-        id: true,
-        name: true,
-        price: true,
-        contributed: true,
-        wishlist_id: true,
-      },
-    });
-    if (!target) throw new Error("Wishlist item no longer exists.");
-
-    const candidates = await tx.wishlist_items.findMany({
-      where: { wishlist_id: target.wishlist_id, funded_at: null },
-      select: { id: true, name: true, price: true, contributed: true },
-    });
-
-    const plan = buildFillPlan(
-      {
-        id: target.id,
-        name: target.name,
-        price: Number(target.price),
-        contributed: Number(target.contributed),
-      },
-      amount,
-      candidates.map((candidate) => ({
-        ...candidate,
-        price: Number(candidate.price),
-        contributed: Number(candidate.contributed),
-      })),
-    );
-
-    const recorded: {
-      itemName: string;
-      amount: number;
-      newlyFunded: boolean;
-    }[] = [];
-    for (const part of plan.parts) {
-      const fill = await fillItemUpToNeed(tx, part.itemId, part.amount);
-      if (fill && fill.filled > 0) {
-        recorded.push({
-          itemName: part.itemName,
-          amount: fill.filled,
-          newlyFunded: fill.newlyFunded,
-        });
+      const recorded: {
+        itemName: string;
+        amount: number;
+        newlyFunded: boolean;
+      }[] = [];
+      for (const part of plan.parts) {
+        const fill = await fillItemUpToNeed(tx, part.itemId, part.amount);
+        if (fill && fill.filled > 0) {
+          recorded.push({
+            itemName: part.itemName,
+            amount: fill.filled,
+            newlyFunded: fill.newlyFunded,
+          });
+        }
       }
-    }
 
-    return {
-      alreadyRecorded: false as const,
-      contribution: mapPrismaToWishlistContribution(contribution),
-      recorded,
-      itemName: target.name,
-      wishlistId: target.wishlist_id,
-    };
-  });
+      return {
+        alreadyRecorded: false as const,
+        contribution: mapPrismaToWishlistContribution(contribution),
+        recorded,
+        itemName: target.name,
+        wishlistId: target.wishlist_id,
+      };
+    },
+    { maxWait: 10_000, timeout: 15_000 },
+  );
 
   if (result.alreadyRecorded) {
     return result.contribution;
@@ -1164,7 +1170,7 @@ export async function getWishlistGiftByReference(reference: string): Promise<{
 }> {
   try {
     const row = await prisma.wishlist_contributions.findFirst({
-      where: { paystack_reference: reference },
+      where: { paystack_reference: reference, status: "completed" },
       select: {
         amount: true,
         name: true,
