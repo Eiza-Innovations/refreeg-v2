@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Gift, Landmark } from "lucide-react";
 
@@ -38,6 +38,15 @@ import type {
   WishlistOwnerPayoutState,
   WishlistWithItems,
 } from "@/types";
+
+/** Gap between the sidebar blocks (Tailwind gap-6 = 24px). */
+const ASIDE_GAP = 24;
+/**
+ * The givers card never shrinks below this on desktop. Below it the heading
+ * would spill out of the card; a very short wishlist (one or two items) is the
+ * only case where the card can end a little past the last item.
+ */
+const GIVERS_MIN_HEIGHT = 160;
 
 export interface WishlistViewProps {
   wishlist: WishlistWithItems;
@@ -78,8 +87,44 @@ export function WishlistView({
   const [editorItem, setEditorItem] = useState<WishlistItem | null>(null);
   const [deleteItem, setDeleteItem] = useState<WishlistItem | null>(null);
 
+  const itemsColRef = useRef<HTMLDivElement>(null);
+  const asideTopRef = useRef<HTMLDivElement>(null);
+  const [giversMax, setGiversMax] = useState<number | null>(null);
+
   useEffect(() => {
     scheduleWishlistGiftReminder();
+  }, []);
+
+  // Desktop: cap the givers card so its bottom never passes the bottom of the
+  // last item card. The card scrolls inside once it reaches that height. The
+  // cap is exposed as a CSS variable that WishlistGivers reads.
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1024px)");
+
+    const measure = () => {
+      const col = itemsColRef.current;
+      const top = asideTopRef.current;
+      if (!desktop.matches || !col || !top) {
+        setGiversMax(null);
+        return;
+      }
+      setGiversMax(
+        Math.max(
+          col.offsetHeight - top.offsetHeight - ASIDE_GAP,
+          GIVERS_MIN_HEIGHT,
+        ),
+      );
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (itemsColRef.current) observer.observe(itemsColRef.current);
+    if (asideTopRef.current) observer.observe(asideTopRef.current);
+    desktop.addEventListener("change", measure);
+    return () => {
+      observer.disconnect();
+      desktop.removeEventListener("change", measure);
+    };
   }, []);
 
   const archived = wishlist.status === "archived";
@@ -154,7 +199,7 @@ export function WishlistView({
 
   return (
     <section className="bg-cream">
-      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
         <Eyebrow className="text-forest">
           {seasonal ? (
             <>
@@ -222,8 +267,11 @@ export function WishlistView({
           </div>
         )}
 
-        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="space-y-4">
+        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+          {/* lg:self-start keeps this column as tall as its own content. Without
+              it the grid stretches it to the sidebar's height and the givers
+              cap below could never be measured. */}
+          <div ref={itemsColRef} className="space-y-4 lg:self-start">
             {items.length === 0 ? (
               <EmptyState
                 variant="page"
@@ -273,21 +321,33 @@ export function WishlistView({
             )}
           </div>
 
-          <aside className="space-y-6">
-            <WishlistSummaryPanel wishlist={{ ...wishlist, items }} />
-            <ShareLinkRow slug={wishlist.slug} ownerUsername={ownerUsername} />
-            {/* Save works for everyone; owners manage visibility in Edit details. */}
-            <WishlistSaveButton
-              wishlistId={wishlist.id}
-              initialSaved={initialSaved}
-            />
-            {!wishlist.is_public && viewerIsOwner ? (
-              <p className="rounded-xl border border-hairline bg-bone p-3 text-xs leading-5 text-ink/60">
-                This wishlist is private — only people with the link can open
-                it. Tick “Public wishlist” in Edit details to list it on
-                /wishlist and your profile.
-              </p>
-            ) : null}
+          <aside
+            className="flex flex-col gap-6"
+            style={
+              giversMax !== null
+                ? ({ "--givers-max": `${giversMax}px` } as React.CSSProperties)
+                : undefined
+            }
+          >
+            <div ref={asideTopRef} className="flex flex-col gap-6">
+              <WishlistSummaryPanel wishlist={{ ...wishlist, items }} />
+              <ShareLinkRow
+                slug={wishlist.slug}
+                ownerUsername={ownerUsername}
+              />
+              {/* Save works for everyone; owners manage visibility in Edit details. */}
+              <WishlistSaveButton
+                wishlistId={wishlist.id}
+                initialSaved={initialSaved}
+              />
+              {!wishlist.is_public && viewerIsOwner ? (
+                <p className="rounded-xl border border-hairline bg-bone p-3 text-xs leading-5 text-ink/60">
+                  This wishlist is private — only people with the link can open
+                  it. Tick “Public wishlist” in Edit details to list it on
+                  /wishlist and your profile.
+                </p>
+              ) : null}
+            </div>
             {givers}
           </aside>
         </div>

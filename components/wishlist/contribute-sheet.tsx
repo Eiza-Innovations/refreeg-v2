@@ -363,7 +363,7 @@ export function ContributeSheet({
                 );
               })}
             </div>
-            {remaining < WISHLIST_CONTRIBUTION_MIN && (
+            {remaining < WISHLIST_CONTRIBUTION_MIN && !capMessage && (
               <p className="mt-2 text-[13px] leading-5 text-ink/55">
                 Only ₦{remaining.toLocaleString()} of this goal is left, smaller
                 than the ₦{WISHLIST_CONTRIBUTION_MIN} minimum, so this item
@@ -389,6 +389,11 @@ export function ContributeSheet({
             {errors.amount && (
               <p className="mt-2 text-sm font-medium text-rust" role="alert">
                 {errors.amount}
+              </p>
+            )}
+            {capMessage && !errors.amount && (
+              <p className="mt-2 text-sm font-medium text-rust" role="alert">
+                {capMessage}
               </p>
             )}
 
@@ -428,9 +433,9 @@ export function ContributeSheet({
               </p>
             )}
 
-            {(capMessage || splitNotice) && (
+            {splitNotice && (
               <p className="mt-3 text-sm leading-5 text-ink/70" role="note">
-                {capMessage || splitNotice}
+                {splitNotice}
               </p>
             )}
             <Button

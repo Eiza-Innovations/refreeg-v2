@@ -131,11 +131,11 @@ export function WishlistReceived({
         <div className="w-full max-w-md rounded-3xl bg-surface p-7 text-center">
           <Loader2 className="mx-auto h-8 w-8 animate-spin text-ink/60" />
           <h1 className="mt-5 font-fraunces text-3xl tracking-tight text-ink">
-            {confirming ? "Confirming your gift" : "Confirming your gift"}
+            Confirming your gift
           </h1>
           <p className="mt-3 text-sm leading-6 text-ink/70">
             {confirming
-              ? "We have the payment. The wishlist is catching up."
+              ? "We have the payment. The wishlist is catching up. Please keep this page open until it is confirmed."
               : "This takes a few seconds. Keep this page open."}
           </p>
           {confirming && (reference || txRef) && (
@@ -146,8 +146,8 @@ export function WishlistReceived({
               </span>
             </p>
           )}
-          <div className="mt-6 flex flex-col gap-2">
-            {confirming && (
+          {confirming && (
+            <div className="mt-6">
               <Button
                 variant="outline"
                 onClick={recheck}
@@ -157,13 +157,8 @@ export function WishlistReceived({
                 <RefreshCw className="mr-2 h-4 w-4" />
                 Check again
               </Button>
-            )}
-            <Link href={backHref}>
-              <Button variant="ink" className="h-12 w-full rounded-2xl">
-                Back to the wishlist
-              </Button>
-            </Link>
-          </div>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -220,8 +215,7 @@ export function WishlistReceived({
               </Button>
             </Link>
             <p className="mt-3 text-xs text-ink/50">
-              {PROVIDER_NAMES[provider ?? ""] ?? "The provider"} emailed you a
-              receipt.
+              Refreeg emailed you a receipt.
             </p>
           </div>
         </div>
