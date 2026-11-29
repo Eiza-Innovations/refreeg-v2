@@ -216,12 +216,12 @@
                   </div>
                   {{#each splits}}
                   <div>
-                    &#8358;{{this.amount}} &rarr; &ldquo;{{this.itemName}}&rdquo;
+                    &#8358;{{this.amount}} &rarr;
+                    &ldquo;{{this.itemName}}&rdquo;
                   </div>
                   {{/each}}
                 </div>
-                {{/if}}
-                {{#if showNote}}
+                {{/if}} {{#if showNote}}
                 <div
                   style="
                     margin: 0 0 18px 0;

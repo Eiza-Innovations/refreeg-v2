@@ -91,19 +91,18 @@ export function ContributeSheet({
     form.preset === "other" ? Number(form.other) || 0 : form.preset;
   const remaining = itemRemaining(item);
   const otherRoom = otherRemaining(items, item.id);
-  // Cases (PATCHES 0003): the button is enabled only when the wishlist can
-  // absorb the amount (cases 1, 2, 4a). Cases 3 and 4b disable it.
-  const overfundBlocked = otherRoom === 0 && amount > remaining;
-  const capMessage =
-    otherRoom === 0
-      ? remaining <= 0
-        ? "This item is fully funded."
-        : amount > remaining
-          ? `Only ${formatNaira(remaining)} can be given.`
-          : null
-      : null;
+
+  const totalCapacity = remaining + otherRoom;
+  const overfundBlocked = amount > totalCapacity;
+  const capMessage = overfundBlocked
+    ? remaining <= 0 && otherRoom === 0
+      ? "This item is fully funded."
+      : otherRoom === 0
+        ? `Only ${formatNaira(remaining)} can be given.`
+        : `Only ${formatNaira(totalCapacity)} can be given to this wishlist right now.`
+    : null;
   const splitNotice =
-    otherRoom > 0 && amount > remaining
+    !overfundBlocked && amount > remaining
       ? remaining > 0
         ? `${formatNaira(remaining)} goes to this item, ${formatNaira(amount - remaining)} goes to other items on this wishlist.`
         : "This item is fully funded. Your gift will go to other items on this wishlist."

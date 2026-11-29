@@ -64,6 +64,9 @@ const mockSuccessPath = () => {
     async (fn: (tx: unknown) => Promise<unknown>) => {
       const tx = {
         wishlist_contributions: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          findFirst: jest.fn().mockResolvedValue(null),
+          findFirstOrThrow: jest.fn().mockResolvedValue(contributionRow),
           create: jest.fn().mockResolvedValue(contributionRow),
         },
         wishlist_items: {

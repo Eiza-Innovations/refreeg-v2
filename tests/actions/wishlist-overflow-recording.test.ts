@@ -76,6 +76,9 @@ function makeTx(
     },
     $queryRaw: jest.fn(),
     wishlist_contributions: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      findFirst: jest.fn().mockResolvedValue(null),
+      findFirstOrThrow: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockImplementation(({ data }: any) => {
         const row = {
           id: `c-${created.length + 1}`,
@@ -188,7 +191,7 @@ describe("recordWishlistContribution (overflow gifting)", () => {
     });
     expect(result.paystack_reference).toBe("ref_2");
 
-    // ONE receipt per charge, listing the split; ONE owner email per item.
+    // ONE receipt per charge to the giver and ONE consolidated email to the owner.
     expect(sendWishlistGiftReceiptEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         amount: 30000,
@@ -198,21 +201,16 @@ describe("recordWishlistContribution (overflow gifting)", () => {
         ],
       }),
     );
-    expect(sendWishlistContributionEmail).toHaveBeenCalledTimes(2);
-    expect(sendWishlistContributionEmail).toHaveBeenNthCalledWith(
-      1,
+    expect(sendWishlistContributionEmail).toHaveBeenCalledTimes(1);
+    expect(sendWishlistContributionEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         itemName: "Study desk",
-        amount: 27600,
+        amount: 30000,
         giftNote: "Merry Christmas!",
-      }),
-    );
-    expect(sendWishlistContributionEmail).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        itemName: "Generator",
-        amount: 2400,
-        giftNote: null,
+        splits: [
+          { itemName: "Study desk", amount: 27600 },
+          { itemName: "Generator", amount: 2400 },
+        ],
       }),
     );
   });
@@ -255,7 +253,11 @@ describe("recordWishlistContribution (overflow gifting)", () => {
     expect(sendWishlistContributionEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         itemName: "Study desk",
-        amount: 2000,
+        amount: 30000,
+        splits: [
+          { itemName: "Study desk", amount: 2000 },
+          { itemName: "Not applied (wishlist filled up)", amount: 28000 },
+        ],
       }),
     );
   });

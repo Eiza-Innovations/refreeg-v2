@@ -13,6 +13,7 @@ jest.mock("@/actions/donations/donation-actions", () => ({
 }));
 
 jest.mock("@/actions/wishlists/wishlist-actions", () => ({
+  findWishlistPaymentIntent: jest.fn().mockResolvedValue(null),
   recordWishlistContribution: jest.fn(),
 }));
 

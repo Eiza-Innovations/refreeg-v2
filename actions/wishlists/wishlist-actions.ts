@@ -475,7 +475,7 @@ export async function getWishlistByUsernameAndSlug(
     const wishlist = await prisma.wishlists.findFirst({
       where: { user_id: user.id, slug },
       include: {
-        items: { orderBy: { sort_order: "asc" } },
+        items: { orderBy: [{ contributed: "desc" }, { sort_order: "asc" }] },
       },
     });
     if (!wishlist) return { success: false, error: "Wishlist not found" };
@@ -558,7 +558,9 @@ export async function listUserWishlists(): Promise<{
       }),
       prisma.wishlists.findMany({
         where: { user_id: session.user.id },
-        include: { items: { orderBy: { sort_order: "asc" } } },
+        include: {
+          items: { orderBy: [{ contributed: "desc" }, { sort_order: "asc" }] },
+        },
         orderBy: { created_at: "desc" },
       }),
     ]);
@@ -601,7 +603,9 @@ export async function listPublicWishlistsByUsername(username: string): Promise<{
         status: "active",
         ...(viewerIsOwner ? {} : { is_public: true }),
       },
-      include: { items: { orderBy: { sort_order: "asc" } } },
+      include: {
+        items: { orderBy: [{ contributed: "desc" }, { sort_order: "asc" }] },
+      },
       orderBy: { created_at: "desc" },
     });
 
@@ -647,7 +651,7 @@ export async function listDiscoverableWishlists(limit = 12): Promise<{
         user: { username: { not: null } },
       },
       include: {
-        items: { orderBy: { sort_order: "asc" } },
+        items: { orderBy: [{ contributed: "desc" }, { sort_order: "asc" }] },
         user: { select: { username: true, fullName: true } },
       },
       orderBy: { created_at: "desc" },
@@ -656,28 +660,33 @@ export async function listDiscoverableWishlists(limit = 12): Promise<{
 
     return {
       success: true,
-      data: rows.flatMap((w) => {
-        const ownerUsername = w.user.username;
-        if (!ownerUsername) return [];
-        return [
-          {
-            id: w.id,
-            title: w.title,
-            slug: w.slug,
-            ownerUsername,
-            ownerName: w.user.fullName,
-            created_at: toIso(w.created_at),
-            item_count: w.items.length,
-            funded_count: w.items.filter((i) => i.funded_at).length,
-            contributed_total: w.items.reduce(
-              (sum, i) => sum + Number(i.contributed),
-              0,
-            ),
-            target_total: w.items.reduce((sum, i) => sum + Number(i.price), 0),
-            preview_images: pickPreviewImages(w.items),
-          },
-        ];
-      }),
+      data: rows
+        .flatMap((w) => {
+          const ownerUsername = w.user.username;
+          if (!ownerUsername) return [];
+          return [
+            {
+              id: w.id,
+              title: w.title,
+              slug: w.slug,
+              ownerUsername,
+              ownerName: w.user.fullName,
+              created_at: toIso(w.created_at),
+              item_count: w.items.length,
+              funded_count: w.items.filter((i) => i.funded_at).length,
+              contributed_total: w.items.reduce(
+                (sum, i) => sum + Number(i.contributed),
+                0,
+              ),
+              target_total: w.items.reduce(
+                (sum, i) => sum + Number(i.price),
+                0,
+              ),
+              preview_images: pickPreviewImages(w.items),
+            },
+          ];
+        })
+        .sort((a, b) => b.contributed_total - a.contributed_total),
     };
   } catch (error) {
     console.error("Error listing discoverable wishlists:", error);
@@ -712,21 +721,36 @@ export async function getWishlistGivers(wishlistId: string): Promise<{
         message: true,
         is_anonymous: true,
         created_at: true,
+        user_id: true,
+        user: { select: { fullName: true } },
         item: { select: { name: true } },
       },
     });
 
     return {
       success: true,
-      data: rows.map((row) => ({
-        id: row.id,
-        itemName: row.item.name,
-        amount: Number(row.amount),
-        name: row.name,
-        message: row.message,
-        isAnonymous: row.is_anonymous,
-        createdAt: toIso(row.created_at),
-      })),
+      data: rows.flatMap((row) =>
+        row.item
+          ? [
+              {
+                id: row.id,
+                itemName: row.item.name,
+                amount: Number(row.amount),
+                // Resolve the giver's current name when they are a logged-in,
+                // non-anonymous user, so a profile name change propagates to past
+                // gifts. Anonymous and guest givers keep the name captured at the
+                // time of the gift.
+                name:
+                  row.user_id && !row.is_anonymous
+                    ? row.user?.fullName || row.name
+                    : row.name,
+                message: row.message,
+                isAnonymous: row.is_anonymous,
+                createdAt: toIso(row.created_at),
+              },
+            ]
+          : [],
+      ),
     };
   } catch (error) {
     console.error("Error listing wishlist givers:", error);
@@ -753,6 +777,8 @@ export async function listWishlistGiftsByUsername(
         name: true,
         is_anonymous: true,
         created_at: true,
+        user_id: true,
+        user: { select: { fullName: true } },
         item: {
           select: {
             name: true,
@@ -768,19 +794,28 @@ export async function listWishlistGiftsByUsername(
       },
     });
 
-    return rows.map((row) => ({
-      id: row.id,
-      itemName: row.item.name,
-      wishlistTitle: row.item.wishlist.title,
-      wishlistPath: wishlistSharePath(
-        row.item.wishlist.user.username,
-        row.item.wishlist.slug,
-      ),
-      amount: Number(row.amount),
-      giverName: row.name,
-      isAnonymous: row.is_anonymous,
-      createdAt: toIso(row.created_at),
-    }));
+    return rows.flatMap((row) =>
+      row.item
+        ? [
+            {
+              id: row.id,
+              itemName: row.item.name,
+              wishlistTitle: row.item.wishlist.title,
+              wishlistPath: wishlistSharePath(
+                row.item.wishlist.user.username,
+                row.item.wishlist.slug,
+              ),
+              amount: Number(row.amount),
+              giverName:
+                row.user_id && !row.is_anonymous
+                  ? row.user?.fullName || row.name
+                  : row.name,
+              isAnonymous: row.is_anonymous,
+              createdAt: toIso(row.created_at),
+            },
+          ]
+        : [],
+    );
   } catch (error) {
     console.error("Error listing wishlist gifts:", error);
     return [];
@@ -809,26 +844,120 @@ export async function getWishlistContributors(wishlistId: string): Promise<{
         message: true,
         is_anonymous: true,
         created_at: true,
+        user_id: true,
+        user: { select: { fullName: true } },
         item: { select: { name: true } },
       },
     });
 
     return {
       success: true,
-      data: rows.map((row) => ({
-        id: row.id,
-        itemName: row.item.name,
-        amount: Number(row.amount),
-        name: row.name,
-        message: row.message,
-        isAnonymous: row.is_anonymous,
-        createdAt: toIso(row.created_at),
-      })),
+      data: rows.flatMap((row) =>
+        row.item
+          ? [
+              {
+                id: row.id,
+                itemName: row.item.name,
+                amount: Number(row.amount),
+                // Resolve the giver's current name when they are a logged-in,
+                // non-anonymous user, so a profile name change propagates to past
+                // gifts. Anonymous and guest givers keep the name captured at the
+                // time of the gift.
+                name:
+                  row.user_id && !row.is_anonymous
+                    ? row.user?.fullName || row.name
+                    : row.name,
+                message: row.message,
+                isAnonymous: row.is_anonymous,
+                createdAt: toIso(row.created_at),
+              },
+            ]
+          : [],
+      ),
     };
   } catch (error) {
     console.error("Error loading wishlist contributors:", error);
     return { success: false, error: "Could not load the contributors" };
   }
+}
+
+/**
+ * Server-side payment intent for a wishlist gift. Written at payment
+ * initialization (keyed by the provider reference) so the webhook and verify
+ * flow can record the gift even if the provider strips the transaction
+ * metadata. Lives as a "pending" wishlist_contributions row and is finalized
+ * in place by recordWishlistContribution when the charge succeeds.
+ */
+export async function createWishlistPaymentIntent(
+  reference: string,
+  input: {
+    itemId: string;
+    userId: string | null;
+    amount: number;
+    name: string;
+    email: string;
+    isAnonymous: boolean;
+    message: string;
+    paymentProvider: PaymentProviderType;
+  },
+): Promise<void> {
+  try {
+    await prisma.wishlist_contributions.create({
+      data: {
+        item_id: input.itemId,
+        ...(input.userId ? { user_id: input.userId } : {}),
+        amount: input.amount,
+        name: input.name || null,
+        email: input.email,
+        message: input.message || null,
+        is_anonymous: input.isAnonymous,
+        status: "pending",
+        paystack_reference: reference,
+        payment_provider: input.paymentProvider,
+      },
+    });
+  } catch (error: any) {
+    // A duplicate init call for the same reference is harmless.
+    if (error?.code === "P2002") return;
+    console.error("Wishlist payment intent not recorded:", error);
+  }
+}
+
+/**
+ * Recover a wishlist gift whose provider metadata was stripped in transit.
+ * Returns the pending intent written at initialization, or null.
+ */
+export async function findWishlistPaymentIntent(reference: string): Promise<{
+  item_id: string;
+  user_id: string | null;
+  amount: number;
+  name: string | null;
+  email: string;
+  message: string | null;
+  is_anonymous: boolean;
+} | null> {
+  const row = await prisma.wishlist_contributions.findFirst({
+    where: { paystack_reference: reference, status: "pending" },
+    select: {
+      item_id: true,
+      user_id: true,
+      amount: true,
+      name: true,
+      email: true,
+      message: true,
+      is_anonymous: true,
+    },
+  });
+  if (!row || !row.item_id) return null;
+  return {
+    item_id: row.item_id,
+    user_id: row.user_id,
+    amount: Number(row.amount),
+    name: row.name,
+    email: row.email,
+    message: row.message,
+    is_anonymous: row.is_anonymous,
+  };
 }
 
 export async function recordWishlistContribution(
@@ -840,17 +969,67 @@ export async function recordWishlistContribution(
 ): Promise<WishlistContribution> {
   const amount = Number(data.amount);
 
-  // A retried webhook or a verify-fallback race may already have recorded
-  // this charge: one charge never records twice. The paystack reference is
-  // the only duplicate key on contributions.
   if (paystackReference) {
     const existing = await prisma.wishlist_contributions.findFirst({
-      where: { paystack_reference: paystackReference },
+      where: { paystack_reference: paystackReference, status: "completed" },
     });
-    if (existing) return mapPrismaToWishlistContribution(existing);
+    if (existing) {
+      return mapPrismaToWishlistContribution(existing);
+    }
   }
 
   const result = await prisma.$transaction(async (tx) => {
+    const contributionData = {
+      ...(userId ? { user_id: userId } : {}),
+      ...(paystackReference ? { paystack_reference: paystackReference } : {}),
+      payment_provider: paymentProvider,
+      amount,
+      name: data.isAnonymous ? "Anonymous" : data.name || null,
+      email: data.email,
+      message: data.message || null,
+      is_anonymous: data.isAnonymous,
+      status: "completed" as const,
+    };
+
+    let contribution: any;
+
+    if (paystackReference) {
+      // Atomically claim the pending payment intent inside the transaction
+      // before touching item balances. If a webhook and verify call race,
+      // PostgreSQL row locking ensures only one worker gets count === 1;
+      // the other waits, sees status === "completed", and exits cleanly.
+      const claimed = await tx.wishlist_contributions.updateMany({
+        where: { paystack_reference: paystackReference, status: "pending" },
+        data: contributionData,
+      });
+
+      if (claimed.count === 1) {
+        contribution = await tx.wishlist_contributions.findFirstOrThrow({
+          where: { paystack_reference: paystackReference },
+        });
+      } else {
+        const alreadyCompleted = await tx.wishlist_contributions.findFirst({
+          where: { paystack_reference: paystackReference, status: "completed" },
+        });
+        if (alreadyCompleted) {
+          return {
+            alreadyRecorded: true as const,
+            contribution: mapPrismaToWishlistContribution(alreadyCompleted),
+          };
+        }
+
+        // No pending intent row existed: insert as completed first so any
+        // concurrent duplicate hits P2002 before item balances are updated.
+        contribution = await tx.wishlist_contributions.create({
+          data: { item_id: itemId, ...contributionData },
+        });
+      }
+    } else {
+      contribution = await tx.wishlist_contributions.create({
+        data: { item_id: itemId, ...contributionData },
+      });
+    }
+
     const target = await tx.wishlist_items.findUnique({
       where: { id: itemId },
       select: {
@@ -886,11 +1065,6 @@ export async function recordWishlistContribution(
       })),
     );
 
-    // Overflow routing: an amount above this item's remaining need spills to
-    // other open items on the same wishlist, nearest to fully funded first.
-    // Each item takes only what it can (atomic), so a clash never overfills.
-    // The initialize route refuses any amount the wishlist cannot absorb, so
-    // residue is a rare race and is dropped here rather than held as credit.
     const recorded: {
       itemName: string;
       amount: number;
@@ -907,30 +1081,18 @@ export async function recordWishlistContribution(
       }
     }
 
-    // One contribution row per charge: the chosen item and the charged
-    // amount. Overflow is tracked only on the items' contributed totals.
-    const contribution = await tx.wishlist_contributions.create({
-      data: {
-        item_id: itemId,
-        ...(userId ? { user_id: userId } : {}),
-        ...(paystackReference ? { paystack_reference: paystackReference } : {}),
-        payment_provider: paymentProvider,
-        amount,
-        name: data.isAnonymous ? "Anonymous" : data.name || null,
-        email: data.email,
-        message: data.message || null,
-        is_anonymous: data.isAnonymous,
-        status: "completed",
-      },
-    });
-
     return {
+      alreadyRecorded: false as const,
       contribution: mapPrismaToWishlistContribution(contribution),
       recorded,
       itemName: target.name,
       wishlistId: target.wishlist_id,
     };
   });
+
+  if (result.alreadyRecorded) {
+    return result.contribution;
+  }
 
   try {
     const wishlist = await prisma.wishlists.findUnique({
@@ -959,9 +1121,18 @@ export async function recordWishlistContribution(
       itemName: part.itemName,
       amount: part.amount,
     }));
-    const isSplit = result.recorded.length > 1;
+    const appliedTotal = splitParts.reduce((sum, part) => sum + part.amount, 0);
+    const residue = Math.max(amount - appliedTotal, 0);
+    const breakdown =
+      residue > 0
+        ? [
+            ...splitParts,
+            { itemName: "Not applied (wishlist filled up)", amount: residue },
+          ]
+        : splitParts;
+    const isSplit = breakdown.length > 1;
 
-    // ONE receipt per charge, listing how the gift was shared.
+    // ONE receipt per charge to the giver, listing how the gift was shared.
     if (data.email) {
       sendWishlistGiftReceiptEmail({
         to: data.email,
@@ -973,7 +1144,7 @@ export async function recordWishlistContribution(
         reference: paystackReference ?? null,
         giftNote: data.message,
         isAnonymous: data.isAnonymous,
-        splits: isSplit ? splitParts : undefined,
+        splits: isSplit ? breakdown : undefined,
       }).catch((err) =>
         console.error("Error sending wishlist gift receipt email:", err),
       );
@@ -981,26 +1152,28 @@ export async function recordWishlistContribution(
 
     if (!wishlist.user.email) return result.contribution;
 
-    // ONE owner email per affected item.
-    for (const [index, part] of result.recorded.entries()) {
-      const giverName = data.isAnonymous
-        ? "An anonymous giver"
-        : data.name || "A giver";
+    const giverName = data.isAnonymous
+      ? "An anonymous giver"
+      : data.name || "A giver";
 
-      sendWishlistContributionEmail({
-        to: wishlist.user.email,
-        ownerName: wishlist.user.fullName || "Wishlist Owner",
-        giverName,
-        wishlistTitle: wishlist.title,
-        itemName: part.itemName,
-        amount: part.amount,
-        wishlistUrl,
-        // The note rides with the first part; later parts say it's a split.
-        giftNote: index === 0 ? data.message : null,
-      }).catch((err) =>
-        console.error("Error sending wishlist contribution email:", err),
-      );
+    // ONE consolidated notification email to the owner showing the total
+    // contribution and how it was distributed across items when split.
+    sendWishlistContributionEmail({
+      to: wishlist.user.email,
+      ownerName: wishlist.user.fullName || "Wishlist Owner",
+      giverName,
+      wishlistTitle: wishlist.title,
+      itemName: result.itemName,
+      amount,
+      wishlistUrl,
+      giftNote: data.message,
+      splits: isSplit ? breakdown : undefined,
+    }).catch((err) =>
+      console.error("Error sending wishlist contribution email:", err),
+    );
 
+    // Send a milestone email for each item that reached 100% funded.
+    for (const part of result.recorded) {
       if (part.newlyFunded) {
         sendWishlistItemFundedEmail({
           to: wishlist.user.email,
