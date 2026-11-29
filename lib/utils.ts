@@ -36,16 +36,58 @@ export function getBaseURL(): string {
 type PaymentProvider = "paystack" | "flutterwave";
 
 const SERVICE_FEE_CAP_NAIRA = 10000;
-
 const TOTAL_FEE_CAP_NAIRA = 10000;
 
-export const calculateProviderFee = (
+function rawServiceFee(amount: number): number {
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+
+  const serviceFeePercentage = Number(
+    process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE || "0",
+  );
+
+  if (!Number.isFinite(serviceFeePercentage) || serviceFeePercentage <= 0) {
+    return 0;
+  }
+
+  const fee = Math.round(amount * (serviceFeePercentage / 100));
+
+  return fee > 0 ? Math.min(fee, SERVICE_FEE_CAP_NAIRA) : 0;
+}
+
+function grossUpProviderFeeForTarget(
+  netTarget: number,
+  provider: PaymentProvider,
+): number {
+  if (provider === "flutterwave") {
+    return Math.ceil(netTarget / 0.986 - netTarget);
+  }
+
+  // Paystack charges 1.5% under ₦2,500, and 1.5% + ₦100 at/above ₦2,500, capped at ₦2,000.
+  const totalWithoutFlat = Math.ceil(netTarget / (1 - 0.015));
+
+  if (totalWithoutFlat < 2500) {
+    return totalWithoutFlat - netTarget;
+  }
+
+  const totalWithFlat = Math.ceil((netTarget + 100) / (1 - 0.015));
+
+  return Math.min(totalWithFlat - netTarget, 2000);
+}
+
+/**
+ * Legacy (non-grossed-up) provider fee calculation kept strictly so webhook
+ * verification accepts in-flight charges initialized prior to gross-up.
+ */
+export const calculateLegacyProviderFee = (
   donationAmount: number,
   provider: PaymentProvider = "paystack",
 ): number => {
+  if (!Number.isFinite(donationAmount) || donationAmount <= 0) return 0;
+
   if (provider === "flutterwave") {
     const totalNeeded = donationAmount / 0.986;
     const fee = Math.ceil(totalNeeded - donationAmount);
+
     // The giver's combined fee (service + provider) must stay within
     // TOTAL_FEE_CAP_NAIRA, so the provider share alone can never exceed it.
     return Math.min(fee, TOTAL_FEE_CAP_NAIRA);
@@ -53,6 +95,7 @@ export const calculateProviderFee = (
 
   const percentageFee = Math.round(donationAmount * 0.015);
   const flatFee = donationAmount > 2500 ? 100 : 0;
+
   return Math.min(percentageFee + flatFee, 2000);
 };
 
@@ -60,15 +103,38 @@ export const calculateServiceFee = (
   amount: number,
   provider: PaymentProvider = "paystack",
 ): number => {
-  const serviceFeePercentage = Number(
-    process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE || "0",
-  );
-  const fee = Math.round(amount * (serviceFeePercentage / 100) || 0);
-  if (fee <= 0) return 0;
+  const baseServiceFee = rawServiceFee(amount);
 
-  const room = Math.max(
-    TOTAL_FEE_CAP_NAIRA - calculateProviderFee(amount, provider),
-    0,
+  if (baseServiceFee <= 0 || !Number.isFinite(amount) || amount <= 0) {
+    return 0;
+  }
+
+  const providerFee = grossUpProviderFeeForTarget(
+    amount + baseServiceFee,
+    provider,
   );
-  return Math.min(fee, SERVICE_FEE_CAP_NAIRA, room);
+
+  const room = Math.max(TOTAL_FEE_CAP_NAIRA - providerFee, 0);
+
+  return Math.min(baseServiceFee, SERVICE_FEE_CAP_NAIRA, room);
+};
+
+/**
+ * Calculates the grossed-up provider processing fee (in naira) so the payment
+ * gateway's fee on the full checkout total is covered and RefreeG still clears
+ * `serviceFee + tipAmount` while the campaign subaccount receives `donationAmount`.
+ */
+export const calculateProviderFee = (
+  donationAmount: number,
+  provider: PaymentProvider = "paystack",
+  tipAmount = 0,
+): number => {
+  if (!Number.isFinite(donationAmount) || donationAmount <= 0) return 0;
+
+  const safeTip = Number.isFinite(tipAmount) && tipAmount > 0 ? tipAmount : 0;
+
+  const netTarget =
+    donationAmount + calculateServiceFee(donationAmount, provider) + safeTip;
+
+  return grossUpProviderFeeForTarget(netTarget, provider);
 };

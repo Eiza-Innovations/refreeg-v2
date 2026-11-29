@@ -1,6 +1,10 @@
 import { createDonation } from "@/actions/donations/donation-actions";
 import { verifyTransactionFull } from "@/services/payment-provider";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateLegacyProviderFee,
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/utils";
 import {
   processPledgeAuthorizationSuccess,
   processPledgeScheduledChargeSuccess,
@@ -21,19 +25,32 @@ function expectedKoboFor(
 ): { ok: boolean; chargedKobo: number; expectedTotalNaira: number } {
   // The provider argument must match the one used at initialization, or the
   // recomputed fee drifts and legitimate charges fail the cross-check.
+  const serviceFee = calculateServiceFee(giftNaira, "paystack");
   const expectedTotalNaira =
     giftNaira +
-    calculateServiceFee(giftNaira, "paystack") +
-    calculateProviderFee(giftNaira, "paystack") +
+    serviceFee +
+    calculateProviderFee(giftNaira, "paystack", tipNaira) +
     tipNaira;
+
   const expectedTotalKobo = Math.round(expectedTotalNaira * 100);
+  const legacyTotalKobo = Math.round(
+    (giftNaira +
+      serviceFee +
+      calculateLegacyProviderFee(giftNaira, "paystack") +
+      tipNaira) *
+      100,
+  );
+
   const chargedKobo = Number(full.amount);
 
   return {
     ok:
       Number.isFinite(chargedKobo) &&
       Number.isFinite(giftNaira) &&
-      chargedKobo === expectedTotalKobo,
+      giftNaira > 0 &&
+      Number.isFinite(tipNaira) &&
+      tipNaira >= 0 &&
+      (chargedKobo === expectedTotalKobo || chargedKobo === legacyTotalKobo),
     chargedKobo,
     expectedTotalNaira,
   };
@@ -45,11 +62,16 @@ export async function processSuccessfulCharge(
   const full = (await verifyTransactionFull(reference, "paystack")) as {
     status?: string;
     amount?: number;
+    currency?: string;
     metadata?: Record<string, string | number | boolean | undefined>;
   };
 
   if (full.status !== "success") {
     return { ok: false, reason: "not_success" };
+  }
+
+  if (full.currency && String(full.currency).toUpperCase() !== "NGN") {
+    return { ok: false, reason: "currency_mismatch" };
   }
 
   const meta = full.metadata || {};
@@ -108,6 +130,7 @@ export async function processSuccessfulCharge(
     const { findWishlistPaymentIntent, recordWishlistContribution } =
       await import("@/actions/wishlists/wishlist-actions");
     const intent = await findWishlistPaymentIntent(reference);
+
     if (intent && intent.item_id) {
       const giftNaira = Number(intent.amount);
       const check = expectedKoboFor(full, giftNaira, 0);

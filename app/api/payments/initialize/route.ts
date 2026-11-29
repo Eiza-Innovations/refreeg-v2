@@ -42,6 +42,7 @@ export async function POST(request: NextRequest) {
     if (provider === "paystack" && !isPaystackAvailable()) {
       return PAYSTACK_UNAVAILABLE_RESPONSE(isFlutterwaveConfigured());
     }
+
     if (provider === "flutterwave") {
       if (isPaystackAvailable()) {
         return NextResponse.json(
@@ -53,6 +54,7 @@ export async function POST(request: NextRequest) {
           { status: 403 },
         );
       }
+
       if (!isFlutterwaveConfigured()) {
         return NextResponse.json(
           {
@@ -92,6 +94,7 @@ export async function POST(request: NextRequest) {
     if (data.wishlistItemId) {
       const { getSessionUser } = await import("@/lib/auth/session-user");
       const sessionUser = await getSessionUser();
+
       if (!sessionUser) {
         return NextResponse.json(
           {
@@ -102,15 +105,30 @@ export async function POST(request: NextRequest) {
           { status: 401 },
         );
       }
+
       data.id = sessionUser.id;
     }
 
-    if (Number(data.amount) < MIN_DONATION_AMOUNT) {
+    const numAmount = Number(data.amount);
+
+    if (!Number.isFinite(numAmount) || numAmount < MIN_DONATION_AMOUNT) {
       return NextResponse.json(
         { error: `Minimum donation amount is ₦${MIN_DONATION_AMOUNT}` },
         { status: 400 },
       );
     }
+
+    const parsedTip = data.wishlistItemId ? 0 : Number(data.tipAmount ?? 0);
+
+    if (!Number.isFinite(parsedTip) || parsedTip < 0) {
+      return NextResponse.json(
+        { error: "Invalid tip amount" },
+        { status: 400 },
+      );
+    }
+
+    data.amount = numAmount;
+    data.tipAmount = parsedTip;
 
     // Wishlist gifts re-check their guards server-side and resolve the
     // owner's payout destination here — the giver never sends a subaccount
@@ -118,12 +136,14 @@ export async function POST(request: NextRequest) {
     // payout details the charge still succeeds and lands on the platform
     // account; the owner sees the gold callout on their own page.
     let wishlistOwner: WishlistOwnerSnapshot | null = null;
+
     if (data.wishlistItemId) {
       try {
         const snapshot = await assertWishlistAcceptingGifts(
           data.wishlistItemId,
           Number(data.amount),
         );
+
         wishlistOwner = snapshot.owner;
 
         if (data.paymentProvider === "flutterwave") {
@@ -156,24 +176,27 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Extract referral code from payload or ref_v1 cookie
+    // Extract referral code from payload or ref_v1 cookie.
     const cookieRef = request.cookies?.get("ref_v1")?.value;
+
     if (!data.referrer_code && cookieRef) {
       data.referrer_code = cookieRef;
     }
 
     // Force recalculate fees on the server to prevent spoofing
-    // and correctly apply Flutterwave vs Paystack logic
+    // and correctly apply Flutterwave vs Paystack logic.
     data.serviceFee = calculateServiceFee(
       Number(data.amount),
       data.paymentProvider as "paystack" | "flutterwave",
     );
+
     data.providerFee = calculateProviderFee(
       Number(data.amount),
       data.paymentProvider as "paystack" | "flutterwave",
+      Number(data.tipAmount || 0),
     );
 
-    // JIT Flutterwave Subaccount Creation for existing users
+    // JIT Flutterwave Subaccount Creation for existing users.
     if (
       data.paymentProvider === "flutterwave" &&
       (!data.subaccounts || data.subaccounts.length === 0)
@@ -191,7 +214,9 @@ export async function POST(request: NextRequest) {
                 where: { id: data.causeId },
                 select: { userId: true },
               });
+
               if (!cause?.userId) return null;
+
               return prisma.user.findUnique({
                 where: { id: cause.userId },
                 select: {
@@ -207,7 +232,8 @@ export async function POST(request: NextRequest) {
               });
             })();
 
-        // Only if they don't have flutterwave but HAVE paystack (meaning they are verified)
+        // Only if they don't have flutterwave but HAVE paystack
+        // (meaning they are verified).
         if (
           ownerUser &&
           !ownerUser.flutterwaveSubAccountId &&
@@ -216,6 +242,7 @@ export async function POST(request: NextRequest) {
           ownerUser.bankName
         ) {
           const bankCode = await Flutterwave.getBankCode(ownerUser.bankName);
+
           if (bankCode) {
             const isTestMode =
               process.env.FLUTTERWAVE_SECRET_KEY?.includes("TEST");
@@ -232,15 +259,17 @@ export async function POST(request: NextRequest) {
                   ownerUser.fullName || ownerUser.username || "RefreeG Creator",
                 business_email: ownerUser.email || "no-reply@refreeg.com",
               });
+
               subaccountId = newSubaccount?.subaccount_id || null;
             } catch (createErr: any) {
               const msg =
                 createErr.response?.data?.message || createErr.message || "";
+
               if (
                 msg.toLowerCase().includes("already exists") &&
                 ownerUser.accountNumber
               ) {
-                // Recover the existing Flutterwave subaccount ID
+                // Recover the existing Flutterwave subaccount ID.
                 subaccountId = await Flutterwave.findSubaccountByAccountNumber(
                   ownerUser.accountNumber,
                 );
@@ -267,7 +296,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Ensure Flutterwave gets its specific subaccount ID, not the Paystack one
+    // Ensure Flutterwave gets its specific subaccount ID,
+    // not the Paystack one.
     if (
       data.paymentProvider === "flutterwave" &&
       data._flutterwaveSubAccountId
@@ -286,15 +316,19 @@ export async function POST(request: NextRequest) {
     // Flutterwave fallback; in-flight Flutterwave payments keep initializing
     // exactly as before.
     let response;
+
     try {
       response = await initializeTransaction(data, provider);
     } catch (providerError: any) {
       if (provider === "paystack") {
         recordPaystackFailure();
         console.error("Paystack initialization failed:", providerError);
+
         return PAYSTACK_UNAVAILABLE_RESPONSE(isFlutterwaveConfigured());
       }
+
       console.error("Flutterwave initialization failed:", providerError);
+
       return NextResponse.json(
         {
           success: false,
@@ -303,6 +337,7 @@ export async function POST(request: NextRequest) {
         { status: 502 },
       );
     }
+
     if (provider === "paystack") {
       recordPaystackSuccess();
     }
@@ -313,6 +348,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: any) {
     console.error("Payment initialization error:", error);
+
     return NextResponse.json(
       {
         error: error.message || "Failed to initialize payment",

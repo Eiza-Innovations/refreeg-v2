@@ -221,16 +221,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const serviceFee = isCardSetup
-      ? 0
-      : calculateServiceFee(numAmount, "paystack");
-    const providerFee = isCardSetup
-      ? 0
-      : calculateProviderFee(numAmount, "paystack");
     const tipAmount = isCardSetup ? 0 : Number(data.tipAmount ?? 0);
     if (!Number.isFinite(tipAmount) || tipAmount < 0) {
       return apiError("Invalid tip amount", 400);
     }
+    const serviceFee = isCardSetup ? 0 : calculateServiceFee(numAmount);
+    const providerFee = isCardSetup
+      ? 0
+      : calculateProviderFee(numAmount, "paystack", tipAmount);
     const totalAmount = numAmount + serviceFee + providerFee + tipAmount;
     const totalKobo = Math.round(totalAmount * 100);
     const channel = data.channel || "bank_transfer";
