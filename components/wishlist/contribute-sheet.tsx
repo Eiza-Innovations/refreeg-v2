@@ -24,6 +24,7 @@ import {
 } from "@/lib/schemas/wishlist.schema";
 import { calculateProviderFee, calculateServiceFee, cn } from "@/lib/utils";
 import { formatNaira } from "@/components/giving/format";
+import { itemRemaining, otherRemaining } from "@/lib/wishlist/remaining";
 import type { WishlistItem } from "@/types";
 
 type Provider = "paystack" | "flutterwave";
@@ -35,6 +36,8 @@ const label =
 
 export interface ContributeSheetProps {
   item: WishlistItem;
+  /** Every item on the wishlist, so the cap can be computed client-side. */
+  items: WishlistItem[];
   wishlistTitle: string;
   wishlistSlug: string;
   ownerUsername: string;
@@ -60,6 +63,7 @@ function initialStateFor(initialAmount?: number) {
 
 export function ContributeSheet({
   item,
+  items,
   wishlistTitle,
   wishlistSlug,
   ownerUsername,
@@ -85,7 +89,25 @@ export function ContributeSheet({
 
   const amount =
     form.preset === "other" ? Number(form.other) || 0 : form.preset;
-  const remaining = Math.max(item.price - item.contributed, 0);
+  const remaining = itemRemaining(item);
+  const otherRoom = otherRemaining(items, item.id);
+  // Cases (PATCHES 0003): the button is enabled only when the wishlist can
+  // absorb the amount (cases 1, 2, 4a). Cases 3 and 4b disable it.
+  const overfundBlocked = otherRoom === 0 && amount > remaining;
+  const capMessage =
+    otherRoom === 0
+      ? remaining <= 0
+        ? "This item is fully funded."
+        : amount > remaining
+          ? `Only ${formatNaira(remaining)} can be given.`
+          : null
+      : null;
+  const splitNotice =
+    otherRoom > 0 && amount > remaining
+      ? remaining > 0
+        ? `${formatNaira(remaining)} goes to this item, ${formatNaira(amount - remaining)} goes to other items on this wishlist.`
+        : "This item is fully funded. Your gift will go to other items on this wishlist."
+      : null;
   const { errors, validate, clearError } = useValidator({
     store: {
       amount,
@@ -406,10 +428,19 @@ export function ContributeSheet({
               </p>
             )}
 
+            {(capMessage || splitNotice) && (
+              <p className="mt-3 text-sm leading-5 text-ink/70" role="note">
+                {capMessage || splitNotice}
+              </p>
+            )}
             <Button
               variant="ink"
               onClick={review}
-              disabled={isLoading || amount < WISHLIST_CONTRIBUTION_MIN}
+              disabled={
+                isLoading ||
+                amount < WISHLIST_CONTRIBUTION_MIN ||
+                overfundBlocked
+              }
               className="mt-6 h-14 w-full rounded-2xl text-base font-semibold"
             >
               Review gift
@@ -543,6 +574,12 @@ export function ContributeSheet({
                 </div>
               )}
             </dl>
+
+            {splitNotice && (
+              <p className="mt-3 text-sm leading-5 text-ink/70" role="note">
+                {splitNotice}
+              </p>
+            )}
 
             <Button
               variant="lime"

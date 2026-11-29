@@ -1,9 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { WISHLIST_KYC_THRESHOLD_NAIRA } from "@/lib/schemas/wishlist.schema";
-import {
-  quoteOverflowSplit,
-  type OverflowQuote,
-} from "@/lib/wishlist/overflow";
+import { itemRemaining, otherRemaining } from "@/lib/wishlist/remaining";
 
 export function wishlistGiftDonorFilter(
   userId: string,
@@ -29,14 +26,18 @@ export interface WishlistOwnerSnapshot {
 export async function assertWishlistAcceptingGifts(
   itemId: string,
   amount: number,
-  opts?: { allowOverflowQuote?: boolean },
-): Promise<{ owner: WishlistOwnerSnapshot; overflowQuote?: OverflowQuote }> {
+): Promise<{
+  owner: WishlistOwnerSnapshot;
+  remaining: number;
+  otherRemaining: number;
+}> {
   const item = await prisma.wishlist_items.findUnique({
     where: { id: itemId },
     select: {
       price: true,
       contributed: true,
       funded_at: true,
+      wishlist_id: true,
       wishlist: {
         select: {
           status: true,
@@ -67,39 +68,44 @@ export async function assertWishlistAcceptingGifts(
     );
   }
 
-  if (item.funded_at || Number(item.contributed) >= Number(item.price)) {
-    // Overflow gifting also covers "fully funded while they were paying":
-    // the whole amount routes to other open items — but only with the
-    // giver's explicit confirmation, and only when they fit.
-    if (opts?.allowOverflowQuote) {
-      const quote = await quoteOverflowSplit(itemId, amount);
-      if (quote && quote.residue === 0) {
-        return { owner: item.wishlist.user, overflowQuote: quote };
-      }
-    }
-    throw new Error("This item is already fully funded.");
-  }
+  const owner = item.wishlist.user;
+  const remaining = itemRemaining({
+    price: Number(item.price),
+    contributed: Number(item.contributed),
+  });
 
-  const remaining = Number(item.price) - Number(item.contributed);
-  if (amount > remaining) {
-    // Overflow gifting: the excess can finish other open items on the same
-    // wishlist, nearest to fully funded first — but only with the giver's
-    // confirmation, and only if the wishlist can absorb it all.
-    const quote = await quoteOverflowSplit(itemId, amount);
-    if (!opts?.allowOverflowQuote || !quote || quote.residue > 0) {
-      if (quote && quote.residue > 0) {
-        throw new Error(
-          `This item only needs ₦${remaining.toLocaleString()} more and this wishlist can only take ₦${quote.capacity.toLocaleString()} more in total right now.`,
-        );
-      }
+  // Overflow: an amount above this item's remaining need may spill to other
+  // open items on the same wishlist. otherRemaining is the total room left
+  // across them. The gift is refused when it exceeds remaining + otherRemaining,
+  // so nothing is ever charged that the wishlist cannot absorb.
+  const siblings = await prisma.wishlist_items.findMany({
+    where: { wishlist_id: item.wishlist_id, funded_at: null },
+    select: { id: true, price: true, contributed: true },
+  });
+  const otherRoom = otherRemaining(
+    siblings.map((sibling) => ({
+      id: sibling.id,
+      price: Number(sibling.price),
+      contributed: Number(sibling.contributed),
+    })),
+    itemId,
+  );
+
+  if (amount > remaining + otherRoom) {
+    if (remaining <= 0) {
       throw new Error(
-        `This item only needs ₦${remaining.toLocaleString()} more.`,
+        otherRoom > 0
+          ? "This item is fully funded. Your gift can only go to other items on this wishlist, and the amount you entered is more than they can take right now."
+          : "This item is fully funded.",
       );
     }
-    return { owner: item.wishlist.user, overflowQuote: quote };
+    throw new Error(
+      otherRoom > 0
+        ? `This item only needs ₦${remaining.toLocaleString()} more; the rest can go to other items, but ₦${amount.toLocaleString()} is more than this wishlist can take right now.`
+        : `Only ₦${remaining.toLocaleString()} can be given to this item.`,
+    );
   }
 
-  const owner = item.wishlist.user;
   if (!owner.subAccountCode) {
     // One contribution row per charge now, so a plain sum is the collected
     // total. Credit rows no longer exist.
@@ -118,5 +124,5 @@ export async function assertWishlistAcceptingGifts(
     }
   }
 
-  return { owner };
+  return { owner, remaining, otherRemaining: otherRoom };
 }

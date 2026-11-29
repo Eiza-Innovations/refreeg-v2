@@ -123,22 +123,8 @@ export async function POST(request: NextRequest) {
         const snapshot = await assertWishlistAcceptingGifts(
           data.wishlistItemId,
           Number(data.amount),
-          { allowOverflowQuote: true },
         );
         wishlistOwner = snapshot.owner;
-
-        // Overflow: the chosen item cannot take the whole amount. Ask the
-        // giver to confirm the split before charging — never reroute
-        // silently. After confirmation the FULL amount is charged once
-        // (fees on the full charge), and recording splits it
-        // authoritatively with atomic per-item fills.
-        if (snapshot.overflowQuote && !data.confirmSplit) {
-          return NextResponse.json({
-            success: true,
-            code: "overflow_split",
-            quote: snapshot.overflowQuote,
-          });
-        }
 
         if (data.paymentProvider === "flutterwave") {
           if (snapshot.owner.flutterwaveSubAccountId) {
@@ -158,7 +144,9 @@ export async function POST(request: NextRequest) {
           ];
         }
       } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 403 });
+        // Wishlist guard failures (over-cap, archived, not listed) are
+        // client-fixable: 400, not 403.
+        return NextResponse.json({ error: e.message }, { status: 400 });
       }
     } else {
       try {

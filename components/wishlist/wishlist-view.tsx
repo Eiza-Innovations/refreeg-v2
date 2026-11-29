@@ -256,6 +256,7 @@ export function WishlistView({
                 <WishlistItemCard
                   key={item.id}
                   item={item}
+                  items={items}
                   isOwner={viewerIsOwner}
                   archived={archived}
                   index={index}
@@ -295,6 +296,7 @@ export function WishlistView({
       {giveItem && (
         <ContributeSheet
           item={giveItem}
+          items={items}
           wishlistTitle={wishlist.title}
           wishlistSlug={wishlist.slug}
           ownerUsername={ownerUsername}

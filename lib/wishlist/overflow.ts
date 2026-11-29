@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { itemRemaining } from "@/lib/wishlist/remaining";
 
 /**
  * Overflow gifting: a giver's amount may exceed what their chosen item can
@@ -29,7 +30,7 @@ export interface OverflowQuote {
 }
 
 export function remainingNeed(item: { price: number; contributed: number }) {
-  return Math.max(Number(item.price) - Number(item.contributed), 0);
+  return itemRemaining(item);
 }
 
 /**

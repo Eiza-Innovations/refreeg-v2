@@ -6,11 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { formatNaira } from "@/components/giving/format";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
+import { otherRemaining } from "@/lib/wishlist/remaining";
 import type { WishlistItem } from "@/types";
 import { cn } from "@/lib/utils";
 
 export interface WishlistItemCardProps {
   item: WishlistItem;
+  /** Sibling items, so a funded item can still offer overflow to others. */
+  items?: WishlistItem[];
   isOwner: boolean;
   archived?: boolean;
   index: number;
@@ -34,6 +37,7 @@ const iconButton =
 
 export function WishlistItemCard({
   item,
+  items,
   isOwner,
   archived = false,
   index,
@@ -46,6 +50,8 @@ export function WishlistItemCard({
   const funded = Boolean(item.funded_at);
   const percent = wishlistItemProgressPercent(item);
   const image = item.image_url ? getMediaUrl(item.image_url) : null;
+  const otherRoom = items ? otherRemaining(items, item.id) : 0;
+  const canOverflow = funded && otherRoom > 0;
 
   return (
     <div className="rounded-2xl border border-hairline bg-surface p-5 shadow-flat">
@@ -106,13 +112,13 @@ export function WishlistItemCard({
 
       <div className="mt-4 flex items-center justify-between gap-3">
         <div className="flex-1">
-          {!funded && !archived && onGive && (
+          {!archived && onGive && (!funded || canOverflow) && (
             <Button
               variant="ink"
               onClick={() => onGive(item)}
               className="h-11 w-full rounded-xl text-sm font-semibold sm:w-auto sm:px-8"
             >
-              Give to this gift
+              {canOverflow ? "Give to other items" : "Give to this gift"}
             </Button>
           )}
           {archived && (
