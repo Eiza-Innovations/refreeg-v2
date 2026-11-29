@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { P, Small } from "@/components/marketing/Typography";
 import { cn } from "@/lib/utils";
 import { usePledgeForm } from "@/hooks/use-pledge-form";
 import { PLEDGE_VERIFICATION_AMOUNT_NGN } from "@/lib/payments/pledge-constants";
@@ -64,17 +65,17 @@ export function PledgeQuickForm({
     "h-11 w-full rounded-xl border border-hairline bg-bone px-4 text-sm text-ink outline-none focus:border-ink/40";
   const fieldError = (message?: string) =>
     message ? (
-      <p className="mt-1.5 text-xs font-medium text-rust">{message}</p>
+      <Small className="mt-1.5 block font-medium text-rust">{message}</Small>
     ) : null;
 
   return (
     <div className="rounded-3xl bg-surface p-6 sm:p-7">
       <div className="flex items-start gap-4 border-b border-hairline pb-5">
         <div className="min-w-0 flex-1">
-          <p className={label}>Pledge</p>
-          <p className="mt-1.5 font-semibold leading-snug text-ink">
+          <P className={label}>Pledge</P>
+          <P className="mt-1.5 font-semibold leading-snug text-ink">
             {causeTitle}
-          </p>
+          </P>
         </div>
         <DialogClose
           className="rounded-full p-1 text-ink/60 transition-colors hover:bg-ink/5 hover:text-ink"
@@ -84,7 +85,7 @@ export function PledgeQuickForm({
         </DialogClose>
       </div>
 
-      <p className={cn(label, "mt-5")}>Amount</p>
+      <P className={cn(label, "mt-5")}>Amount</P>
       <div className="mt-3 grid grid-cols-4 gap-2.5">
         {pledgePresets.map((value) => (
           <button
@@ -119,7 +120,7 @@ export function PledgeQuickForm({
       </label>
       {fieldError(errors.amount)}
 
-      <p className={cn(label, "mt-5")}>Charge on</p>
+      <P className={cn(label, "mt-5")}>Charge on</P>
       <input
         type="date"
         value={form.date}
@@ -183,21 +184,23 @@ export function PledgeQuickForm({
       </div>
 
       {submission.error && (
-        <p
-          className="mt-4 rounded-xl bg-rust/10 px-4 py-3 text-sm text-rust"
+        <div
+          className="mt-4 rounded-xl bg-rust/10 px-4 py-3 text-rust"
           role="alert"
         >
-          {submission.error}
-        </p>
+          <P className="text-sm md:text-sm text-rust">{submission.error}</P>
+        </div>
       )}
 
       {submission.submitted && (
-        <p
-          className="mt-4 rounded-xl bg-forest/10 px-4 py-3 text-sm text-forest"
+        <div
+          className="mt-4 rounded-xl bg-forest/10 px-4 py-3 text-forest"
           aria-live="polite"
         >
-          Opening Paystack… If nothing opens, use the button below.
-        </p>
+          <P className="text-sm md:text-sm text-forest">
+            Opening Paystack… If nothing opens, use the button below.
+          </P>
+        </div>
       )}
 
       {submission.pledgeId && submission.error?.includes("Paystack") && (
@@ -221,10 +224,10 @@ export function PledgeQuickForm({
           ? "Working…"
           : `Pledge ${form.amount > 0 ? `₦${form.amount.toLocaleString()}` : ""}`.trim()}
       </Button>
-      <p className="mt-3 text-center text-[13px] leading-5 text-ink/55">
+      <Small className="mt-3 block text-center text-[13px] leading-5 text-ink/55">
         Paystack will show ₦{PLEDGE_VERIFICATION_AMOUNT_NGN.toLocaleString()}{" "}
         today to check your card. Your pledge is charged on {chargeDay}.
-      </p>
+      </Small>
     </div>
   );
 }

@@ -7,7 +7,10 @@ import {
   getDiscoverRailData,
   listDiscoverResults,
 } from "@/actions/causes/discover-actions";
-import { campaignCategoryStyles } from "@/lib/causes/campaign-categories";
+import {
+  DISCOVER_CATEGORY_IDS,
+  DISCOVER_PAGE_SIZE,
+} from "@/lib/causes/discover-constants";
 import {
   parseDiscoverSearchParams,
   type DiscoverSearchParams,
@@ -18,9 +21,6 @@ export const metadata: Metadata = {
   description:
     "Browse and discover fundraising campaigns and petitions that make a real difference in the world.",
 };
-
-const PAGE_SIZE = 12;
-const CATEGORY_IDS = campaignCategoryStyles.map((c) => c.id);
 
 export default async function DiscoverPage({
   searchParams,
@@ -33,8 +33,11 @@ export default async function DiscoverPage({
 
   const [{ items, hasMore }, facets, bookmarks, total, railData] =
     await Promise.all([
-      listDiscoverResults(initialFilters, { limit: PAGE_SIZE, offset: 0 }),
-      getDiscoverFacets(initialFilters, CATEGORY_IDS),
+      listDiscoverResults(initialFilters, {
+        limit: DISCOVER_PAGE_SIZE,
+        offset: 0,
+      }),
+      getDiscoverFacets(initialFilters, DISCOVER_CATEGORY_IDS),
       listBookmarkedKeys().catch(() => []),
       countDiscoverResults(initialFilters),
       getDiscoverRailData(),

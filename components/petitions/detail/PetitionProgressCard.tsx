@@ -4,15 +4,7 @@ import { Progress } from "@/components/ui/progress";
 import { Heading, P } from "@/components/marketing/Typography";
 import { ShareModal } from "@/components/engagement/ShareModal";
 import { goalPercent } from "@/lib/progress";
-
-type Props = {
-  petitionId: string;
-  title: string;
-  url: string;
-  signatures: number;
-  goal: number;
-  daysLeft: number | null;
-};
+import type { PetitionProgressCardProps } from "@/types/petition-types";
 
 /** Signature count, progress toward the goal and the share action. */
 export function PetitionProgressCard({
@@ -22,16 +14,16 @@ export function PetitionProgressCard({
   signatures,
   goal,
   daysLeft,
-}: Props) {
+}: PetitionProgressCardProps) {
   const percent = goalPercent(signatures, goal);
 
   return (
     <Card variant="parchment" className="p-6">
       <Eyebrow>Signatures</Eyebrow>
-      <Heading as="p" size="section" className="mt-2">
+      <Heading as="p" className="mt-2 text-5xl">
         {signatures.toLocaleString()}
       </Heading>
-      <P className="mt-1 text-ink/60 md:text-sm">
+      <P className="mt-1 text-sm md:text-sm text-ink/60">
         of {goal.toLocaleString()} needed
       </P>
       <Progress

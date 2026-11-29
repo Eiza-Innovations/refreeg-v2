@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { Command } from "@/components/ui/command";
 import { useDiscoverSearch } from "@/hooks/use-discover-search";
 import { DiscoverSearchResults } from "@/components/discover/discover-search-results";
+import { Heading } from "@/components/marketing/Typography";
 
 export default function DiscoverSearchPage() {
   const router = useRouter();
@@ -21,7 +22,9 @@ export default function DiscoverSearchPage() {
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <p className="font-fraunces text-sm text-ink/70">Search Discover</p>
+        <Heading as="p" className="text-sm text-ink/70">
+          Search Discover
+        </Heading>
       </div>
 
       <Command

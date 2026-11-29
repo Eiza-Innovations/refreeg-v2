@@ -2,6 +2,7 @@ import { Megaphone } from "lucide-react";
 import { MyItemsEmptyState } from "@/components/dashboard/MyItemsEmptyState";
 import { MyCauseCard } from "@/components/causes/MyCauseCard";
 import { listUserCausesWithStatus } from "@/lib/causes/user-causes";
+import type { MyCausesListProps } from "@/types/cause-types";
 
 const emptyCopy: Record<string, string> = {
   all: "You haven't created any campaigns yet.",
@@ -11,11 +12,6 @@ const emptyCopy: Record<string, string> = {
   pending: "You don't have any campaigns under review.",
   rejected: "You don't have any campaigns that need revision.",
 };
-
-interface MyCausesListProps {
-  status: string;
-  userId: string;
-}
 
 export async function MyCausesList({ status, userId }: MyCausesListProps) {
   // Suspended campaigns are approved ones the compliance check has paused.

@@ -1,8 +1,5 @@
-import type {
-  DiscoverFilters,
-  DiscoverSort,
-} from "@/actions/causes/discover-actions";
-import type { DiscoverTab } from "@/components/discover/discover-tabs";
+import type { DiscoverFilters, DiscoverSort } from "@/types/discover-types";
+import type { DiscoverTab } from "@/types/discover-types";
 
 const VALID_TABS: DiscoverTab[] = [
   "all",

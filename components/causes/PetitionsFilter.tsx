@@ -3,16 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useRouter } from "nextjs-toploader/app";
 import { Button } from "@/components/ui/button";
-
-interface Category {
-  id: string;
-  name: string;
-}
-
-interface PetitionsFilterProps {
-  categories: Category[];
-  selectedCategory: string;
-}
+import type { PetitionsFilterProps } from "@/types/petition-types";
 
 export function PetitionsFilter({
   categories,
