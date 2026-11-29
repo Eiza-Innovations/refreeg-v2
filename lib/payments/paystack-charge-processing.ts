@@ -18,14 +18,15 @@ function expectedKoboFor(
   full: { amount?: number },
   giftNaira: number,
   tipNaira: number,
-): { ok: boolean; chargedKobo: number } {
-  const expectedTotalKobo = Math.round(
-    (giftNaira +
-      calculateServiceFee(giftNaira) +
-      calculateProviderFee(giftNaira, "paystack") +
-      tipNaira) *
-      100,
-  );
+): { ok: boolean; chargedKobo: number; expectedTotalNaira: number } {
+  // The provider argument must match the one used at initialization, or the
+  // recomputed fee drifts and legitimate charges fail the cross-check.
+  const expectedTotalNaira =
+    giftNaira +
+    calculateServiceFee(giftNaira, "paystack") +
+    calculateProviderFee(giftNaira, "paystack") +
+    tipNaira;
+  const expectedTotalKobo = Math.round(expectedTotalNaira * 100);
   const chargedKobo = Number(full.amount);
 
   return {
@@ -34,6 +35,7 @@ function expectedKoboFor(
       Number.isFinite(giftNaira) &&
       chargedKobo === expectedTotalKobo,
     chargedKobo,
+    expectedTotalNaira,
   };
 }
 
@@ -68,7 +70,7 @@ export async function processSuccessfulCharge(
 
     if (!check.ok) {
       console.error(
-        `[Paystack] Amount mismatch for ${reference}: charged ${check.chargedKobo} kobo, wishlist metadata implies a different total - not recording contribution`,
+        `[Paystack] Amount mismatch for ${reference}: charged ${check.chargedKobo} kobo, metadata implies ${Math.round(check.expectedTotalNaira * 100)} kobo (service fee env: ${process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE ?? "unset"}) - not recording contribution`,
       );
       return { ok: false, reason: "amount_mismatch" };
     }
@@ -104,7 +106,7 @@ export async function processSuccessfulCharge(
 
   if (!check.ok) {
     console.error(
-      `[Paystack] Amount mismatch for ${reference}: charged ${check.chargedKobo} kobo, metadata implies a different total - not recording donation`,
+      `[Paystack] Amount mismatch for ${reference}: charged ${check.chargedKobo} kobo, metadata implies ${Math.round(check.expectedTotalNaira * 100)} kobo (service fee env: ${process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE ?? "unset"}) - not recording donation`,
     );
     return { ok: false, reason: "amount_mismatch" };
   }

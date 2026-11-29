@@ -11,6 +11,13 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { trackFunnelStep } from "@/lib/campaign-analytics/track-funnel";
 
+/** Outcome of /api/payments/verify. `pending` means the provider took the
+ * payment but the ledger row is not written yet — never show "declined". */
+export interface VerifyPaymentOutcome {
+  verified: boolean;
+  pending: boolean;
+}
+
 interface UsePaymentReturn {
   initializePayment: (data: TransactionData) => Promise<void>;
   initializePledgeCheckout: (input: {
@@ -21,7 +28,7 @@ interface UsePaymentReturn {
     reference: string,
     provider?: PaymentProviderType,
     transactionId?: string,
-  ) => Promise<boolean>;
+  ) => Promise<VerifyPaymentOutcome>;
   isLoading: boolean;
   error: string | null;
 }
@@ -30,7 +37,7 @@ async function verifyPaymentRequest(
   reference: string,
   provider?: PaymentProviderType,
   transactionId?: string,
-): Promise<true> {
+): Promise<VerifyPaymentOutcome> {
   const resolvedProvider =
     provider || localStorage.getItem("payment_provider") || "paystack";
 
@@ -52,13 +59,15 @@ async function verifyPaymentRequest(
     throw new Error(result.error || "Failed to verify payment");
   }
 
-  if (!result.verified) {
-    throw new Error("Payment verification failed");
+  if (result.verified) {
+    localStorage.removeItem("payment_reference");
+    localStorage.removeItem("payment_provider");
   }
 
-  localStorage.removeItem("payment_reference");
-  localStorage.removeItem("payment_provider");
-  return true;
+  return {
+    verified: Boolean(result.verified),
+    pending: Boolean(result.pending),
+  };
 }
 
 export function useVerifyPledgePayment(reference: string | null) {
@@ -68,7 +77,10 @@ export function useVerifyPledgePayment(reference: string | null) {
     retry: false,
     staleTime: Infinity,
     queryFn: async () => {
-      await verifyPaymentRequest(reference!);
+      const outcome = await verifyPaymentRequest(reference!);
+      if (!outcome.verified) {
+        throw new Error("Payment verification failed");
+      }
       await new Promise((resolve) => setTimeout(resolve, 800));
       return true;
     },
@@ -132,11 +144,14 @@ export function useVerifyDonationPayment({
     retry: false,
     staleTime: Infinity,
     queryFn: async (): Promise<{ gift: GiftDetails | null }> => {
-      await verifyPaymentRequest(
+      const outcome = await verifyPaymentRequest(
         finalReference!,
         (providerQuery as PaymentProviderType | null) ?? undefined,
         transactionId || undefined,
       );
+      if (!outcome.verified) {
+        throw new Error("Payment verification failed");
+      }
       const gift = await loadGift(finalReference!);
       try {
         localStorage.removeItem("payment_amount");
@@ -410,7 +425,7 @@ export const usePayment = (): UsePaymentReturn => {
       reference: string,
       provider?: PaymentProviderType,
       transactionId?: string,
-    ): Promise<boolean> => {
+    ): Promise<VerifyPaymentOutcome> => {
       try {
         setIsLoading(true);
         setError(null);
@@ -420,7 +435,7 @@ export const usePayment = (): UsePaymentReturn => {
         setError(
           err instanceof Error ? err.message : "Failed to verify payment",
         );
-        return false;
+        return { verified: false, pending: false };
       } finally {
         setIsLoading(false);
       }

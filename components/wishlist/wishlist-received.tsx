@@ -48,9 +48,9 @@ export function WishlistReceived({
 }: WishlistReceivedProps) {
   const backHref = wishlistPublicPath({ ownerUsername: username, slug });
   const { verifyPayment } = usePayment();
-  const [status, setStatus] = useState<"loading" | "success" | "failed">(
-    "loading",
-  );
+  const [status, setStatus] = useState<
+    "loading" | "success" | "failed" | "confirming"
+  >("loading");
   const [gift, setGift] = useState<WishlistGiftSummary | null>(null);
   const [hasVerified, setHasVerified] = useState(false);
   const [declined, setDeclined] = useState<{
@@ -85,18 +85,27 @@ export function WishlistReceived({
 
     (async () => {
       try {
-        const ok = await verifyPayment(
+        const outcome = await verifyPayment(
           finalReference,
           provider as "paystack" | "flutterwave" | undefined,
           transactionId || undefined,
         );
-        if (!ok) {
+        if (!outcome.verified) {
+          if (outcome.pending) {
+            // The provider took the money but the ledger row is not written
+            // yet — that is not a decline.
+            setStatus("confirming");
+            return;
+          }
           readPending();
           setStatus("failed");
           return;
         }
-        setGift(await loadGift(finalReference));
-        setStatus("success");
+        const loadedGift = await loadGift(finalReference);
+        setGift(loadedGift);
+        // No success message without the gift: the ledger row must exist
+        // before the giver sees a green screen (the ₦8,380 incident).
+        setStatus(loadedGift ? "success" : "confirming");
         try {
           localStorage.removeItem("payment_amount");
         } catch {}
@@ -115,14 +124,40 @@ export function WishlistReceived({
     hasVerified,
   ]);
 
-  if (status === "loading") {
+  if (status === "loading" || status === "confirming") {
+    const confirming = status === "confirming";
     return (
-      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-4 text-center">
-        <Loader2 className="h-8 w-8 animate-spin text-ink/60" />
-        <p className="font-fraunces text-2xl text-ink">Confirming your gift</p>
-        <p className="text-sm text-ink/60">
-          This usually takes a few seconds. Please keep this page open.
-        </p>
+      <div className="flex min-h-[70vh] items-center justify-center px-4">
+        <div className="w-full max-w-md rounded-3xl bg-surface p-7 text-center">
+          <Loader2 className="mx-auto h-8 w-8 animate-spin text-ink/60" />
+          <h1 className="mt-5 font-fraunces text-3xl tracking-tight text-ink">
+            {confirming
+              ? "We're still confirming your payment"
+              : "Confirming your gift"}
+          </h1>
+          <p className="mt-3 text-sm leading-6 text-ink/70">
+            {confirming
+              ? "The payment looks good on the provider's side, but the wishlist hasn't updated yet. This usually clears within a minute — refresh in a moment."
+              : "This usually takes a few seconds. Please keep this page open."}
+          </p>
+          {confirming && (reference || txRef) && (
+            <p className="mt-4 rounded-2xl bg-bone px-4 py-3 text-xs text-ink/60">
+              Your reference:{" "}
+              <span className="font-semibold text-ink">
+                {reference || txRef}
+              </span>
+              . If the wishlist still hasn&apos;t updated after a few minutes,
+              reach us with this reference and we&apos;ll sort it out.
+            </p>
+          )}
+          <div className="mt-6">
+            <Link href={backHref}>
+              <Button variant="ink" className="h-12 w-full rounded-2xl">
+                Back to the wishlist
+              </Button>
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }

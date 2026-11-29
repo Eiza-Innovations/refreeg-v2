@@ -55,7 +55,9 @@ function parseBooleanMeta(value: unknown): boolean {
 
 // Cross-check the amount Flutterwave actually charged against the total implied
 // by the metadata (donation + server-side fees + tip, in naira) within 1 kobo
-// rounding tolerance (SAW-013).
+// rounding tolerance (SAW-013). The provider arguments must match the ones
+// used at initialization, or the recomputed fee drifts and legitimate charges
+// fail the cross-check.
 function hasExpectedFlutterwaveTotal(
   chargedAmount: number,
   baseAmount: number,
@@ -63,7 +65,7 @@ function hasExpectedFlutterwaveTotal(
 ): { ok: boolean; expectedTotal: number } {
   const expectedTotal =
     baseAmount +
-    calculateServiceFee(baseAmount) +
+    calculateServiceFee(baseAmount, "flutterwave") +
     calculateProviderFee(baseAmount, "flutterwave") +
     tipAmount;
 
@@ -136,7 +138,7 @@ export async function processFlutterwaveCharge({
 
     if (!check.ok) {
       console.error(
-        `[Flutterwave] Amount mismatch for ${txRef}: charged ${chargedAmount}, wishlist metadata implies ${check.expectedTotal} - not recording contribution`,
+        `[Flutterwave] Amount mismatch for ${txRef}: charged ${chargedAmount}, metadata implies ${check.expectedTotal} (service fee env: ${process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE ?? "unset"}) - not recording contribution`,
       );
       return { ok: false, reason: "amount_mismatch" };
     }
@@ -174,7 +176,7 @@ export async function processFlutterwaveCharge({
 
   if (!check.ok) {
     console.error(
-      `[Flutterwave] Amount mismatch for ${txRef}: charged ${chargedAmount}, metadata implies ${check.expectedTotal} - not recording donation`,
+      `[Flutterwave] Amount mismatch for ${txRef}: charged ${chargedAmount}, metadata implies ${check.expectedTotal} (service fee env: ${process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE ?? "unset"}) - not recording donation`,
     );
     return { ok: false, reason: "amount_mismatch" };
   }
