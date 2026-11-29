@@ -13,6 +13,28 @@ const CAUSE_IMAGE_CACHE_CONTROL =
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+async function streamObjectBytes(key: string) {
+  const url = await generatePresignedGetUrl(key);
+  const upstream = await fetch(url);
+
+  if (!upstream.ok || !upstream.body) {
+    return NextResponse.json(
+      { error: "Failed to load image" },
+      { status: 404 },
+    );
+  }
+
+  const headers: Record<string, string> = {
+    "Cache-Control": CAUSE_IMAGE_CACHE_CONTROL,
+  };
+  const contentType = upstream.headers.get("content-type");
+  if (contentType) headers["Content-Type"] = contentType;
+  const contentLength = upstream.headers.get("content-length");
+  if (contentLength) headers["Content-Length"] = contentLength;
+
+  return new Response(upstream.body, { headers });
+}
+
 async function presentCauseImage(key: string) {
   const image = await loadCauseImage(key);
 
@@ -43,6 +65,18 @@ export async function GET(req: Request) {
     }
 
     const key = normalizeMediaKey(rawKey);
+
+    if (searchParams.get("presentation") === "raw") {
+      try {
+        return await streamObjectBytes(key);
+      } catch (error) {
+        console.error("S3 raw streaming failed:", error);
+        return NextResponse.json(
+          { error: "Failed to load image" },
+          { status: 500 },
+        );
+      }
+    }
 
     if (
       searchParams.get("presentation") === CLEAN_PRESENTATION &&
