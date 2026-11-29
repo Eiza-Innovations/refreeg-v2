@@ -7,6 +7,7 @@ import {
   setWishlistStatus,
   updateWishlist,
 } from "@/actions/wishlists/wishlist-actions";
+import { Icons } from "@/components/layout/Icons";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -19,7 +20,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { ResponsiveDialogContent } from "@/components/ui/responsive-dialog-content";
 import { wishlistCreateSchema } from "@/lib/schemas/wishlist.schema";
 import { useValidator } from "@/hooks/use-validator";
 import { toast } from "@/hooks/use-toast";
@@ -204,6 +204,7 @@ export function OwnerToolbar({
           <div className="mt-5 flex justify-end gap-2.5">
             <Button
               variant="surface"
+              disabled={saving}
               onClick={() => setDetailsOpen(false)}
               className="h-10 rounded-lg px-4 text-sm font-semibold"
             >
@@ -212,10 +213,18 @@ export function OwnerToolbar({
             <Button
               variant="ink"
               disabled={saving}
+              aria-busy={saving}
               onClick={saveDetails}
               className="h-10 rounded-lg px-5 text-sm font-semibold"
             >
-              {saving ? "Saving…" : "Save"}
+              {saving ? (
+                <>
+                  <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
+                  Saving…
+                </>
+              ) : (
+                "Save"
+              )}
             </Button>
           </div>
         </DialogContent>

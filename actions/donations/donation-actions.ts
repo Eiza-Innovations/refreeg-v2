@@ -10,6 +10,7 @@ import type {
 } from "@/types";
 import { recordEventCore as recordEvent } from "@/lib/rewards/reward-core";
 import { internalApiHeaders } from "@/lib/api/internal-api";
+import { resolvePublicDisplayName } from "@/lib/users/display-name";
 import {
   sendCauseDonationReceiptEmail,
   sendDonationReceivedEmail,
@@ -41,6 +42,33 @@ export async function createDonation(
   const finalTipAmount =
     tipAmount > 0 ? tipAmount : donationData.tip_amount || 0;
 
+  let effectiveAnonymous =
+    String(donationData.isAnonymous).toLocaleLowerCase() === "true";
+  let effectiveName = donationData.name;
+
+  if (userId) {
+    const donorProfile = await prisma.user?.findUnique({
+      where: { id: userId },
+      select: {
+        displayName: true,
+        fullName: true,
+        username: true,
+        donationPreference: true,
+      },
+    });
+    if (donorProfile) {
+      if (donorProfile.donationPreference === "anonymous") {
+        effectiveAnonymous = true;
+      }
+      if (!effectiveAnonymous) {
+        effectiveName = resolvePublicDisplayName(
+          donorProfile,
+          donationData.name || "Supporter",
+        );
+      }
+    }
+  }
+
   let data;
   try {
     if (paystackReference) {
@@ -56,9 +84,7 @@ export async function createDonation(
         if (existingDonation) return mapPrismaToDonation(existingDonation);
       }
     }
-    // Donation row and the campaign's raised total move together: a crash
-    // between the two writes used to leave raised out of sync with the
-    // donation ledger (SAW-013).
+
     data = await prisma.$transaction(async (tx) => {
       const donation = await tx.donation.create({
         data: {
@@ -70,13 +96,10 @@ export async function createDonation(
           payment_provider: paymentProvider,
           amount: donationAmount,
           tip_amount: finalTipAmount,
-          name:
-            String(donationData.isAnonymous).toLocaleLowerCase() === "true"
-              ? "Anonymous"
-              : donationData.name,
+          name: effectiveAnonymous ? "Anonymous" : effectiveName,
           email: donationData.email,
           message: donationData.message || null,
-          is_anonymous: donationData.isAnonymous,
+          is_anonymous: effectiveAnonymous,
           status: "completed",
         },
       });
@@ -132,7 +155,7 @@ export async function createDonation(
         metadata: {
           cause_id: causeId,
           donation_id: data.id,
-          is_anonymous: donationData.isAnonymous,
+          is_anonymous: effectiveAnonymous,
         },
       });
     } catch (eventError) {
@@ -247,10 +270,9 @@ export async function createDonation(
       if (ownerEmail) {
         const appUrl =
           process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com";
-        const donorName =
-          String(donationData.isAnonymous).toLowerCase() === "true"
-            ? "An anonymous donor"
-            : donationData.name || "A donor";
+        const donorName = effectiveAnonymous
+          ? "An anonymous donor"
+          : effectiveName || "A donor";
 
         sendDonationReceivedEmail({
           to: ownerEmail,
@@ -273,9 +295,6 @@ export async function createDonation(
     );
   }
 
-  // The giver's own receipt: every completed donation gets one, straight
-  // from noreply@ (the template footer routes problems to support@).
-  // Anonymous givers who left no email simply get nothing to send to.
   if (donationData.email) {
     try {
       const [causeTitle, appUrl] = await Promise.all([
@@ -291,16 +310,13 @@ export async function createDonation(
       ]);
       sendCauseDonationReceiptEmail({
         to: donationData.email,
-        donorName:
-          String(donationData.isAnonymous).toLowerCase() === "true"
-            ? null
-            : donationData.name,
+        donorName: effectiveAnonymous ? null : effectiveName,
         causeTitle: causeTitle ?? "a RefreeG cause",
         amount: donationAmount,
         causeUrl: `${appUrl}/causes/${causeId}`,
         reference: paystackReference,
         donorMessage: donationData.message,
-        isAnonymous: donationData.isAnonymous,
+        isAnonymous: effectiveAnonymous,
       }).catch((err) =>
         console.error("Error sending donation receipt email:", err),
       );
@@ -325,10 +341,35 @@ export async function listDonationsForCause(
   try {
     const data = await prisma.donation.findMany({
       where: { causeId: causeId },
+      include: {
+        user: {
+          select: {
+            displayName: true,
+            fullName: true,
+            username: true,
+            donationPreference: true,
+          },
+        },
+      },
       orderBy: { createdAt: "desc" },
     });
 
-    return data.map(mapPrismaToDonation);
+    return data.map((row) => {
+      const anonymous =
+        Boolean(row.is_anonymous) ||
+        row.user?.donationPreference === "anonymous";
+      const resolvedName = anonymous
+        ? "Anonymous"
+        : row.user
+          ? resolvePublicDisplayName(row.user, row.name || "Supporter")
+          : row.name;
+
+      return mapPrismaToDonation({
+        ...row,
+        name: resolvedName,
+        is_anonymous: anonymous,
+      });
+    });
   } catch (error) {
     console.error("Error listing donations:", error);
     throw error;

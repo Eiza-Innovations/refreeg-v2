@@ -6,6 +6,7 @@ import {
   addWishlistItem,
   updateWishlistItem,
 } from "@/actions/wishlists/wishlist-actions";
+import { Icons } from "@/components/layout/Icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogTitle } from "@/components/ui/dialog";
 import { ResponsiveDialogContent } from "@/components/ui/responsive-dialog-content";
@@ -262,9 +263,19 @@ export function ItemEditorSheet({
             variant="ink"
             onClick={save}
             disabled={saving || uploading}
+            aria-busy={saving}
             className="mt-6 h-12 w-full rounded-xl text-[15px] font-semibold"
           >
-            {saving ? "Saving…" : editing ? "Save changes" : "Add item"}
+            {saving ? (
+              <>
+                <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
+                Saving…
+              </>
+            ) : editing ? (
+              "Save changes"
+            ) : (
+              "Add item"
+            )}
           </Button>
         </div>
       </ResponsiveDialogContent>

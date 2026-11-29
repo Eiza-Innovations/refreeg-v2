@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <title>A Gift Was Just Given on Your Wishlist!</title>
+    <title>New Wishlist Contribution</title>
   </head>
   <body style="margin: 0; padding: 0; width: 100%; background-color: #faf9f6">
     <div
@@ -20,7 +20,7 @@
         overflow: hidden;
       "
     >
-      Someone just gave a gift on your wishlist.
+      {{giverName}} gave &#8358;{{amount}} towards {{itemName}}.
     </div>
     <table
       role="presentation"
@@ -87,7 +87,7 @@
                     margin: 0 0 10px 0;
                   "
                 >
-                  New wishlist gift
+                  New gift
                 </div>
                 <h1
                   style="
@@ -101,7 +101,7 @@
                     margin: 0 0 14px 0;
                   "
                 >
-                  A gift just landed on your wishlist
+                  Someone just gave towards your wishlist
                 </h1>
                 <p
                   style="
@@ -157,7 +157,7 @@
                           color: #9fb3a6;
                         "
                       >
-                        Gift amount
+                        Contribution received
                       </div>
                       <div
                         style="
@@ -184,7 +184,32 @@
                     </td>
                   </tr>
                 </table>
-                {{#if showNote}}
+                {{#if splits}}
+                <div
+                  style="
+                    margin: 0 0 18px 0;
+                    padding: 12px 18px;
+                    background-color: #f7f6f2;
+                    border-radius: 8px;
+                    font-size: 13px;
+                    line-height: 1.7;
+                    color: #414d46;
+                    font-family:
+                      &quot;Montserrat&quot;, &quot;Helvetica Neue&quot;, Arial,
+                      sans-serif;
+                  "
+                >
+                  <div style="font-weight: 600; margin-bottom: 4px">
+                    How this gift was shared
+                  </div>
+                  {{#each splits}}
+                  <div>
+                    &#8358;{{this.amount}} &rarr;
+                    &ldquo;{{this.itemName}}&rdquo;
+                  </div>
+                  {{/each}}
+                </div>
+                {{/if}} {{#if showNote}}
                 <div
                   style="
                     margin: 0 0 18px 0;
@@ -200,7 +225,7 @@
                       sans-serif;
                   "
                 >
-                  &ldquo;{{giftNote}}&rdquo;
+                  Note from {{giverName}}: &ldquo;{{giftNote}}&rdquo;
                 </div>
                 {{/if}}
 

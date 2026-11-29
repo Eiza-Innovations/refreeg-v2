@@ -14,6 +14,17 @@ jest.mock("next/server", () => ({
   },
 }));
 
+jest.mock("@/lib/prisma", () => ({
+  prisma: {
+    wishlist_contributions: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
+    donation: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
+  },
+}));
+
 jest.mock("@/services/paystack", () => ({
   __esModule: true,
   default: { verifyTransactionFull: jest.fn() },

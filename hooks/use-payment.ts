@@ -3,7 +3,11 @@ import { useState, useCallback, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "nextjs-toploader/app";
 import { useQuery } from "@tanstack/react-query";
-import { TransactionData, PaymentProviderType } from "@/types";
+import {
+  TransactionData,
+  PaymentProviderType,
+  WishlistGiftSummary,
+} from "@/types";
 import {
   getGiftByReference,
   type GiftDetails,
@@ -16,6 +20,7 @@ import { trackFunnelStep } from "@/lib/campaign-analytics/track-funnel";
 export interface VerifyPaymentOutcome {
   verified: boolean;
   pending: boolean;
+  gift?: WishlistGiftSummary | null;
 }
 
 /** Returned by initializePayment instead of redirecting when the server
@@ -80,6 +85,7 @@ async function verifyPaymentRequest(
   return {
     verified: Boolean(result.verified),
     pending: Boolean(result.pending),
+    gift: result.gift ?? null,
   };
 }
 

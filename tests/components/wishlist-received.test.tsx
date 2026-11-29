@@ -119,15 +119,16 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
       });
 
       render(<WishlistReceived {...baseProps} />);
-      // Eight 1.5s retries exhaust before the card stops polling.
-      await runTimers(12500);
+      // Eight 400ms retries exhaust before the card stops polling.
+      await runTimers(3500);
 
       // No green screen without the gift (the ₦8,380 incident contract).
       expect(screen.getByText("Confirming your gift")).toBeInTheDocument();
       expect(
-        screen.getByText(
-          "We have the payment. The wishlist is catching up. Please keep this page open until it is confirmed.",
-        ),
+        screen.getByText(/We have the payment\. The wishlist is catching up\./),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("Please keep this page open until it is confirmed."),
       ).toBeInTheDocument();
       expect(screen.getByText("ref_1")).toBeInTheDocument();
       expect(
@@ -150,8 +151,11 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
 
     expect(
       await screen.findByText(
-        "We have the payment. The wishlist is catching up. Please keep this page open until it is confirmed.",
+        /We have the payment\. The wishlist is catching up\./,
       ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Please keep this page open until it is confirmed."),
     ).toBeInTheDocument();
     expect(screen.getByText("ref_1")).toBeInTheDocument();
     expect(
@@ -201,11 +205,11 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
         .mockResolvedValue({ success: true, data: gift });
 
       render(<WishlistReceived {...baseProps} />);
-      await runTimers(400);
+      await runTimers(200);
       expect(screen.getByText("Confirming your gift")).toBeInTheDocument();
 
-      // The 1.5s retry finds the row the webhook just wrote.
-      await runTimers(1600);
+      // The 400ms retry finds the row the webhook just wrote.
+      await runTimers(400);
       expect(screen.getByText("Your gift went through")).toBeInTheDocument();
       expect(getWishlistGiftByReference).toHaveBeenCalledTimes(2);
     } finally {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { PaymentProviderType } from "@/types";
 import Paystack from "@/services/paystack";
+import { prisma } from "@/lib/prisma";
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
 import {
   processFlutterwaveCharge,
@@ -8,6 +9,8 @@ import {
 } from "@/lib/payments/flutterwave-charge-processing";
 import { isTerminalChargeFailure } from "@/lib/payments/webhook-outcomes";
 import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";
+import { wishlistSharePath } from "@/lib/wishlist/payout";
+import { toIso } from "@/lib/wishlist/mappers";
 
 export async function POST(request: NextRequest) {
   try {
@@ -48,6 +51,60 @@ export async function POST(request: NextRequest) {
         { error: "Invalid transaction_id", success: false },
         { status: 400 },
       );
+    }
+
+    // Fast path: if the provider's webhook already verified and recorded this
+    // charge in our database, skip redundant external provider HTTP calls and
+    // return the gift summary immediately.
+    const [completedGift, completedDonation] = await Promise.all([
+      prisma.wishlist_contributions.findFirst({
+        where: { paystack_reference: reference, status: "completed" },
+        select: {
+          amount: true,
+          name: true,
+          is_anonymous: true,
+          created_at: true,
+          item: {
+            select: {
+              name: true,
+              wishlist: {
+                select: {
+                  title: true,
+                  slug: true,
+                  user: { select: { username: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+      prisma.donation.findFirst({
+        where: { paystack_reference: reference, status: "completed" },
+        select: { id: true },
+      }),
+    ]);
+
+    if (completedGift) {
+      const gift = completedGift.item
+        ? {
+            itemName: completedGift.item.name,
+            amount: Number(completedGift.amount),
+            giverName: completedGift.is_anonymous
+              ? "Anonymous"
+              : completedGift.name || "A giver",
+            wishlistTitle: completedGift.item.wishlist.title,
+            sharePath: wishlistSharePath(
+              completedGift.item.wishlist.user.username,
+              completedGift.item.wishlist.slug,
+            ),
+            createdAt: toIso(completedGift.created_at),
+          }
+        : null;
+      return NextResponse.json({ success: true, verified: true, gift });
+    }
+
+    if (completedDonation) {
+      return NextResponse.json({ success: true, verified: true });
     }
 
     if (provider === "flutterwave") {
@@ -109,7 +166,7 @@ export async function POST(request: NextRequest) {
     // so a recording failure is "pending", not "declined" and never
     // "verified" without a ledger row.
     try {
-      const result = await processSuccessfulCharge(reference);
+      const result = await processSuccessfulCharge(reference, transaction);
       if (!result.ok) {
         console.error(
           `[verify] Paystack charge not recorded for ${reference}: ${result.reason}`,
@@ -123,6 +180,12 @@ export async function POST(request: NextRequest) {
           pending: true,
         });
       }
+
+      return NextResponse.json({
+        success: true,
+        verified: true,
+        ...(result.gift ? { gift: result.gift } : {}),
+      });
     } catch (processingError) {
       console.error(
         `[verify] Paystack recording failed for ${reference}:`,
@@ -134,11 +197,6 @@ export async function POST(request: NextRequest) {
         pending: true,
       });
     }
-
-    return NextResponse.json({
-      success: true,
-      verified: true,
-    });
   } catch (error: unknown) {
     console.error("Payment verification error:", error);
     const errorMessage =

@@ -5,8 +5,12 @@ jest.mock("@/lib/prisma", () => ({
     },
     wishlist_items: {
       findUnique: jest.fn(),
+      findMany: jest.fn(),
     },
     wishlists: {
+      findUnique: jest.fn(),
+    },
+    user: {
       findUnique: jest.fn(),
     },
     $transaction: jest.fn(),
@@ -57,32 +61,30 @@ const namedGiver = {
   isAnonymous: false,
 };
 
+const targetItem = {
+  id: "i-1",
+  name: "A new study desk",
+  price: 80000,
+  contributed: 52500,
+  wishlist_id: "w-1",
+};
+
 const mockSuccessPath = () => {
-  // The overflow-aware recorder plans inside its transaction and takes the
-  // amount with an atomic conditional UPDATE ($queryRaw).
+  (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(targetItem);
+  (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([targetItem]);
+
   (prisma.$transaction as jest.Mock).mockImplementation(
     async (fn: (tx: unknown) => Promise<unknown>) => {
       const tx = {
         wishlist_contributions: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          findFirst: jest.fn().mockResolvedValue(null),
+          findFirstOrThrow: jest.fn().mockResolvedValue(contributionRow),
           create: jest.fn().mockResolvedValue(contributionRow),
         },
         wishlist_items: {
-          findUnique: jest.fn().mockResolvedValue({
-            id: "i-1",
-            name: "A new study desk",
-            price: 80000,
-            contributed: 52500,
-            wishlist_id: "w-1",
-          }),
-          findMany: jest.fn().mockResolvedValue([
-            {
-              id: "i-1",
-              name: "A new study desk",
-              price: 80000,
-              contributed: 52500,
-              wishlist_id: "w-1",
-            },
-          ]),
+          findUnique: jest.fn().mockResolvedValue(targetItem),
+          findMany: jest.fn().mockResolvedValue([targetItem]),
         },
         $queryRaw: jest
           .fn()
