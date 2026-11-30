@@ -126,7 +126,7 @@ describe("admin-petition-actions", () => {
             user_id: "user-1",
             user_fullName: "Creator",
             user_email: "creator@test.com",
-            user_profilePhoto: null,
+            user_profilePhoto: "avatar.jpg",
           },
         ])
         .mockResolvedValueOnce([
@@ -138,6 +138,11 @@ describe("admin-petition-actions", () => {
       expect(result).toHaveLength(1);
       expect(result[0].petition_edit_sections).toHaveLength(1);
       expect(result[0].goal).toBe(500);
+      expect(result[0].profiles).toEqual({
+        full_name: "Creator",
+        email: "creator@test.com",
+        profile_photo: "avatar.jpg",
+      });
     });
   });
 

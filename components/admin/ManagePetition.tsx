@@ -49,6 +49,10 @@ import {
 import { MoreHorizontal } from "lucide-react";
 import NavigationLoader from "../layout/NavigationLoader";
 import MultimediaCarousel from "../marketing/MultimediaCarousel";
+import {
+  getReviewStatusBadgeVariant,
+  isPendingReviewStatus,
+} from "@/lib/admin/review-queues";
 
 export default function ManagePetition() {
   const router = useRouter();
@@ -225,17 +229,7 @@ export default function ManagePetition() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={
-                            item.status === "approved"
-                              ? "default"
-                              : item.status === "pending"
-                                ? "secondary"
-                                : item.status === "pending edit"
-                                  ? "outline"
-                                  : "destructive"
-                          }
-                        >
+                        <Badge variant={getReviewStatusBadgeVariant(item.status)}>
                           {item.status.charAt(0).toUpperCase() +
                             item.status.slice(1)}
                         </Badge>
@@ -379,13 +373,9 @@ export default function ManagePetition() {
                     </p>
                   </div>
                   <Badge
-                    variant={
-                      detailDialog.petition.status === "approved"
-                        ? "default"
-                        : detailDialog.petition.status === "pending"
-                          ? "secondary"
-                          : "destructive"
-                    }
+                    variant={getReviewStatusBadgeVariant(
+                      detailDialog.petition.status,
+                    )}
                   >
                     {detailDialog.petition.status.charAt(0).toUpperCase() +
                       detailDialog.petition.status.slice(1)}
@@ -553,7 +543,7 @@ export default function ManagePetition() {
             </Button>
             {detailDialog.petition && (
               <div className="flex gap-2">
-                {detailDialog.petition.status === "pending" && (
+                {isPendingReviewStatus(detailDialog.petition.status) && (
                   <>
                     <Button
                       variant="destructive"

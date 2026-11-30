@@ -69,6 +69,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
+import {
+  getReviewStatusBadgeVariant,
+  isPendingReviewStatus,
+} from "@/lib/admin/review-queues";
 
 export default function ManageCauses() {
   const router = useRouter();
@@ -332,17 +336,7 @@ export default function ManageCauses() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={
-                            item.status === "approved"
-                              ? "default"
-                              : item.status === "pending"
-                                ? "secondary"
-                                : item.status === "pending edit"
-                                  ? "outline"
-                                  : "destructive"
-                          }
-                        >
+                        <Badge variant={getReviewStatusBadgeVariant(item.status)}>
                           {(item.status ?? "").charAt(0).toUpperCase() +
                             (item.status ?? "").slice(1)}
                         </Badge>
@@ -444,13 +438,9 @@ export default function ManageCauses() {
                     </p>
                   </div>
                   <Badge
-                    variant={
-                      detailDialog.cause.status === "approved"
-                        ? "default"
-                        : detailDialog.cause.status === "pending"
-                          ? "secondary"
-                          : "destructive"
-                    }
+                    variant={getReviewStatusBadgeVariant(
+                      detailDialog.cause.status,
+                    )}
                   >
                     {detailDialog.cause.status.charAt(0).toUpperCase() +
                       detailDialog.cause.status.slice(1)}
@@ -811,7 +801,7 @@ export default function ManageCauses() {
             </Button>
             {detailDialog.cause && (
               <div className="flex gap-2">
-                {detailDialog.cause.status === "pending" && (
+                {isPendingReviewStatus(detailDialog.cause.status) && (
                   <>
                     <Button
                       variant="destructive"
