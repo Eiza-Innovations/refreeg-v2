@@ -22,9 +22,12 @@ jest.mock("@/lib/auth/auth", () => ({
 }));
 
 jest.mock("@/lib/wishlist/payout", () => ({
-  revalidateSharePath: jest.fn(),
   resolveOwnerPayoutState: jest.fn(),
   wishlistSharePath: jest.fn().mockReturnValue("/nomso/w/christmas"),
+}));
+
+jest.mock("@/lib/wishlist/payout.server", () => ({
+  revalidateSharePath: jest.fn(),
 }));
 
 jest.mock("@/services/mail", () => ({
@@ -35,7 +38,7 @@ jest.mock("@/services/mail", () => ({
 
 import { prisma } from "@/lib/prisma";
 import { recordWishlistContribution } from "@/actions/wishlists/wishlist-actions";
-import { revalidateSharePath } from "@/lib/wishlist/payout";
+import { revalidateSharePath } from "@/lib/wishlist/payout.server";
 import {
   sendWishlistContributionEmail,
   sendWishlistGiftReceiptEmail,

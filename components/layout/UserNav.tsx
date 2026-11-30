@@ -220,26 +220,7 @@ export function UserNav() {
             <DropdownMenuSeparator className="my-2 bg-hairline" />
             <p className={sectionLabel}>Admin</p>
             <DropdownMenuGroup>
-              <MenuLink href="/dashboard/admin">Overview</MenuLink>
-              <MenuLink href="/dashboard/admin/analytics">Analytics</MenuLink>
-              <MenuLink href="/dashboard/admin/causes">Manage causes</MenuLink>
-              <MenuLink href="/dashboard/admin/users">Manage users</MenuLink>
-              <MenuLink href="/dashboard/admin/partners">
-                Partner credits
-              </MenuLink>
-              <MenuLink href="/dashboard/admin/petitions">
-                Manage petitions
-              </MenuLink>
-              <MenuLink href="/dashboard/admin/users/kyc">KYC reviews</MenuLink>
-              <MenuLink href="/dashboard/admin/receipts">
-                Receipt reviews
-              </MenuLink>
-              <MenuLink href="/dashboard/admin/reports">
-                Content reports
-              </MenuLink>
-              <MenuLink href="/dashboard/admin/api-reports">
-                API reports
-              </MenuLink>
+              <MenuLink href="/dashboard/admin">Admin dashboard</MenuLink>
             </DropdownMenuGroup>
           </>
         )}
