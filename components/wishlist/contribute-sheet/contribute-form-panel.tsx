@@ -2,10 +2,12 @@
 
 import { Button } from "@/components/ui/button";
 import { formatNaira } from "@/components/giving/format";
+import { ProviderPicker } from "@/components/giving/provider-picker";
 import { WISHLIST_CONTRIBUTION_MIN } from "@/lib/schemas/wishlist.schema";
 import type {
   ContributeFormState,
   OverfundState,
+  PaymentProvider,
 } from "@/lib/wishlist/contribute-helpers";
 
 import { AmountPicker } from "./amount-picker";
@@ -29,6 +31,7 @@ export function ContributeFormPanel({
   onOther,
   onAnonymous,
   onMessage,
+  onProvider,
   onReview,
   onFallbackSwitch,
   onFallbackRetry,
@@ -48,6 +51,7 @@ export function ContributeFormPanel({
   onOther: (value: string) => void;
   onAnonymous: (checked: boolean) => void;
   onMessage: (value: string) => void;
+  onProvider: (provider: PaymentProvider) => void;
   onReview: () => void;
   onFallbackSwitch: (provider: "paystack" | "flutterwave") => void;
   onFallbackRetry: () => void;
@@ -77,6 +81,12 @@ export function ContributeFormPanel({
         value={form.message}
         onChange={onMessage}
         error={messageError}
+      />
+
+      <ProviderPicker
+        value={form.provider}
+        onChange={onProvider}
+        disabled={busy}
       />
 
       {splitNotice && (

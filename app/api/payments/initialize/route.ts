@@ -21,7 +21,7 @@ const PAYSTACK_UNAVAILABLE_RESPONSE = (fallbackAvailable: boolean) =>
     {
       success: false,
       error:
-        "Paystack is unavailable right now. You can finish this payment with our backup provider.",
+        "Paystack is unavailable right now. You can finish this payment with Flutterwave.",
       code: "provider_unavailable",
       fallbackAvailable,
     },
@@ -32,9 +32,10 @@ export async function POST(request: NextRequest) {
   try {
     const data: TransactionData = await request.json();
 
-    // Paystack is the default and the only provider shown in the UI.
-    // Flutterwave is a fallback: clients may select it only while Paystack
-    // cannot take payments (kill switch or open circuit breaker).
+    // Paystack and Flutterwave run side by side. The giver picks one and
+    // Paystack is used when the client sends nothing. While Paystack is down
+    // (kill switch or open circuit breaker) it is refused, so the UI can steer
+    // the giver to Flutterwave.
     const provider =
       data.paymentProvider === "flutterwave" ? "flutterwave" : "paystack";
     data.paymentProvider = provider;
@@ -43,28 +44,15 @@ export async function POST(request: NextRequest) {
       return PAYSTACK_UNAVAILABLE_RESPONSE(isFlutterwaveConfigured());
     }
 
-    if (provider === "flutterwave") {
-      if (isPaystackAvailable()) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: "Flutterwave is only available while Paystack is down.",
-            code: "fallback_not_active",
-          },
-          { status: 403 },
-        );
-      }
-
-      if (!isFlutterwaveConfigured()) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: "No backup provider is configured.",
-            code: "fallback_unavailable",
-          },
-          { status: 503 },
-        );
-      }
+    if (provider === "flutterwave" && !isFlutterwaveConfigured()) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Flutterwave is not available right now.",
+          code: "provider_not_configured",
+        },
+        { status: 503 },
+      );
     }
 
     // Cause donations carry causeId; wishlist gifts carry wishlistItemId.

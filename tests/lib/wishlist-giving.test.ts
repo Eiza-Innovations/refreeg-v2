@@ -13,9 +13,9 @@ jest.mock("@/lib/prisma", () => ({
 import { prisma } from "@/lib/prisma";
 import {
   assertWishlistAcceptingGifts,
+  UNVERIFIED_WISHLIST_CAP,
   WishlistOwnerSnapshot,
 } from "@/lib/wishlist/giving";
-import { WISHLIST_KYC_THRESHOLD_NAIRA } from "@/lib/schemas/wishlist.schema";
 
 const verifiedOwner: WishlistOwnerSnapshot = {
   id: "owner-1",
@@ -160,7 +160,7 @@ describe("assertWishlistAcceptingGifts (checkout guards)", () => {
       itemRow({ wishlist: { status: "active", user: unverifiedOwner } }),
     );
     (prisma.wishlist_contributions.aggregate as jest.Mock).mockResolvedValue({
-      _sum: { amount: WISHLIST_KYC_THRESHOLD_NAIRA - 2000 },
+      _sum: { amount: UNVERIFIED_WISHLIST_CAP - 2000 },
     });
 
     // 498,000 collected + 3,000 gift crosses the ₦500k ceiling.
@@ -174,7 +174,7 @@ describe("assertWishlistAcceptingGifts (checkout guards)", () => {
       itemRow({ wishlist: { status: "active", user: unverifiedOwner } }),
     );
     (prisma.wishlist_contributions.aggregate as jest.Mock).mockResolvedValue({
-      _sum: { amount: WISHLIST_KYC_THRESHOLD_NAIRA - 5000 },
+      _sum: { amount: UNVERIFIED_WISHLIST_CAP - 5000 },
     });
 
     const result = await assertWishlistAcceptingGifts("item-9", 5000);

@@ -7,8 +7,6 @@ export const WISHLIST_ITEM_PRICE_MAX = 10_000_000;
 
 export const WISHLIST_CONTRIBUTION_MIN = 100;
 
-export const WISHLIST_KYC_THRESHOLD_NAIRA = 500_000;
-
 export const wishlistCreateSchema = z.object({
   title: z
     .string()

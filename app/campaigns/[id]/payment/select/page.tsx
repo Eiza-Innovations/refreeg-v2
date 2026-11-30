@@ -17,7 +17,7 @@ export default function PaymentProviderSelectPage() {
     total,
     selectedProvider,
     isLoading,
-    fallbackAvailable,
+    paystackUnavailable,
     handleSelectProvider,
   } = usePaymentProviderSelect();
 
@@ -29,50 +29,13 @@ export default function PaymentProviderSelectPage() {
     );
   }
 
-  // Paystack is the default and starts itself (see usePaymentProviderSelect).
-  // The grid below is the fallback view: it appears only when Paystack could
-  // not take the payment and the server allowed the backup provider.
+  // Both providers are always shown. Paystack is only disabled after the
+  // server reports it unavailable (kill switch or open circuit breaker).
   const providers: { id: PaymentProviderType; name: string; logo: string }[] = [
     { id: "paystack", name: "Paystack", logo: "/paystack.png" },
     { id: "flutterwave", name: "Flutterwave", logo: "/flutterwave.png" },
   ];
   const pendingName = providers.find((p) => p.id === selectedProvider)?.name;
-
-  if (!fallbackAvailable) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-cream px-4 py-10">
-        <div className="w-full max-w-2xl text-center">
-          <Eyebrow>Finishing your donation</Eyebrow>
-          <Heading
-            as="p"
-            className="mt-3 text-4xl font-medium text-ink sm:text-5xl"
-          >
-            ₦{total.toLocaleString()}
-          </Heading>
-          <div role="status" className="mt-6">
-            <P className="text-sm md:text-sm text-ink/70">
-              {isLoading || selectedProvider
-                ? "Taking you to Paystack to finish paying. This usually takes a few seconds."
-                : "Starting your payment…"}
-            </P>
-          </div>
-          {(!isLoading || selectedProvider) && (
-            <Icons.spinner className="mx-auto mt-6 h-8 w-8 animate-spin text-ink/40" />
-          )}
-
-          <Button
-            type="button"
-            variant="link"
-            onClick={() => router.back()}
-            disabled={isLoading}
-            className="mt-8 text-ink/60 hover:text-ink"
-          >
-            Go back
-          </Button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-cream px-4 py-10">
@@ -85,8 +48,9 @@ export default function PaymentProviderSelectPage() {
           ₦{total.toLocaleString()}
         </Heading>
         <P className="mt-2 text-sm md:text-sm text-ink/70">
-          Paystack is unavailable right now. Pick how you&apos;d like to
-          complete this donation.
+          {paystackUnavailable
+            ? "Paystack is unavailable right now. Pick Flutterwave to complete this donation."
+            : "Pick how you'd like to complete this donation."}
         </P>
 
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -97,7 +61,9 @@ export default function PaymentProviderSelectPage() {
               variant="bare"
               size="bare"
               onClick={() => handleSelectProvider(provider.id)}
-              disabled={isLoading}
+              disabled={
+                isLoading || (paystackUnavailable && provider.id === "paystack")
+              }
               aria-label={`Pay with ${provider.name}`}
               className="group flex h-32 items-center justify-center rounded-xl border border-hairline bg-surface p-4 shadow-subtle transition-colors hover:border-forest hover:shadow-card focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-cream disabled:opacity-50 sm:h-40"
             >

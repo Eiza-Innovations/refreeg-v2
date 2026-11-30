@@ -56,7 +56,7 @@ const basePayload = {
   subaccounts: [],
 };
 
-describe("POST /api/payments/initialize — Paystack default, Flutterwave fallback", () => {
+describe("POST /api/payments/initialize: Paystack and Flutterwave side by side", () => {
   const originalEnv = { ...process.env };
 
   beforeEach(() => {
@@ -86,7 +86,7 @@ describe("POST /api/payments/initialize — Paystack default, Flutterwave fallba
     );
   });
 
-  it("rejects a forced Flutterwave request while Paystack is healthy", async () => {
+  it("accepts Flutterwave while Paystack is healthy", async () => {
     process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
 
     const res = await post({
@@ -94,9 +94,11 @@ describe("POST /api/payments/initialize — Paystack default, Flutterwave fallba
       paymentProvider: "flutterwave",
     });
 
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe("fallback_not_active");
-    expect(initializeTransaction).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(initializeTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentProvider: "flutterwave" }),
+      "flutterwave",
+    );
   });
 
   it("accepts Flutterwave while the PAYSTACK_DISABLED kill switch is on", async () => {
@@ -188,8 +190,7 @@ describe("POST /api/payments/initialize — Paystack default, Flutterwave fallba
     expect(initializeTransaction).not.toHaveBeenCalled();
   });
 
-  it("reports a missing backup provider instead of failing opaquely", async () => {
-    process.env.PAYSTACK_DISABLED = "true";
+  it("reports an unconfigured Flutterwave instead of failing opaquely", async () => {
     // No FLUTTERWAVE_SECRET_KEY configured.
 
     const res = await post({
@@ -198,7 +199,7 @@ describe("POST /api/payments/initialize — Paystack default, Flutterwave fallba
     });
 
     expect(res.status).toBe(503);
-    expect(res.body.code).toBe("fallback_unavailable");
+    expect(res.body.code).toBe("provider_not_configured");
     expect(initializeTransaction).not.toHaveBeenCalled();
   });
 });
