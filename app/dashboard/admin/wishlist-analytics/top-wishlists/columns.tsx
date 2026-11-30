@@ -34,11 +34,15 @@ export const wishlistAnalyticsColumns = () =>
           row.original.slug,
         );
         return (
-          <Link href={href ?? "#"} target="_blank" className="block max-w-56">
+          <Link
+            href={href ?? "#"}
+            target="_blank"
+            className="block min-w-[140px] max-w-[180px] sm:max-w-56"
+          >
             <Span className="line-clamp-1 text-sm font-medium text-ink">
               {row.original.title}
             </Span>
-            <Small className="block text-[11px] text-ink/50">
+            <Small className="line-clamp-1 block text-[11px] text-ink/50">
               {row.original.owner}
             </Small>
           </Link>
@@ -48,7 +52,7 @@ export const wishlistAnalyticsColumns = () =>
     columnHelper.accessor("giftsTotal", {
       header: "Gifts this period",
       cell: ({ row }) => (
-        <Span className="text-sm text-ink">
+        <Span className="block whitespace-nowrap text-sm tabular-nums text-ink">
           {formatNairaCompact(row.original.giftsTotal)}
           <Small className="block text-[11px] text-ink/50">
             {row.original.giftsCount} gifts
@@ -62,14 +66,14 @@ export const wishlistAnalyticsColumns = () =>
       cell: ({ row }) => {
         const pct = Math.round(row.original.progress * 100);
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 whitespace-nowrap">
             <Progress
               value={pct}
               indicatorVariant={pct >= 100 ? "forest" : "blue"}
-              className="h-1.5 w-20"
+              className="h-1.5 w-14 shrink-0 sm:w-20"
               aria-hidden
             />
-            <Span className="text-sm text-ink/70">{pct}%</Span>
+            <Span className="text-sm tabular-nums text-ink/70">{pct}%</Span>
           </div>
         );
       },
@@ -78,7 +82,7 @@ export const wishlistAnalyticsColumns = () =>
       id: "raised",
       header: "Raised / Target",
       cell: ({ row }) => (
-        <Span className="text-sm text-ink">
+        <Span className="block whitespace-nowrap text-sm tabular-nums text-ink">
           {formatNairaCompact(row.original.raisedTotal)}
           <Span className="text-ink/50">
             {" "}
@@ -90,14 +94,19 @@ export const wishlistAnalyticsColumns = () =>
     columnHelper.accessor("itemCount", {
       header: "Items",
       cell: (info) => (
-        <Span className="text-sm text-ink">{info.getValue()}</Span>
+        <Span className="whitespace-nowrap text-sm tabular-nums text-ink">
+          {info.getValue()}
+        </Span>
       ),
     }),
     columnHelper.display({
       id: "status",
       header: "Status",
       cell: ({ row }) => (
-        <Badge variant={statusVariant[row.original.status] ?? "held"}>
+        <Badge
+          variant={statusVariant[row.original.status] ?? "held"}
+          className="whitespace-nowrap"
+        >
           {optionLabel(wishlistStatusOptions, row.original.status)}
         </Badge>
       ),

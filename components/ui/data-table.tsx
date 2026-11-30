@@ -21,6 +21,7 @@ import {
   type DataTableFeatures,
 } from "@/components/ui/data-table-features";
 import { DataTablePagination } from "@/components/ui/data-table-pagination";
+import { cn } from "@/lib/utils";
 
 interface DataTableProps<TData extends RowData> {
   columns: ColumnDef<DataTableFeatures, TData>[];
@@ -33,7 +34,7 @@ interface DataTableProps<TData extends RowData> {
 }
 
 const headClassName =
-  "text-xs uppercase tracking-[0.12em] text-ink/50 font-semibold";
+  "whitespace-nowrap text-xs uppercase tracking-[0.12em] text-ink/50 font-semibold";
 
 export function DataTable<TData extends RowData>({
   columns,
@@ -65,47 +66,49 @@ export function DataTable<TData extends RowData>({
   });
 
   return (
-    <div className={className}>
-      <Table>
-        <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow
-              key={headerGroup.id}
-              className="border-b border-hairline hover:bg-transparent"
-            >
-              {headerGroup.headers.map((header) => (
-                <TableHead key={header.id} className={headClassName}>
-                  {header.isPlaceholder ? null : (
-                    <table.FlexRender header={header} />
-                  )}
-                </TableHead>
-              ))}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {table.getRowModel().rows.length ? (
-            table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id} className="border-b border-hairline">
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id}>
-                    <table.FlexRender cell={cell} />
-                  </TableCell>
+    <div className={cn("w-full min-w-0", className)}>
+      <div className="w-full overflow-x-auto">
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow
+                key={headerGroup.id}
+                className="border-b border-hairline hover:bg-transparent"
+              >
+                {headerGroup.headers.map((header) => (
+                  <TableHead key={header.id} className={headClassName}>
+                    {header.isPlaceholder ? null : (
+                      <table.FlexRender header={header} />
+                    )}
+                  </TableHead>
                 ))}
               </TableRow>
-            ))
-          ) : (
-            <TableRow className="border-b-0">
-              <TableCell
-                colSpan={columns.length}
-                className="h-16 text-center text-sm text-ink/50"
-              >
-                No results.
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows.length ? (
+              table.getRowModel().rows.map((row) => (
+                <TableRow key={row.id} className="border-b border-hairline">
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id}>
+                      <table.FlexRender cell={cell} />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : (
+              <TableRow className="border-b-0">
+                <TableCell
+                  colSpan={columns.length}
+                  className="h-16 text-center text-sm text-ink/50"
+                >
+                  No results.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
       {pagination && <DataTablePagination table={table} total={data.length} />}
     </div>
   );

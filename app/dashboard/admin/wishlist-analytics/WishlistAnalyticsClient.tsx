@@ -48,8 +48,10 @@ export function WishlistAnalyticsClient() {
       [
         [
           "Total gifts (₦)",
-          Math.round(data.giftsTotal.value),
-          Math.round(data.giftsTotal.previous),
+          data.giftsTotal.value != null ? Math.round(data.giftsTotal.value) : 0,
+          data.giftsTotal.previous != null
+            ? Math.round(data.giftsTotal.previous)
+            : 0,
         ],
         ["Gift count", data.giftsCount.value, data.giftsCount.previous],
         [
@@ -71,7 +73,7 @@ export function WishlistAnalyticsClient() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <AnalyticsHeader
         title="Wishlist analytics"
         description="How wishlists receive gifts, which items get funded, and which wishlists lead the period."
@@ -95,7 +97,7 @@ export function WishlistAnalyticsClient() {
         />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 sm:grid-cols-2 lg:grid-cols-4">
             {!data ? (
               Array.from({ length: 4 }, (_, index) => (
                 <Skeleton key={index} className="h-28 rounded-xl" />
@@ -104,7 +106,7 @@ export function WishlistAnalyticsClient() {
               <>
                 <KpiCard
                   label="Gift volume"
-                  value={formatNairaCompact(data.giftsTotal.value)}
+                  value={formatNairaCompact(data.giftsTotal.value ?? 0)}
                   chip="this period"
                   chipVariant="forest"
                   change={changeOf(
@@ -155,8 +157,8 @@ export function WishlistAnalyticsClient() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-            <Card variant="surface">
-              <CardHeader className="space-y-0 pb-2">
+            <Card variant="surface" className="min-w-0">
+              <CardHeader className="space-y-0.5 pb-2">
                 <CardTitle className="text-base">Gifts over time</CardTitle>
                 <Small className="block text-ink/50">
                   {data?.cohortLabel ?? "this period"} ·{" "}
@@ -179,8 +181,8 @@ export function WishlistAnalyticsClient() {
               </CardContent>
             </Card>
 
-            <Card variant="surface">
-              <CardHeader className="space-y-0 pb-2">
+            <Card variant="surface" className="min-w-0">
+              <CardHeader className="space-y-0.5 pb-2">
                 <CardTitle className="text-base">Top gifted items</CardTitle>
                 <Small className="block text-ink/50">
                   By gift volume this period
@@ -201,10 +203,10 @@ export function WishlistAnalyticsClient() {
                       return (
                         <li key={item.id} className="space-y-1">
                           <div className="flex items-baseline justify-between gap-2">
-                            <Span className="line-clamp-1 text-sm text-ink">
+                            <Span className="min-w-0 flex-1 truncate text-sm text-ink">
                               {item.name}
                             </Span>
-                            <Small className="text-ink/60">
+                            <Small className="shrink-0 tabular-nums text-ink/60">
                               {formatNairaCompact(item.giftsTotal)}
                             </Small>
                           </div>
@@ -212,10 +214,10 @@ export function WishlistAnalyticsClient() {
                             <Progress
                               value={pct}
                               indicatorVariant="forest"
-                              className="h-1.5 flex-1"
+                              className="h-1.5 w-24 shrink-0 sm:w-auto sm:flex-1"
                               aria-hidden
                             />
-                            <Small className="text-[11px] text-ink/40">
+                            <Small className="min-w-0 flex-1 truncate text-right text-[11px] text-ink/40 sm:max-w-[45%]">
                               {item.wishlistTitle}
                             </Small>
                           </div>
@@ -228,14 +230,14 @@ export function WishlistAnalyticsClient() {
             </Card>
           </div>
 
-          <Card variant="surface" className="overflow-hidden py-0">
-            <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-hairline py-3">
+          <Card variant="surface" className="min-w-0 overflow-hidden py-0">
+            <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 border-b border-hairline px-4 py-3 sm:px-6">
               <CardTitle className="text-base">
                 Top wishlists by gift volume
               </CardTitle>
               <Link
                 href={`${BASE}/top-wishlists`}
-                className="inline-flex items-center gap-1 text-xs font-medium text-blue-accent hover:underline"
+                className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-blue-accent hover:underline"
               >
                 All wishlists
                 <ArrowRight className="h-3 w-3" />
