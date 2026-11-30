@@ -24,10 +24,8 @@ import { countCauses, listCauses } from "@/actions/causes/cause-actions";
 import { listBookmarkedKeys } from "@/actions/users/saved-actions";
 import { OrganizationDashboard } from "@/components/causes/OrganizationDashboard";
 import { DashboardFirstDonationBanner } from "@/components/dashboard/dashboard-first-donation-banner";
-import {
-  DashboardCampaignCard,
-  type DashboardCause,
-} from "@/components/dashboard/dashboard-campaign-card";
+import { DashboardCampaignCard } from "@/components/dashboard/dashboard-campaign-card";
+import type { DashboardCause } from "@/types/cause-types";
 import {
   interestLabel,
   interestOptions,

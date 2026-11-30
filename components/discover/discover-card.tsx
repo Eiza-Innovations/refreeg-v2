@@ -285,7 +285,7 @@ function ListRow(props: DiscoverCardProps) {
           <Button
             variant="ink"
             className="h-10 rounded-xl px-4 text-sm font-semibold"
-            onClick={stop(props.onSignClick)}
+            onClick={stop(() => props.onSignClick?.())}
           >
             Sign
           </Button>

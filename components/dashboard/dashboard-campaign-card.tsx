@@ -5,17 +5,7 @@ import { DiscoverCard } from "@/components/discover/discover-card";
 import { GiveModal } from "@/components/discover/give-modal";
 import { PledgeModal } from "@/components/discover/pledge-modal";
 import { causeToDiscoverItem } from "@/lib/causes/discover-helpers";
-import type { Cause } from "@/types/cause-types";
-
-export type DashboardCause = Cause & {
-  profiles?: { full_name?: string | null; is_verified?: boolean };
-};
-
-interface DashboardCampaignCardProps {
-  cause: DashboardCause;
-  giftCount: number;
-  initialBookmarked?: boolean;
-}
+import type { DashboardCampaignCardProps } from "@/types/cause-types";
 
 /** Discover's campaign card, so both pages show campaigns the same way. */
 export function DashboardCampaignCard({
@@ -35,7 +25,6 @@ export function DashboardCampaignCard({
         initialBookmarked={initialBookmarked}
         onGiveClick={() => setGiveOpen(true)}
         onPledgeClick={() => setPledgeOpen(true)}
-        onSignClick={() => {}}
       />
       <GiveModal
         causeId={cause.id}
