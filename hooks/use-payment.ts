@@ -213,7 +213,7 @@ export function usePaymentProviderSelect() {
   const [selectedProvider, setSelectedProvider] =
     useState<PaymentProviderType | null>(null);
   const [txData, setTxData] = useState<TransactionData | null>(null);
-  const [fallbackAvailable, setFallbackAvailable] = useState(false);
+  const [paystackUnavailable, setPaystackUnavailable] = useState(false);
 
   useEffect(() => {
     const stored = sessionStorage.getItem("pending_payment_data");
@@ -254,24 +254,17 @@ export function usePaymentProviderSelect() {
     } catch (error) {
       const initError = error as PaymentInitializeError;
       if (
+        provider === "paystack" &&
         initError?.code === "provider_unavailable" &&
         initError?.fallbackAvailable
       ) {
-        // Paystack is down: surface the backup-provider choice instead of
-        // leaving the donor stuck on the loading state.
-        setFallbackAvailable(true);
+        // Paystack is down: tell the donor to pick Flutterwave instead of
+        // leaving them stuck on the loading state.
+        setPaystackUnavailable(true);
       }
       setSelectedProvider(null);
     }
   };
-
-  // Paystack is the default: start the payment as soon as the pending
-  // donation loads, instead of asking the donor to pick a provider.
-  useEffect(() => {
-    if (!txData || selectedProvider || isLoading) return;
-    handleSelectProvider("paystack");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [txData]);
 
   const total = txData
     ? txData.amount +
@@ -285,7 +278,7 @@ export function usePaymentProviderSelect() {
     total,
     selectedProvider,
     isLoading,
-    fallbackAvailable,
+    paystackUnavailable,
     handleSelectProvider,
   };
 }

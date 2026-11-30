@@ -22,8 +22,8 @@ export function PaystackFallbackCard({
         Paystack is unavailable right now
       </p>
       <p className="mt-1 text-[13px] leading-5 text-ink/55">
-        Your gift is safe — finish this payment with our backup provider,
-        Flutterwave, or try Paystack again in a moment.
+        Your gift is safe. Finish this payment with Flutterwave, or try Paystack
+        again in a moment.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
