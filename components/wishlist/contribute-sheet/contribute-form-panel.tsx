@@ -1,0 +1,117 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { formatNaira } from "@/components/giving/format";
+import { WISHLIST_CONTRIBUTION_MIN } from "@/lib/schemas/wishlist.schema";
+import type {
+  ContributeFormState,
+  OverfundState,
+} from "@/lib/wishlist/contribute-helpers";
+
+import { AmountPicker } from "./amount-picker";
+import { AnonymousToggle, GiftMessageField } from "./gift-fields";
+import { ContributeSheetHeader } from "./contribute-sheet-header";
+import { PaystackFallbackCard } from "./paystack-fallback-card";
+
+export function ContributeFormPanel({
+  wishlistTitle,
+  itemName,
+  amount,
+  fees,
+  form,
+  overfund,
+  remaining,
+  busy,
+  amountError,
+  messageError,
+  showFallback,
+  onPreset,
+  onOther,
+  onAnonymous,
+  onMessage,
+  onReview,
+  onFallbackSwitch,
+  onFallbackRetry,
+}: {
+  wishlistTitle: string;
+  itemName: string;
+  amount: number;
+  fees: number;
+  form: ContributeFormState;
+  overfund: OverfundState;
+  remaining: number;
+  busy: boolean;
+  amountError?: string;
+  messageError?: string;
+  showFallback: boolean;
+  onPreset: (value: number | "other") => void;
+  onOther: (value: string) => void;
+  onAnonymous: (checked: boolean) => void;
+  onMessage: (value: string) => void;
+  onReview: () => void;
+  onFallbackSwitch: (provider: "paystack" | "flutterwave") => void;
+  onFallbackRetry: () => void;
+}) {
+  const { itemAlreadyFunded, splitNotice } = overfund;
+
+  return (
+    <div className="rounded-3xl bg-surface p-6 sm:p-7">
+      <ContributeSheetHeader>
+        <p className="text-[13px] text-ink/55">{wishlistTitle}</p>
+        <p className="mt-0.5 font-semibold leading-snug text-ink">{itemName}</p>
+      </ContributeSheetHeader>
+
+      <AmountPicker
+        preset={form.preset}
+        other={form.other}
+        remaining={remaining}
+        overfund={overfund}
+        amountError={amountError}
+        onPreset={onPreset}
+        onOther={onOther}
+      />
+
+      <AnonymousToggle checked={form.isAnonymous} onChange={onAnonymous} />
+
+      <GiftMessageField
+        value={form.message}
+        onChange={onMessage}
+        error={messageError}
+      />
+
+      {splitNotice && (
+        <p className="mt-3 text-sm leading-5 text-ink/70" role="note">
+          {splitNotice}
+        </p>
+      )}
+
+      <Button
+        variant="ink"
+        onClick={onReview}
+        disabled={
+          busy || amount < WISHLIST_CONTRIBUTION_MIN || overfund.overfundBlocked
+        }
+        className="mt-6 h-14 w-full rounded-2xl text-base font-semibold"
+      >
+        Review gift
+      </Button>
+
+      {showFallback && (
+        <PaystackFallbackCard
+          busy={busy}
+          onSwitchProvider={onFallbackSwitch}
+          onRetry={onFallbackRetry}
+        />
+      )}
+
+      {!itemAlreadyFunded &&
+        amount >= WISHLIST_CONTRIBUTION_MIN &&
+        fees > 0 && (
+          <p className="mt-2 text-center text-xs text-ink/55">
+            {formatNaira(amount + fees)} total, including {formatNaira(fees)} in
+            fees
+          </p>
+        )}
+    </div>
+  );
+}

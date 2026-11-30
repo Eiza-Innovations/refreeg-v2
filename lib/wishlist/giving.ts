@@ -16,13 +16,6 @@ export interface WishlistOwnerSnapshot {
   bankName: string | null;
 }
 
-/**
- * Checks every invariant before a wishlist gift touches a payment provider:
- * the item exists on an active wishlist, it is not already fully funded,
- * the requested amount fits within the wishlist's total remaining room
- * (this item plus any open siblings it can overflow onto), and an
- * unverified owner has not passed their ₦500k cap. Throws on failure.
- */
 export async function assertWishlistAcceptingGifts(
   wishlistItemId: string,
   amount: number,
@@ -136,11 +129,6 @@ export async function assertWishlistAcceptingGifts(
   return { owner, remaining, otherRemaining };
 }
 
-/**
- * Where clause matching every completed gift a user has sent — by user_id
- * when they gave signed in, and by email (case-insensitive) for any guest
- * gifts sent from the same address.
- */
 export function wishlistGiftDonorFilter(
   userId: string,
   email: string | null | undefined,

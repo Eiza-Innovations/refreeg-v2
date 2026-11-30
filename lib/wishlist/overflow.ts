@@ -1,13 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { itemRemaining } from "@/lib/wishlist/remaining";
 
-/**
- * Overflow gifting: a giver's amount may exceed what their chosen item can
- * still absorb (the item got funded or only needs less while they were
- * paying). The excess is routed to other open items on the SAME wishlist,
- * nearest to fully funded first, so gifts finish items rather than pool up.
- */
-
 export interface OverflowCandidate {
   id: string;
   name: string;
@@ -23,9 +16,7 @@ export interface OverflowPart {
 
 export interface OverflowQuote {
   parts: OverflowPart[];
-  /** What no open item can absorb (initialize refuses in that case). */
   residue: number;
-  /** Total room left across the wishlist's open items. */
   capacity: number;
 }
 
@@ -33,12 +24,6 @@ export function remainingNeed(item: { price: number; contributed: number }) {
   return itemRemaining(item);
 }
 
-/**
- * Pure planner: how `amount` splits across the chosen item and the open
- * candidates. Candidates are taken nearest-to-fully-funded first (smallest
- * remaining need first) so gifts close items out. The target itself is
- * always served first; it never appears among the candidates.
- */
 export function buildFillPlan(
   target: { id: string; name: string; price: number; contributed: number },
   amount: number,
@@ -79,10 +64,6 @@ export function buildFillPlan(
   return { parts, residue: leftover, capacity };
 }
 
-/**
- * Quote a split for the initialize flow. Returns null when the chosen item
- * can take the whole amount (no overflow, behave as today).
- */
 export async function quoteOverflowSplit(
   itemId: string,
   amount: number,
@@ -123,9 +104,7 @@ export async function quoteOverflowSplit(
 }
 
 export interface ItemFillResult {
-  /** Naira actually accepted (≤ available; the item never overfills). */
   filled: number;
-  /** Room the item had before this fill. */
   needBefore: number;
   newlyFunded: boolean;
 }
@@ -137,12 +116,6 @@ interface RawQueryClient {
   ) => Promise<Record<string, unknown>[]>;
 }
 
-/**
- * Atomic take: one conditional UPDATE accepts min(available, need) or
- * nothing, so two clashing gifts can never overfill an item — the loser
- * simply gets `filled < available` and spills onward. Runs inside the
- * caller's transaction; `RETURNING` reports what was actually taken.
- */
 export async function fillItemUpToNeed(
   tx: RawQueryClient,
   itemId: string,
