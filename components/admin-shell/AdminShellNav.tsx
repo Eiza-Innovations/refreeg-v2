@@ -9,7 +9,10 @@ import {
   Contact,
   Database,
   Flag,
+  Gift,
   Handshake,
+  Heart,
+  Home,
   LayoutGrid,
   Megaphone,
   Receipt,
@@ -17,8 +20,6 @@ import {
   TrendingUp,
   TriangleAlert,
   Users,
-  Gift,
-  Heart,
 } from "lucide-react";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { useAdminShellSummary } from "@/hooks/use-admin-shell";
@@ -146,6 +147,17 @@ export function AdminShellNav({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <nav className="flex flex-col gap-5" aria-label="Admin">
+      <div className="border-b border-hairline pb-3">
+        <Link
+          href="/"
+          onClick={onNavigate}
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink/70 transition-colors hover:bg-ink/5 hover:text-ink"
+        >
+          <Home className="h-4 w-4 shrink-0" />
+          <span className="truncate">Back to home</span>
+        </Link>
+      </div>
+
       {navGroups.map((group) => (
         <div key={group.label} className="flex flex-col gap-0.5">
           <Eyebrow className="px-3 pb-1 text-[10px] text-ink/40">
