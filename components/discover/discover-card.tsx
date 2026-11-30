@@ -157,8 +157,11 @@ function CampaignGridCard(props: DiscoverCardProps) {
         />
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
-        <Heading as="h2" className="line-clamp-2 text-[19px] leading-snug">
+      <div className="flex flex-1 flex-col p-4!">
+        <Heading
+          as="h2"
+          className="line-clamp-2 pt-2 !text-[17px] leading-snug"
+        >
           {item.title}
         </Heading>
         <div className="mt-2 flex items-center gap-1.5 text-xs text-ink/60">
