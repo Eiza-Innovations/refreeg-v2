@@ -1,8 +1,12 @@
+import { Suspense } from "react";
+
 import Hero from "@/components/home/hero";
 
 import LiveCampaigns from "@/components/home/LiveCampaigns";
 import { LiveSpotlight } from "@/components/home/LiveSpotlight";
 import { WishlistBand } from "@/components/home/WishlistBand";
+import { HomeWishlistCarousel } from "@/components/home/wishlist/HomeWishlistCarousel";
+import { HomeWishlistCarouselSkeleton } from "@/components/home/wishlist/HomeWishlistCarouselSkeleton";
 
 import { AnnouncementMarquee } from "@/components/ui/announcement-marquee";
 
@@ -17,13 +21,16 @@ export const metadata: Metadata = {
     "Join Refreeg to launch causes, create a wishlist, start petitions, and drive social change with secure, transparent crowdfunding.",
 };
 
-// No request-time data here (LiveCampaigns loads in the browser), so this
-// renders statically and can be cached publicly.
+export const revalidate = 300;
+
 export default function Home() {
   return (
     <div className="flex flex-col min-h-screen mt-12 md:mt-16 ">
       <Hero />
       <WishlistBand />
+      <Suspense fallback={<HomeWishlistCarouselSkeleton />}>
+        <HomeWishlistCarousel />
+      </Suspense>
       <LiveSpotlight />
       <LiveCampaigns />
 
