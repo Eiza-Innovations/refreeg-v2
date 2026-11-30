@@ -41,7 +41,7 @@ export function SplitPreviewPanel({
 
       <div className="mt-5">
         <p className="font-fraunces text-2xl leading-snug text-ink">
-          “{itemName}” can't take all of {formatNaira(amount)} right now
+          “{itemName}” can&apos;t take all of {formatNaira(amount)} right now
         </p>
         <p className="mt-2 text-sm leading-6 text-ink/70">
           Someone else may have funded it while you were paying. Your whole gift

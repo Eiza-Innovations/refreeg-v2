@@ -23,7 +23,7 @@ export function SignInPromptPanel({
       <div className="py-8 text-center">
         <p className="font-fraunces text-2xl text-ink">Sign in to give</p>
         <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-ink/70">
-          It takes a minute, and you'll come straight back to this gift.
+          It takes a minute, and you&apos;ll come straight back to this gift.
         </p>
         <Link href={signInHref}>
           <Button variant="ink" className="mt-6 h-12 w-full rounded-2xl">
