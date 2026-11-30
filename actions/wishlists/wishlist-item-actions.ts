@@ -5,7 +5,7 @@ import {
   wishlistItemSchema,
   WISHLIST_ITEM_CAP,
 } from "@/lib/schemas/wishlist.schema";
-import { revalidateSharePath } from "@/lib/wishlist/payout";
+import { revalidateSharePath } from "@/lib/wishlist/payout.server";
 import { mapPrismaToWishlistItem } from "@/lib/wishlist/mappers";
 import type { WishlistItem } from "@/types";
 

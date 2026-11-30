@@ -18,6 +18,7 @@ import {
   TriangleAlert,
   Users,
   Gift,
+  Heart,
 } from "lucide-react";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { useAdminShellSummary } from "@/hooks/use-admin-shell";
@@ -50,6 +51,11 @@ const navGroups: { label: string; items: NavItem[] }[] = [
         title: "Campaign analytics",
         href: "/dashboard/admin/campaign-analytics",
         icon: TrendingUp,
+      },
+      {
+        title: "Wishlist analytics",
+        href: "/dashboard/admin/wishlist-analytics",
+        icon: Heart,
       },
       {
         title: "API monitoring",
