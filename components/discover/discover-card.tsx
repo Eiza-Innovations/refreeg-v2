@@ -157,7 +157,7 @@ function CampaignGridCard(props: DiscoverCardProps) {
         />
       </div>
 
-      <div className="flex flex-1 flex-col p-4!">
+      <div className="flex flex-1 flex-col p-4">
         <Heading
           as="h2"
           className="line-clamp-2 pt-2 !text-[17px] leading-snug"
@@ -285,7 +285,7 @@ function ListRow(props: DiscoverCardProps) {
           <Button
             variant="ink"
             className="h-10 rounded-xl px-4 text-sm font-semibold"
-            onClick={stop(props.onSignClick)}
+            onClick={stop(() => props.onSignClick?.())}
           >
             Sign
           </Button>

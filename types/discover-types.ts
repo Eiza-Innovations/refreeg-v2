@@ -51,7 +51,8 @@ export type DiscoverCardProps = {
   initialBookmarked?: boolean;
   onGiveClick: () => void;
   onPledgeClick: () => void;
-  onSignClick: () => void;
+  /** Petitions only. */
+  onSignClick?: () => void;
 };
 
 export type DiscoverEmptyExplanation = Awaited<

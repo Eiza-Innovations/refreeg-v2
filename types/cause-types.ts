@@ -55,6 +55,17 @@ export interface Cause {
   paused_at?: string | null;
   slug?: string | null;
 }
+/** A cause as the dashboard's matched list loads it. */
+export type DashboardCause = Cause & {
+  profiles?: { full_name?: string | null; is_verified?: boolean };
+};
+
+export interface DashboardCampaignCardProps {
+  cause: DashboardCause;
+  giftCount: number;
+  initialBookmarked?: boolean;
+}
+
 export interface CauseWithSubHeading extends Cause {
   sub_heading: subHeadingWithSubDescription[];
 }
