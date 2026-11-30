@@ -26,7 +26,6 @@ export const mapPrismaToWishlistContribution = (
   created_at: toIso(c.created_at),
 });
 
-/** Cover-first previews: first images in item display order, imageless items skipped. */
 export const pickPreviewImages = (
   items: { image_url: string | null | undefined }[],
   limit = 3,

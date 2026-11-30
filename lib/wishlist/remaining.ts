@@ -5,18 +5,12 @@ export interface PricedWishlistItem {
   funded_at?: string | null;
 }
 
-/** Remaining naira needed to complete a single item, floored at 0. */
 export function itemRemaining(
   item: Pick<PricedWishlistItem, "price" | "contributed">,
 ): number {
   return Math.max(Number(item.price) - Number(item.contributed), 0);
 }
 
-/**
- * Total remaining naira across every other open item on the same wishlist.
- * Used by the gift sheet so an amount above one item's need is only blocked
- * when the rest of the wishlist has nowhere to route the overflow.
- */
 export function otherRemaining(
   items: PricedWishlistItem[],
   excludeItemId: string,
@@ -29,11 +23,6 @@ export function otherRemaining(
   return total;
 }
 
-/**
- * Orders wishlist items for display and carousel previews:
- * 1. Unfunded items first, ordered closest to fully funded (smallest remaining).
- * 2. Fully funded items last, ordered by highest price descending.
- */
 export function sortWishlistItemsByProgress<
   T extends {
     price: unknown;
