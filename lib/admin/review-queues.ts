@@ -8,3 +8,16 @@ export const reviewQueueWhere = {
   // Wishlists don't queue for review; the badge tracks live wishlists.
   wishlists: { status: "active" },
 };
+
+export function isPendingReviewStatus(status?: string | null): boolean {
+  return status === "pending" || status === "pending edit";
+}
+
+export function getReviewStatusBadgeVariant(
+  status?: string | null,
+): "default" | "secondary" | "outline" | "destructive" {
+  if (status === "approved") return "default";
+  if (status === "pending") return "secondary";
+  if (status === "pending edit") return "outline";
+  return "destructive";
+}
