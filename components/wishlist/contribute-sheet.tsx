@@ -214,6 +214,7 @@ export function ContributeSheet({
             }}
             onAnonymous={(checked) => setField("isAnonymous", checked)}
             onMessage={(value) => setField("message", value)}
+            onProvider={(provider) => setField("provider", provider)}
             onReview={review}
             onFallbackSwitch={(provider) => {
               setShowFallback(false);

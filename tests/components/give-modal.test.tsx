@@ -51,8 +51,8 @@ beforeEach(() => {
   (getQuickDonateProps as jest.Mock).mockResolvedValue(quickProps);
 });
 
-describe("GiveModal (Paystack by default, Flutterwave only as fallback)", () => {
-  it("charges with Paystack and never shows a provider picker", async () => {
+describe("GiveModal (Paystack and Flutterwave side by side)", () => {
+  it("shows both providers and charges with Paystack by default", async () => {
     (usePayment().initializePayment as jest.Mock).mockResolvedValue({});
 
     renderModal();
@@ -60,8 +60,14 @@ describe("GiveModal (Paystack by default, Flutterwave only as fallback)", () => 
       name: "Give ₦5,000",
     });
 
-    expect(screen.queryByText("Pay with")).not.toBeInTheDocument();
-    expect(screen.queryByRole("radiogroup", { name: "Pay with" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Paystack" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(screen.getByRole("radio", { name: "Flutterwave" })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
 
     fireEvent.click(giveButton);
 
@@ -74,6 +80,26 @@ describe("GiveModal (Paystack by default, Flutterwave only as fallback)", () => 
         // The fee preview and the payload agree on the Paystack formula.
         serviceFee: calculateServiceFee(5000, "paystack"),
         subaccounts: [{ subaccount: "ACCT_owner", share: 500000 }],
+      }),
+    );
+  });
+
+  it("charges with Flutterwave and its own fee formula when picked", async () => {
+    (usePayment().initializePayment as jest.Mock).mockResolvedValue({});
+
+    renderModal();
+    await screen.findByRole("button", { name: "Give ₦5,000" });
+    fireEvent.click(screen.getByRole("radio", { name: "Flutterwave" }));
+    fireEvent.click(screen.getByRole("button", { name: /Give ₦/ }));
+
+    const { initializePayment } = usePayment();
+    await waitFor(() => expect(initializePayment).toHaveBeenCalledTimes(1));
+    expect(initializePayment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 5000,
+        paymentProvider: "flutterwave",
+        serviceFee: calculateServiceFee(5000, "flutterwave"),
+        subaccounts: [],
       }),
     );
   });

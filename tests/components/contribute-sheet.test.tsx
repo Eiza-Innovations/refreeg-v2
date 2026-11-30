@@ -13,7 +13,13 @@ jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn(), refresh: jest.fn() }),
 }));
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { ContributeSheet } from "@/components/wishlist/contribute-sheet";
 import { usePayment } from "@/hooks/use-payment";
 import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
@@ -382,13 +388,37 @@ describe("ContributeSheet", () => {
     }
   });
 
-  it("charges with Paystack by default and shows no provider picker", () => {
+  it("shows Paystack and Flutterwave, with Paystack selected by default", () => {
     renderSheet({
       viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
     });
 
-    expect(screen.queryByRole("radiogroup", { name: "Pay with" })).toBeNull();
-    expect(screen.queryByText("Paystack")).not.toBeInTheDocument();
+    const group = screen.getByRole("radiogroup", { name: "Pay with" });
+    expect(
+      within(group).getByRole("radio", { name: "Paystack" }),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(
+      within(group).getByRole("radio", { name: "Flutterwave" }),
+    ).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("charges with Flutterwave when the giver picks it", async () => {
+    const { initializePayment } = usePayment();
+    (initializePayment as jest.Mock).mockResolvedValue({});
+
+    renderSheet({
+      viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
+    });
+
+    fireEvent.click(screen.getByRole("radio", { name: "Flutterwave" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review gift" }));
+    fireEvent.click(screen.getByRole("button", { name: /Give ₦/ }));
+
+    await waitFor(() =>
+      expect(initializePayment).toHaveBeenCalledWith(
+        expect.objectContaining({ paymentProvider: "flutterwave" }),
+      ),
+    );
   });
 
   it("offers Flutterwave only after a provider-side Paystack failure", async () => {

@@ -18,6 +18,7 @@ import { GIVE_MODAL_PRESETS } from "@/lib/causes/campaign-constants";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { calculateProviderFee, calculateServiceFee, cn } from "@/lib/utils";
 import { trackFunnelStep } from "@/lib/campaign-analytics/track-funnel";
+import { ProviderPicker } from "@/components/giving/provider-picker";
 import type {
   GivePaymentProvider,
   QuickDonateModalProps,
@@ -187,6 +188,12 @@ function GiveForm({ props }: { props: QuickDonateModalProps }) {
         </div>
       )}
 
+      <ProviderPicker
+        value={provider}
+        onChange={(next) => setFormFields("provider", next)}
+        disabled={isLoading}
+      />
+
       {showFallback && (
         <div
           role="alert"
@@ -196,8 +203,8 @@ function GiveForm({ props }: { props: QuickDonateModalProps }) {
             Paystack is unavailable right now
           </P>
           <Small className="mt-1 block text-[13px] leading-5 text-ink/55">
-            Your donation is safe — you can finish this payment with our backup
-            provider, Flutterwave, or try Paystack again in a moment.
+            Your donation is safe. You can finish this payment with Flutterwave,
+            or try Paystack again in a moment.
           </Small>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button

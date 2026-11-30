@@ -1,8 +1,10 @@
 /**
  * One place that decides "is Paystack available?" for the whole app.
  *
- * Everyone has used Paystack since launch, so Flutterwave is only shown when
- * Paystack cannot take payments. Two things can make it unavailable:
+ * Paystack and Flutterwave run side by side and both are always shown. This
+ * module only decides whether Paystack is down, so the UI can steer givers to
+ * Flutterwave and the server can refuse Paystack charges. Two things can make
+ * Paystack unavailable:
  *
  * 1. The manual kill switch: set PAYSTACK_DISABLED=true (or 1/yes) in Vercel
  *    (production and preview deployments) to stop offering Paystack at all.
