@@ -16,6 +16,7 @@ image_url  String?          @db.VarChar(500)
   @@unique([user_id, slug], map: "uq_wishlists_user_slug")
   @@index([status], map: "idx_wishlists_status")
   @@index([user_id], map: "idx_wishlists_user_id")
+  @@index([created_at], map: "idx_wishlists_created_at")
 }
 
 model wishlist_items {
@@ -34,6 +35,7 @@ model wishlist_items {
   wishlist      wishlists                @relation(fields: [wishlist_id], references: [id], onDelete: Cascade)
 
   @@index([wishlist_id], map: "idx_wishlist_items_wishlist_id")
+  @@index([funded_at], map: "idx_wishlist_items_funded_at")
 }
 
 model wishlist_contributions {
@@ -54,4 +56,5 @@ model wishlist_contributions {
 
   @@index([item_id], map: "idx_wishlist_contributions_item_id")
   @@index([user_id], map: "idx_wishlist_contributions_user_id")
+  @@index([status, created_at], map: "idx_wishlist_contributions_status_created_at")
 }

@@ -6,10 +6,8 @@ import {
   wishlistUpdateSchema,
 } from "@/lib/schemas/wishlist.schema";
 import { slugifyWishlistTitle } from "@/lib/wishlist/slug";
-import {
-  resolveOwnerPayoutState,
-  revalidateSharePath,
-} from "@/lib/wishlist/payout";
+import { resolveOwnerPayoutState } from "@/lib/wishlist/payout";
+import { revalidateSharePath } from "@/lib/wishlist/payout.server";
 import { mapPrismaToWishlist } from "@/lib/wishlist/mappers";
 import type { Wishlist } from "@/types";
 

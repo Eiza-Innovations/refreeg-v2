@@ -3,7 +3,8 @@
 import { prisma } from "@/lib/prisma";
 import { buildFillPlan, fillItemUpToNeed } from "@/lib/wishlist/overflow";
 import { mapPrismaToWishlistContribution } from "@/lib/wishlist/mappers";
-import { revalidateSharePath, wishlistSharePath } from "@/lib/wishlist/payout";
+import { wishlistSharePath } from "@/lib/wishlist/payout";
+import { revalidateSharePath } from "@/lib/wishlist/payout.server";
 import { resolvePublicDisplayName } from "@/lib/users/display-name";
 import {
   sendWishlistContributionEmail,

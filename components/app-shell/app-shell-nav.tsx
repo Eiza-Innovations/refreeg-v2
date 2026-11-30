@@ -14,6 +14,7 @@ import {
   Megaphone,
   Share2,
   Settings,
+  Shield,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +23,8 @@ type NavItem = {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   requiresAuth: boolean;
+  /** Render only when the current user is an admin. */
+  adminOnly?: boolean;
   badge?: string;
   count?: number | string;
 };
@@ -65,9 +68,11 @@ const isPathActive = (pathname: string, href: string) => {
 
 export function AppShellNav({
   isAuthenticated,
+  isAdmin = false,
   savedCount,
 }: {
   isAuthenticated: boolean;
+  isAdmin?: boolean;
   savedCount?: number;
 }) {
   const pathname = usePathname();
@@ -87,6 +92,13 @@ export function AppShellNav({
       icon: Settings,
       requiresAuth: true,
     },
+    {
+      title: "Admin",
+      href: "/dashboard/admin",
+      icon: Shield,
+      requiresAuth: true,
+      adminOnly: true,
+    },
   ];
 
   const renderItem = (item: NavItem) => {
@@ -104,7 +116,7 @@ export function AppShellNav({
         className={cn(
           "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors",
           active
-            ? "bg-[#ede9df] font-semibold text-ink"
+            ? "bg-warm-neutral font-semibold text-ink"
             : "font-medium text-ink/75 hover:bg-ink/5 hover:text-ink",
         )}
       >
@@ -116,7 +128,7 @@ export function AppShellNav({
         />
         <span className="flex-1 truncate">{item.title}</span>
         {item.badge ? (
-          <span className="rounded-full bg-[#fde8e4] px-2 py-0.5 text-[11px] font-semibold text-[#c8401c]">
+          <span className="rounded-full bg-rust/10 px-2 py-0.5 text-[11px] font-semibold text-rust">
             {item.badge}
           </span>
         ) : null}
@@ -127,12 +139,16 @@ export function AppShellNav({
     );
   };
 
+  const visible = (item: NavItem) => !item.adminOnly || isAdmin;
+
   return (
     <nav className="flex flex-col">
-      <div className="flex flex-col gap-1">{mainNavItems.map(renderItem)}</div>
+      <div className="flex flex-col gap-1">
+        {mainNavItems.filter(visible).map(renderItem)}
+      </div>
       <div className="my-3 border-t border-ink/5" />
       <div className="flex flex-col gap-1">
-        {secondaryNavItems.map(renderItem)}
+        {secondaryNavItems.filter(visible).map(renderItem)}
       </div>
     </nav>
   );
