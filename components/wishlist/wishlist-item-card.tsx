@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { ArrowDown, ArrowUp, Gift, PencilLine, Trash2 } from "lucide-react";
+import { Gift, PencilLine, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,12 +13,9 @@ export interface WishlistItemCardProps {
   item: WishlistItem;
   isOwner: boolean;
   archived?: boolean;
-  index: number;
-  itemCount: number;
   onGive?: (item: WishlistItem) => void;
   onEdit?: (item: WishlistItem) => void;
   onDelete?: (item: WishlistItem) => void;
-  onMove?: (item: WishlistItem, direction: -1 | 1) => void;
 }
 
 export const wishlistItemProgressPercent = (item: {
@@ -36,14 +33,11 @@ export function WishlistItemCard({
   item,
   isOwner,
   archived = false,
-  index,
-  itemCount,
   onGive,
   onEdit,
   onDelete,
-  onMove,
 }: WishlistItemCardProps) {
-  const funded = Boolean(item.funded_at);
+  const funded = Boolean(item.funded_at) || item.contributed >= item.price;
   const percent = wishlistItemProgressPercent(item);
   const image = item.image_url ? getMediaUrl(item.image_url) : null;
 
@@ -106,7 +100,7 @@ export function WishlistItemCard({
 
       <div className="mt-4 flex items-center justify-between gap-3">
         <div className="flex-1">
-          {!funded && !archived && onGive && (
+          {!archived && onGive && (
             <Button
               variant="ink"
               onClick={() => onGive(item)}
@@ -126,24 +120,6 @@ export function WishlistItemCard({
 
         {isOwner && (
           <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              aria-label={`Move ${item.name} up`}
-              disabled={index === 0}
-              onClick={() => onMove?.(item, -1)}
-              className={iconButton}
-            >
-              <ArrowUp className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label={`Move ${item.name} down`}
-              disabled={index === itemCount - 1}
-              onClick={() => onMove?.(item, 1)}
-              className={iconButton}
-            >
-              <ArrowDown className="h-4 w-4" />
-            </button>
             <button
               type="button"
               aria-label={`Edit ${item.name}`}

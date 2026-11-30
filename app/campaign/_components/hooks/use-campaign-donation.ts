@@ -8,10 +8,13 @@ export function useCampaignDonation(initialAmount = 0) {
     "one_time",
   );
 
-  const serviceFee = useMemo(() => calculateServiceFee(donation), [donation]);
-  const providerFee = useMemo(
-    () => (donation > 0 ? calculateProviderFee(donation, "paystack") : 0),
+  const serviceFee = useMemo(
+    () => calculateServiceFee(donation, "paystack"),
     [donation],
+  );
+  const providerFee = useMemo(
+    () => (donation > 0 ? calculateProviderFee(donation, "paystack", tip) : 0),
+    [donation, tip],
   );
   const totalWithTip = useMemo(
     () => donation + tip + serviceFee + providerFee,

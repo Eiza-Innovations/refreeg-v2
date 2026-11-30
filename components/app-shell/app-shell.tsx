@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/hooks/use-auth";
 import { getProfile } from "@/actions/users/profile-actions";
 import { listBookmarkedIds } from "@/actions/users/saved-actions";
+import { getUserRoleInfo } from "@/actions/admin/role-actions";
 import {
   getSavedCount,
   setSavedCount,
@@ -22,6 +23,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isAuthenticated = !!user;
   const [isVerified, setIsVerified] = useState(false);
   const [totalPoints, setTotalPoints] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const savedCount = useSyncExternalStore(
     subscribeSavedCount,
@@ -33,6 +35,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (!user?.id) {
       setIsVerified(false);
       setTotalPoints(0);
+      setIsAdmin(false);
       setSavedCount(null);
       return;
     }
@@ -42,6 +45,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setIsVerified(!!profile?.is_verified);
       setTotalPoints(profile?.total_points || 0);
     });
+    getUserRoleInfo(user.id)
+      .then((info) => {
+        if (cancelled) return;
+        setIsAdmin(info.isAdmin);
+      })
+      .catch(() => {});
     listBookmarkedIds()
       .then((bookmarks) => {
         if (cancelled) return;
@@ -62,6 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex-1 overflow-y-auto">
           <AppShellNav
             isAuthenticated={isAuthenticated}
+            isAdmin={isAdmin}
             savedCount={savedCount ?? undefined}
           />
         </div>
@@ -96,6 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div onClick={() => setMobileNavOpen(false)}>
             <AppShellNav
               isAuthenticated={isAuthenticated}
+              isAdmin={isAdmin}
               savedCount={savedCount ?? undefined}
             />
           </div>

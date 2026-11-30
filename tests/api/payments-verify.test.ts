@@ -14,6 +14,17 @@ jest.mock("next/server", () => ({
   },
 }));
 
+jest.mock("@/lib/prisma", () => ({
+  prisma: {
+    wishlist_contributions: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
+    donation: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
+  },
+}));
+
 jest.mock("@/services/paystack", () => ({
   __esModule: true,
   default: { verifyTransactionFull: jest.fn() },
@@ -233,6 +244,105 @@ describe("POST /api/payments/verify", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ success: true, verified: false });
     expect(createDonation).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("reports pending instead of verified when Flutterwave recording throws", async () => {
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    mockApi.get.mockResolvedValueOnce({
+      data: {
+        data: {
+          status: "successful",
+          id: 42,
+          tx_ref: "flw_record_fail",
+          currency: "NGN",
+          amount:
+            2000 +
+            calculateServiceFee(2000) +
+            calculateProviderFee(2000, "flutterwave"),
+          customer: { email: "donor@example.com" },
+          meta: {
+            cause_id: "c9",
+            amount: "2000",
+            customer_name: "Ada",
+            is_anonymous: "false",
+          },
+        },
+      },
+    });
+    (createDonation as jest.Mock).mockRejectedValueOnce(
+      new Error("write concern failed"),
+    );
+
+    const response = await POST(
+      verifyRequest({
+        reference: "flw_record_fail",
+        provider: "flutterwave",
+        transaction_id: "42",
+      }),
+    );
+
+    // Money left the giver's account: pending, never a plain verified:true,
+    // and never a decline.
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      success: true,
+      verified: false,
+      pending: true,
+    });
+    errorSpy.mockRestore();
+  });
+
+  it("reports pending when Paystack verification succeeded but recording threw", async () => {
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const { processSuccessfulCharge } = jest.requireMock(
+      "@/lib/payments/paystack-charge-processing",
+    ) as { processSuccessfulCharge: jest.Mock };
+    const Paystack = (jest.requireMock("@/services/paystack") as any).default;
+    Paystack.verifyTransactionFull.mockResolvedValueOnce({
+      status: "success",
+      amount: 838000,
+    });
+    processSuccessfulCharge.mockRejectedValueOnce(
+      new Error("wishlist row insert failed"),
+    );
+
+    const response = await POST(
+      verifyRequest({ reference: "ps_incident", provider: "paystack" }),
+    );
+
+    // The ₦8,380 incident's contract: provider success + recording failure
+    // must never read as a decline or an unqualified verified:true.
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      success: true,
+      verified: false,
+      pending: true,
+    });
+    errorSpy.mockRestore();
+  });
+
+  it("keeps terminal Paystack failures non-pending and unverified", async () => {
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const { processSuccessfulCharge } = jest.requireMock(
+      "@/lib/payments/paystack-charge-processing",
+    ) as { processSuccessfulCharge: jest.Mock };
+    const Paystack = (jest.requireMock("@/services/paystack") as any).default;
+    Paystack.verifyTransactionFull.mockResolvedValueOnce({
+      status: "success",
+      amount: 500000,
+    });
+    processSuccessfulCharge.mockResolvedValueOnce({
+      ok: false,
+      reason: "amount_mismatch",
+    });
+
+    const response = await POST(
+      verifyRequest({ reference: "ps_mismatch", provider: "paystack" }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, verified: false });
     errorSpy.mockRestore();
   });
 });

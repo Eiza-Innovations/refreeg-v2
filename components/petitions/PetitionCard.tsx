@@ -7,20 +7,7 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import { Progress } from "@/components/ui/progress";
 import { Heading, Small } from "@/components/marketing/Typography";
 import { BookmarkButton } from "@/components/saved/BookmarkButton";
-
-type Props = {
-  id: string;
-  title: string;
-  percent: number;
-  signatures: number;
-  goal: number;
-  organiser?: string | null;
-  daysLeft?: number | null;
-  /** Server-rendered initial saved state for this petition. */
-  initialBookmarked?: boolean;
-  /** Opens a sign dialog instead of following the card link. */
-  onSignClick?: () => void;
-};
+import type { PetitionCardProps } from "@/types/petition-types";
 
 /** A petition in a browse grid: Discover and the public petitions page. */
 export function PetitionCard({
@@ -33,7 +20,7 @@ export function PetitionCard({
   daysLeft,
   initialBookmarked = false,
   onSignClick,
-}: Props) {
+}: PetitionCardProps) {
   return (
     <Link
       href={`/petitions/${id}`}

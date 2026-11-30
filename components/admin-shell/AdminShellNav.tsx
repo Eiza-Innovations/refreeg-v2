@@ -9,7 +9,10 @@ import {
   Contact,
   Database,
   Flag,
+  Gift,
   Handshake,
+  Heart,
+  Home,
   LayoutGrid,
   Megaphone,
   Receipt,
@@ -23,7 +26,7 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import { useAdminShellSummary } from "@/hooks/use-admin-shell";
 import { cn } from "@/lib/utils";
 
-type CountKey = "campaigns" | "kyc" | "receipts" | "petitions";
+type CountKey = "campaigns" | "kyc" | "receipts" | "petitions" | "wishlists";
 
 type NavItem = {
   title: string;
@@ -50,6 +53,11 @@ const navGroups: { label: string; items: NavItem[] }[] = [
         title: "Campaign analytics",
         href: "/dashboard/admin/campaign-analytics",
         icon: TrendingUp,
+      },
+      {
+        title: "Wishlist analytics",
+        href: "/dashboard/admin/wishlist-analytics",
+        icon: Heart,
       },
       {
         title: "API monitoring",
@@ -89,6 +97,12 @@ const navGroups: { label: string; items: NavItem[] }[] = [
         title: "Bounties",
         href: "/dashboard/admin/bounties",
         icon: Trophy,
+      },
+      {
+        title: "Wishlists",
+        href: "/dashboard/admin/wishlists",
+        icon: Gift,
+        countKey: "wishlists",
       },
       {
         title: "Organizations",
@@ -139,6 +153,17 @@ export function AdminShellNav({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <nav className="flex flex-col gap-5" aria-label="Admin">
+      <div className="border-b border-hairline pb-3">
+        <Link
+          href="/"
+          onClick={onNavigate}
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink/70 transition-colors hover:bg-ink/5 hover:text-ink"
+        >
+          <Home className="h-4 w-4 shrink-0" />
+          <span className="truncate">Back to home</span>
+        </Link>
+      </div>
+
       {navGroups.map((group) => (
         <div key={group.label} className="flex flex-col gap-0.5">
           <Eyebrow className="px-3 pb-1 text-[10px] text-ink/40">

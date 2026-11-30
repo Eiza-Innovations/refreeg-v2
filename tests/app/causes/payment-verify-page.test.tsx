@@ -1,8 +1,8 @@
 import { Suspense } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { useQueryState } from "nuqs";
-import { usePayment } from "@/hooks/use-payment";
-import PaymentVerification from "@/app/causes/[id]/payment/verify/page";
+import PaymentVerification from "@/app/campaigns/[id]/payment/verify/page";
 
 jest.mock("next/link", () => ({
   __esModule: true,
@@ -19,10 +19,6 @@ jest.mock("nuqs", () => ({
   useQueryState: jest.fn(),
 }));
 
-jest.mock("@/hooks/use-payment", () => ({
-  usePayment: jest.fn(),
-}));
-
 jest.mock("@/actions/donations/gift-actions", () => ({
   getGiftByReference: jest.fn(),
 }));
@@ -32,32 +28,39 @@ jest.mock("@/components/giving/gift-success", () => ({
 }));
 
 const mockUseQueryState = useQueryState as jest.Mock;
-const mockUsePayment = usePayment as jest.Mock;
 
 function mockQuery(values: Record<string, string | null>) {
   mockUseQueryState.mockImplementation((key: string) => [values[key] ?? null]);
 }
 
 async function renderPage() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   const params = Promise.resolve({ id: "cause-1" });
   await params;
   await act(async () => {
     render(
-      <Suspense fallback={<div>loading page</div>}>
-        <PaymentVerification params={params} />
-      </Suspense>,
+      <QueryClientProvider client={queryClient}>
+        <Suspense fallback={<div>loading page</div>}>
+          <PaymentVerification params={params} />
+        </Suspense>
+      </QueryClientProvider>,
     );
   });
 }
 
 describe("payment verification page", () => {
-  const verifyPayment = jest.fn();
+  const fetchMock = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
     localStorage.clear();
-    verifyPayment.mockResolvedValue(false);
-    mockUsePayment.mockReturnValue({ verifyPayment });
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, verified: false }),
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
   });
 
   it("shows the failed screen for a Flutterwave cancel without calling verify", async () => {
@@ -79,7 +82,7 @@ describe("payment verification page", () => {
       screen.getByText(/Flutterwave didn't confirm this payment/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/₦2[,.]?500/)).toBeInTheDocument();
-    expect(verifyPayment).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("reads the pending Flutterwave amount from storage when the query has no provider", async () => {
@@ -96,7 +99,7 @@ describe("payment verification page", () => {
       await screen.findByText(/Flutterwave didn't confirm this payment/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/₦2[,.]?500/)).toBeInTheDocument();
-    expect(verifyPayment).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("still verifies when Flutterwave returns a reference without a cancel status", async () => {
@@ -109,10 +112,15 @@ describe("payment verification page", () => {
     await renderPage();
 
     await waitFor(() => {
-      expect(verifyPayment).toHaveBeenCalledWith(
-        "flw_ok",
-        "flutterwave",
-        undefined,
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/payments/verify",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({
+            reference: "flw_ok",
+            provider: "flutterwave",
+          }),
+        }),
       );
     });
   });
@@ -127,6 +135,6 @@ describe("payment verification page", () => {
         name: "Your payment didn't go through",
       }),
     ).toBeInTheDocument();
-    expect(verifyPayment).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

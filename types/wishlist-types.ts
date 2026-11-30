@@ -70,6 +70,15 @@ export interface WishlistGiftSummary {
   wishlistTitle: string;
   sharePath: string | null;
   createdAt: string | null;
+  /** Overflow gifting: the other items the same charge finished funding. */
+  splits?: { itemName: string; amount: number }[];
+}
+
+/** How one charge would be shared across open wishlist items. */
+export interface OverflowSplitQuote {
+  parts: { itemId: string; itemName: string; amount: number }[];
+  residue: number;
+  capacity: number;
 }
 
 export interface PublicWishlistSummary {
@@ -82,6 +91,12 @@ export interface PublicWishlistSummary {
   contributed_total: number;
   target_total: number;
   preview_images: string[];
+}
+
+/** Public, active wishlist for the /wishlist landing carousel. */
+export interface DiscoverableWishlist extends PublicWishlistSummary {
+  ownerUsername: string;
+  ownerName: string | null;
 }
 
 export interface WishlistGiftAttempt {

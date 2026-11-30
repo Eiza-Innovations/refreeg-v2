@@ -5,37 +5,21 @@ import Image from "next/image";
 import { Flag, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { Heading, P, Small } from "@/components/marketing/Typography";
 import { cn, getInitials } from "@/lib/utils";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { formatNairaShort } from "@/lib/causes/discover-summary";
+import { DISCOVER_AVATAR_TONES } from "@/lib/causes/discover-constants";
 import { BookmarkButton } from "@/components/saved/BookmarkButton";
 import { PetitionCard } from "@/components/petitions/PetitionCard";
-import type { DiscoverItem } from "@/actions/causes/discover-actions";
-
-type CardProps = {
-  item: DiscoverItem;
-  view: "grid" | "list";
-  /** Server-rendered initial saved state for this item. */
-  initialBookmarked?: boolean;
-  onGiveClick: () => void;
-  onPledgeClick: () => void;
-  onSignClick: () => void;
-};
-
-const AVATAR_TONES = [
-  "bg-lime text-ink",
-  "bg-ink text-ink-foreground",
-  "bg-rust text-rust-foreground",
-  "bg-forest text-white",
-  "bg-cyan text-ink",
-];
+import type { DiscoverCardProps, DiscoverItem } from "@/types/discover-types";
 
 function OrgAvatar({ name }: { name: string }) {
   const initials = getInitials(name, "RG");
   const tone =
-    AVATAR_TONES[
+    DISCOVER_AVATAR_TONES[
       [...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) %
-        AVATAR_TONES.length
+        DISCOVER_AVATAR_TONES.length
     ];
   return (
     <span
@@ -92,7 +76,7 @@ function CampaignActions({
   onGiveClick,
   onPledgeClick,
   className,
-}: Pick<CardProps, "item" | "onGiveClick" | "onPledgeClick"> & {
+}: Pick<DiscoverCardProps, "item" | "onGiveClick" | "onPledgeClick"> & {
   className?: string;
 }) {
   if (item.paused) {
@@ -124,7 +108,11 @@ function CampaignActions({
   );
 }
 
-function PetitionGridCard({ item, onSignClick, initialBookmarked }: CardProps) {
+function PetitionGridCard({
+  item,
+  onSignClick,
+  initialBookmarked,
+}: DiscoverCardProps) {
   return (
     <PetitionCard
       id={item.id}
@@ -138,7 +126,7 @@ function PetitionGridCard({ item, onSignClick, initialBookmarked }: CardProps) {
   );
 }
 
-function CampaignGridCard(props: CardProps) {
+function CampaignGridCard(props: DiscoverCardProps) {
   const { item, initialBookmarked } = props;
   const imageUrl = getMediaUrl(item.image) || "/icons/placeholder.svg";
   const chip = statusChip(item, "solid");
@@ -169,10 +157,13 @@ function CampaignGridCard(props: CardProps) {
         />
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
-        <h2 className="line-clamp-2 font-fraunces text-[19px] leading-snug text-ink">
+      <div className="flex flex-1 flex-col p-4!">
+        <Heading
+          as="h2"
+          className="line-clamp-2 pt-2 !text-[17px] leading-snug"
+        >
           {item.title}
-        </h2>
+        </Heading>
         <div className="mt-2 flex items-center gap-1.5 text-xs text-ink/60">
           <OrgAvatar name={item.orgName} />
           <span className="truncate">{item.orgName}</span>
@@ -204,7 +195,7 @@ function CampaignGridCard(props: CardProps) {
   );
 }
 
-function ListRow(props: CardProps) {
+function ListRow(props: DiscoverCardProps) {
   const { item, initialBookmarked } = props;
   const imageUrl = getMediaUrl(item.image) || "/icons/placeholder.svg";
   const chip = statusChip(item, "soft");
@@ -242,16 +233,16 @@ function ListRow(props: CardProps) {
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="truncate font-fraunces text-xl text-ink">
+          <Heading as="h2" className="truncate text-xl">
             {item.title}
-          </h2>
+          </Heading>
           {chip && (
             <span className={cn(CHIP, chip.className)}>{chip.label}</span>
           )}
         </div>
-        <p className="mt-1 truncate text-xs text-ink/60">
+        <Small className="mt-1 block truncate text-ink/60">
           {meta.filter(Boolean).join(" · ")}
-        </p>
+        </Small>
         <Progress
           value={item.percent}
           aria-label={`${item.percent}% ${isCampaign ? "funded" : "of signature goal"}`}
@@ -262,11 +253,11 @@ function ListRow(props: CardProps) {
       </div>
 
       <div className="hidden shrink-0 flex-col items-end gap-3 sm:flex">
-        <p className="text-sm font-semibold text-ink">
+        <P className="text-sm md:text-sm font-semibold text-ink">
           {isCampaign
             ? `${formatNairaShort(toGo)} to go`
             : `${item.raised.toLocaleString()} of ${item.goal.toLocaleString()} signed`}
-        </p>
+        </P>
         {isCampaign ? (
           item.paused ? (
             <Button variant="outline" disabled className="h-10 rounded-xl">
@@ -304,7 +295,7 @@ function ListRow(props: CardProps) {
   );
 }
 
-export function DiscoverCard(props: CardProps) {
+export function DiscoverCard(props: DiscoverCardProps) {
   if (props.view === "list") return <ListRow {...props} />;
   return props.item.type === "petition" ? (
     <PetitionGridCard {...props} />

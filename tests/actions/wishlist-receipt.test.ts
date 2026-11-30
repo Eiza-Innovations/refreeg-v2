@@ -5,6 +5,13 @@ jest.mock("@/lib/prisma", () => ({
     },
     wishlist_items: {
       findUnique: jest.fn(),
+      findMany: jest.fn(),
+    },
+    wishlists: {
+      findUnique: jest.fn(),
+    },
+    user: {
+      findUnique: jest.fn(),
     },
     $transaction: jest.fn(),
   },
@@ -46,20 +53,6 @@ const contributionRow = {
   updated_at: new Date("2026-11-26T10:00:00Z"),
 };
 
-const itemWithWishlist = {
-  name: "A new study desk",
-  price: 80000,
-  wishlist: {
-    title: "Nomso's Christmas Wishlist",
-    slug: "nomsos-christmas-wishlist",
-    user: {
-      fullName: "Nomso Obi",
-      email: "nomso@example.com",
-      username: "nomso",
-    },
-  },
-};
-
 const namedGiver = {
   amount: 2500,
   name: "Adaeze",
@@ -68,28 +61,48 @@ const namedGiver = {
   isAnonymous: false,
 };
 
+const targetItem = {
+  id: "i-1",
+  name: "A new study desk",
+  price: 80000,
+  contributed: 52500,
+  wishlist_id: "w-1",
+};
+
 const mockSuccessPath = () => {
-  (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
-    itemWithWishlist,
-  );
+  (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(targetItem);
+  (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([targetItem]);
+
   (prisma.$transaction as jest.Mock).mockImplementation(
     async (fn: (tx: unknown) => Promise<unknown>) => {
       const tx = {
         wishlist_contributions: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          findFirst: jest.fn().mockResolvedValue(null),
+          findFirstOrThrow: jest.fn().mockResolvedValue(contributionRow),
           create: jest.fn().mockResolvedValue(contributionRow),
         },
         wishlist_items: {
-          update: jest.fn().mockResolvedValue({}),
-          findUnique: jest.fn().mockResolvedValue({
-            price: 80000,
-            contributed: 52500,
-            funded_at: null,
-          }),
+          findUnique: jest.fn().mockResolvedValue(targetItem),
+          findMany: jest.fn().mockResolvedValue([targetItem]),
         },
+        $queryRaw: jest
+          .fn()
+          .mockResolvedValue([{ filled: 2500, need_before: 67500 }]),
       };
       return fn(tx);
     },
   );
+  (prisma.wishlists.findUnique as jest.Mock).mockResolvedValue({
+    id: "w-1",
+    title: "Nomso's Christmas Wishlist",
+    slug: "nomsos-christmas-wishlist",
+    user: {
+      fullName: "Nomso Obi",
+      email: "nomso@example.com",
+      username: "nomso",
+    },
+  });
 };
 
 describe("recordWishlistContribution (giver receipt)", () => {
@@ -185,33 +198,19 @@ describe("recordWishlistContribution (giver receipt)", () => {
   });
 
   it("receipts the giver even when the owner has no email on file", async () => {
-    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue({
-      ...itemWithWishlist,
-      wishlist: {
-        ...itemWithWishlist.wishlist,
-        user: { fullName: "Nomso Obi", email: null, username: "nomso" },
+    mockSuccessPath();
+    (prisma.wishlists.findUnique as jest.Mock).mockResolvedValue({
+      id: "w-1",
+      title: "Nomso's Christmas Wishlist",
+      slug: "nomsos-christmas-wishlist",
+      user: {
+        fullName: "Nomso Obi",
+        email: null,
+        username: "nomso",
       },
     });
     (prisma.wishlist_contributions.findFirst as jest.Mock).mockResolvedValue(
       null,
-    );
-    (prisma.$transaction as jest.Mock).mockImplementation(
-      async (fn: (tx: unknown) => Promise<unknown>) => {
-        const tx = {
-          wishlist_contributions: {
-            create: jest.fn().mockResolvedValue(contributionRow),
-          },
-          wishlist_items: {
-            update: jest.fn().mockResolvedValue({}),
-            findUnique: jest.fn().mockResolvedValue({
-              price: 80000,
-              contributed: 52500,
-              funded_at: null,
-            }),
-          },
-        };
-        return fn(tx);
-      },
     );
 
     await recordWishlistContribution("i-1", null, namedGiver, "PSK_abc123");

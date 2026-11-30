@@ -104,6 +104,77 @@ describe("usePayment", () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
   });
 
+  it("returns the overflow split proposal instead of redirecting", async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        code: "overflow_split",
+        quote: {
+          parts: [{ itemId: "item-2", itemName: "Generator", amount: 3000 }],
+          residue: 0,
+          capacity: 5000,
+        },
+      }),
+    });
+
+    const { result } = renderHook(() => usePayment());
+
+    let outcome: any = null;
+    await act(async () => {
+      outcome = await result.current.initializePayment({
+        amount: 5000,
+        serviceFee: 0,
+        email: "giver@example.com",
+        wishlistItemId: "item-9",
+      });
+    });
+
+    expect(outcome).toEqual({
+      code: "overflow_split",
+      quote: {
+        parts: [{ itemId: "item-2", itemName: "Generator", amount: 3000 }],
+        residue: 0,
+        capacity: 5000,
+      },
+    });
+    // No redirect happened: the giver has not confirmed the split yet.
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it("toasts the server's own guard message instead of a generic one", async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({
+        success: false,
+        error:
+          "This item only needs ₦2,000 more and this wishlist can only take ₦2,000 more in total right now.",
+      }),
+    });
+
+    const { result } = renderHook(() => usePayment());
+
+    await act(async () => {
+      await result.current
+        .initializePayment({
+          amount: 5000,
+          serviceFee: 0,
+          email: "giver@example.com",
+          wishlistItemId: "item-9",
+        })
+        .catch(() => null);
+    });
+
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title:
+          "This item only needs ₦2,000 more and this wishlist can only take ₦2,000 more in total right now.",
+        variant: "destructive",
+      }),
+    );
+  });
+
   it("sets error and shows toast when payment initialization fails", async () => {
     (global.fetch as jest.Mock).mockResolvedValue({
       ok: false,
@@ -142,12 +213,12 @@ describe("usePayment", () => {
 
     const { result } = renderHook(() => usePayment());
 
-    let verified = false;
+    let outcome: { verified: boolean; pending: boolean } | null = null;
     await act(async () => {
-      verified = await result.current.verifyPayment("ref-123");
+      outcome = await result.current.verifyPayment("ref-123");
     });
 
-    expect(verified).toBe(true);
+    expect(outcome).toEqual({ verified: true, pending: false, gift: null });
     expect(localStorage.getItem("payment_reference")).toBeNull();
   });
 

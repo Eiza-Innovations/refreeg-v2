@@ -27,7 +27,7 @@ const gift = {
   amount: 5000,
   giverName: "Adaeze",
   wishlistTitle: "Nomso's Christmas Wishlist",
-  sharePath: "/nomso/christmas",
+  sharePath: "/nomso/w/christmas",
   createdAt: "2026-11-25T09:30:00.000Z",
 };
 
@@ -77,7 +77,10 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
   it("verifies, then restates the gift and links back to the wishlist", async () => {
     jest.useFakeTimers();
     try {
-      (usePayment().verifyPayment as jest.Mock).mockResolvedValue(true);
+      (usePayment().verifyPayment as jest.Mock).mockResolvedValue({
+        verified: true,
+        pending: false,
+      });
       (getWishlistGiftByReference as jest.Mock).mockResolvedValue({
         success: true,
         data: gift,
@@ -97,33 +100,69 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
       );
       expect(
         screen.getByRole("link", { name: "Back to the wishlist" }),
-      ).toHaveAttribute("href", "/nomso/christmas");
+      ).toHaveAttribute("href", "/nomso/w/christmas");
     } finally {
       jest.useRealTimers();
     }
   });
 
-  it("shows the generic success card when the ledger row never appears", async () => {
+  it("shows the still-confirming card when the ledger row never appears", async () => {
     jest.useFakeTimers();
     try {
-      (usePayment().verifyPayment as jest.Mock).mockResolvedValue(true);
+      (usePayment().verifyPayment as jest.Mock).mockResolvedValue({
+        verified: true,
+        pending: false,
+      });
       (getWishlistGiftByReference as jest.Mock).mockResolvedValue({
         success: false,
         error: "Gift not found",
       });
 
       render(<WishlistReceived {...baseProps} />);
-      // Five 1.2s retries exhaust before the card stops polling.
-      await runTimers(7000);
+      // Eight 400ms retries exhaust before the card stops polling.
+      await runTimers(3500);
 
-      expect(screen.getByText("Your gift went through")).toBeInTheDocument();
+      // No green screen without the gift (the ₦8,380 incident contract).
+      expect(screen.getByText("Confirming your gift")).toBeInTheDocument();
       expect(
-        screen.getByText("It will appear on the wishlist in a moment."),
+        screen.getByText(/We have the payment\. The wishlist is catching up\./),
       ).toBeInTheDocument();
-      expect(getWishlistGiftByReference).toHaveBeenCalledTimes(5);
+      expect(
+        screen.getByText("Please keep this page open until it is confirmed."),
+      ).toBeInTheDocument();
+      expect(screen.getByText("ref_1")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Check again" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Your gift went through")).toBeNull();
+      expect(getWishlistGiftByReference).toHaveBeenCalledTimes(8);
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it("shows the still-confirming card when verify reports a pending recording", async () => {
+    (usePayment().verifyPayment as jest.Mock).mockResolvedValue({
+      verified: false,
+      pending: true,
+    });
+
+    render(<WishlistReceived {...baseProps} />);
+
+    expect(
+      await screen.findByText(
+        /We have the payment\. The wishlist is catching up\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Please keep this page open until it is confirmed."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("ref_1")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Check again" }),
+    ).toBeInTheDocument();
+    // A pending recording is not a decline.
+    expect(screen.queryByText("Your payment didn't go through")).toBeNull();
   });
 
   it("shows the declined card when verification fails", async () => {
@@ -131,7 +170,10 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
     try {
       localStorage.setItem("payment_amount", "5000");
       localStorage.setItem("payment_provider", "flutterwave");
-      (usePayment().verifyPayment as jest.Mock).mockResolvedValue(false);
+      (usePayment().verifyPayment as jest.Mock).mockResolvedValue({
+        verified: false,
+        pending: false,
+      });
 
       // No provider param, exactly like a redirect URL that omits it: the
       // stored provider from initialization decides the declined copy.
@@ -154,17 +196,20 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
   it("polls until the ledger row lands after a webhook-vs-redirect race", async () => {
     jest.useFakeTimers();
     try {
-      (usePayment().verifyPayment as jest.Mock).mockResolvedValue(true);
+      (usePayment().verifyPayment as jest.Mock).mockResolvedValue({
+        verified: true,
+        pending: false,
+      });
       (getWishlistGiftByReference as jest.Mock)
         .mockResolvedValueOnce({ success: false, error: "Gift not found" })
         .mockResolvedValue({ success: true, data: gift });
 
       render(<WishlistReceived {...baseProps} />);
-      await runTimers(400);
+      await runTimers(200);
       expect(screen.getByText("Confirming your gift")).toBeInTheDocument();
 
-      // The 1.2s retry finds the row the webhook just wrote.
-      await runTimers(1400);
+      // The 400ms retry finds the row the webhook just wrote.
+      await runTimers(400);
       expect(screen.getByText("Your gift went through")).toBeInTheDocument();
       expect(getWishlistGiftByReference).toHaveBeenCalledTimes(2);
     } finally {

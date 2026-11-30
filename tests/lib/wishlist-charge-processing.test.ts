@@ -7,11 +7,14 @@
  */
 
 const mockRecordWishlistContribution = jest.fn();
+const mockGetWishlistGiftByReference = jest.fn();
 const mockVerifyTransactionFull = jest.fn();
 
 jest.mock("@/actions/wishlists/wishlist-actions", () => ({
   recordWishlistContribution: (...args: any[]) =>
     mockRecordWishlistContribution(...args),
+  getWishlistGiftByReference: (...args: any[]) =>
+    mockGetWishlistGiftByReference(...args),
 }));
 
 jest.mock("@/services/payment-provider", () => ({
@@ -42,6 +45,10 @@ function expectedKoboFor(giftNaira: number): number {
 describe("Paystack Charge Processing - Wishlist Branch", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetWishlistGiftByReference.mockResolvedValue({
+      success: false,
+      error: "Gift not found",
+    });
   });
 
   it("records a wishlist contribution from wishlist metadata without any cause_id", async () => {
@@ -63,6 +70,7 @@ describe("Paystack Charge Processing - Wishlist Branch", () => {
     expect(result).toEqual({
       ok: true,
       reason: "wishlist_contribution_created",
+      gift: null,
     });
     expect(mockRecordWishlistContribution).toHaveBeenCalledWith(
       "item-123",

@@ -12,8 +12,8 @@ import { s3Client } from "@/lib/s3/s3-client";
 import { getBucketName } from "@/lib/s3/s3-utils";
 
 export const CLEAN_PRESENTATION = "clean-v3";
-const CAUSE_CARD_MAX_WIDTH = 1200;
-const CAUSE_CARD_JPEG_QUALITY = 75;
+const MEDIA_MAX_WIDTH = 1200;
+const MEDIA_JPEG_QUALITY = 75;
 
 // This box is small and also runs Postgres: keep libvips from caching decoded
 // images or spreading one job across every core.
@@ -47,12 +47,28 @@ export function isCauseImageKey(key: string): boolean {
   return key.startsWith("uploads/causes/") && key.includes("/images/");
 }
 
-// Versioned so changing the crop, width or quality invalidates old files.
-function cacheKeyFor(key: string) {
-  return `${CLEAN_PRESENTATION}:w${CAUSE_CARD_MAX_WIDTH}:q${CAUSE_CARD_JPEG_QUALITY}:${key}`;
+// Wishlist covers (uploads/wishlists/.../images/...) and item photos
+// (uploads/wishlist-items/.../images/...) ride the same render+cache rails as
+// cause covers so the public wishlist carousel and item cards load just as
+// fast as LiveCampaigns.
+export function isWishlistImageKey(key: string): boolean {
+  return (
+    (key.startsWith("uploads/wishlists/") ||
+      key.startsWith("uploads/wishlist-items/")) &&
+    key.includes("/images/")
+  );
 }
 
-async function renderCauseImage(
+export function isProcessedImageKey(key: string): boolean {
+  return isCauseImageKey(key) || isWishlistImageKey(key);
+}
+
+// Versioned so changing the crop, width or quality invalidates old files.
+function cacheKeyFor(key: string) {
+  return `${CLEAN_PRESENTATION}:w${MEDIA_MAX_WIDTH}:q${MEDIA_JPEG_QUALITY}:${key}`;
+}
+
+async function renderMediaImage(
   key: string,
 ): Promise<{ output: Buffer; presentation: string }> {
   const object = await s3Client.send(
@@ -61,44 +77,49 @@ async function renderCauseImage(
   if (!object.Body) throw new Error("S3 image has no body");
 
   const input = Buffer.from(await object.Body.transformToByteArray());
-  const metadata = await sharp(input, { failOn: "none" }).metadata();
-  let output: Buffer<ArrayBufferLike> = input;
+  let source: Buffer<ArrayBufferLike> = input;
   let presentation = "original";
 
-  if (metadata.width && metadata.height) {
-    const analysis = await sharp(input, { failOn: "none" })
-      .resize({ width: 1000, fit: "inside", withoutEnlargement: true })
-      .removeAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    const crop = findLegacyNormalizedCenterCrop({
-      data: analysis.data,
-      width: analysis.info.width,
-      height: analysis.info.height,
-      channels: analysis.info.channels,
-    });
+  // The legacy center crop recovers a portrait cover from cause images that
+  // were stored normalized. Wishlist photos are plain uploads (already
+  // downscaled client-side), so they skip the crop and only get resized.
+  if (isCauseImageKey(key)) {
+    const metadata = await sharp(input, { failOn: "none" }).metadata();
+    if (metadata.width && metadata.height) {
+      const analysis = await sharp(input, { failOn: "none" })
+        .resize({ width: 1000, fit: "inside", withoutEnlargement: true })
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const crop = findLegacyNormalizedCenterCrop({
+        data: analysis.data,
+        width: analysis.info.width,
+        height: analysis.info.height,
+        channels: analysis.info.channels,
+      });
 
-    if (crop) {
-      const scale = metadata.width / analysis.info.width;
-      const left = Math.max(0, Math.round(crop.left * scale));
-      const width = Math.min(
-        metadata.width - left,
-        Math.round(crop.width * scale),
-      );
-      output = await sharp(input, { failOn: "none" })
-        .extract({ left, top: 0, width, height: metadata.height })
-        .toBuffer();
-      presentation = "recovered-portrait";
+      if (crop) {
+        const scale = metadata.width / analysis.info.width;
+        const left = Math.max(0, Math.round(crop.left * scale));
+        const width = Math.min(
+          metadata.width - left,
+          Math.round(crop.width * scale),
+        );
+        source = await sharp(input, { failOn: "none" })
+          .extract({ left, top: 0, width, height: metadata.height })
+          .toBuffer();
+        presentation = "recovered-portrait";
+      }
     }
   }
 
-  output = await sharp(output, { failOn: "none" })
+  const output = await sharp(source, { failOn: "none" })
     .resize({
-      width: CAUSE_CARD_MAX_WIDTH,
+      width: MEDIA_MAX_WIDTH,
       fit: "inside",
       withoutEnlargement: true,
     })
-    .jpeg({ quality: CAUSE_CARD_JPEG_QUALITY, mozjpeg: true })
+    .jpeg({ quality: MEDIA_JPEG_QUALITY, mozjpeg: true })
     .toBuffer();
 
   return { output, presentation };
@@ -107,18 +128,18 @@ async function renderCauseImage(
 function renderAndCache(key: string) {
   const cacheKey = cacheKeyFor(key);
   return renderQueue.run(cacheKey, async () => {
-    const result = await renderCauseImage(key);
+    const result = await renderMediaImage(key);
     try {
       await writeCachedCauseImage(cacheKey, result.output, "image/jpeg");
     } catch (error) {
-      console.error("Cause image cache write failed:", error);
+      console.error("Media image cache write failed:", error);
     }
     return result;
   });
 }
 
-/** The cached cover if there is one, otherwise renders (and caches) it. */
-export async function loadCauseImage(
+/** The cached image if there is one, otherwise renders (and caches) it. */
+export async function loadProcessedImage(
   key: string,
 ): Promise<
   | { kind: "cached"; body: ReadableStream; contentType: string }
@@ -132,15 +153,15 @@ export async function loadCauseImage(
 }
 
 /**
- * Renders a cover into the cache ahead of any page view. Accepts any stored
- * media value; non-cover values are skipped.
+ * Renders an image into the cache ahead of any page view. Accepts any stored
+ * media value; non-image values are skipped.
  */
-export async function warmCauseImage(
+export async function warmProcessedImage(
   raw: string | null | undefined,
 ): Promise<"skipped" | "cached" | "rendered"> {
   if (!raw) return "skipped";
   const key = normalizeMediaKey(raw);
-  if (!isCauseImageKey(key)) return "skipped";
+  if (!isProcessedImageKey(key)) return "skipped";
 
   const cached = await readCachedCauseImage(cacheKeyFor(key));
   if (cached) {
@@ -151,3 +172,6 @@ export async function warmCauseImage(
   await renderAndCache(key);
   return "rendered";
 }
+
+export const loadCauseImage = loadProcessedImage;
+export const warmCauseImage = warmProcessedImage;

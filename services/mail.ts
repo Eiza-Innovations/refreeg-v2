@@ -1097,16 +1097,7 @@ export async function sendDonationReceivedEmail({
   });
 }
 
-export async function sendWishlistContributionEmail({
-  to,
-  ownerName,
-  giverName,
-  wishlistTitle,
-  itemName,
-  amount,
-  wishlistUrl,
-  giftNote,
-}: {
+export async function sendWishlistContributionEmail(params: {
   to: string;
   ownerName: string;
   giverName: string;
@@ -1115,23 +1106,31 @@ export async function sendWishlistContributionEmail({
   amount: number;
   wishlistUrl: string;
   giftNote?: string | null;
+  splits?: { itemName: string; amount: number }[];
 }) {
-  const note = giftNote?.trim();
+  const note = params.giftNote?.trim() || "";
+  const formattedSplits =
+    params.splits && params.splits.length > 1
+      ? params.splits.map((part) => ({
+          itemName: part.itemName,
+          amount: Number(part.amount).toLocaleString(),
+        }))
+      : null;
+
   return sendMail({
-    to,
-    subject: `💙 A gift was just given on "${wishlistTitle}"!`,
+    to: params.to,
+    subject: `${params.giverName} contributed towards "${params.itemName}" on your wishlist`,
     templateName: "wishlist-contribution-received",
     context: {
-      ownerName,
-      giverName,
-      wishlistTitle,
-      itemName,
-      amount: amount.toLocaleString(),
-      wishlistUrl,
+      ownerName: params.ownerName || "there",
+      giverName: params.giverName || "Someone",
+      wishlistTitle: params.wishlistTitle,
+      itemName: params.itemName,
+      amount: Number(params.amount).toLocaleString(),
+      wishlistUrl: params.wishlistUrl,
       showNote: Boolean(note),
       giftNote: note,
-      seasonal: isWishlistSeasonActive(),
-      currentYear: new Date().getFullYear(),
+      splits: formattedSplits,
     },
   });
 }
@@ -1179,6 +1178,7 @@ export async function sendWishlistGiftReceiptEmail({
   reference,
   giftNote,
   isAnonymous,
+  splits,
 }: {
   to: string;
   giverName: string | null;
@@ -1189,6 +1189,8 @@ export async function sendWishlistGiftReceiptEmail({
   reference?: string | null;
   giftNote?: string | null;
   isAnonymous?: boolean;
+  /** Overflow gifting: how one charge was shared across wishlist items. */
+  splits?: { itemName: string; amount: number }[];
 }) {
   const note = giftNote?.trim();
   return sendMail({
@@ -1205,6 +1207,11 @@ export async function sendWishlistGiftReceiptEmail({
       showNote: Boolean(note),
       giftNote: note,
       isAnonymous: Boolean(isAnonymous),
+      showSplits: Boolean(splits && splits.length > 1),
+      splits: (splits ?? []).map((part) => ({
+        itemName: part.itemName,
+        amount: part.amount.toLocaleString(),
+      })),
       seasonal: isWishlistSeasonActive(),
       currentYear: new Date().getFullYear(),
     },

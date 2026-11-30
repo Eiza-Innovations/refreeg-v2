@@ -13,6 +13,7 @@ jest.mock("@/lib/auth/auth", () => ({
 jest.mock("@/services/mail", () => ({
   sendWishlistContributionEmail: jest.fn(),
   sendWishlistItemFundedEmail: jest.fn(),
+  sendWishlistGiftReceiptEmail: jest.fn(),
 }));
 
 import { prisma } from "@/lib/prisma";
@@ -52,13 +53,12 @@ describe("getWishlistGiftByReference (received-page lookup)", () => {
       amount: 5000,
       giverName: "Adaeze",
       wishlistTitle: "Nomso's Christmas Wishlist",
-      sharePath: "/nomso/christmas",
+      sharePath: "/nomso/w/christmas",
       createdAt: "2026-11-25T09:30:00.000Z",
     });
-    // The query itself is scoped to the reference; no email is selected.
     expect(prisma.wishlist_contributions.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { paystack_reference: "ref_1" },
+        where: { paystack_reference: "ref_1", status: "completed" },
       }),
     );
   });
@@ -71,6 +71,16 @@ describe("getWishlistGiftByReference (received-page lookup)", () => {
     const result = await getWishlistGiftByReference("ref_1");
 
     expect(result.data!.giverName).toBe("Anonymous");
+  });
+
+  it("falls back to a generic giver label when name is null and not anonymous", async () => {
+    (prisma.wishlist_contributions.findFirst as jest.Mock).mockResolvedValue(
+      contributionRow({ is_anonymous: false, name: null }),
+    );
+
+    const result = await getWishlistGiftByReference("ref_1");
+
+    expect(result.data!.giverName).toBe("A giver");
   });
 
   it("falls back to the wishlist landing when the owner has no username", async () => {
@@ -90,6 +100,17 @@ describe("getWishlistGiftByReference (received-page lookup)", () => {
     const result = await getWishlistGiftByReference("ref_1");
 
     expect(result.data!.sharePath).toBeNull();
+  });
+
+  it("fails closed when the contribution has no linked item", async () => {
+    (prisma.wishlist_contributions.findFirst as jest.Mock).mockResolvedValue(
+      contributionRow({ item: null }),
+    );
+
+    const result = await getWishlistGiftByReference("ref_orphan");
+
+    expect(result.success).toBe(false);
+    expect(result.error).toBe("Gift not found");
   });
 
   it("fails closed for an unknown reference", async () => {

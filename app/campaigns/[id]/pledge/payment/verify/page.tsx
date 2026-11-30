@@ -1,0 +1,104 @@
+"use client";
+
+import { useRouter } from "nextjs-toploader/app";
+import { motion } from "framer-motion";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { H2, P } from "@/components/marketing/Typography";
+import { Loader2, CheckCircle2, XCircle } from "lucide-react";
+import { useVerifyPledgePayment } from "@/hooks/use-payment";
+import { useQueryState } from "nuqs";
+
+export default function PledgePaymentVerification() {
+  const router = useRouter();
+  const [reference] = useQueryState("reference");
+  const { isSuccess, isError, error } = useVerifyPledgePayment(reference);
+
+  const verificationStatus =
+    !reference || isError ? "failed" : isSuccess ? "success" : "loading";
+  const errorMessage = !reference
+    ? "Invalid verification parameters"
+    : (error?.message ?? "");
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <Card className="w-full max-w-md p-8">
+        <div className="flex flex-col items-center space-y-6">
+          {verificationStatus === "loading" && (
+            <motion.div
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: 0.5 }}
+              className="text-center"
+            >
+              <Loader2 className="w-16 h-16 animate-spin text-primary mx-auto mb-4" />
+              <H2 className="text-2xl md:text-2xl font-semibold text-foreground">
+                Verifying your card
+              </H2>
+              <P className="text-muted-foreground mt-2">
+                Almost done, confirming with Paystack…
+              </P>
+            </motion.div>
+          )}
+
+          {verificationStatus === "success" && (
+            <motion.div
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.5 }}
+              className="text-center"
+            >
+              <CheckCircle2 className="w-16 h-16 text-brand mx-auto mb-4" />
+              <H2 className="text-2xl md:text-2xl font-semibold text-foreground">
+                Card saved
+              </H2>
+              <P className="text-muted-foreground mt-2">
+                Your pledge is secured. The full amount will be charged on your
+                reminder date and sent to the campaign. You will receive a
+                confirmation email shortly.
+              </P>
+              <div className="mt-6 space-y-3">
+                <Button
+                  onClick={() => router.push("/causes")}
+                  className="w-full bg-brand hover:bg-secondary"
+                >
+                  Browse causes
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => router.push("/")}
+                  className="w-full border-brand text-brand hover:bg-secondary hover:text-secondary-foreground"
+                >
+                  Home
+                </Button>
+              </div>
+            </motion.div>
+          )}
+
+          {verificationStatus === "failed" && (
+            <motion.div
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.5 }}
+              className="text-center"
+            >
+              <XCircle className="w-16 h-16 text-destructive mx-auto mb-4" />
+              <H2 className="text-2xl md:text-2xl font-semibold text-foreground">
+                Verification failed
+              </H2>
+              <P className="text-muted-foreground mt-2">{errorMessage}</P>
+              <div className="mt-6 space-y-3">
+                <Button
+                  onClick={() => router.back()}
+                  className="w-full bg-brand hover:bg-secondary"
+                >
+                  Go back
+                </Button>
+              </div>
+            </motion.div>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+}

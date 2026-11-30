@@ -196,7 +196,32 @@
                     </td>
                   </tr>
                 </table>
-                {{#if showNote}}
+                {{#if splits}}
+                <div
+                  style="
+                    margin: 0 0 18px 0;
+                    padding: 12px 18px;
+                    background-color: #f7f6f2;
+                    border-radius: 8px;
+                    font-size: 13px;
+                    line-height: 1.7;
+                    color: #414d46;
+                    font-family:
+                      &quot;Montserrat&quot;, &quot;Helvetica Neue&quot;, Arial,
+                      sans-serif;
+                  "
+                >
+                  <div style="font-weight: 600; margin-bottom: 4px">
+                    How your gift was shared
+                  </div>
+                  {{#each splits}}
+                  <div>
+                    &#8358;{{this.amount}} &rarr;
+                    &ldquo;{{this.itemName}}&rdquo;
+                  </div>
+                  {{/each}}
+                </div>
+                {{/if}} {{#if showNote}}
                 <div
                   style="
                     margin: 0 0 18px 0;

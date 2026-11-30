@@ -3,15 +3,7 @@
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-interface DonateButtonProps {
-  type?: "cause" | "petition";
-  id?: string;
-  href?: string;
-  fullWidth?: boolean;
-  onClick?: () => void;
-  disableLink?: boolean;
-}
+import type { DonateButtonProps } from "@/types/cause-types";
 
 export function DonateButton({
   type,

@@ -1,6 +1,10 @@
 import crypto from "crypto";
 import Flutterwave from "@/services/flutterwave";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateLegacyProviderFee,
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/utils";
 import type {
   FlutterwaveChargeInput,
   FlutterwaveChargeResult,
@@ -34,10 +38,12 @@ export async function verifyFlutterwaveTransaction(
 ): Promise<FlutterwaveVerifiedTransaction | null> {
   if (transactionId !== undefined && transactionId !== null) {
     const cleanId = String(transactionId).trim();
+
     if (cleanId.length > 0) {
       if (!/^\d+$/.test(cleanId)) {
         throw new Error("Invalid Flutterwave transaction ID");
       }
+
       return (await Flutterwave.verifyTransactionFull(
         cleanId,
       )) as FlutterwaveVerifiedTransaction | null;
@@ -55,17 +61,29 @@ function parseBooleanMeta(value: unknown): boolean {
 
 // Cross-check the amount Flutterwave actually charged against the total implied
 // by the metadata (donation + server-side fees + tip, in naira) within 1 kobo
-// rounding tolerance (SAW-013).
+// rounding tolerance (SAW-013). The provider arguments must match the ones
+// used at initialization, or the recomputed fee drifts and legitimate charges
+// fail the cross-check.
 function hasExpectedFlutterwaveTotal(
   chargedAmount: number,
   baseAmount: number,
   tipAmount: number,
 ): { ok: boolean; expectedTotal: number } {
+  const serviceFee = calculateServiceFee(baseAmount, "flutterwave");
+
   const expectedTotal =
     baseAmount +
-    calculateServiceFee(baseAmount) +
-    calculateProviderFee(baseAmount, "flutterwave") +
+    serviceFee +
+    calculateProviderFee(baseAmount, "flutterwave", tipAmount) +
     tipAmount;
+
+  const legacyTotal =
+    baseAmount +
+    serviceFee +
+    calculateLegacyProviderFee(baseAmount, "flutterwave") +
+    tipAmount;
+
+  const chargedKobo = Math.round(chargedAmount * 100);
 
   return {
     ok:
@@ -74,9 +92,8 @@ function hasExpectedFlutterwaveTotal(
       baseAmount > 0 &&
       Number.isFinite(tipAmount) &&
       tipAmount >= 0 &&
-      Math.abs(
-        Math.round(chargedAmount * 100) - Math.round(expectedTotal * 100),
-      ) <= 1,
+      (Math.abs(chargedKobo - Math.round(expectedTotal * 100)) <= 1 ||
+        Math.abs(chargedKobo - Math.round(legacyTotal * 100)) <= 1),
     expectedTotal,
   };
 }
@@ -117,12 +134,14 @@ export async function processFlutterwaveCharge({
   if (String(meta.pledge_flow) === "authorization") {
     const { processPledgeAuthorizationSuccess } =
       await import("@/lib/payments/pledge-provider");
+
     return processPledgeAuthorizationSuccess(txRef, "flutterwave");
   }
 
   if (String(meta.pledge_flow) === "scheduled_charge") {
     const { processPledgeScheduledChargeSuccess } =
       await import("@/lib/payments/pledge-provider");
+
     return processPledgeScheduledChargeSuccess(txRef, "flutterwave");
   }
 
@@ -136,13 +155,14 @@ export async function processFlutterwaveCharge({
 
     if (!check.ok) {
       console.error(
-        `[Flutterwave] Amount mismatch for ${txRef}: charged ${chargedAmount}, wishlist metadata implies ${check.expectedTotal} - not recording contribution`,
+        `[Flutterwave] Amount mismatch for ${txRef}: charged ${chargedAmount}, metadata implies ${check.expectedTotal} (service fee env: ${process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE ?? "unset"}) - not recording contribution`,
       );
       return { ok: false, reason: "amount_mismatch" };
     }
 
     const { recordWishlistContribution } =
       await import("@/actions/wishlists/wishlist-actions");
+
     await recordWishlistContribution(
       String(meta.wishlist_item_id),
       meta.user_id ? String(meta.user_id) : null,
@@ -166,6 +186,7 @@ export async function processFlutterwaveCharge({
 
   const baseAmount = Number(meta.amount);
   const tipAmount = Number(meta.tip_amount || 0);
+
   const check = hasExpectedFlutterwaveTotal(
     chargedAmount,
     baseAmount,
@@ -174,13 +195,14 @@ export async function processFlutterwaveCharge({
 
   if (!check.ok) {
     console.error(
-      `[Flutterwave] Amount mismatch for ${txRef}: charged ${chargedAmount}, metadata implies ${check.expectedTotal} - not recording donation`,
+      `[Flutterwave] Amount mismatch for ${txRef}: charged ${chargedAmount}, metadata implies ${check.expectedTotal} (service fee env: ${process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE ?? "unset"}) - not recording donation`,
     );
     return { ok: false, reason: "amount_mismatch" };
   }
 
   const { createDonation } =
     await import("@/actions/donations/donation-actions");
+
   await createDonation(
     String(meta.cause_id),
     meta.user_id ? String(meta.user_id) : null,

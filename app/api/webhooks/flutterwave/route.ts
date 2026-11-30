@@ -3,6 +3,7 @@ import {
   processFlutterwaveCharge,
   verifyFlutterwaveWebhookHash,
 } from "@/lib/payments/flutterwave-charge-processing";
+import { webhookStatusForCharge } from "@/lib/payments/webhook-outcomes";
 import type { FlutterwaveWebhookPayload } from "@/types/payment-types";
 
 export async function POST(request: NextRequest) {
@@ -64,22 +65,27 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        // Acknowledge immediately with 200 OK so Flutterwave never marks the
-        // endpoint down while verification, DB writes, or emails run.
-        Promise.resolve().then(async () => {
-          try {
-            await processFlutterwaveCharge({
-              txRef,
-              transactionId,
-            });
-          } catch (bgError) {
-            console.error("[Flutterwave Webhook Background] Failed:", bgError);
-          }
+        // Awaiting the recording mirrors the Paystack handler: the old
+        // fire-and-forget answered 200 before the promise ran, so a frozen
+        // serverless invocation could silently drop the charge. Thrown
+        // errors and unknown reasons return 500 and Flutterwave redelivers;
+        // recording is idempotent by tx_ref, so retries are safe.
+        const result = await processFlutterwaveCharge({
+          txRef,
+          transactionId,
         });
-
+        if (result.ok) {
+          return NextResponse.json({
+            message: "Charge recorded",
+            reason: result.reason,
+          });
+        }
+        console.error(
+          `[Flutterwave Webhook] Charge not recorded for ${txRef}: ${result.reason}`,
+        );
         return NextResponse.json(
-          { message: "Webhook received, processing in background" },
-          { status: 200 },
+          { message: "Charge not recorded", reason: result.reason },
+          { status: webhookStatusForCharge(result.reason) },
         );
       }
 

@@ -10,7 +10,7 @@ import { useAnalyticsPeriod } from "@/hooks/use-campaign-analytics";
 import { analyticsPeriodOptions } from "@/lib/options/campaign-analytics.options";
 import type { AnalyticsPeriod } from "@/types/campaign-analytics-types";
 
-const LANDING_HREF = "/dashboard/admin/campaign-analytics";
+const CAMPAIGN_LANDING_HREF = "/dashboard/admin/campaign-analytics";
 
 export function AnalyticsHeader({
   crumb,
@@ -19,6 +19,8 @@ export function AnalyticsHeader({
   onExport,
   showPeriod = true,
   action,
+  landingHref = CAMPAIGN_LANDING_HREF,
+  crumbRootLabel = "Campaign analytics",
 }: {
   crumb?: string;
   title: string;
@@ -26,6 +28,10 @@ export function AnalyticsHeader({
   onExport?: () => void;
   showPeriod?: boolean;
   action?: React.ReactNode;
+  /** Breadcrumb landing link; defaults to Campaign analytics. Wishlist analytics passes its own. */
+  landingHref?: string;
+  /** Breadcrumb root label; defaults to "Campaign analytics". */
+  crumbRootLabel?: string;
 }) {
   const { period, setPeriod, compare, setCompare } = useAnalyticsPeriod();
 
@@ -37,8 +43,8 @@ export function AnalyticsHeader({
             aria-label="Breadcrumb"
             className="flex items-center gap-1.5 text-xs text-ink/50"
           >
-            <Link href={LANDING_HREF} className="hover:text-ink">
-              Campaign analytics
+            <Link href={landingHref} className="hover:text-ink">
+              {crumbRootLabel}
             </Link>
             <ArrowRight className="h-3 w-3" />
             <Span>{crumb}</Span>

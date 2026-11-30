@@ -13,6 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { ArrowRight, BarChart3, Eye, Plus } from "lucide-react";
 import { getSessionUser } from "@/lib/auth/session-user";
 import { getUserPetitionsWithStats } from "@/actions/users/dashboard-actions";
+import { H3, H4, P, Small } from "@/components/marketing/Typography";
 
 const getProgress = (current: number, goal: number) => {
   if (!goal || goal <= 0) return 0;
@@ -42,10 +43,12 @@ export async function DashboardPetitions({
     if (!user) {
       return (
         <div className="rounded-[24px] border border-slate-200 bg-white p-8 text-center shadow-[0_18px_40px_-34px_rgba(15,23,42,0.45)]">
-          <h3 className="text-lg font-medium text-slate-950">Please sign in</h3>
-          <p className="mt-2 text-sm text-slate-600">
+          <H3 className="text-lg md:text-lg font-medium text-slate-950">
+            Please sign in
+          </H3>
+          <P className="mt-2 text-sm md:text-sm text-slate-600">
             You need to log in to see your petitions.
-          </p>
+          </P>
           <Link href="/auth/signin">
             <Button className="mt-5 bg-blue-600 text-white hover:bg-blue-700">
               Sign In
@@ -61,16 +64,16 @@ export async function DashboardPetitions({
     <section className="rounded-[24px] border border-slate-200/80 bg-[linear-gradient(180deg,#ffffff_0%,#f8fbff_100%)] p-4 shadow-[0_18px_40px_-34px_rgba(15,23,42,0.45)] sm:rounded-[28px] sm:p-6">
       <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">
+          <Small className="block font-semibold uppercase tracking-[0.22em] text-slate-500">
             Petitions
-          </p>
-          <h3 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
+          </Small>
+          <H3 className="mt-2 text-2xl md:text-2xl font-semibold tracking-tight text-slate-950">
             Your advocacy campaigns
-          </h3>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
+          </H3>
+          <P className="mt-2 max-w-2xl text-sm md:text-sm leading-6 text-slate-600">
             Monitor signatures, track approval states, and jump into analytics
             or public pages for each petition.
-          </p>
+          </P>
         </div>
         <Link href="/dashboard/petitions/create" className="w-full sm:w-auto">
           <Button className="h-11 w-full rounded-2xl bg-blue-600 px-5 text-white hover:bg-blue-700 sm:w-auto">
@@ -85,13 +88,13 @@ export async function DashboardPetitions({
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-blue-50 text-blue-600">
             <Plus className="h-7 w-7" />
           </div>
-          <h4 className="mt-5 text-xl font-semibold text-slate-950">
+          <H4 className="mt-5 text-xl md:text-xl font-semibold text-slate-950">
             No petitions yet
-          </h4>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">
+          </H4>
+          <P className="mx-auto mt-2 max-w-md text-sm md:text-sm leading-6 text-slate-600">
             Launch your first petition to start gathering supporters and track
             signature progress from one place.
-          </p>
+          </P>
           <Link
             href="/dashboard/petitions/create"
             className="block sm:inline-block"
@@ -133,35 +136,35 @@ export async function DashboardPetitions({
 
                 <CardContent className="space-y-5 pb-5">
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <div className="col-span-2 min-w-0 overflow-hidden rounded-2xl bg-slate-50 p-4 sm:col-span-1">
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                    <div
+                      className="col-span-2 min-w-0 overflow-hidden rounded-2xl bg-slate-50 p-4 sm:col-span-1"
+                      title={petition.signatures.toLocaleString()}
+                    >
+                      <Small className="block font-semibold uppercase tracking-[0.18em] text-slate-500">
                         Signatures
-                      </p>
-                      <p
-                        className="mt-2 break-words text-sm font-semibold leading-tight text-slate-950 sm:text-base lg:text-lg"
-                        title={petition.signatures.toLocaleString()}
-                      >
+                      </Small>
+                      <P className="mt-2 break-words text-sm font-semibold leading-tight text-slate-950 sm:text-base lg:text-lg">
                         {petition.signatures}
-                      </p>
+                      </P>
                     </div>
-                    <div className="min-w-0 overflow-hidden rounded-2xl bg-slate-50 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                    <div
+                      className="min-w-0 overflow-hidden rounded-2xl bg-slate-50 p-4"
+                      title={petition.goal.toLocaleString()}
+                    >
+                      <Small className="block font-semibold uppercase tracking-[0.18em] text-slate-500">
                         Goal
-                      </p>
-                      <p
-                        className="mt-2 break-words text-sm font-semibold leading-tight text-slate-950 sm:text-base lg:text-lg"
-                        title={petition.goal.toLocaleString()}
-                      >
+                      </Small>
+                      <P className="mt-2 break-words text-sm font-semibold leading-tight text-slate-950 sm:text-base lg:text-lg">
                         {petition.goal.toLocaleString()}
-                      </p>
+                      </P>
                     </div>
                     <div className="min-w-0 overflow-hidden rounded-2xl bg-slate-50 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                      <Small className="block font-semibold uppercase tracking-[0.18em] text-slate-500">
                         Progress
-                      </p>
-                      <p className="mt-2 text-lg font-semibold text-slate-950">
+                      </Small>
+                      <P className="mt-2 text-lg md:text-lg font-semibold text-slate-950">
                         {progress.toFixed(0)}%
-                      </p>
+                      </P>
                     </div>
                   </div>
 

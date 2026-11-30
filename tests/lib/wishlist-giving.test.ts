@@ -2,9 +2,10 @@ jest.mock("@/lib/prisma", () => ({
   prisma: {
     wishlist_items: {
       findUnique: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     wishlist_contributions: {
-      aggregate: jest.fn(),
+      aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
     },
   },
 }));
@@ -31,9 +32,12 @@ const unverifiedOwner = { ...verifiedOwner, subAccountCode: null };
 
 function itemRow(overrides: Record<string, unknown> = {}) {
   return {
+    id: "item-9",
+    name: "Study desk",
     price: 80000,
     contributed: 52400,
     funded_at: null,
+    wishlist_id: "w-1",
     wishlist: { status: "active", user: verifiedOwner },
     ...overrides,
   };
@@ -42,6 +46,10 @@ function itemRow(overrides: Record<string, unknown> = {}) {
 describe("assertWishlistAcceptingGifts (checkout guards)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.wishlist_contributions.aggregate as jest.Mock).mockResolvedValue({
+      _sum: { amount: 0 },
+    });
   });
 
   it("refuses an item that no longer exists", async () => {
@@ -67,25 +75,68 @@ describe("assertWishlistAcceptingGifts (checkout guards)", () => {
       itemRow({ funded_at: new Date() }),
     );
     await expect(assertWishlistAcceptingGifts("item-9", 2500)).rejects.toThrow(
-      "fully funded",
+      "This item is fully funded, kindly pick another",
     );
 
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
       itemRow({ contributed: 80000 }),
     );
     await expect(assertWishlistAcceptingGifts("item-9", 2500)).rejects.toThrow(
-      "fully funded",
+      "This item is fully funded, kindly pick another",
     );
   });
 
-  it("hard-refuses a gift that would overshoot the item's goal", async () => {
+  it("refuses a funded item even when other open items exist on the wishlist", async () => {
+    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+      itemRow({ contributed: 80000 }),
+    );
+    (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
+      { id: "item-2", price: 5000, contributed: 0 },
+    ]);
+
+    await expect(assertWishlistAcceptingGifts("item-9", 4400)).rejects.toThrow(
+      "This item is fully funded, kindly pick another",
+    );
+  });
+
+  it("hard-refuses a gift that would overshoot the item's goal when no other items have room", async () => {
     // 80000 - 52400 = 27600 remaining; 30000 overshoots.
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
       itemRow(),
     );
 
     await expect(assertWishlistAcceptingGifts("item-9", 30000)).rejects.toThrow(
-      "only needs ₦27,600 more",
+      "Only ₦27,600 can be given to this item.",
+    );
+  });
+
+  it("allows an overshoot when other open items on the wishlist can absorb the excess", async () => {
+    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+      itemRow(),
+    );
+    (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
+      { id: "item-9", price: 80000, contributed: 52400 },
+      { id: "item-2", price: 5000, contributed: 0 },
+    ]);
+
+    const result = await assertWishlistAcceptingGifts("item-9", 30000);
+
+    expect(result.owner.id).toBe("owner-1");
+    expect(result.remaining).toBe(27600);
+    expect(result.otherRemaining).toBe(5000);
+  });
+
+  it("refuses with combined capacity message when gift exceeds target plus sibling items", async () => {
+    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+      itemRow(),
+    );
+    (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
+      { id: "item-9", price: 80000, contributed: 52400 },
+      { id: "item-2", price: 2400, contributed: 0 },
+    ]);
+
+    await expect(assertWishlistAcceptingGifts("item-9", 35000)).rejects.toThrow(
+      "This item only needs ₦27,600 more; the rest can go to other items, but ₦35,000 is more than this wishlist can take right now.",
     );
   });
 
@@ -98,6 +149,8 @@ describe("assertWishlistAcceptingGifts (checkout guards)", () => {
 
     expect(result.owner.id).toBe("owner-1");
     expect(result.owner.subAccountCode).toBe("ACCT_paystack_1");
+    expect(result.remaining).toBe(27600);
+    expect(result.otherRemaining).toBe(0);
     // A verified owner never needs the unverified-collection aggregate.
     expect(prisma.wishlist_contributions.aggregate).not.toHaveBeenCalled();
   });
@@ -129,19 +182,19 @@ describe("assertWishlistAcceptingGifts (checkout guards)", () => {
     expect(result.owner.subAccountCode).toBeNull();
   });
 
-  it("scopes the unverified aggregate to the owner's whole wishlist tree", async () => {
+  it("queries completed contributions across the owner's wishlists for unverified owners", async () => {
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
       itemRow({ wishlist: { status: "active", user: unverifiedOwner } }),
     );
-    (prisma.wishlist_contributions.aggregate as jest.Mock).mockResolvedValue({
-      _sum: { amount: 0 },
-    });
 
     await assertWishlistAcceptingGifts("item-9", 2500);
 
     expect(prisma.wishlist_contributions.aggregate).toHaveBeenCalledWith({
       _sum: { amount: true },
-      where: { item: { wishlist: { user_id: "owner-1" } } },
+      where: {
+        status: "completed",
+        item: { wishlist: { user_id: "owner-1" } },
+      },
     });
   });
 });

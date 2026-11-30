@@ -26,36 +26,8 @@ import { useProfile } from "@/hooks/use-profile";
 import { calculateServiceFee, calculateProviderFee, cn } from "@/lib/utils";
 import { sendUnfinishedDonationEmail } from "@/services/mail";
 
-const MIN_DONATION_AMOUNT = 100;
-
-interface DonationFormProps {
-  causeId: string;
-  profile: {
-    email?: string;
-    name?: string;
-    id?: string;
-  };
-  subaccount?: string;
-  flutterwaveSubAccountId?: string;
-  status: CauseStatus;
-  causeName?: string;
-  causeUrl?: string;
-  recurring?: "one_time" | "weekly" | "monthly";
-  tip?: number;
-  onTipChange?: (tip: number) => void;
-  initialAmount?: number;
-  hideHeader?: boolean;
-  hideAmountField?: boolean;
-  hideCheckoutSummary?: boolean;
-  flush?: boolean;
-  beforeFields?: React.ReactNode;
-  afterFields?: React.ReactNode;
-  submitClassName?: string;
-  submitLabel?: string;
-  compactOptionalFields?: boolean;
-  optionalFieldsExtra?: React.ReactNode;
-  stickySubmit?: boolean;
-}
+import { MIN_DONATION_AMOUNT } from "@/lib/causes/campaign-constants";
+import type { DonationFormProps } from "@/types/cause-types";
 
 export function DonationForm({
   causeId,
@@ -279,11 +251,13 @@ export function DonationForm({
   };
 
   const donationAmount = Number(formData.amount) || 0;
-  const serviceFee = calculateServiceFee(donationAmount);
+  const serviceFee = calculateServiceFee(donationAmount, "paystack");
   // Use the higher of the two provider fees (Paystack) as the default shown,
   // since we don't know which provider the donor will pick yet.
   const providerFee =
-    donationAmount > 0 ? calculateProviderFee(donationAmount, "paystack") : 0;
+    donationAmount > 0
+      ? calculateProviderFee(donationAmount, "paystack", tipAmount)
+      : 0;
   const totalAmount = donationAmount + serviceFee + tipAmount + providerFee;
 
   return (
@@ -449,6 +423,7 @@ export function DonationForm({
         >
           <Button
             type="submit"
+            variant="lime"
             disabled={
               isRedirecting ||
               isDisabled ||

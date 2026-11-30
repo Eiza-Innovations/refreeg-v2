@@ -2,10 +2,7 @@
 
 import { MyItemMenu } from "@/components/dashboard/MyItemMenu";
 import { deletePetition } from "@/actions/petitions/petition-actions";
-
-interface PetitionDropdownProps {
-  petitionId: string;
-}
+import type { PetitionDropdownProps } from "@/types/petition-types";
 
 export function PetitionDropdown({ petitionId }: PetitionDropdownProps) {
   return (
