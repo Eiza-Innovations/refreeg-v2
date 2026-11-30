@@ -21,12 +21,11 @@ import {
   getMatchedCausesCount,
 } from "@/actions/users/interest-actions";
 import { countCauses, listCauses } from "@/actions/causes/cause-actions";
+import { listBookmarkedKeys } from "@/actions/users/saved-actions";
 import { OrganizationDashboard } from "@/components/causes/OrganizationDashboard";
 import { DashboardFirstDonationBanner } from "@/components/dashboard/dashboard-first-donation-banner";
-import {
-  DashboardCampaignCard,
-  type DashboardCause,
-} from "@/components/dashboard/dashboard-campaign-card";
+import { DashboardCampaignCard } from "@/components/dashboard/dashboard-campaign-card";
+import type { DashboardCause } from "@/types/cause-types";
 import {
   interestLabel,
   interestOptions,
@@ -106,7 +105,11 @@ export default async function DashboardPage() {
   if (displayCauses.length === 0) {
     displayCauses = (await listCauses({ limit: 4 })) as DashboardCause[];
   }
-  const giftCounts = await getCauseGiftCounts(displayCauses.map((c) => c.id));
+  const [giftCounts, bookmarkKeys] = await Promise.all([
+    getCauseGiftCounts(displayCauses.map((c) => c.id)),
+    listBookmarkedKeys().catch(() => []),
+  ]);
+  const bookmarked = new Set(bookmarkKeys);
 
   const displayedCategories = Array.from(
     new Set(displayCauses.map((c) => c.category).filter(Boolean)),
@@ -231,6 +234,7 @@ export default async function DashboardPage() {
                 key={cause.id}
                 cause={cause}
                 giftCount={giftCounts[cause.id] ?? 0}
+                initialBookmarked={bookmarked.has(`cause:${cause.id}`)}
               />
             ))}
           </div>
