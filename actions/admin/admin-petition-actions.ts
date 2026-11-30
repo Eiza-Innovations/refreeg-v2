@@ -173,6 +173,11 @@ export async function getPetitionEdits() {
         created_at: edit.created_at,
         updated_at: edit.updated_at,
         user_id: edit.user_id,
+        profiles: {
+          full_name: edit.user_fullName,
+          email: edit.user_email,
+          profile_photo: edit.user_profilePhoto,
+        },
         user: {
           fullName: edit.user_fullName,
           email: edit.user_email,

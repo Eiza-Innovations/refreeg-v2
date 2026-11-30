@@ -122,6 +122,8 @@ export function useAdmin(
     },
     onSuccess: () => {
       logAdminActivity("approve-cause", userId!);
+      queryClient.invalidateQueries({ queryKey: ["adminCauses"] });
+      queryClient.invalidateQueries({ queryKey: ["adminCauseEdits"] });
       toast({
         title: "Cause approved",
         description: "The cause has been approved successfully",
@@ -149,6 +151,8 @@ export function useAdmin(
     },
     onSuccess: () => {
       logAdminActivity("reject-cause", userId!);
+      queryClient.invalidateQueries({ queryKey: ["adminCauses"] });
+      queryClient.invalidateQueries({ queryKey: ["adminCauseEdits"] });
       toast({
         title: "Cause rejected",
         description: "The cause has been rejected",
@@ -170,6 +174,8 @@ export function useAdmin(
     },
     onSuccess: () => {
       logAdminActivity("approve-petition", userId!);
+      queryClient.invalidateQueries({ queryKey: ["adminPetitions"] });
+      queryClient.invalidateQueries({ queryKey: ["adminPetitionEdits"] });
       toast({
         title: "Petition approved",
         description: "The petition has been approved successfully",
@@ -197,6 +203,8 @@ export function useAdmin(
     },
     onSuccess: () => {
       logAdminActivity("reject-petition", userId!);
+      queryClient.invalidateQueries({ queryKey: ["adminPetitions"] });
+      queryClient.invalidateQueries({ queryKey: ["adminPetitionEdits"] });
       toast({
         title: "Petition rejected",
         description: "The petition has been rejected",
