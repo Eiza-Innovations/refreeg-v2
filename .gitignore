@@ -66,3 +66,4 @@ scripts/delete-user-by-email.ts
 
 # Firebase credentials
 firebase-service-account*.json
+lib/public-file-manifest.ts
