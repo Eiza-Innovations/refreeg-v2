@@ -9,10 +9,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Small, Span } from "@/components/marketing/Typography";
 import { AnalyticsHeader } from "@/components/admin/campaign-analytics/AnalyticsHeader";
 import { KpiCard } from "@/components/admin/campaign-analytics/KpiCard";
+import { WishlistAnalyticsSkeleton } from "@/components/admin/wishlist-analytics/WishlistAnalyticsSkeleton";
 import { WishlistTrendChart } from "@/components/admin/wishlist-analytics/WishlistTrendChart";
 import { useAnalyticsPeriod } from "@/hooks/use-campaign-analytics";
 import { useWishlistOverview } from "@/hooks/use-wishlist-analytics";
@@ -95,65 +95,59 @@ export function WishlistAnalyticsClient() {
             </Button>
           }
         />
+      ) : !data ? (
+        <WishlistAnalyticsSkeleton />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 sm:grid-cols-2 lg:grid-cols-4">
-            {!data ? (
-              Array.from({ length: 4 }, (_, index) => (
-                <Skeleton key={index} className="h-28 rounded-xl" />
-              ))
-            ) : (
-              <>
-                <KpiCard
-                  label="Gift volume"
-                  value={formatNairaCompact(data.giftsTotal.value ?? 0)}
-                  chip="this period"
-                  chipVariant="forest"
-                  change={changeOf(
-                    data.giftsTotal.value,
-                    data.giftsTotal.previous,
-                    compare,
-                  )}
-                />
-                <KpiCard
-                  label="Gifts"
-                  value={String(data.giftsCount.value)}
-                  chip="count"
-                  chipVariant="blue"
-                  change={changeOf(
-                    data.giftsCount.value,
-                    data.giftsCount.previous,
-                    compare,
-                  )}
-                />
-                <KpiCard
-                  label="Average gift"
-                  value={
-                    data.avgGift.value == null
-                      ? "—"
-                      : formatNairaCompact(data.avgGift.value)
-                  }
-                  chip="per gift"
-                  chipVariant="held"
-                  change={changeOf(
-                    data.avgGift.value,
-                    data.avgGift.previous,
-                    compare,
-                  )}
-                />
-                <KpiCard
-                  label="Items funded"
-                  value={String(data.fundedItems.value)}
-                  chip="reached goal"
-                  chipVariant="forest"
-                  change={changeOf(
-                    data.fundedItems.value,
-                    data.fundedItems.previous,
-                    compare,
-                  )}
-                />
-              </>
-            )}
+            <KpiCard
+              label="Gift volume"
+              value={formatNairaCompact(data.giftsTotal.value ?? 0)}
+              chip="this period"
+              chipVariant="forest"
+              change={changeOf(
+                data.giftsTotal.value,
+                data.giftsTotal.previous,
+                compare,
+              )}
+            />
+            <KpiCard
+              label="Gifts"
+              value={String(data.giftsCount.value)}
+              chip="count"
+              chipVariant="blue"
+              change={changeOf(
+                data.giftsCount.value,
+                data.giftsCount.previous,
+                compare,
+              )}
+            />
+            <KpiCard
+              label="Average gift"
+              value={
+                data.avgGift.value == null
+                  ? "—"
+                  : formatNairaCompact(data.avgGift.value)
+              }
+              chip="per gift"
+              chipVariant="held"
+              change={changeOf(
+                data.avgGift.value,
+                data.avgGift.previous,
+                compare,
+              )}
+            />
+            <KpiCard
+              label="Items funded"
+              value={String(data.fundedItems.value)}
+              chip="reached goal"
+              chipVariant="forest"
+              change={changeOf(
+                data.fundedItems.value,
+                data.fundedItems.previous,
+                compare,
+              )}
+            />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
@@ -161,16 +155,12 @@ export function WishlistAnalyticsClient() {
               <CardHeader className="space-y-0.5 pb-2">
                 <CardTitle className="text-base">Gifts over time</CardTitle>
                 <Small className="block text-ink/50">
-                  {data?.cohortLabel ?? "this period"} ·{" "}
-                  {data
-                    ? `${formatNairaCompact(data.totalRaised)} raised across all wishlists`
-                    : ""}
+                  {data.cohortLabel ?? "this period"} ·{" "}
+                  {`${formatNairaCompact(data.totalRaised)} raised across all wishlists`}
                 </Small>
               </CardHeader>
               <CardContent>
-                {!data ? (
-                  <Skeleton className="h-40 w-full" />
-                ) : data.series.every((point) => point.amount === 0) ? (
+                {data.series.every((point) => point.amount === 0) ? (
                   <EmptyState
                     title="No gifts in this period"
                     description="Gifts will appear here as contributors fund wishlist items."
@@ -189,9 +179,7 @@ export function WishlistAnalyticsClient() {
                 </Small>
               </CardHeader>
               <CardContent>
-                {!data ? (
-                  <Skeleton className="h-40 w-full" />
-                ) : data.topItems.length === 0 ? (
+                {data.topItems.length === 0 ? (
                   <EmptyState
                     title="No item gifts yet"
                     description="The most-gifted items this period will surface here."
@@ -244,9 +232,7 @@ export function WishlistAnalyticsClient() {
               </Link>
             </CardHeader>
             <CardContent className="p-0">
-              {!data ? (
-                <Skeleton className="m-4 h-32" />
-              ) : data.topWishlists.length === 0 ? (
+              {data.topWishlists.length === 0 ? (
                 <EmptyState
                   className="m-4"
                   title="No wishlist gifts yet"

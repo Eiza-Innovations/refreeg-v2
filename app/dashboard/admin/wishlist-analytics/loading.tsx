@@ -1,5 +1,5 @@
-import NavigationLoader from "@/components/layout/NavigationLoader";
+import { WishlistAnalyticsSkeleton } from "@/components/admin/wishlist-analytics/WishlistAnalyticsSkeleton";
 
 export default function Loading() {
-  return <NavigationLoader />;
+  return <WishlistAnalyticsSkeleton includeHeader />;
 }
