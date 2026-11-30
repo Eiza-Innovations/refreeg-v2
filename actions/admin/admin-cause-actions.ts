@@ -218,6 +218,11 @@ export async function getCauseEdits() {
         summary: edit.summary,
         location: edit.location,
         user_id: edit.user_id,
+        profiles: {
+          full_name: edit.user_fullName,
+          email: edit.user_email,
+          profile_photo: edit.user_profilePhoto,
+        },
         user: {
           fullName: edit.user_fullName,
           email: edit.user_email,

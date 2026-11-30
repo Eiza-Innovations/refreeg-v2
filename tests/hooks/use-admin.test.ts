@@ -33,6 +33,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { getUserRoleInfo, setUserRole } from "@/actions/admin/role-actions";
 import {
+  updateCauseStatus,
   listAdminCauses,
   getCauseEdits,
 } from "@/actions/admin/admin-cause-actions";
@@ -46,6 +47,7 @@ import { useAdmin } from "@/hooks/use-admin";
 
 const mockGetUserRoleInfo = getUserRoleInfo as jest.Mock;
 const mockSetUserRole = setUserRole as jest.Mock;
+const mockUpdateCauseStatus = updateCauseStatus as jest.Mock;
 const mockListAdminCauses = listAdminCauses as jest.Mock;
 const mockGetCauseEdits = getCauseEdits as jest.Mock;
 const mockListAdminPetitions = listAdminPetitions as jest.Mock;
@@ -183,5 +185,25 @@ describe("useAdmin", () => {
         variant: "destructive",
       }),
     );
+  });
+
+  it("refetches cause and cause edit queues after approving a cause", async () => {
+    mockUpdateCauseStatus.mockResolvedValue({});
+
+    const { result } = renderHook(() => useAdmin("admin-1", "pending"), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    mockListAdminCauses.mockClear();
+    mockGetCauseEdits.mockClear();
+
+    await act(async () => {
+      await result.current.approveCause("cause-1");
+    });
+
+    await waitFor(() => expect(mockListAdminCauses).toHaveBeenCalledTimes(1));
+    expect(mockGetCauseEdits).toHaveBeenCalledTimes(1);
+    expect(mockUpdateCauseStatus).toHaveBeenCalledWith("cause-1", "approved");
   });
 });
