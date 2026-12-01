@@ -46,9 +46,6 @@ export function isBreetTrackedEvent(event: string) {
   );
 }
 
-// Called only after the request IP and webhook secret have been verified.
-// Retain the minimal fields required to replay verification, not bank details,
-// secrets, sender PII or the full request body.
 export async function enqueueBreetEvent(raw: Record<string, unknown>) {
   if (
     typeof raw.id !== "string" ||
@@ -104,8 +101,6 @@ export async function attemptBreetEvent(eventId: string): Promise<boolean> {
     });
     return true;
   } catch (error) {
-    // Do not discard failed verifications. Retry from the cron job, with backoff.
-    // Avoid retaining raw Prisma errors or provider responses in the ledger.
     const delay = Math.min(
       60 * 60_000,
       60_000 * 2 ** Math.min(row.attempts, 6),

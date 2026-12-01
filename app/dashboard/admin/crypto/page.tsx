@@ -1,16 +1,41 @@
-import { adminBreetReport } from "@/lib/payments/breet-report";
-import {
-  BreetReportTable,
-  reportPage,
-} from "@/components/payments/breet-report-table";
-
+import { Prisma } from "@prisma/client";
+import { CalloutBanner } from "@/components/ui/callout-banner";
+import { WorkspaceFrame } from "@/components/admin/workspace/workspace-frame";
+import { adminBreetReport, reportPage } from "@/lib/payments/breet-report";
+import { BreetReportTable } from "@/components/payments/breet-report-table";
+import { Heading, P } from "@/components/marketing/Typography";
 export const dynamic = "force-dynamic";
 export default async function AdminCryptoPage({
   searchParams,
 }: {
   searchParams: Promise<{ page?: string }>;
 }) {
-  const report = await adminBreetReport(reportPage((await searchParams).page));
+  const report = await adminBreetReport(
+    reportPage((await searchParams).page),
+  ).catch((error: unknown) => {
+    if (
+      !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+      !["P2021", "P2022"].includes(error.code)
+    )
+      throw error;
+    console.error("Breet report schema unavailable:", error);
+    return null;
+  });
+
+  if (!report) {
+    return (
+      <WorkspaceFrame className="space-y-6">
+        <Heading as="h1" size="block">
+          Crypto operations
+        </Heading>
+        <CalloutBanner
+          variant="neutral"
+          title="Crypto reporting is temporarily unavailable"
+        />
+      </WorkspaceFrame>
+    );
+  }
+
   const health = report.health;
   const metrics = [
     ["Pending webhook events", health.pendingEvents],
@@ -22,22 +47,26 @@ export default async function AdminCryptoPage({
     ["Stale pending deposits", health.staleDeposits],
   ];
   return (
-    <div className="space-y-6 p-4 sm:p-6">
-      <h1 className="font-fraunces text-3xl text-ink">Crypto operations</h1>
-      <p className="text-sm text-ink/70">
+    <WorkspaceFrame className="space-y-6">
+      <Heading as="h1" size="block">
+        Crypto operations
+      </Heading>
+      <P className="text-sm text-ink/70">
         Monitor Breet deposits, settlement attempts and reconciliation. Failure
         signals are historical and may include resolved cases. Review payout
         attempts in Breet before taking action.
-      </p>
+      </P>
       <section className="rounded-2xl border border-hairline bg-surface p-4">
-        <h2 className="font-semibold text-ink">Reconciliation health</h2>
-        <p className={health.unhealthy ? "text-rust" : "text-forest"}>
+        <Heading as="h2" size="panel">
+          Reconciliation health
+        </Heading>
+        <P className={health.unhealthy ? "text-rust" : "text-forest"}>
           {health.unhealthy ? "Needs attention" : "Healthy"}
-        </p>
-        <p className="text-sm text-ink/70">
+        </P>
+        <P className="text-sm text-ink/70">
           Last finish: {health.lastRun ?? "Not recorded"} ·{" "}
           {health.lastRunStatus} · {health.lastRunErrors} errors
-        </p>
+        </P>
       </section>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {metrics.map(([label, value]) => (
@@ -45,12 +74,12 @@ export default async function AdminCryptoPage({
             key={label}
             className="rounded-2xl border border-hairline bg-surface p-4"
           >
-            <p className="text-sm text-ink/70">{label}</p>
-            <p className="font-fraunces text-3xl text-ink">{value}</p>
+            <P className="text-sm text-ink/70">{label}</P>
+            <P className="font-fraunces text-3xl text-ink">{value}</P>
           </div>
         ))}
       </div>
       <BreetReportTable admin report={report} path="/dashboard/admin/crypto" />
-    </div>
+    </WorkspaceFrame>
   );
 }

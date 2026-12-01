@@ -80,7 +80,7 @@ const rows: { title: string; body: string[] }[] = [
   {
     title: "Receipts and records",
     body: [
-      "For completed fiat gifts, receipts are sent to the giver’s email and creators can download giving records from their dashboard. For crypto donation or settlement enquiries, contact support@refreeg.com with the transaction reference or blockchain transaction hash.",
+      "We email receipts for completed donations when we have the giver’s email address. Creators can download fiat giving records from their dashboard. For crypto donation or settlement enquiries, contact support@refreeg.com with the transaction reference or blockchain transaction hash.",
     ],
   },
 ];

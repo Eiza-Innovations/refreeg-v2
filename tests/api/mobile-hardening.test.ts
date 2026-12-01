@@ -1,3 +1,6 @@
+import type { NextRequest } from "next/server";
+import { POST as getMobileCryptoAddress } from "@/app/api/mobile/crypto/address/route";
+import { prepareBreetCheckout } from "@/lib/payments/breet-prepare-checkout";
 import { parsePagination } from "@/lib/api/pagination";
 import { prisma } from "@/lib/prisma";
 import { GET as getKycSession } from "@/app/api/mobile/kyc/session/[sessionId]/route";
@@ -42,6 +45,10 @@ jest.mock("@/actions/donations/crypto-actions", () => ({
 
 jest.mock("@/lib/causes/proof-milestones", () => ({
   syncMilestoneRequirements: jest.fn(),
+}));
+
+jest.mock("@/lib/payments/breet-prepare-checkout", () => ({
+  prepareBreetCheckout: jest.fn(),
 }));
 
 jest.mock("@/lib/payments/breet-inbox", () => ({
@@ -115,6 +122,33 @@ describe("QA Security & Performance Hardening", () => {
   afterAll(() => {
     global.fetch = originalFetch;
     process.env = originalEnv;
+  });
+
+  it("routes a legacy numeric mobile amount through shared Breet checkout", async () => {
+    const causeId = "11111111-1111-4111-8111-111111111111";
+    const prepare = jest.mocked(prepareBreetCheckout);
+    prepare.mockResolvedValueOnce({
+      error: "Crypto checkout unavailable",
+      status: 503,
+    });
+
+    const response = await getMobileCryptoAddress({
+      headers: new Headers({ authorization: "Bearer mobile-token" }),
+      json: async () => ({ causeId, amountCrypto: 15.5 }),
+    } as NextRequest);
+
+    expect(prepare).toHaveBeenCalledWith({
+      causeId,
+      donorId: "user-1",
+      guestLabel: "mobile_guest",
+      expectedAmount: 15.5,
+      signingSecret: "test-checkout-secret",
+    });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: "Crypto checkout unavailable",
+    });
   });
 
   describe("parsePagination", () => {

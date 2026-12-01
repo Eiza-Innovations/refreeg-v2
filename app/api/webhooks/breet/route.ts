@@ -25,6 +25,10 @@ const BREET_IPS = [
   "159.89.20.62",
 ];
 
+const statusHeaders = {
+  "Cache-Control": "no-store, max-age=0, must-revalidate",
+};
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
@@ -52,6 +56,13 @@ export async function GET(req: Request) {
     const intent = await prisma.cryptoPaymentIntent.findUnique({
       where: {
         environment_address: { environment, address: checkout.address },
+      },
+      select: {
+        id: true,
+        causeId: true,
+        donorId: true,
+        status: true,
+        expectedCryptoAmount: true,
       },
     });
     if (checkout.intentId && intent?.id !== checkout.intentId)
@@ -81,6 +92,7 @@ export async function GET(req: Request) {
         },
         orderBy: { updatedAt: "desc" },
       });
+      const received = Number(recorded?.cryptoAmount);
       const receipt = recorded
         ? {
             reference: recorded.tradeId,
@@ -91,9 +103,9 @@ export async function GET(req: Request) {
               intent.expectedCryptoAmount == null
                 ? null
                 : Number(intent.expectedCryptoAmount),
-              Number(recorded.cryptoAmount),
+              received,
             ),
-            belowMinimum: Number(recorded.cryptoAmount) < CRYPTO_MINIMUM_USDT,
+            belowMinimum: received < CRYPTO_MINIMUM_USDT,
           }
         : null;
       return NextResponse.json(
@@ -102,12 +114,9 @@ export async function GET(req: Request) {
           paymentStatus: recorded ? "received" : intent.status,
           receipt,
         },
-        {
-          headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" },
-        },
+        { headers: statusHeaders },
       );
     }
-    // Compatibility for in-flight checkouts issued before the migration.
     const recentRecord = await prisma.crypto_donations.findFirst({
       where: {
         cause_id: checkout.causeId,
@@ -125,7 +134,7 @@ export async function GET(req: Request) {
         hasNewDonation: Boolean(recentRecord),
         paymentStatus: recentRecord ? "received" : "awaiting_payment",
       },
-      { headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" } },
+      { headers: statusHeaders },
     );
   } catch (err: any) {
     console.error("Breet webhook status check error:", err);

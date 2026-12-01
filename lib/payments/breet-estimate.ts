@@ -1,4 +1,3 @@
-// Quotes are indicative only; actual accounting comes from verified Breet trades.
 export const CRYPTO_MINIMUM_USDT = 15;
 export function parseCryptoAmount(value: unknown): number | null {
   if (typeof value !== "string" || !/^\d{1,9}(\.\d{1,6})?$/.test(value))

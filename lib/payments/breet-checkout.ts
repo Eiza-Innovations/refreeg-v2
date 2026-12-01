@@ -55,7 +55,6 @@ export function verifyBreetCheckout(
   }
 }
 
-// Store a keyed fingerprint rather than a second plaintext account number.
 export function breetAccountFingerprint(
   environment: string,
   bankId: string,

@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { breetEnvironment } from "@/lib/payments/breet-processing";
+import { breetEnvironment } from "@/lib/payments/breet-verification";
 import { settlementStatus } from "@/lib/payments/breet-report-status";
 import { requireAdmin } from "@/lib/auth/admin-auth";
 import { auth } from "@/lib/auth/auth";
@@ -10,16 +10,9 @@ const STALE_MS = 30 * 60_000;
 
 async function readRows(beneficiaryId?: string, page = 1) {
   const environment = breetEnvironment();
-  // Scope organizers to the original verified beneficiary, not the current campaign owner.
-  const intents = beneficiaryId
-    ? await prisma.cryptoPaymentIntent.findMany({
-        where: { environment, beneficiaryId },
-        select: { id: true },
-      })
-    : null;
   const where = {
     environment,
-    ...(intents ? { intentId: { in: intents.map((i) => i.id) } } : {}),
+    ...(beneficiaryId ? { intent: { environment, beneficiaryId } } : {}),
   };
   const [deposits, count] = await Promise.all([
     prisma.breetDeposit.findMany({
@@ -27,48 +20,70 @@ async function readRows(beneficiaryId?: string, page = 1) {
       orderBy: [{ updatedAt: "desc" }, { tradeId: "asc" }],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
+      select: {
+        tradeId: true,
+        donationId: true,
+        status: true,
+        cryptoAmount: true,
+        amountUsd: true,
+        rate: true,
+        feeUsd: true,
+        flagFeeUsd: true,
+        markupPercent: true,
+        settlementFailedAt: true,
+        updatedAt: true,
+        intent: { select: { causeId: true, environment: true } },
+      },
     }),
     prisma.breetDeposit.count({ where }),
   ]);
-  const donations = await prisma.crypto_donations.findMany({
-    where: {
-      id: {
-        in: deposits.flatMap((deposit) =>
-          deposit.donationId ? [deposit.donationId] : [],
-        ),
+  const [donations, payouts, causes] = await Promise.all([
+    prisma.crypto_donations.findMany({
+      where: {
+        id: {
+          in: deposits.flatMap((d) => (d.donationId ? [d.donationId] : [])),
+        },
       },
-    },
-    select: { id: true, amount_in_naira: true },
-  });
-  const payouts = await prisma.breetSettlement.findMany({
-    where: { environment, tradeId: { in: deposits.map((d) => d.tradeId) } },
-    select: {
-      tradeId: true,
-      status: true,
-      payoutAmount: true,
-      fee: true,
-      currency: true,
-    },
-  });
-  const linked = await prisma.cryptoPaymentIntent.findMany({
-    where: {
-      environment,
-      id: { in: deposits.flatMap((d) => (d.intentId ? [d.intentId] : [])) },
-      ...(beneficiaryId ? { beneficiaryId } : {}),
-    },
-    select: { id: true, causeId: true },
-  });
-  const causes = await prisma.cause.findMany({
-    where: { id: { in: linked.map((i) => i.causeId) } },
-    select: { id: true, title: true },
-  });
+      select: { id: true, amount_in_naira: true },
+    }),
+    prisma.breetSettlement.findMany({
+      where: { environment, tradeId: { in: deposits.map((d) => d.tradeId) } },
+      select: {
+        tradeId: true,
+        status: true,
+        payoutAmount: true,
+        fee: true,
+        currency: true,
+      },
+    }),
+    prisma.cause.findMany({
+      where: {
+        id: {
+          in: deposits.flatMap((d) =>
+            d.intent?.environment === environment ? [d.intent.causeId] : [],
+          ),
+        },
+      },
+      select: { id: true, title: true },
+    }),
+  ]);
+  const donationsById = new Map(
+    donations.map((row) => [row.id, row.amount_in_naira]),
+  );
+  const causesById = new Map(causes.map((row) => [row.id, row.title]));
+  const payoutsByTrade = new Map<string, typeof payouts>();
+  for (const payout of payouts) {
+    const attempts = payoutsByTrade.get(payout.tradeId);
+    if (attempts) attempts.push(payout);
+    else payoutsByTrade.set(payout.tradeId, [payout]);
+  }
   return {
     environment,
     count,
     page,
     pageSize: PAGE_SIZE,
     rows: deposits.map((d) => {
-      const attempts = payouts.filter((p) => p.tradeId === d.tradeId);
+      const attempts = payoutsByTrade.get(d.tradeId) ?? [];
       const status = settlementStatus(d, attempts);
       const payout =
         status === "settled"
@@ -76,17 +91,17 @@ async function readRows(beneficiaryId?: string, page = 1) {
               (p) => p.status === "completed" && p.currency === "NGN",
             )
           : undefined;
-      const intent = linked.find((i) => i.id === d.intentId);
+      const campaign =
+        d.intent?.environment === environment
+          ? causesById.get(d.intent.causeId)
+          : undefined;
       return {
         reference: d.tradeId,
-        campaign:
-          causes.find((c) => c.id === intent?.causeId)?.title ??
-          "Unlinked / historical",
+        campaign: campaign ?? "Unlinked / historical",
         received: d.cryptoAmount.toString(),
-        donationValue:
-          donations
-            .find((record) => record.id === d.donationId)
-            ?.amount_in_naira?.toString() ?? null,
+        donationValue: d.donationId
+          ? (donationsById.get(d.donationId)?.toString() ?? null)
+          : null,
         gross: d.amountUsd.mul(d.rate).toFixed(2),
         feeUsd: d.feeUsd?.toString() ?? null,
         flagFeeUsd: d.flagFeeUsd?.toString() ?? null,
@@ -126,9 +141,9 @@ export async function breetHealth() {
     unlinked,
     staleDeposits,
   ] = await Promise.all([
-    prisma.breetReconcileRun.findFirst({
+    prisma.breetReconcileRun.findUnique({
       where: { environment },
-      orderBy: { startedAt: "desc" },
+      select: { finishedAt: true, status: true, errorCount: true },
     }),
     prisma.breetWebhookEvent.count({
       where: { environment, processedAt: null, receivedAt: { lt: cutoff } },
@@ -175,4 +190,8 @@ export async function adminBreetReport(page: number) {
     }),
   ]);
   return { ...report, health, withdrawalsNeedingReview };
+}
+
+export function reportPage(value: string | undefined) {
+  return Math.min(1000, Math.max(1, Number.parseInt(value || "1", 10) || 1));
 }

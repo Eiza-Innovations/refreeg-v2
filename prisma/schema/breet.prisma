@@ -3,6 +3,7 @@ model CryptoPaymentIntent {
   environment        String
   causeId            String   @db.Uuid
   donorId            String?  @db.Uuid
+  guestReceiptEmail  String?  @db.VarChar(254)
   beneficiaryId      String   @db.Uuid
   bankId             String
   accountLast4       String
@@ -20,10 +21,13 @@ model CryptoPaymentIntent {
   createdAt          DateTime @default(now()) @db.Timestamptz(6)
   expiresAt          DateTime @db.Timestamptz(6)
 
+  deposits BreetDeposit[]
+
   @@unique([environment, label])
   @@unique([environment, address])
   @@unique([environment, walletId])
   @@index([causeId, createdAt])
+  @@index([environment, beneficiaryId])
   @@map("crypto_payment_intents")
 }
 
@@ -46,9 +50,13 @@ model BreetDeposit {
   settlementFailedAt DateTime? @db.Timestamptz(6)
   updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
 
+  intent CryptoPaymentIntent? @relation(fields: [intentId], references: [id], onDelete: SetNull)
+
   @@id([environment, tradeId])
   @@unique([donationId])
   @@index([intentId])
+  @@index([environment, updatedAt(sort: Desc), tradeId])
+  @@index([environment, status, updatedAt])
   @@map("breet_deposits")
 }
 
@@ -64,6 +72,7 @@ model BreetSettlement {
 
   @@id([environment, withdrawalId])
   @@index([environment, tradeId])
+  @@index([environment, status])
   @@map("breet_settlements")
 }
 

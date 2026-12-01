@@ -1,3 +1,4 @@
+
 /// Daily, fully-aggregated platform KPIs with NO personal data. One row per
 /// calendar day (UTC). Feeds the admin/operations dashboards so KPIs read a
 /// single small table instead of scanning live transactional tables, and so
@@ -8,40 +9,40 @@
 /// indefinite (aggregate, non-personal) — see lib/config/retention.ts and the
 /// legitimate-interest-assessment document.
 model daily_platform_metrics {
-  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Calendar day at UTC midnight this row summarises.
-  date               DateTime @unique @db.Date
+  date              DateTime @unique @db.Date
   // --- Content created that day ---
-  created_causes     Int      @default(0)
-  created_petitions  Int      @default(0)
-  created_wishlists  Int      @default(0)
+  created_causes    Int      @default(0)
+  created_petitions Int      @default(0)
+  created_wishlists Int      @default(0)
   // --- Content approved that day (best-effort from status + updated_at until
   //     an approved_at column exists) ---
-  approved_causes    Int      @default(0)
-  approved_petitions Int      @default(0)
+  approved_causes    Int @default(0)
+  approved_petitions Int @default(0)
   // --- Content soft-deleted (tombstoned) that day ---
-  removed_causes     Int      @default(0)
-  removed_petitions  Int      @default(0)
-  removed_wishlists  Int      @default(0)
+  removed_causes    Int @default(0)
+  removed_petitions Int @default(0)
+  removed_wishlists Int @default(0)
   // --- Money that day (completed) ---
-  donation_count     Int      @default(0)
-  donation_amount    Decimal  @default(0) @db.Decimal(18, 2)
-  gift_count         Int      @default(0)
-  gift_amount        Decimal  @default(0) @db.Decimal(18, 2)
+  donation_count Int                @default(0)
+  donation_amount Decimal           @default(0) @db.Decimal(18, 2)
+  gift_count     Int                @default(0)
+  gift_amount    Decimal           @default(0) @db.Decimal(18, 2)
   /// Platform fees collected that day. Wired to the fee ledger when available;
   /// until then the rollup job leaves this at 0 (see daily-metrics-rollup.ts).
-  fee_amount         Decimal  @default(0) @db.Decimal(18, 2)
+  fee_amount     Decimal           @default(0) @db.Decimal(18, 2)
   // --- Engagement that day ---
-  signatures         Int      @default(0)
-  shares             Int      @default(0)
-  follows            Int      @default(0)
-  comments           Int      @default(0)
-  saves              Int      @default(0)
+  signatures Int      @default(0)
+  shares     Int      @default(0)
+  follows    Int      @default(0)
+  comments   Int      @default(0)
+  saves      Int      @default(0)
   /// { step: count } for the giving funnel that day, e.g.
   /// { "view": 1200, "give": 320, "paid": 210 }. No session/user/reference.
-  funnel_steps       Json     @default("{}")
-  generated_at       DateTime @default(now()) @db.Timestamptz(6)
-  updated_at         DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  funnel_steps Json   @default("{}")
+  generated_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 
   @@index([date(sort: Desc)], map: "idx_daily_platform_metrics_date")
 }

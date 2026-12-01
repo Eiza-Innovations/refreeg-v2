@@ -1,32 +1,42 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 
+import { sendCauseDonationEmails } from "@/lib/payments/cause-donation-emails";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { recordEventCore as recordEvent } from "@/lib/rewards/reward-core";
 import { syncMilestoneRequirements } from "@/lib/causes/proof-milestones";
 
-interface CreateCryptoDonationParams {
-  cause_id: string;
-  user_id?: string | null;
-  amount_in_naira: number;
-  amount_in_crypto: number;
-  status: string;
-  tx_hash?: string | null;
-  tx_signature: string;
-  donor_wallet_address?: string | null;
-  recipient_address: string;
-  network: string;
-  currency: string;
-}
+import type { CreateCryptoDonationParams } from "@/types/donation-types";
 
 export async function createCryptoDonation(
   data: CreateCryptoDonationParams,
   breet?: Prisma.BreetDepositUncheckedCreateInput,
+  guestReceiptEmail?: string | null,
 ) {
   try {
     let created = false;
     const result = await prisma.$transaction(async (tx) => {
+      async function recordBreetDeposit(donationId: string) {
+        if (!breet) return;
+        const deposit = { ...breet, donationId };
+        await tx.breetDeposit.upsert({
+          where: {
+            environment_tradeId: {
+              environment: breet.environment,
+              tradeId: breet.tradeId,
+            },
+          },
+          create: deposit,
+          update: deposit,
+        });
+        if (breet.intentId)
+          await tx.cryptoPaymentIntent.update({
+            where: { id: breet.intentId },
+            data: { status: "received" },
+          });
+      }
+
       if (breet) {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`breet:${breet.environment}:${breet.tradeId}`}, 0))::text`;
         const existing = await tx.crypto_donations.findFirst({
@@ -54,21 +64,7 @@ export async function createCryptoDonation(
             existing.recipient_address !== data.recipient_address
           )
             throw new Error("Existing crypto donation attribution mismatch");
-          await tx.breetDeposit.upsert({
-            where: {
-              environment_tradeId: {
-                environment: breet.environment,
-                tradeId: breet.tradeId,
-              },
-            },
-            create: { ...breet, donationId: existing.id },
-            update: { ...breet, donationId: existing.id },
-          });
-          if (breet.intentId)
-            await tx.cryptoPaymentIntent.update({
-              where: { id: breet.intentId },
-              data: { status: "received" },
-            });
+          await recordBreetDeposit(existing.id);
           return existing;
         }
       }
@@ -110,23 +106,7 @@ export async function createCryptoDonation(
         data: { raised: { increment: data.amount_in_naira } },
       });
 
-      if (breet) {
-        await tx.breetDeposit.upsert({
-          where: {
-            environment_tradeId: {
-              environment: breet.environment,
-              tradeId: breet.tradeId,
-            },
-          },
-          create: { ...breet, donationId: donation.id },
-          update: { ...breet, donationId: donation.id },
-        });
-        if (breet.intentId)
-          await tx.cryptoPaymentIntent.update({
-            where: { id: breet.intentId },
-            data: { status: "received" },
-          });
-      }
+      await recordBreetDeposit(donation.id);
       created = true;
       return donation;
     });
@@ -167,6 +147,16 @@ export async function createCryptoDonation(
       });
     } catch (e) {
       console.error("Error emitting crypto donation SSE:", e);
+    }
+
+    if (data.status === "completed" && breet?.environment !== "sandbox") {
+      await sendCauseDonationEmails({
+        causeId: data.cause_id,
+        amount: data.amount_in_naira,
+        donorId: data.user_id,
+        donorEmail: guestReceiptEmail,
+        reference: breet?.tradeId || data.tx_hash || data.tx_signature,
+      });
     }
 
     revalidatePath(`/campaigns/${data.cause_id}`);

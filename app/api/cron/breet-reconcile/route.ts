@@ -20,7 +20,6 @@ async function runReconcile(maxPages = 3, startPage = 1) {
     deferred: 0,
     errors: [] as string[],
   };
-  // Bound new lookups per invocation to avoid hammering the provider API.
   let attempts = 0;
   for (
     let page = startPage;
@@ -77,15 +76,12 @@ export async function POST(request: NextRequest) {
       create: { environment, startedAt, status: "running" },
       update: { startedAt, finishedAt: null, status: "running", errorCount: 0 },
     });
-    const pagesParam = Number(
-      new URL(request.url).searchParams.get("pages") || "0",
-    );
+    const { searchParams } = new URL(request.url);
+    const pagesParam = Number(searchParams.get("pages") || "0");
     const maxPages =
       Number.isFinite(pagesParam) && pagesParam > 0 ? pagesParam : undefined;
 
-    const start = Number(
-      new URL(request.url).searchParams.get("startPage") || "1",
-    );
+    const start = Number(searchParams.get("startPage") || "1");
     const startPage = Number.isSafeInteger(start) && start > 0 ? start : 1;
     const inbox = await retryBreetEvents();
     const report = { ...(await runReconcile(maxPages, startPage)), inbox };
@@ -119,7 +115,6 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** Vercel cron and most schedulers use GET; treat like POST. */
 export async function GET(request: NextRequest) {
   return POST(request);
 }

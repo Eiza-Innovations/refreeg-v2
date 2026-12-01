@@ -36,3 +36,41 @@ export type BreetReceipt = {
   >;
   belowMinimum: boolean;
 };
+
+export type PrepareBreetCheckoutInput = {
+  causeId: string;
+  donorId: string | null;
+  guestLabel: string;
+  guestReceiptEmail?: unknown;
+  expectedAmount: number;
+  signingSecret: string;
+};
+
+type BreetCheckoutState = ReturnType<
+  typeof import("@/hooks/use-breet-checkout").useBreetCheckout
+>;
+
+export type BreetCheckoutFormProps = Pick<
+  BreetCheckoutState,
+  | "amount"
+  | "receiptEmail"
+  | "showReceiptEmail"
+  | "setFormFields"
+  | "quote"
+  | "quoteLoading"
+  | "errors"
+  | "error"
+  | "canContinue"
+  | "initializeCryptoCheckout"
+>;
+
+export type BreetCheckoutReceiptProps = Pick<
+  BreetCheckoutState,
+  "receipt" | "handleClose"
+>;
+
+export type BreetCheckoutPaymentDetailsProps = Pick<
+  BreetCheckoutState,
+  "quote" | "copied" | "copyAddressToClipboard" | "paymentStatus" | "pollError"
+> &
+  Pick<BreetCheckoutPayment, "address">;

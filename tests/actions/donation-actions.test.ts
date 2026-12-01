@@ -33,6 +33,7 @@ jest.mock("@/lib/rewards/reward-core", () => ({
 
 jest.mock("@/services/mail", () => ({
   sendDonationReceivedEmail: jest.fn(),
+  sendCauseDonationReceiptEmail: jest.fn(),
 }));
 
 jest.mock("@/lib/event-bus", () => ({

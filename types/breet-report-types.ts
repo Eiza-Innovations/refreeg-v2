@@ -26,3 +26,13 @@ export type BreetReportTableProps = {
   path: string;
   admin?: boolean;
 };
+
+export type BreetReportRow = BreetReport["rows"][number];
+
+export type BreetSettlementStatus =
+  | "not_ready"
+  | "review_required"
+  | "settled"
+  | "processing"
+  | "failed"
+  | "unconfirmed";

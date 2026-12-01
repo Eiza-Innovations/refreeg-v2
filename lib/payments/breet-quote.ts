@@ -11,17 +11,10 @@ import {
 import {
   breetEnvironment,
   numberOrNull,
-} from "@/lib/payments/breet-processing";
+} from "@/lib/payments/breet-verification";
 
 import { estimateCryptoDonation } from "@/lib/payments/breet-estimate";
 
-/**
- * Breet may return a numeric platform fee or an array
- * of fee tiers.
- *
- * When all configured tiers have the same rate, that
- * rate applies regardless of the transaction bracket.
- */
 export function resolveBreetPlatformFee(configuration: unknown): number {
   if (!Array.isArray(configuration)) {
     const rate = numberOrNull(configuration);
@@ -138,7 +131,6 @@ export async function getBreetQuote(amount: number) {
     throw new Error("Invalid Breet account configuration");
   }
 
-  // Use the provider's explicit NGN conversion rate.
   const rate = numberOrNull(ratePayload.data?.rate);
 
   if (rate === null || rate <= 0) {
@@ -147,9 +139,6 @@ export async function getBreetQuote(amount: number) {
 
   const providerPercent = resolveBreetPlatformFee(account.platformFeePercent);
 
-  // Breet's dashboard remains the source of truth.
-  // The environment variable mirrors that configuration
-  // when the integration API does not return the markup.
   const markupPercent = numberOrNull(
     account.markupPercent ?? process.env.BREET_MARKUP_PERCENT,
   );

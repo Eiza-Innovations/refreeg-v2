@@ -11,10 +11,7 @@ import type {
 import { recordEventCore as recordEvent } from "@/lib/rewards/reward-core";
 import { internalApiHeaders } from "@/lib/api/internal-api";
 import { resolvePublicDisplayName } from "@/lib/users/display-name";
-import {
-  sendCauseDonationReceiptEmail,
-  sendDonationReceivedEmail,
-} from "@/services/mail";
+import { sendCauseDonationEmails } from "@/lib/payments/cause-donation-emails";
 import { syncMilestoneRequirements } from "@/lib/causes/proof-milestones";
 
 const mapPrismaToDonation = (d: any): Donation => ({
@@ -248,81 +245,18 @@ export async function createDonation(
     console.error("Error in milestone detection:", milestoneError);
   }
 
-  try {
-    const causeWithOwner = await prisma.cause.findUnique({
-      where: { id: causeId },
-      select: {
-        title: true,
-        raised: true,
-        goal: true,
-        userId: true,
-        user: {
-          select: { fullName: true, email: true },
-        },
-      },
-    });
-
-    if (causeWithOwner) {
-      const ownerEmail = causeWithOwner.user?.email;
-      const ownerName = causeWithOwner.user?.fullName || "Campaign Owner";
-
-      if (ownerEmail) {
-        const appUrl =
-          process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com";
-        const donorName = effectiveAnonymous
-          ? "An anonymous donor"
-          : effectiveName || "A donor";
-
-        sendDonationReceivedEmail({
-          to: ownerEmail,
-          ownerName,
-          donorName,
-          causeTitle: causeWithOwner.title,
-          amount: donationAmount,
-          causeUrl: `${appUrl}/campaigns/${causeId}`,
-          amountRaised: Number(causeWithOwner.raised),
-          goalAmount: Number(causeWithOwner.goal),
-        }).catch((err) =>
-          console.error("Error sending donation received email:", err),
-        );
-      }
-    }
-  } catch (ownerEmailError) {
-    console.error(
-      "Error fetching cause owner for donation email:",
-      ownerEmailError,
-    );
-  }
-
-  if (donationData.email) {
-    try {
-      const [causeTitle, appUrl] = await Promise.all([
-        prisma.cause
-          .findUnique({
-            where: { id: causeId },
-            select: { title: true },
-          })
-          .then((row: { title: string } | null) => row?.title ?? null),
-        Promise.resolve(
-          process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com",
-        ),
-      ]);
-      sendCauseDonationReceiptEmail({
-        to: donationData.email,
-        donorName: effectiveAnonymous ? null : effectiveName,
-        causeTitle: causeTitle ?? "a RefreeG cause",
-        amount: donationAmount,
-        causeUrl: `${appUrl}/causes/${causeId}`,
-        reference: paystackReference,
-        donorMessage: donationData.message,
-        isAnonymous: effectiveAnonymous,
-      }).catch((err) =>
-        console.error("Error sending donation receipt email:", err),
-      );
-    } catch (receiptError) {
-      console.error("Error preparing donation receipt email:", receiptError);
-    }
-  }
+  await sendCauseDonationEmails(
+    {
+      causeId,
+      amount: donationAmount,
+      donorName: effectiveName,
+      donorEmail: donationData.email,
+      donorMessage: donationData.message,
+      reference: paystackReference,
+      isAnonymous: effectiveAnonymous,
+    },
+    false,
+  );
 
   revalidatePath(`/campaigns/${causeId}`);
   revalidatePath("/causes");
