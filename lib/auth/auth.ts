@@ -49,6 +49,42 @@ function getDeviceLabel(userAgent: string | null): string {
   return "Unknown Device";
 }
 
+function resolveInternalOrigin(): string {
+  const candidates = [
+    process.env.AUTH_URL,
+    process.env.NEXTAUTH_URL,
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.NEXT_PUBLIC_SITE_URL,
+  ];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    try {
+      return new URL(candidate).origin;
+    } catch {
+      continue;
+    }
+  }
+  return `http://127.0.0.1:${process.env.PORT || "3000"}`;
+}
+
+function postInternalAuthRoute(
+  path: string,
+  body: Record<string, unknown>,
+  errorLabel: string,
+): void {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) return;
+
+  fetch(`${resolveInternalOrigin()}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-internal-secret": secret,
+    },
+    body: JSON.stringify(body),
+  }).catch((e) => console.error(`${errorLabel}:`, e));
+}
+
 const LOGIN_MAX_FAILED_ATTEMPTS = 5;
 const LOGIN_LOCKOUT_MINUTES = 15;
 
@@ -250,19 +286,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async createUser({ user }) {
       if (!user.id || !process.env.AUTH_SECRET) return;
       try {
-        const reqHeaders = await headers();
-        const protocol =
-          process.env.NODE_ENV === "production" ? "https" : "http";
-        const host = reqHeaders.get("host") || "localhost:3000";
-
-        fetch(`${protocol}://${host}/api/auth/welcome`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-internal-secret": process.env.AUTH_SECRET,
-          },
-          body: JSON.stringify({ userId: user.id }),
-        }).catch((e) => console.error("Welcome email API error:", e));
+        postInternalAuthRoute(
+          "/api/auth/welcome",
+          { userId: user.id },
+          "Welcome email API error",
+        );
       } catch (e) {
         console.error("[OAuth] welcome email trigger failed:", e);
       }
@@ -272,16 +300,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         try {
           const reqHeaders = await headers();
           const userAgent = reqHeaders.get("user-agent");
-          const { notifyNewDeviceLogin } =
-            await import("@/lib/auth/login-notify");
 
-          notifyNewDeviceLogin({
-            email: user.email,
-            userName: user.name || deriveFullNameFromEmail(user.email),
-            loginTime: new Date().toLocaleString(),
-            device: getDeviceLabel(userAgent),
-            userAgent,
-          }).catch((e) => console.error("Login notification error:", e));
+          // Keep mail/handlebars out of Edge middleware bundle by calling the Node route.
+          postInternalAuthRoute(
+            "/api/auth/login-notify",
+            {
+              email: user.email,
+              userName: user.name || deriveFullNameFromEmail(user.email),
+              loginTime: new Date().toLocaleString(),
+              device: getDeviceLabel(userAgent),
+              userAgent,
+            },
+            "Login notification error",
+          );
 
           const refV1Cookie = reqHeaders
             .get("cookie")
