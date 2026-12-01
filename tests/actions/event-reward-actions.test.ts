@@ -55,7 +55,7 @@ const mockPrisma = prisma as unknown as {
 describe("event-reward-actions", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // Every wrapper enforces session ownership; tests act as user-1.
+
     mockAuth.mockResolvedValue({ user: { id: "user-1" } });
   });
 

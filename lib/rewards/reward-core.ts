@@ -1,8 +1,3 @@
-// Reward engine core. Deliberately NOT a "use server" module: every export of
-// a "use server" file is an unauthenticated RPC endpoint, so internal flows
-// that award rewards (payment webhooks, other server actions) must call this
-// lib directly, while actions/event-reward-actions.ts exposes thin wrappers
-// that enforce session ownership before delegating here.
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { REWARD_AMOUNTS } from "@/lib/rewards/reward-constants";
@@ -135,7 +130,6 @@ export async function getUserWalletCore(userId: string) {
       }),
     ]);
 
-    // Decimal and Date can't cross the server-action boundary; return plain values.
     return {
       wallet: wallet ? { balance: Number(wallet.balance ?? 0) } : null,
       transactions: transactions.map((t): RewardTransaction => ({

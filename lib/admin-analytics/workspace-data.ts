@@ -31,7 +31,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const LAGOS = "Africa/Lagos";
 const CACHE_SECONDS = 120;
 
-// Completed fiat and crypto gifts in [from, to), normalised to naira.
 function gifts(from: Date, to: Date) {
   return Prisma.sql`
     SELECT created_at, amount::float8 AS amount, cause_id,
@@ -85,7 +84,6 @@ export async function giftTotals(w: ReportingWindow) {
 
 /** Current and comparison chart buckets from a single scan. */
 export async function giftSeries(w: ReportingWindow) {
-  // The day view has no comparison line, so skip last week's buckets.
   const scanFrom = w.period === "day" ? w.from : w.previousFrom;
   const rows = await prisma.$queryRaw<Bucketed[]>`
     SELECT date_trunc(${w.unit}, created_at AT TIME ZONE ${LAGOS}) AS bucket,
@@ -146,8 +144,7 @@ async function counts(w: ReportingWindow) {
 
 export async function campaignStatus() {
   const since = new Date(Date.now() - 21 * DAY_MS);
-  // EXISTS probes the (cause_id, created_at) indexes per live cause instead of
-  // aggregating the whole donations history.
+
   const [row] = await prisma.$queryRaw<
     { active: number; inactive: number; paused: number }[]
   >`
@@ -171,7 +168,7 @@ export async function campaignStatus() {
 
 async function topCampaigns(w: ReportingWindow) {
   const days = recentDays(7);
-  // One scan covers both the window ranking and each cause's 7-day trend.
+
   const scanFrom = new Date(
     Math.min(w.from.getTime(), days[0].start.getTime()),
   );
@@ -276,8 +273,7 @@ async function ambassadors(w: ReportingWindow) {
   const scanFrom = new Date(
     Math.min(w.from.getTime(), months[0].start.getTime()),
   );
-  // Attributed gifts are scanned once for the window totals, the overall
-  // ambassador-driven total and the six-month trend lines.
+
   const rows = await prisma.$queryRaw<
     {
       id: string | null;
@@ -696,8 +692,6 @@ async function loadWorkspaceData(period: Period): Promise<WorkspaceData> {
   };
 }
 
-// Admin-only data (callers must check the role first), shared across admins
-// and refreshed every two minutes so reloads don't re-run every aggregate.
 export const getWorkspaceData = unstable_cache(
   loadWorkspaceData,
   ["admin-workspace-analytics"],

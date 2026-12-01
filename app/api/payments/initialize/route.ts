@@ -32,10 +32,6 @@ export async function POST(request: NextRequest) {
   try {
     const data: TransactionData = await request.json();
 
-    // Paystack and Flutterwave run side by side. The giver picks one and
-    // Paystack is used when the client sends nothing. While Paystack is down
-    // (kill switch or open circuit breaker) it is refused, so the UI can steer
-    // the giver to Flutterwave.
     const provider =
       data.paymentProvider === "flutterwave" ? "flutterwave" : "paystack";
     data.paymentProvider = provider;
@@ -55,8 +51,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Cause donations carry causeId; wishlist gifts carry wishlistItemId.
-    // A payload with both is malformed and must not pick a ledger by luck.
     if (
       !data.amount ||
       !data.email ||
@@ -75,10 +69,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Wishlist gifts are account-bound (campaign donations stay
-    // guest-friendly). The session is the source of truth — a spoofed
-    // data.id from the client never decides who gave. Lazy import keeps the
-    // auth/prisma graph off the cause-donation path entirely.
     if (data.wishlistItemId) {
       const { getSessionUser } = await import("@/lib/auth/session-user");
       const sessionUser = await getSessionUser();
@@ -118,11 +108,6 @@ export async function POST(request: NextRequest) {
     data.amount = numAmount;
     data.tipAmount = parsedTip;
 
-    // Wishlist gifts re-check their guards server-side and resolve the
-    // owner's payout destination here — the giver never sends a subaccount
-    // (unlike causes, where the donate form carries it). Without verified
-    // payout details the charge still succeeds and lands on the platform
-    // account; the owner sees the gold callout on their own page.
     let wishlistOwner: WishlistOwnerSnapshot | null = null;
 
     if (data.wishlistItemId) {
@@ -152,8 +137,6 @@ export async function POST(request: NextRequest) {
           ];
         }
       } catch (e: any) {
-        // Wishlist guard failures (over-cap, archived, not listed) are
-        // client-fixable: 400, not 403.
         return NextResponse.json({ error: e.message }, { status: 400 });
       }
     } else {
@@ -164,15 +147,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Extract referral code from payload or ref_v1 cookie.
     const cookieRef = request.cookies?.get("ref_v1")?.value;
 
     if (!data.referrer_code && cookieRef) {
       data.referrer_code = cookieRef;
     }
 
-    // Force recalculate fees on the server to prevent spoofing
-    // and correctly apply Flutterwave vs Paystack logic.
     data.serviceFee = calculateServiceFee(
       Number(data.amount),
       data.paymentProvider as "paystack" | "flutterwave",
@@ -184,7 +164,6 @@ export async function POST(request: NextRequest) {
       Number(data.tipAmount || 0),
     );
 
-    // JIT Flutterwave Subaccount Creation for existing users.
     if (
       data.paymentProvider === "flutterwave" &&
       (!data.subaccounts || data.subaccounts.length === 0)
@@ -193,8 +172,6 @@ export async function POST(request: NextRequest) {
         const { prisma } = await import("@/lib/prisma");
         const Flutterwave = (await import("@/services/flutterwave")).default;
 
-        // Wishlist gifts resolved their owner in the guard above; causes
-        // still look theirs up here.
         const ownerUser = wishlistOwner
           ? wishlistOwner
           : await (async () => {
@@ -220,8 +197,6 @@ export async function POST(request: NextRequest) {
               });
             })();
 
-        // Only if they don't have flutterwave but HAVE paystack
-        // (meaning they are verified).
         if (
           ownerUser &&
           !ownerUser.flutterwaveSubAccountId &&
@@ -257,7 +232,6 @@ export async function POST(request: NextRequest) {
                 msg.toLowerCase().includes("already exists") &&
                 ownerUser.accountNumber
               ) {
-                // Recover the existing Flutterwave subaccount ID.
                 subaccountId = await Flutterwave.findSubaccountByAccountNumber(
                   ownerUser.accountNumber,
                 );
@@ -284,8 +258,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Ensure Flutterwave gets its specific subaccount ID,
-    // not the Paystack one.
     if (
       data.paymentProvider === "flutterwave" &&
       data._flutterwaveSubAccountId
@@ -298,11 +270,6 @@ export async function POST(request: NextRequest) {
       ];
     }
 
-    // A throw from the provider call itself is provider-side (timeout,
-    // network error, 5xx, rejected credentials) — never a user mistake.
-    // On Paystack it counts toward the circuit breaker and offers the
-    // Flutterwave fallback; in-flight Flutterwave payments keep initializing
-    // exactly as before.
     let response;
 
     try {
@@ -330,9 +297,6 @@ export async function POST(request: NextRequest) {
       recordPaystackSuccess();
     }
 
-    // Wishlist gifts: record a server-side payment intent in the background,
-    // keyed by the provider reference, so the redirect is never blocked on an
-    // extra database write before opening checkout.
     if (data.wishlistItemId) {
       const donorEmail = data.email;
       import("@/actions/wishlists/wishlist-actions")

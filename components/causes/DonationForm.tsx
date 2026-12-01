@@ -196,10 +196,8 @@ export function DonationForm({
       return;
     }
 
-    // Clear donation attempt when user successfully submits
     localStorage.removeItem("donationAttempt");
 
-    // Map recurring to Plan IDs
     let plan: string | undefined = undefined;
     if (recurring === "weekly") {
       plan = process.env.NEXT_PUBLIC_PAYSTACK_PLAN_ID_WEEKLY;
@@ -210,7 +208,6 @@ export function DonationForm({
     try {
       setIsRedirecting(true);
 
-      // Store payment data in sessionStorage for the provider selection page
       const paymentData = {
         email: formData.email,
         amount: Number(formData.amount),
@@ -227,7 +224,7 @@ export function DonationForm({
             share: Number(formData.amount) * 100,
           },
         ],
-        // Store flutterwave subaccount as alt subaccount
+
         _flutterwaveSubAccountId: flutterwaveSubAccountId || "",
         message: formData.message,
         isAnonymous: formData.isAnonymous,
@@ -238,7 +235,6 @@ export function DonationForm({
         JSON.stringify(paymentData),
       );
 
-      // Navigate to provider selection page
       router.push(`/causes/${causeId}/payment/select`);
     } catch (error) {
       setIsRedirecting(false);
@@ -252,8 +248,7 @@ export function DonationForm({
 
   const donationAmount = Number(formData.amount) || 0;
   const serviceFee = calculateServiceFee(donationAmount, "paystack");
-  // Use the higher of the two provider fees (Paystack) as the default shown,
-  // since we don't know which provider the donor will pick yet.
+
   const providerFee =
     donationAmount > 0
       ? calculateProviderFee(donationAmount, "paystack", tipAmount)
@@ -329,7 +324,7 @@ export function DonationForm({
             />
           </div>
 
-          {/* Platform tip: always visible below email */}
+          {}
           <div className="space-y-1.5 sm:space-y-2">
             <Label htmlFor="tip">Platform tip (optional)</Label>
             <div className="flex items-stretch overflow-hidden rounded-xl border border-input">

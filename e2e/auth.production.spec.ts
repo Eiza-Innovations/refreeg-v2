@@ -11,12 +11,19 @@ test.describe("RefreeG Production — Auth", () => {
     await expect(
       page.getByRole("heading", { name: /Welcome back/i }).first(),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("link", { name: /Create cause/i }).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: /Manage Causes/i }).first()).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Create cause/i }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Manage Causes/i }).first(),
+    ).toBeVisible();
     console.log(`Dashboard ready for ${TEST_EMAIL}`);
   });
 
-  test("should show sign-in form fields when logged out", async ({ page, context }) => {
+  test("should show sign-in form fields when logged out", async ({
+    page,
+    context,
+  }) => {
     await context.clearCookies();
     await page.goto("/auth/signin", {
       waitUntil: "domcontentloaded",
@@ -25,7 +32,9 @@ test.describe("RefreeG Production — Auth", () => {
 
     await expect(page.locator("#email")).toBeVisible({ timeout: 30_000 });
     await expect(page.locator("#password")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Sign In$/i })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^Sign In$/i }),
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: /Google/i })).toBeVisible();
   });
 });

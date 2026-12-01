@@ -55,7 +55,5 @@ export function reportClientError(error: unknown, context: ClientErrorContext) {
     }),
     credentials: "same-origin",
     keepalive: true,
-  }).catch(() => {
-    // Error reporting must never break the user-facing application.
-  });
+  }).catch(() => {});
 }

@@ -48,11 +48,10 @@ describe("useVerifyOtp", () => {
     await waitFor(() =>
       expect(result.current.error).toBe("That code doesn't match."),
     );
-    // Shown inline, not as a toast, and the rejected code is cleared for a retry.
+
     expect(toast.error).not.toHaveBeenCalled();
     expect(result.current.otpCode).toBe("");
 
-    // Typing the next code clears the message.
     act(() => result.current.changeCode("K"));
     expect(result.current.error).toBeNull();
   });

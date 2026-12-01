@@ -8,7 +8,6 @@ jest.mock("next/image", () => ({
 }));
 
 beforeAll(() => {
-  // jsdom has no ResizeObserver, which the code input uses.
   global.ResizeObserver = class {
     observe() {}
     unobserve() {}

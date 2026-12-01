@@ -21,7 +21,7 @@ export function EndpointCard({ endpoint }: { endpoint: EndpointDefinition }) {
       id={endpoint.id}
       className="mb-4 border border-slate-200 rounded-lg overflow-hidden bg-white transition-all hover:border-slate-300 shadow-sm"
     >
-      {/* Header (Clickable) */}
+      {}
       <button
         onClick={() => setExpanded(!expanded)}
         className="w-full flex items-center p-4 hover:bg-slate-50 transition-colors text-left"
@@ -59,7 +59,7 @@ export function EndpointCard({ endpoint }: { endpoint: EndpointDefinition }) {
         </div>
       </button>
 
-      {/* Expanded Content */}
+      {}
       {expanded && (
         <div className="p-4 md:p-6 border-t border-slate-100 bg-slate-50/50 space-y-6">
           <div>
@@ -71,7 +71,7 @@ export function EndpointCard({ endpoint }: { endpoint: EndpointDefinition }) {
             )}
           </div>
 
-          {/* Full-width params/body table */}
+          {}
           <div className="space-y-6">
             {endpoint.method === "GET" || endpoint.method === "DELETE" ? (
               <div>
@@ -90,7 +90,7 @@ export function EndpointCard({ endpoint }: { endpoint: EndpointDefinition }) {
             )}
           </div>
 
-          {/* Full-width response example */}
+          {}
           {endpoint.exampleResponse && (
             <div>
               <h5 className="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-3">

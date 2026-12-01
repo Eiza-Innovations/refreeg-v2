@@ -287,9 +287,6 @@ export type SaveOrganizationDetailsInput = {
 
 const ORGANIZATION_PURPOSES = new Set(["fundraising", "csr", "both"]);
 
-// Username pattern lives in profile-core (3-30 chars, letters, numbers and
-// underscores); derive one from the organisation name for owners who never
-// go through a profile step.
 async function generateOwnerUsername(organizationName: string) {
   const base =
     organizationName
@@ -383,8 +380,6 @@ export async function updateOrganization(input: SaveOrganizationDetailsInput) {
         ? undefined
         : normalizeOptionalWhatsAppNumber(input.whatsappNumber);
 
-    // Optional public handle for the owner's /[username] profile. Empty or
-    // missing falls back to the generated owner username below.
     const desiredUsername = input.username?.trim().toLowerCase() || null;
     if (desiredUsername && !/^[a-z0-9_]{3,30}$/.test(desiredUsername)) {
       throw new Error(
@@ -402,7 +397,6 @@ export async function updateOrganization(input: SaveOrganizationDetailsInput) {
     }
 
     if (!organization) {
-      // First-time setup during onboarding: create the organization and assign ownership
       organization = await prisma.organization.create({
         data: {
           name,
@@ -467,9 +461,6 @@ export async function updateOrganization(input: SaveOrganizationDetailsInput) {
       });
     }
 
-    // The org wizard has no separate profile step, so keep the owner's
-    // profile in sync: contact name here, and fill username, location and
-    // phone when still empty so onboarding can complete.
     const owner = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { username: true, location: true, phone: true },
@@ -531,7 +522,6 @@ export async function updateOrganization(input: SaveOrganizationDetailsInput) {
   }
 }
 
-// The logo goes browser → S3 directly (see lib/organization-logo-upload.ts); only the key comes here.
 export async function updateOrganizationLogo(logoKey: string) {
   try {
     const { user, organization } = await requireOrganizationAccess(true);

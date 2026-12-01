@@ -9,7 +9,6 @@
  * calling the handler functions in isolation.
  */
 
-// ── Mock createReferralRecord ─────────────────────────────────────────────────
 const mockCreateReferralRecord = jest
   .fn()
   .mockResolvedValue({ created: true, referrerId: "ref-id" });
@@ -18,7 +17,6 @@ jest.mock("@/lib/referrals/referral-utils", () => ({
   createReferralRecord: (...args: any[]) => mockCreateReferralRecord(...args),
 }));
 
-// ── Mock Prisma ────────────────────────────────────────────────────────────────
 const mockUserFindUnique = jest.fn();
 
 jest.mock("@/lib/prisma", () => ({
@@ -27,9 +25,6 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-// ── Isolated handler — mirrors exactly what auth.ts signIn event does ─────────
-// We extract the OAuth attribution logic into a testable function so we don't
-// need to spin up NextAuth itself.
 async function handleOAuthReferralAttribution(params: {
   userId: string;
   email: string;
@@ -70,7 +65,6 @@ async function handleOAuthReferralAttribution(params: {
   return { attributed: true };
 }
 
-// ── Tests ─────────────────────────────────────────────────────────────────────
 describe("OAuth referral attribution (signIn event logic)", () => {
   const NEW_USER_ID = "new-oauth-user-id";
   const REFERRAL_CODE = "REF123";
@@ -80,7 +74,6 @@ describe("OAuth referral attribution (signIn event logic)", () => {
   });
 
   it("calls createReferralRecord when ref_v1 cookie is present and user is new", async () => {
-    // User created 2 seconds ago
     mockUserFindUnique.mockResolvedValue({
       createdAt: new Date(Date.now() - 2000),
       email: "newuser@example.com",
@@ -104,7 +97,7 @@ describe("OAuth referral attribution (signIn event logic)", () => {
     const result = await handleOAuthReferralAttribution({
       userId: NEW_USER_ID,
       email: "newuser@example.com",
-      cookieHeader: "session_token=abc; other=xyz", // no ref_v1
+      cookieHeader: "session_token=abc; other=xyz",
     });
 
     expect(result.attributed).toBe(false);
@@ -124,7 +117,6 @@ describe("OAuth referral attribution (signIn event logic)", () => {
   });
 
   it("does NOT call createReferralRecord for an existing user re-logging in", async () => {
-    // User created 5 minutes ago — existing user, not new
     mockUserFindUnique.mockResolvedValue({
       createdAt: new Date(Date.now() - 5 * 60 * 1000),
       email: "existing@example.com",
@@ -163,7 +155,7 @@ describe("OAuth referral attribution (signIn event logic)", () => {
       createdAt: new Date(Date.now() - 1000),
       email: "newuser@example.com",
     });
-    // createReferralRecord handles the invalid code gracefully (returns { created: false })
+
     mockCreateReferralRecord.mockResolvedValue({ created: false });
 
     const result = await handleOAuthReferralAttribution({
@@ -172,8 +164,7 @@ describe("OAuth referral attribution (signIn event logic)", () => {
       cookieHeader: `ref_v1=INVALID_CODE`,
     });
 
-    // Attribution was attempted but createReferralRecord handled the invalid code
-    expect(result.attributed).toBe(true); // we still tried
+    expect(result.attributed).toBe(true);
     expect(mockCreateReferralRecord).toHaveBeenCalledWith(
       expect.objectContaining({ referralCode: "INVALID_CODE" }),
     );

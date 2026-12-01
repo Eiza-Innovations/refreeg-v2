@@ -15,7 +15,6 @@ export function DiscoverSearch({ compact = false }: { compact?: boolean }) {
     onNavigate: () => setOpen(false),
   });
 
-  // ⌘K / Ctrl+K opens and focuses the panel from anywhere on the page.
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -30,8 +29,6 @@ export function DiscoverSearch({ compact = false }: { compact?: boolean }) {
     return () => document.removeEventListener("keydown", handler);
   }, []);
 
-  // Close when a pointer press or focus move lands outside the combobox.
-  // Scoped to `open` so the listeners only exist while the panel is up.
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: PointerEvent) => {
@@ -52,8 +49,6 @@ export function DiscoverSearch({ compact = false }: { compact?: boolean }) {
     <div
       ref={rootRef}
       onKeyDown={(e) => {
-        // Escape closes the panel but keeps the typed query, matching
-        // popover conventions (re-focus or re-click reopens it).
         if (e.key === "Escape") setOpen(false);
       }}
       className={cn("relative", compact ? "w-52 xl:w-72" : "w-full max-w-md")}
@@ -81,8 +76,6 @@ export function DiscoverSearch({ compact = false }: { compact?: boolean }) {
               aria-label="Clear search"
               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink/50 transition-colors hover:bg-ink/5 hover:text-ink"
               onMouseDown={(e) => {
-                // Keep focus in the input while clearing so the user can
-                // refine immediately.
                 e.preventDefault();
                 search.setQuery("");
                 inputRef.current?.focus();
@@ -104,9 +97,7 @@ export function DiscoverSearch({ compact = false }: { compact?: boolean }) {
             className={cn(
               "absolute top-full z-50 mt-2 rounded-2xl border border-hairline bg-white shadow-subtle",
               compact
-                ? // Header trigger is narrow; grow the panel leftwards from
-                  // the right edge so it never overflows the viewport.
-                  "right-0 w-[min(calc(100vw-2rem),26rem)]"
+                ? "right-0 w-[min(calc(100vw-2rem),26rem)]"
                 : "left-0 w-full min-w-[16rem]",
             )}
           >

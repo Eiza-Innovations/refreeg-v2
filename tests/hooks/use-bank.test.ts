@@ -64,7 +64,7 @@ describe("useBank", () => {
 
     await waitFor(() => expect(result.current.isLoadingBanks).toBe(false));
 
-    expect(mockUpdateBankDetails).not.toHaveBeenCalled(); // We just initialized the hook
+    expect(mockUpdateBankDetails).not.toHaveBeenCalled();
     expect(result.current.banks).toHaveLength(2);
     expect(typeof result.current.handleBankChange).toBe("function");
     expect(typeof result.current.handleBankSubmit).toBe("function");

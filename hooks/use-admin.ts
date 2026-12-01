@@ -17,7 +17,6 @@ import { logAdminActivity } from "@/actions/admin/database-actions";
 import { toast } from "@/hooks/use-toast";
 import type { CauseStatus, UserRole, UserWithRole } from "@/types";
 
-// setUserRole returns its error instead of throwing; surface it to onError.
 async function changeRole(userId: string, role: UserRole) {
   const result = await setUserRole(userId, role);
   if (!result.success) throw new Error(result.error ?? undefined);
@@ -226,8 +225,6 @@ export function useAdmin(
     },
   });
 
-  // Header and nav menus call useAdmin only for the role flags. The moderation
-  // queues are loaded only by callers that ask for a status.
   const loadAdminQueues =
     (isAdminUser || isManagerUser) && status !== undefined;
 

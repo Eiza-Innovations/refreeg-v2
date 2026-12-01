@@ -1,5 +1,3 @@
-// Routes a profile at /[username] would shadow. Kept in step with the app's
-// static top-level routes; new public sections must add themselves here.
 export const RESERVED_USERNAMES = [
   "about-us",
   "admin",
@@ -59,7 +57,6 @@ export function suggestUsername(
     }
   }
 
-  // Fallback to email prefix
   if (email) {
     const prefix = email
       .split("@")[0]
@@ -72,6 +69,5 @@ export function suggestUsername(
     }
   }
 
-  // Last resort
   return `user_${suffix}`;
 }

@@ -9,7 +9,6 @@
  * Web Request globals not available in Jest's jsdom environment.
  */
 
-// ── Mock next/server BEFORE importing the route ───────────────────────────────
 jest.mock("next/server", () => ({
   NextResponse: {
     json: (body: any, init?: { status?: number }) => ({
@@ -19,12 +18,10 @@ jest.mock("next/server", () => ({
     }),
   },
   NextRequest: class {},
-  // The route schedules the OTP email with after(); there is no request
-  // store in tests, so run the callback inline.
+
   after: (fn: () => unknown) => fn(),
 }));
 
-// ── Mock Prisma ────────────────────────────────────────────────────────────────
 const mockUpsert = jest.fn().mockResolvedValue({ id: "pending-id" });
 const mockFindUnique = jest.fn().mockResolvedValue(null);
 
@@ -35,7 +32,6 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-// ── Mock mail + bcrypt ────────────────────────────────────────────────────────
 jest.mock("@/services/mail", () => ({
   sendOtpEmail: jest.fn().mockResolvedValue({ success: true }),
 }));
@@ -44,13 +40,10 @@ jest.mock("bcryptjs", () => ({
   hash: jest.fn().mockResolvedValue("hashed_password"),
 }));
 
-// OTP codes are stored as HMAC(code, AUTH_SECRET); the route needs a secret.
 process.env.AUTH_SECRET = "test-secret";
 
-// ── Import route AFTER mocks ──────────────────────────────────────────────────
 import { POST } from "@/app/api/auth/register-pending/route";
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
 function makeRequest(
   body: Record<string, unknown>,
   headers: Record<string, string | null> = {},
@@ -70,7 +63,6 @@ const baseBody = {
   password: "Password1!",
 };
 
-// ── Tests ─────────────────────────────────────────────────────────────────────
 describe("POST /api/auth/register-pending — UTM tracking", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -126,8 +118,6 @@ describe("POST /api/auth/register-pending — UTM tracking", () => {
     const res = await POST(req);
     expect(res.status).toBe(200);
 
-    // Earlier entries are client-controlled; only the rightmost entry is
-    // appended by our own proxy and therefore trusted.
     const upsertCall = mockUpsert.mock.calls[0][0];
     expect(upsertCall.create.ip_address).toBe("172.16.0.1");
     expect(upsertCall.update.ip_address).toBe("172.16.0.1");
@@ -165,7 +155,7 @@ describe("POST /api/auth/register-pending — UTM tracking", () => {
     expect(res.status).toBe(200);
 
     const upsertCall = mockUpsert.mock.calls[0][0];
-    // empty string is falsy — stored as null
+
     expect(upsertCall.create.utm_source).toBeNull();
     expect(upsertCall.create.utm_medium).toBeNull();
   });

@@ -7,9 +7,6 @@ export interface SessionUser {
   name: string | null;
 }
 
-// Identity straight from the signed session, with no database read. Use it
-// where only the user's id is needed; getCurrentUser() is for callers that
-// need the stored profile row.
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const session = await auth();
   const user = session?.user;

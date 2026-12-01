@@ -69,14 +69,13 @@ export async function dispatchWebhook(
 
         const responseText = await response.text();
 
-        // Log the delivery attempt
         await prisma.api_webhook_logs.create({
           data: {
             webhook_id: webhook.id,
             event_type: event,
             payload: payload as any,
             status_code: response.status,
-            response_body: responseText.slice(0, 1000), // Truncate long responses
+            response_body: responseText.slice(0, 1000),
             attempts: 1,
             created_at: new Date(),
           },
@@ -91,7 +90,6 @@ export async function dispatchWebhook(
           dispatchError,
         );
 
-        // Log the failed attempt
         await prisma.api_webhook_logs.create({
           data: {
             webhook_id: webhook.id,
@@ -106,13 +104,11 @@ export async function dispatchWebhook(
       }
     });
 
-    // Wait for all dispatches to complete (settled - don't fail if one fails)
     await Promise.allSettled(dispatchPromises);
   } catch (error) {
     console.error(
       `[Webhook] Error dispatching webhooks for user ${userId}:`,
       error,
     );
-    // Don't throw - webhook failures shouldn't break the main flow
   }
 }

@@ -4,7 +4,6 @@ import Flutterwave from "@/services/flutterwave";
 import { requireAdmin } from "@/lib/auth/admin-auth";
 
 export async function POST() {
-  // Returns user emails and drives real bank-account migrations; admin-only.
   try {
     await requireAdmin();
   } catch {

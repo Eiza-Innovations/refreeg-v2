@@ -19,7 +19,6 @@ export function CopyLinkButton({
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Clear the pending reset on unmount so a closed page can't update state.
   useEffect(
     () => () => {
       if (copiedTimer.current) clearTimeout(copiedTimer.current);

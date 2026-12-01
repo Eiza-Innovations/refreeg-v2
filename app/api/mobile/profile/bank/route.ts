@@ -52,7 +52,6 @@ export async function PUT(request: NextRequest) {
 
     const updatedProfile = await updateBankDetailsCore(user!.id, bankData);
 
-    // Send bank-account-added email & in-app notification (parity with web)
     try {
       const { sendMail } = await import("@/services/mail");
       sendMail({

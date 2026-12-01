@@ -12,7 +12,6 @@ dotenv.config();
 async function main() {
   console.log("🔍 System Status Check Starting...\n");
 
-  // 1. Check Database Connectivity via Prisma
   console.log("--- 🗄️ Database Check ---");
   const prisma = new PrismaClient();
   try {
@@ -29,7 +28,6 @@ async function main() {
 
   console.log("\n--- ☁️ EC2 Instance Check ---");
 
-  // Try to find the EC2 instance using the hostname/IP from the connection string
   const dbUrl = process.env.DATABASE_URL || "";
   const hostnameMatch = dbUrl.match(/@([^:/]+)/);
   const hostname = hostnameMatch ? hostnameMatch[1] : "";
@@ -39,10 +37,9 @@ async function main() {
   } else {
     console.log(`Target Host: ${hostname}`);
 
-    // Check if we can ping it (network layer)
     try {
       console.log(`📡 Testing network path to ${hostname}...`);
-      // Use a simple TCP check if possible, or just ping
+
       const pingResult = execSync(`ping -n 1 ${hostname}`).toString();
       if (pingResult.includes("TTL=")) {
         console.log("✅ Network: Host is reachable via ping");
@@ -57,7 +54,6 @@ async function main() {
       );
     }
 
-    // 2. Check EC2 Status via AWS SDK
     const ec2Client = new EC2Client({
       region: process.env.AWS_REGION || "us-east-1",
       credentials: {
@@ -67,7 +63,6 @@ async function main() {
     });
 
     try {
-      // Robustly extract IP: find 4 groups of digits separated by dashes or dots
       const ipMatch = hostname.match(/(\d+)[\.-](\d+)[\.-](\d+)[\.-](\d+)/);
       const ip = ipMatch
         ? `${ipMatch[1]}.${ipMatch[2]}.${ipMatch[3]}.${ipMatch[4]}`
@@ -90,7 +85,6 @@ async function main() {
 
       let instance = response.Reservations?.[0]?.Instances?.[0];
 
-      // Fallback: if not found by IP, try searching by DNS name directly
       if (!instance && ip) {
         const dnsResponse = await ec2Client.send(
           new DescribeInstancesCommand({
@@ -113,7 +107,6 @@ async function main() {
         console.log(`   Public DNS: ${instance.PublicDnsName}`);
         console.log(`   Launch Time: ${instance.LaunchTime?.toLocaleString()}`);
 
-        // 3. Fetch Volume info
         const volumeIds = instance.BlockDeviceMappings?.map(
           (m) => m.Ebs?.VolumeId,
         ).filter(Boolean) as string[];

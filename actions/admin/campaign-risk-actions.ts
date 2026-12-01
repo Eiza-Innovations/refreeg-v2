@@ -156,7 +156,6 @@ async function loadFraudRisk(): Promise<FraudRiskReport> {
     }),
   ]);
 
-  // Match reused images across different creators.
   const imageById = new Map<string, string>();
   const allWithImages = [
     ...causes
@@ -187,7 +186,6 @@ async function loadFraudRisk(): Promise<FraudRiskReport> {
     if (twin) imageById.set(cause.id, twin.title);
   }
 
-  // Match duplicate story prefixes across different creators.
   const storyById = new Map<string, string>();
   const storyEntries = recentDescriptions
     .filter((c) => (c.description?.length ?? 0) >= STORY_MIN_LENGTH)
@@ -212,7 +210,6 @@ async function loadFraudRisk(): Promise<FraudRiskReport> {
     if (twin) storyById.set(cause.id, twin.title);
   }
 
-  // Aggregate per-cause donor stats in memory from completed donations.
   const causeById = new Map(causes.map((c) => [c.id, c]));
   const donationsByCause = new Map<string, typeof donations>();
   for (const d of donations) {

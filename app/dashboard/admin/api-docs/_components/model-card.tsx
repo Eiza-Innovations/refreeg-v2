@@ -12,7 +12,7 @@ export function ModelCard({ model }: { model: ModelDefinition }) {
       id={model.id}
       className="mb-4 border border-slate-200 rounded-lg overflow-hidden bg-white transition-all hover:border-slate-300 shadow-sm"
     >
-      {/* Header (Clickable) */}
+      {}
       <button
         onClick={() => setExpanded(!expanded)}
         className="w-full flex items-center p-4 hover:bg-slate-50 transition-colors text-left"
@@ -38,7 +38,7 @@ export function ModelCard({ model }: { model: ModelDefinition }) {
         </div>
       </button>
 
-      {/* Expanded Content */}
+      {}
       {expanded && (
         <div className="border-t border-slate-100 bg-slate-50/50">
           <div className="p-4 md:p-6 border-b border-slate-100">

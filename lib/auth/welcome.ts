@@ -12,7 +12,6 @@ export async function runPostSignupActions({
 }) {
   const profileSetupUrl = `${process.env.NEXTAUTH_URL}/dashboard/settings`;
 
-  // Independent so a ConvertKit failure never blocks the welcome email.
   const [convertKit, welcome] = await Promise.allSettled([
     subscribeToConvertKit({
       email,

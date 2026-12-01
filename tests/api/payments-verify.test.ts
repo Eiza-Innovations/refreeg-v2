@@ -282,8 +282,6 @@ describe("POST /api/payments/verify", () => {
       }),
     );
 
-    // Money left the giver's account: pending, never a plain verified:true,
-    // and never a decline.
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       success: true,
@@ -311,8 +309,6 @@ describe("POST /api/payments/verify", () => {
       verifyRequest({ reference: "ps_incident", provider: "paystack" }),
     );
 
-    // The ₦8,380 incident's contract: provider success + recording failure
-    // must never read as a decline or an unqualified verified:true.
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       success: true,

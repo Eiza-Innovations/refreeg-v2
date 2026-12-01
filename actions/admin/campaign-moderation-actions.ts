@@ -142,7 +142,6 @@ export async function setCampaignRiskState(input: CampaignRiskActionInput) {
   const freeze = action === "freeze";
 
   const updatedCount = await prisma.$transaction(async (tx) => {
-    // A missed proof deadline keeps the campaign paused even after risk is cleared.
     const proofOverdue = await tx.campaign_proof_requirements.count({
       where: {
         cause_id: causeId,

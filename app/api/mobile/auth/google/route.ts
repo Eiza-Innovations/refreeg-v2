@@ -34,7 +34,6 @@ export async function POST(request: NextRequest) {
       return apiError("Google sign-in is not configured on the server", 500);
     }
 
-    // Verify the Google ID Token
     const googleResponse = await fetch(
       `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken.trim())}`,
     );
@@ -47,7 +46,6 @@ export async function POST(request: NextRequest) {
       return apiError("Invalid Google ID Token", 401);
     }
 
-    // Reject tokens minted for other Google OAuth apps so third-party tokens cannot log into RefreeG.
     if (googleData.aud !== expectedClientId) {
       console.warn("Mobile API Google Login rejected: audience mismatch");
       return apiError("Invalid Google ID Token", 401);
@@ -63,15 +61,13 @@ export async function POST(request: NextRequest) {
     const email = (googleData.email as string).trim().toLowerCase();
     const name = googleData.name || "Google User";
     const picture = googleData.picture || null;
-    const googleId = googleData.sub; // The unique ID from Google
+    const googleId = googleData.sub;
 
-    // Check if user already exists
     let user = await prisma.user.findUnique({
       where: { email },
     });
 
     if (!user) {
-      // Create a new user for Google Sign In
       user = await prisma.user.create({
         data: {
           email,
@@ -83,7 +79,6 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // Link the Google account (NextAuth compatible format)
       await prisma.account.create({
         data: {
           userId: user.id,
@@ -93,10 +88,8 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // Initialize wallet for new user
       await initializeUserWallet(user.id);
     } else if (googleId) {
-      // Ensure existing email/password accounts get linked for cross-platform OAuth consistency
       const existingAccount = await prisma.account.findFirst({
         where: {
           provider: "google",
@@ -120,10 +113,8 @@ export async function POST(request: NextRequest) {
       return apiError("Your account has been blocked", 403);
     }
 
-    // Track login for rewards/streaks
     trackLoginCore(user.id).catch(console.error);
 
-    // Generate token
     const token = await signMobileToken(user.id, user.email!);
 
     return apiSuccess({

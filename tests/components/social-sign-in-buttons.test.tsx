@@ -17,7 +17,7 @@ describe("SocialSignInButtons", () => {
     );
 
     expect(screen.getByText("Continue with Google")).toBeTruthy();
-    // Apple sign-in is not available yet, so it must not be offered.
+
     expect(screen.queryByText(/apple/i)).toBeNull();
     expect(screen.getAllByRole("button")).toHaveLength(1);
   });

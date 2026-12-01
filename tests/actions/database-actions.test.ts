@@ -79,8 +79,7 @@ describe("database-actions", () => {
       const result = await checkDatabaseSetup();
 
       expect(result).toEqual({ ready: true, missingTables: [] });
-      // ensureDefaultAdmin only runs when typeof window === "undefined" (server).
-      // Jest's jsdom environment defines window, so it is skipped here.
+
       expect(mockEnsureDefaultAdmin).not.toHaveBeenCalled();
     });
 

@@ -2,7 +2,7 @@ import { RefObject, useEffect } from "react";
 
 export const useOutsideClick = (
   ref: RefObject<HTMLElement | null>,
-  callback: (event: MouseEvent | TouchEvent) => void
+  callback: (event: MouseEvent | TouchEvent) => void,
 ) => {
   useEffect(() => {
     const listener = (event: MouseEvent | TouchEvent) => {

@@ -181,7 +181,7 @@ export function OwnerToolbar({
               htmlFor="toolbar-public"
               className="flex cursor-pointer items-start gap-3"
             >
-              {/* Native input: Radix Checkbox loops on its ref under React 19 here. */}
+              {}
               <input
                 id="toolbar-public"
                 type="checkbox"

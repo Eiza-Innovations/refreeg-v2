@@ -1,13 +1,24 @@
 const mockTx = {
   $queryRaw: jest.fn(),
   user: { findUnique: jest.fn(), update: jest.fn(), delete: jest.fn() },
-  cause: { findFirst: jest.fn(), findMany: jest.fn(), deleteMany: jest.fn() },
+  cause: {
+    findFirst: jest.fn(),
+    findMany: jest.fn(),
+    deleteMany: jest.fn(),
+    updateMany: jest.fn(),
+  },
   kyc_verifications: { findMany: jest.fn(), deleteMany: jest.fn() },
-  petitions: { findMany: jest.fn(), deleteMany: jest.fn() },
+  petitions: {
+    findMany: jest.fn(),
+    deleteMany: jest.fn(),
+    updateMany: jest.fn(),
+  },
   wishlists: {
     findMany: jest.fn(),
     deleteMany: jest.fn(),
+    updateMany: jest.fn(),
   },
+  wishlist_items: { updateMany: jest.fn() },
   wishlist_contributions: { updateMany: jest.fn() },
   pledges: { findMany: jest.fn(), updateMany: jest.fn() },
   subscriptions: { findMany: jest.fn(), updateMany: jest.fn() },
@@ -30,7 +41,8 @@ const mockTx = {
   content_reports: { updateMany: jest.fn() },
   user_blocks: { deleteMany: jest.fn() },
   campaign_follows: { deleteMany: jest.fn() },
-  cause_shares: { deleteMany: jest.fn() },
+  cause_shares: { deleteMany: jest.fn(), updateMany: jest.fn() },
+  campaign_funnel_events: { updateMany: jest.fn() },
   userStreak: { deleteMany: jest.fn() },
   userWallet: { deleteMany: jest.fn() },
   rewardTransaction: { deleteMany: jest.fn() },
@@ -298,6 +310,30 @@ describe("executeUserAccountDeletion", () => {
         ],
       },
     });
+    expect(mockTx.cause_shares.updateMany).toHaveBeenCalledWith({
+      where: { user_id: TEST_USER_ID },
+      data: { user_id: null },
+    });
+    expect(mockTx.campaign_funnel_events.updateMany).toHaveBeenCalledWith({
+      where: { user_id: TEST_USER_ID },
+      data: { user_id: null },
+    });
+    expect(mockTx.cause.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["cause-unfunded"] } },
+      data: expect.objectContaining({
+        deleted_at: expect.any(Date),
+        deleted_by: "account-deletion",
+      }),
+    });
+    expect(mockTx.petitions.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["pet-1"] } },
+      data: expect.objectContaining({
+        deleted_at: expect.any(Date),
+        deleted_by: "account-deletion",
+      }),
+    });
+    expect(mockTx.cause.deleteMany).not.toHaveBeenCalled();
+    expect(mockTx.petitions.deleteMany).not.toHaveBeenCalled();
     expect(mockTx.user.delete).toHaveBeenCalledWith({
       where: { id: TEST_USER_ID },
     });

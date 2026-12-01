@@ -77,8 +77,6 @@ export default function CsrSetupStep({ user, onNext }: CsrSetupStepProps) {
 
   const queryClient = useQueryClient();
 
-  // Fill the form once with what an earlier visit saved, so Back and refresh
-  // do not make people re-enter their budget.
   const { data: saved } = useQuery({
     queryKey: ["onboarding-csr", user.id],
     queryFn: () => getOrganizationOnboardingData(user.id),
@@ -254,7 +252,7 @@ export default function CsrSetupStep({ user, onNext }: CsrSetupStepProps) {
           </div>
         </Card>
 
-        {/* Employee matching and a public CSR report are not built yet, so they are not offered here. */}
+        {}
         <CsrInviteRows
           invites={form.invites}
           error={errors.invites}

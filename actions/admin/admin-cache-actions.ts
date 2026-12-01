@@ -11,7 +11,6 @@ export async function clearSiteCache(path?: string) {
       return { success: true, message: `Cache cleared for path: ${path}` };
     }
 
-    // Clear everything by default
     revalidatePath("/", "layout");
     return {
       success: true,

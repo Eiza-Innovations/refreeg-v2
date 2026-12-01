@@ -84,7 +84,7 @@ export function WishlistNameStep({
         </legend>
         <div className="mt-1 space-y-2.5">
           <label className="flex cursor-pointer items-start gap-3">
-            {/* Native input: Radix Checkbox loops on its ref under React 19 here. */}
+            {}
             <input
               type="radio"
               name="wishlist-visibility"

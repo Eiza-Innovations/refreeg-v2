@@ -86,12 +86,8 @@ export function ContributeSheet({
     schema: wishlistContributionSchema,
   });
 
-  const fees = useMemo(
-    () =>
-      calculateServiceFee(amount, form.provider) +
-      calculateProviderFee(amount, form.provider),
-    [amount, form.provider],
-  );
+  const serviceFee = calculateServiceFee(amount);
+  const providerFee = calculateProviderFee(amount, form.provider);
 
   const review = () => {
     if (overfund.overfundBlocked || !validate()) return;
@@ -112,7 +108,7 @@ export function ContributeSheet({
         wishlistItemId: item.id,
         id: viewer?.id || "",
         full_name: giverName === "Anonymous" ? "" : giverName,
-        serviceFee: calculateServiceFee(amount, payWith),
+        serviceFee,
         paymentProvider: payWith,
         subaccounts: [],
         message: form.message.trim(),
@@ -196,7 +192,6 @@ export function ContributeSheet({
             wishlistTitle={wishlistTitle}
             itemName={item.name}
             amount={amount}
-            fees={fees}
             form={form}
             overfund={overfund}
             remaining={overfund.remaining}
@@ -253,7 +248,8 @@ export function ContributeSheet({
           <ConfirmGiftPanel
             itemName={item.name}
             amount={amount}
-            fees={fees}
+            serviceFee={serviceFee}
+            providerFee={providerFee}
             giverName={giverName}
             form={form}
             overfund={overfund}

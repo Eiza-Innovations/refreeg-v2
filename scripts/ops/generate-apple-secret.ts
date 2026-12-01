@@ -87,7 +87,7 @@ Or set them in .env:
   }
 
   const now = Math.floor(Date.now() / 1000);
-  const expirationTime = now + 86400 * 180; // 180 days (~6 months, maximum allowed by Apple)
+  const expirationTime = now + 86400 * 180;
 
   const header = {
     alg: "ES256",

@@ -369,8 +369,7 @@ describe("TriggersTable", () => {
       success: false,
       error: "Admin access required",
     });
-    // The refetch after the change never answers, so only the rollback can
-    // bring the switch back.
+
     mocks.triggers
       .mockResolvedValueOnce({ success: true, data: rows })
       .mockReturnValue(new Promise(() => {}));
@@ -387,8 +386,7 @@ describe("TriggersTable", () => {
 
   it("puts the switch back when the request itself fails", async () => {
     mocks.setTrigger.mockRejectedValue(new Error("network down"));
-    // The refetch after the change never answers, so only the rollback can
-    // bring the switch back.
+
     mocks.triggers
       .mockResolvedValueOnce({ success: true, data: rows })
       .mockReturnValue(new Promise(() => {}));

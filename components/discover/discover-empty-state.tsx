@@ -95,7 +95,6 @@ export function DiscoverEmptyState({
     setAlertSaved(true);
   };
 
-  // No filters: only a search (or nothing at all) came back empty.
   if (chips.length === 0) {
     return (
       <EmptyState

@@ -3,7 +3,6 @@ import path from "path";
 
 /** Minimal valid 1×1 JPEG for cover / KYC uploads in E2E. */
 export function minimalJpeg(name = "e2e-cover.jpg") {
-  // Standard 1x1 red JPEG
   const bytes = Uint8Array.from([
     0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01,
     0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xff, 0xdb, 0x00, 0x43,
@@ -44,8 +43,7 @@ export function minimalJpeg(name = "e2e-cover.jpg") {
 
 /** Tiny PDF for KYC document upload. */
 export function minimalPdf(name = "e2e-kyc.pdf") {
-  const content =
-    "%PDF-1.1\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
+  const content = "%PDF-1.1\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
   return {
     name,
     mimeType: "application/pdf",

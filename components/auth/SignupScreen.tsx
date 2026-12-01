@@ -105,7 +105,7 @@ export function SignupScreen({ variant }: { variant: SignupVariant }) {
         />
 
         <div className="flex items-start gap-2.5 pt-2">
-          {/* Native input: Radix Checkbox loops on its ref under React 19 here. */}
+          {}
           <input
             id="agreeTerms"
             type="checkbox"

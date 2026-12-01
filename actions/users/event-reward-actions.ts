@@ -10,9 +10,6 @@ import {
 } from "@/lib/rewards/reward-core";
 import type { RewardEvent, RewardTransaction, UserStreak } from "@/types";
 
-// Everything exported from a "use server" file is reachable as an
-// unauthenticated RPC call with arbitrary arguments, so each wrapper derives
-// the actor from the session and refuses to touch anyone else's wallet.
 async function requireSelf(userId: string): Promise<string> {
   const session = await auth();
   const sessionUserId = session?.user?.id;

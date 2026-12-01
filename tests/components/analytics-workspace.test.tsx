@@ -4,7 +4,7 @@ import { AnalyticsWorkspace } from "@/components/admin/analytics-workspace";
 import type { WorkspaceData } from "@/components/admin/workspace/types";
 
 const push = jest.fn();
-// nuqs is ESM-only, so stand in a plain useState keyed off a starting "?view=".
+
 let mockPanel: string | null = null;
 jest.mock("nuqs", () => ({
   parseAsString: { withDefault: (fallback: string) => fallback },

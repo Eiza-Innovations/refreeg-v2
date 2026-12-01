@@ -6,7 +6,6 @@ function serializeSafe<T>(data: T): any {
   if (data instanceof Date) return data.toISOString();
   if (Array.isArray(data)) return data.map(serializeSafe);
   if (typeof data === "object") {
-    // Check for Prisma Decimal or Decimal.js instances
     if (
       typeof (data as any)?.toNumber === "function" ||
       ("d" in (data as any) && "s" in (data as any) && "e" in (data as any))
@@ -112,7 +111,7 @@ export function handleCorsPreflight() {
       "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS, PATCH",
       "Access-Control-Allow-Headers":
         "Content-Type, Authorization, X-Requested-With, Accept",
-      "Access-Control-Max-Age": "86400", // 24 hours
+      "Access-Control-Max-Age": "86400",
     },
   });
 }

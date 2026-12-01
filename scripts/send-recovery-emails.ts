@@ -1,15 +1,3 @@
-// run with: npx tsx scripts/send-recovery-emails.ts
-//
-// Sends the "your campaign was recovered" notice (services/mail.ts
-// sendCauseRecoveredEmail) to everyone whose reconstructed cause still has
-// a recovered_owner_email set (i.e. they haven't claimed it yet). One email
-// per distinct email address — when someone has more than one reconstructed
-// cause, the highest-raised one is used as the card in the email.
-//
-// Idempotent: marks every cause in the group with recovery_email_sent_at
-// once the send succeeds, and only ever selects causes where that's still
-// null, so re-running this after a partial failure only retries the causes
-// that didn't get a successful send yet.
 import { PrismaClient } from "@prisma/client";
 import { sendCauseRecoveredEmail } from "../services/mail";
 

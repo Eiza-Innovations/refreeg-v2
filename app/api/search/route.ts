@@ -25,8 +25,6 @@ export async function GET(request: NextRequest) {
     .trim()
     .slice(0, SEARCH_MAX_LENGTH);
 
-  // The panel only requests with a query; an empty one gets an empty
-  // payload rather than a pointless database round-trip.
   if (!q) {
     return NextResponse.json(emptyResponse, {
       headers: { "Cache-Control": "no-store" },

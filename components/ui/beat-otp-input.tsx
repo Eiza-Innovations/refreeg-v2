@@ -23,8 +23,6 @@ export function BeatOtpInput({
 }: BeatOtpInputProps) {
   const inputRef = React.useRef<React.ElementRef<typeof OTPInput>>(null);
 
-  // The field is disabled while a code is being checked, which drops focus;
-  // take it back when it is usable again so a retry can be typed straight away.
   React.useEffect(() => {
     if (!disabled && autoFocus) inputRef.current?.focus();
   }, [disabled, autoFocus]);
@@ -71,11 +69,9 @@ export function BeatOtpInput({
           inputMode="numeric"
           autoComplete="one-time-code"
           containerClassName="w-full flex justify-center"
-          // The global input:focus rule paints inputs white; this one is an
-          // invisible overlay on top of the slots.
+
           className="disabled:cursor-not-allowed focus:!bg-transparent focus:!text-transparent"
           render={({ slots }) => {
-            // A slot is active only while the hidden input has focus.
             const isFocused = slots.some((slot) => slot.isActive);
             return (
               <div

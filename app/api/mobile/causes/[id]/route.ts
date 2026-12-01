@@ -266,8 +266,6 @@ export async function PUT(
       }
     }
 
-    // Bypass 'updateCause' action for the same reason as create (file uploads)
-    // Instead we create the pending edit directly
     const existingEdit = await prisma.cause_edits.findFirst({
       where: { original_cause_id: id, status: "pending" },
     });

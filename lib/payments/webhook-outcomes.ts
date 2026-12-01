@@ -6,13 +6,12 @@
  * idempotent by reference, so redelivery is safe.
  */
 const TERMINAL_REASONS = new Set([
-  // The provider itself says the charge is not payable.
   "not_success",
   "not_successful",
   "amount_mismatch",
   "reference_mismatch",
   "currency_mismatch",
-  // Broken metadata can never be repaired by a retry.
+
   "missing_cause_id",
   "missing_target_id",
 ]);

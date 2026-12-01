@@ -202,7 +202,7 @@ describe("updateOrganization action", () => {
     mockAuth.mockResolvedValue({ user: { id: "user-123" } });
 
     const res = await updateOrganization({
-      name: "A", // too short
+      name: "A",
       adminEmail: "invalid-email",
       preferences: {
         donationNotifications: true,

@@ -57,7 +57,7 @@ export function useFormDraft<T extends DraftForm>({
       setForm((current) => restore(draft, current));
     }
     setRestored(true);
-    // restore is a stable per-form function; run once per key.
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, key, setForm]);
 
@@ -74,7 +74,7 @@ export function useFormDraft<T extends DraftForm>({
         endDate: form.endDate ? form.endDate.toISOString() : null,
       }),
     );
-    // extraFields is a per-form constant.
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, restored, form, key]);
 
@@ -115,7 +115,7 @@ export function useFormDraft<T extends DraftForm>({
         document.removeEventListener(event, resetTimer),
       );
     };
-    // reminder is a per-form constant.
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, hasStarted, isSignedIn, key]);
 

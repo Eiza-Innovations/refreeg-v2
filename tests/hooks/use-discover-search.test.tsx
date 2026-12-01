@@ -83,7 +83,7 @@ describe("useDiscoverSearch (GET /api/search)", () => {
     await typeQuery(result, "water");
     expect(searchCalls()).toHaveLength(2);
     expect(firstSignal.aborted).toBe(true);
-    // The aborted request never overwrote the results.
+
     expect(result.current.results).toBeNull();
   });
 
@@ -116,7 +116,7 @@ describe("useDiscoverSearch (GET /api/search)", () => {
     await typeQuery(result, "");
     expect(result.current.results).toBeNull();
     expect(result.current.loading).toBe(false);
-    // Clearing must not fire another request.
+
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

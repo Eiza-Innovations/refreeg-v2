@@ -130,7 +130,6 @@ export async function createAnnouncement(input: AnnouncementInput) {
       },
     });
 
-    // Scheduled ones are picked up by the cron route; "now" starts right away.
     if (sendNow) after(() => processDueAnnouncements());
     revalidatePath(PAGE_PATH);
     return { success: true, data: { id: announcement.id } };

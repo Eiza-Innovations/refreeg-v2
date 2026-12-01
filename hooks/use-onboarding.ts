@@ -102,7 +102,6 @@ export function useOnboarding() {
   const sessionUser = status === "authenticated" ? session?.user : undefined;
   const completedInSession = sessionUser?.onboardingCompleted;
 
-  // Where this person left off, or that they are already finished.
   const progress = useQuery({
     queryKey: ["onboarding-progress", sessionUser?.id],
     enabled: !!sessionUser && completedInSession !== true,
@@ -110,7 +109,6 @@ export function useOnboarding() {
     queryFn: () => getOnboardingProgress(sessionUser!.id),
   });
 
-  // Sends signed-out and finished people elsewhere.
   useEffect(() => {
     if (status === "loading") return;
     if (!sessionUser) {
@@ -127,11 +125,9 @@ export function useOnboarding() {
     }
   }, [status, sessionUser, completedInSession, progress.data, router, update]);
 
-  // Starts the wizard on the saved step, once.
   useEffect(() => {
     if (!sessionUser || user) return;
-    // On failure stay here and let the page offer a retry. Starting at step 1
-    // would put someone half way through back at the account-type choice.
+
     if (!progress.data || progress.data.completed) return;
 
     const { step, data: existing } = progress.data;
@@ -167,7 +163,6 @@ export function useOnboarding() {
     setUser(sessionUser);
   }, [sessionUser, user, progress.data]);
 
-  // Individuals cannot reach the later steps without a complete profile.
   useEffect(() => {
     if (!user || isOrg) return;
     if (!["kyc", "interests", "complete"].includes(currentStepId)) return;

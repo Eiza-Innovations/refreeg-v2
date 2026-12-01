@@ -1,4 +1,3 @@
-// Mock next/server before importing the route so Jest doesn't need Next's Web runtime globals.
 jest.mock("next/server", () => ({
   NextResponse: {
     json: (body: unknown, init?: { status?: number }) => ({

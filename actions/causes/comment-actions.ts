@@ -127,8 +127,6 @@ export async function updateComment(
   userId: string,
   content: string,
 ) {
-  // Prisma doesn't support compound where on non-unique fields for update,
-  // so we use updateMany for the ownership check, then re-fetch.
   const result = await prisma.comments.updateMany({
     where: { id: commentId, user_id: userId },
     data: {
@@ -178,7 +176,6 @@ export async function deleteComment(commentId: string, userId: string) {
 }
 
 export async function listCommentsForCause(causeId: string) {
-  // Fetch top-level comments
   const comments = await prisma.comments.findMany({
     where: { cause_id: causeId, parent_id: null },
     orderBy: { created_at: "desc" },
@@ -189,7 +186,6 @@ export async function listCommentsForCause(causeId: string) {
     },
   });
 
-  // Batch-count replies using groupBy instead of N+1 queries
   const commentIds = comments.map((c) => c.id);
   const replyCounts =
     commentIds.length > 0

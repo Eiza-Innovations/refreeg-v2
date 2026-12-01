@@ -26,9 +26,6 @@ import {
   userKycStatusSchema,
 } from "@/lib/schemas/kyc-review.schema";
 
-// Server actions are reachable as unauthenticated RPC by anyone with the
-// bundle, so every mutation must re-derive the actor from the session and
-// refuse to touch a profile the caller does not own.
 async function assertSelf(userId: string): Promise<void> {
   const session = await auth();
   const sessionUserId = session?.user?.id;
@@ -86,7 +83,6 @@ export async function updateProfile(
   return profile;
 }
 
-// The file goes browser → S3 directly; only the key comes through here.
 export async function setProfilePhoto(s3Key: string): Promise<string> {
   const session = await auth();
   const userId = session?.user?.id;
@@ -181,7 +177,6 @@ async function hasCompletedOnboardingOrThrow(userId: string): Promise<boolean> {
     return true;
   }
 
-  // Preserve access for legacy accounts that predate the onboarding wizard.
   return new Date(profile.createdAt) < new Date("2024-12-21");
 }
 
@@ -220,16 +215,13 @@ async function getCurrentOnboardingStepOrThrow(
     return 1;
   }
 
-  // Organization onboarding skips the gender and profile steps; the
-  // organisation details step derives the owner profile server-side.
   if (profile.accountType === "organization") {
     const org = await prisma.organization.findFirst({
       where: { ownerId: userId },
       select: { purpose: true, csrBudget: true },
     });
     if (!org) return 3.5;
-    // Same rule as the step list: everything except a fundraising-only
-    // organisation (including one whose purpose was never chosen) has a CSR step.
+
     if (org.purpose !== "fundraising" && org.csrBudget == null) {
       return 3.6;
     }
@@ -399,14 +391,11 @@ export async function checkUsernameAvailability(
   currentUserId?: string,
 ): Promise<boolean> {
   try {
-    // Normalise to lowercase to prevent case-sensitivity false conflicts
     const normalizedUsername = username.trim().toLowerCase();
     if (!normalizedUsername || normalizedUsername.length < 3) {
-      return true; // Too short to check: let field validation handle it
+      return true;
     }
 
-    // A username that collides with a static route would make that route's
-    // profile page unreachable (e.g. a user named "wishlist").
     if (isReservedUsername(normalizedUsername)) return false;
 
     const profile = await prisma.user.findUnique({
@@ -414,17 +403,14 @@ export async function checkUsernameAvailability(
       select: { id: true },
     });
 
-    // No match → available
     if (!profile) return true;
 
-    // Match is the current user's own row → available for them
     if (currentUserId && profile.id === currentUserId) return true;
 
-    // Taken by someone else
     return false;
   } catch (error) {
     console.error("Error checking username availability:", error);
-    return false; // Safely return false if an error occurs
+    return false;
   }
 }
 
@@ -609,8 +595,6 @@ export async function updateKycStatus(
     throw error;
   }
 }
-
-// 👇 REMOVED: getSolanaWallet, updateSolanaWallet, getPolygonWallet, updatePolygonWallet
 
 export async function getProfileByUsername(
   username: string,

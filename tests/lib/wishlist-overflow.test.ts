@@ -25,7 +25,6 @@ describe("buildFillPlan (overflow gifting planner)", () => {
   });
 
   it("spills the excess to the items nearest fully funded first", () => {
-    // Chairs need ₦2,000, Generator needs ₦2,400: Chairs closes first.
     const plan = buildFillPlan(desk, 30000, [generator, chairs]);
 
     expect(plan.parts).toEqual([
@@ -39,7 +38,6 @@ describe("buildFillPlan (overflow gifting planner)", () => {
   it("reports the residue no open item can absorb", () => {
     const plan = buildFillPlan(desk, 40000, [generator, chairs]);
 
-    // 27,600 + 2,000 + 2,400 = 32,000 absorbable; ₦8,000 left over.
     expect(plan.parts).toHaveLength(3);
     expect(plan.residue).toBe(8000);
   });

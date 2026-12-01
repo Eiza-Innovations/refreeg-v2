@@ -1,6 +1,3 @@
-// Server-side helpers for the Didit verification API behind the admin KYC
-// screens. Decision payloads are fetched live per view: the document/selfie
-// images inside them are short-lived presigned links, so nothing here
 // persists URLs. Pure normalizers are exported for unit tests.
 
 const DIDIT_BASE_URL = "https://verification.didit.me/v3";
@@ -163,9 +160,7 @@ export async function pushDiditStatusUpdate(
   }
 }
 
-// ---------------------------------------------------------------------------
 // Pure normalizers (unit-tested)
-// ---------------------------------------------------------------------------
 
 export type RecordCheckResult = "match" | "partial" | "differs" | "unknown";
 
@@ -305,8 +300,7 @@ const normalizeComparable = (value: unknown): string =>
 const parseLooseDate = (value: unknown): string | null => {
   const text = String(value ?? "").trim();
   if (!text || !/\d/.test(text)) return null;
-  // ISO dates parse as UTC; read their calendar fields directly so the
-  // comparison never shifts with the server timezone.
+
   const isoMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
   if (isoMatch) {
     return `${Number(isoMatch[1])}-${Number(isoMatch[2])}-${Number(isoMatch[3])}`;

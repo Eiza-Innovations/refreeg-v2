@@ -97,7 +97,7 @@ export async function generatePresignedPutUrl(
     Bucket: getBucketName(),
     Key: key,
     ContentType: contentType,
-    // Signed into the URL so S3 rejects bodies of a different size.
+
     ...(contentLength ? { ContentLength: contentLength } : {}),
   });
 

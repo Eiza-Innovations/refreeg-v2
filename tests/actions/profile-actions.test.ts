@@ -82,10 +82,9 @@ const baseUser = {
 describe("profile-actions", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // Mutating actions enforce session ownership; tests act as user-1.
+
     (auth as jest.Mock).mockResolvedValue({ user: { id: "user-1" } });
-    // getProfile now reads distinct funded causes, not a raw donation count.
-    // Default to "no funded causes" so unrelated tests are unaffected.
+
     mockPrisma.donation.findMany.mockResolvedValue([]);
   });
 
@@ -105,7 +104,7 @@ describe("profile-actions", () => {
 
     it("counts funded causes with an indexed distinct query, not a _count include", async () => {
       mockPrisma.user.findUnique.mockResolvedValue(baseUser);
-      // Two completed gifts to the same cause collapse to one funded cause.
+
       mockPrisma.donation.findMany.mockResolvedValue([
         { causeId: "cause-a" },
         { causeId: "cause-b" },
@@ -119,7 +118,7 @@ describe("profile-actions", () => {
         select: { causeId: true },
         distinct: ["causeId"],
       });
-      // The old grouped-count include must not come back.
+
       expect(mockPrisma.donation.count).not.toHaveBeenCalled();
       expect(mockPrisma.user.findUnique).toHaveBeenCalledWith({
         where: { id: "user-1" },
@@ -427,7 +426,7 @@ describe("profile-actions", () => {
       await expect(getOnboardingProgress("user-1")).rejects.toThrow(
         "Server has closed the connection",
       );
-      // The older helpers keep their forgiving fallback for other callers.
+
       await expect(getCurrentOnboardingStep("user-1")).resolves.toBe(1);
       await expect(hasCompletedOnboarding("user-1")).resolves.toBe(false);
     });

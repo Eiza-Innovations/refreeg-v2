@@ -17,7 +17,6 @@ import type { SegmentRow } from "@/types/campaign-analytics-types";
 const mockPrisma = prisma as any;
 
 describe("reportingWindow", () => {
-  // 15 Nov 2026, 10:00 in Lagos (09:00 UTC).
   const now = new Date("2026-11-15T09:00:00Z");
 
   it("compares today with the same hours yesterday", () => {

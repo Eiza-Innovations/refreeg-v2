@@ -11,7 +11,6 @@ export function ApiDocsSidebar() {
   const scrollToGroup = (group: string) => {
     const el = document.getElementById(`group-${group}`);
     if (el) {
-      // Offset for sticky headers if any, or just scroll into view
       const yOffset = -20;
       const y = el.getBoundingClientRect().top + window.scrollY + yOffset;
       window.scrollTo({ top: y, behavior: "smooth" });
@@ -19,13 +18,10 @@ export function ApiDocsSidebar() {
     }
   };
 
-  // Track which group is currently in view
   useEffect(() => {
-    // Small delay to let the DOM render
     const timer = setTimeout(() => {
       const observer = new IntersectionObserver(
         (entries) => {
-          // Pick the first one that's intersecting
           for (const entry of entries) {
             if (entry.isIntersecting) {
               const groupName = entry.target.getAttribute("data-group");

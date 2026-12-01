@@ -100,7 +100,6 @@ export async function addTagsToSubscriber(
       };
     }
 
-    // Using the direct tag subscription endpoint
     const url = `https://api.convertkit.com/v3/tags/${tagIds[0]}/subscribe`;
 
     const response = await fetch(url, {

@@ -74,12 +74,7 @@ export function DashboardGivingCard({
           <span className="text-ink/70">Live pledges</span>
           <span className="font-semibold text-ink">{livePledges}</span>
         </div>
-        {/* EIZA Balance (commented out per user request)
-        <div className="flex items-center justify-between">
-          <span className="text-ink/70">EIZA balance</span>
-          <span className="font-semibold text-amber">{eizaBalance.toLocaleString()}</span>
-        </div>
-        */}
+        {}
       </div>
     </div>
   );

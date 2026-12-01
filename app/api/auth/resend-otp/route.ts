@@ -39,11 +39,9 @@ export async function POST(req: Request) {
       }
     }
 
-    // Generate a new 6-digit OTP
     const newOtp = generateOtpCode();
-    const newExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const newExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    // Update pending registration (reset failed attempts since new code is issued)
     await prisma.pendingRegistration.update({
       where: { email: normalizedEmail },
       data: {
@@ -54,8 +52,6 @@ export async function POST(req: Request) {
       },
     });
 
-    // Respond before sending: the code is already persisted above, and
-    // awaiting SMTP inline made the resend request wait on the mail server.
     after(async () => {
       const emailResult = await sendOtpEmailWithRetry({
         email: normalizedEmail,

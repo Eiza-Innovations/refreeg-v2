@@ -14,7 +14,6 @@ export const compressImage = async (
         let width = img.width;
         let height = img.height;
 
-        
         if (width > height) {
           if (width > maxWidth) {
             height = Math.round((height * maxWidth) / width);
@@ -30,25 +29,28 @@ export const compressImage = async (
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext("2d");
-        
+
         if (!ctx) {
-          resolve(file); 
+          resolve(file);
           return;
         }
 
         ctx.drawImage(img, 0, 0, width, height);
 
-        
         canvas.toBlob(
           (blob) => {
             if (!blob) {
-              resolve(file); 
+              resolve(file);
               return;
             }
-            const compressedFile = new File([blob], file.name.replace(/\.[^/.]+$/, "") + ".jpg", {
-              type: "image/jpeg",
-              lastModified: Date.now(),
-            });
+            const compressedFile = new File(
+              [blob],
+              file.name.replace(/\.[^/.]+$/, "") + ".jpg",
+              {
+                type: "image/jpeg",
+                lastModified: Date.now(),
+              },
+            );
             resolve(compressedFile);
           },
           "image/jpeg",

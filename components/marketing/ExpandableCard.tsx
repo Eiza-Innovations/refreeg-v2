@@ -76,7 +76,7 @@ export function ExpandableCard({ items, type }: ExpandableCardProps) {
 
   return (
     <>
-      {/* Overlay */}
+      {}
       <AnimatePresence>
         {active && (
           <motion.div
@@ -88,7 +88,7 @@ export function ExpandableCard({ items, type }: ExpandableCardProps) {
         )}
       </AnimatePresence>
 
-      {/* Expanded Card */}
+      {}
       <AnimatePresence>
         {active && (
           <div className="fixed inset-0 grid place-items-center z-[100]">
@@ -135,7 +135,7 @@ export function ExpandableCard({ items, type }: ExpandableCardProps) {
                   </div>
                 ))}
 
-                {/* Progress */}
+                {}
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
                     <span>
@@ -159,7 +159,7 @@ export function ExpandableCard({ items, type }: ExpandableCardProps) {
                   />
                 </div>
 
-                {/* CTA */}
+                {}
                 <div className="sticky bottom-0 bg-white pt-4">
                   <Button
                     onClick={() => handleNavigation(active)}
@@ -174,7 +174,7 @@ export function ExpandableCard({ items, type }: ExpandableCardProps) {
         )}
       </AnimatePresence>
 
-      {/* Cards */}
+      {}
       <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {items.map((item) => (
           <motion.div
@@ -183,7 +183,7 @@ export function ExpandableCard({ items, type }: ExpandableCardProps) {
             onClick={() => handleNavigation(item)}
             className="cursor-pointer rounded-xl shadow-md bg-white flex flex-col hover:shadow-lg"
           >
-            {/* Mobile */}
+            {}
             <div className="flex sm:hidden p-4 gap-4">
               <Image
                 src={getMediaUrl(item.image) || "/icons/placeholder.svg"}
@@ -217,7 +217,7 @@ export function ExpandableCard({ items, type }: ExpandableCardProps) {
               </div>
             </div>
 
-            {/* Desktop */}
+            {}
             <div className="hidden sm:flex flex-col p-4 gap-4">
               <div className="relative h-48 w-full">
                 <Image

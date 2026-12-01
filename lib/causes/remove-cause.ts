@@ -1,14 +1,43 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 /** Thrown when a campaign cannot be removed, with a message fit to show. */
 export class CauseDeleteBlockedError extends Error {}
 
+export interface RemoveCauseOptions {
+  /** Who triggered the soft delete: "owner" | "admin" | "account-deletion". */
+  deletedBy?: string;
+  /** Free-text reason (moderation, takedown, erasure, etc.). */
+  deletedReason?: string;
+}
+
 /**
- * Deletes a campaign and its drafts, comments and follows in one transaction.
- * A campaign that received money is never deleted. The caller must already
- * have checked ownership.
+ * Soft-deletes an unfunded campaign instead of hard-deleting it, so funnel
+ * events and share data survive and historical analytics stay stable (Ticket 14).
+ *
+ * A campaign that received money (donations or crypto) is NEVER deleted —
+ * `CauseDeleteBlockedError` is thrown, same guard as before.
+ *
+ * What happens for a deletable campaign:
+ *  - The cause row is tombstoned (deleted_at / deleted_by / deleted_reason) and
+ *    its title, description, summary, location, FAQs, media and trust score
+ *    are scrubbed.
+ *  - Comments, follows, sections and edit drafts are removed (author PII /
+ *    drafts). `campaign_follows` carry an email so they are dropped too.
+ *  - `cause_shares` and `campaign_funnel_events` are intentionally NOT deleted:
+ *    they feed historical share / drop-off analytics. The funnel-events
+ *    relation no longer cascades on the cause (Ticket 14), and the cause row
+ *    stays (tombstoned) so both FKs remain valid.
+ *
+ * The caller must already have checked ownership.
  */
-export async function removeCause(causeId: string) {
+export async function removeCause(
+  causeId: string,
+  options: RemoveCauseOptions = {},
+): Promise<void> {
+  const deletedBy = options.deletedBy ?? "owner";
+  const now = new Date();
+
   await prisma.$transaction(async (tx) => {
     const [donations, cryptoDonations] = await Promise.all([
       tx.donation.count({ where: { causeId } }),
@@ -22,12 +51,28 @@ export async function removeCause(causeId: string) {
 
     await tx.comments.deleteMany({ where: { cause_id: causeId } });
     await tx.campaign_follows.deleteMany({ where: { cause_id: causeId } });
-    await tx.cause_shares.deleteMany({ where: { cause_id: causeId } });
     await tx.cause_sections.deleteMany({ where: { cause_id: causeId } });
     await tx.cause_edit_sections.deleteMany({
       where: { cause_edit: { original_cause_id: causeId } },
     });
     await tx.cause_edits.deleteMany({ where: { original_cause_id: causeId } });
-    await tx.cause.delete({ where: { id: causeId } });
+
+    await tx.cause.update({
+      where: { id: causeId },
+      data: {
+        title: "[Removed campaign]",
+        description: "This campaign was removed.",
+        summary: null,
+        location: null,
+        faqs: [],
+        image: null,
+        multimedia: Prisma.DbNull,
+        videoLinks: [],
+        trust_score: Prisma.DbNull,
+        deleted_at: now,
+        deleted_by: deletedBy,
+        deleted_reason: options.deletedReason ?? null,
+      },
+    });
   });
 }

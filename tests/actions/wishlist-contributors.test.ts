@@ -69,8 +69,7 @@ describe("getWishlistContributors (owner-only givers panel)", () => {
   it("returns giver names to the owner with numbers mapped", async () => {
     (auth as jest.Mock).mockResolvedValue({ user: { id: "owner-1" } });
     (prisma.wishlists.findUnique as jest.Mock).mockResolvedValue(ownerRow);
-    // The rows still carry emails in the database; the action must drop
-    // them rather than hand them to the owner.
+
     (prisma.wishlist_contributions.findMany as jest.Mock).mockResolvedValue([
       {
         id: "c-1",
@@ -110,15 +109,14 @@ describe("getWishlistContributors (owner-only givers panel)", () => {
       isAnonymous: true,
       createdAt: null,
     });
-    // Giver emails stay on the server for receipts only: the query never
-    // selects them and the mapped rows never carry them.
+
     const selectArg = (prisma.wishlist_contributions.findMany as jest.Mock).mock
       .calls[0][0].select as Record<string, unknown>;
     expect(selectArg).not.toHaveProperty("email");
     for (const giver of result.data!) {
       expect(giver).not.toHaveProperty("email");
     }
-    // The query is scoped through the wishlist's items, not global.
+
     expect(prisma.wishlist_contributions.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { item: { wishlist_id: "w-1" } },

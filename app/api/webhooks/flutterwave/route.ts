@@ -65,11 +65,6 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        // Awaiting the recording mirrors the Paystack handler: the old
-        // fire-and-forget answered 200 before the promise ran, so a frozen
-        // serverless invocation could silently drop the charge. Thrown
-        // errors and unknown reasons return 500 and Flutterwave redelivers;
-        // recording is idempotent by tx_ref, so retries are safe.
         const result = await processFlutterwaveCharge({
           txRef,
           transactionId,

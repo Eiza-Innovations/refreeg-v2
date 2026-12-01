@@ -44,7 +44,10 @@ declare class RefreeG {
   webhooks: {
     create(payload: { url: string; events: string[] }): Promise<any>;
     list(): Promise<any>;
-    update(id: string, payload: { url?: string; events?: string[]; is_active?: boolean }): Promise<any>;
+    update(
+      id: string,
+      payload: { url?: string; events?: string[]; is_active?: boolean },
+    ): Promise<any>;
     delete(id: string): Promise<any>;
   };
 }

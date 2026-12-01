@@ -73,7 +73,7 @@ export default function QuickDonateForm({
     () => calculateServiceFee(donationAmount, "paystack"),
     [donationAmount],
   );
-  // This form always pays through Paystack, whose fee the server adds too.
+
   const processingFee = calculateProviderFee(donationAmount, "paystack");
   const total = donationAmount + serviceFee + processingFee;
   const percent = goalPercent(raised, goal);
@@ -96,9 +96,7 @@ export default function QuickDonateForm({
         message: form.message,
         isAnonymous: form.isAnonymous,
       });
-    } catch {
-      // usePayment shows the toast.
-    }
+    } catch {}
   };
 
   const images = useMemo(() => {
@@ -107,13 +105,13 @@ export default function QuickDonateForm({
     if (causeMultimedia && causeMultimedia.length > 0) {
       allImages.push(...causeMultimedia);
     }
-    // ensure uniqueness
+
     return Array.from(new Set(allImages));
   }, [causeImage, causeMultimedia]);
 
   const content = (
     <div className="w-full max-w-md space-y-6">
-      {/* Header */}
+      {}
       <div className="text-center">
         <Small className="block uppercase tracking-widest text-slate-400 mb-1">
           Quick donate
@@ -127,7 +125,7 @@ export default function QuickDonateForm({
         <Progress value={percent} className="mt-2 h-1.5" />
       </div>
 
-      {/* Carousel Header */}
+      {}
       {images.length > 0 && (
         <div className="rounded-2xl overflow-hidden shadow-lg border border-slate-200">
           <Carousel className="w-full">
@@ -156,7 +154,7 @@ export default function QuickDonateForm({
         </div>
       )}
 
-      {/* Back link */}
+      {}
       {variant === "page" && (
         <P className="text-center text-xs md:text-xs text-slate-400">
           Want to learn more?{" "}
@@ -169,12 +167,12 @@ export default function QuickDonateForm({
         </P>
       )}
 
-      {/* Form */}
+      {}
       <form
         onSubmit={handleSubmit}
         className="rounded-2xl border border-slate-200 bg-white p-6 shadow-lg space-y-5"
       >
-        {/* Preset amounts */}
+        {}
         <div>
           <Label className="text-xs text-slate-500 uppercase tracking-widest mb-2 block">
             Choose amount (₦)
@@ -214,7 +212,7 @@ export default function QuickDonateForm({
           )}
         </div>
 
-        {/* Name */}
+        {}
         <div>
           <Label htmlFor="name">Your Name</Label>
           <Input
@@ -227,7 +225,7 @@ export default function QuickDonateForm({
           <FieldError message={errors.name} />
         </div>
 
-        {/* Email */}
+        {}
         <div>
           <Label htmlFor="email">Email</Label>
           <Input
@@ -240,7 +238,7 @@ export default function QuickDonateForm({
           <FieldError message={errors.email} />
         </div>
 
-        {/* Message */}
+        {}
         <div>
           <Label htmlFor="message">Message (optional)</Label>
           <Textarea
@@ -252,7 +250,7 @@ export default function QuickDonateForm({
           />
         </div>
 
-        {/* Anonymous */}
+        {}
         <div className="flex items-center gap-3">
           <Switch
             id="anon"
@@ -262,7 +260,7 @@ export default function QuickDonateForm({
           <Label htmlFor="anon">Donate anonymously</Label>
         </div>
 
-        {/* Fee breakdown */}
+        {}
         {donationAmount > 0 && (
           <div className="rounded-xl bg-slate-50 p-3 space-y-1 text-xs text-slate-500">
             <div className="flex justify-between">

@@ -55,9 +55,7 @@ export function GiftSuccess({ gift }: { gift: GiftDetails }) {
       }
       await navigator.clipboard.writeText(url);
       setShared(true);
-    } catch {
-      // Share sheet dismissed.
-    }
+    } catch {}
   };
 
   return (

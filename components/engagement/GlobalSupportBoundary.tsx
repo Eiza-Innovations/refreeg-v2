@@ -107,15 +107,9 @@ export class GlobalSupportBoundary extends React.Component<
   }
 
   componentDidMount() {
-    // A healthy mount means the reload (if one just happened) worked:
-    // clear the guard so a later deploy this same session can also
-    // trigger one, instead of the flag blocking it for the rest of the tab's
-    // lifetime.
     try {
       sessionStorage.removeItem(CHUNK_RELOAD_KEY);
-    } catch {
-      // ignore: same best-effort as the guard's own sessionStorage use
-    }
+    } catch {}
     window.addEventListener("error", this.handleWindowError);
     window.addEventListener(
       "unhandledrejection",

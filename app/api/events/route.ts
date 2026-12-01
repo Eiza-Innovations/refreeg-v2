@@ -37,30 +37,25 @@ export async function GET(req: NextRequest) {
       controller.enqueue(`data: ${JSON.stringify({ type: "ping" })}\n\n`);
 
       const handleEvent = (payload: EventPayload) => {
-        // Only the signed-in user's own events; events with no owner are dropped.
         if (payload.data?.user_id !== userId) return;
 
         controller.enqueue(`data: ${JSON.stringify(payload)}\n\n`);
       };
 
-      // Attach listeners to our global Node.js Event Emitter
       eventBus.on("comment", handleEvent);
       eventBus.on("share", handleEvent);
       eventBus.on("donation", handleEvent);
       eventBus.on("weekly_streak", handleEvent);
       eventBus.on("monthly_active", handleEvent);
 
-      // Keep the connection alive with pings every 30 seconds
       const pingInterval = setInterval(() => {
         try {
           controller.enqueue(`data: ${JSON.stringify({ type: "ping" })}\n\n`);
         } catch (e) {
-          // If enqueue fails, the stream is likely closed.
           clearInterval(pingInterval);
         }
       }, 30000);
 
-      // Clean up when the client disconnects
       req.signal.addEventListener("abort", () => {
         release();
         clearInterval(pingInterval);
@@ -71,9 +66,7 @@ export async function GET(req: NextRequest) {
         eventBus.off("monthly_active", handleEvent);
         try {
           controller.close();
-        } catch (e) {
-          // Stream might already be closed
-        }
+        } catch (e) {}
       });
     },
   });
@@ -83,7 +76,7 @@ export async function GET(req: NextRequest) {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
-      "X-Accel-Buffering": "no", // Disable buffering in reverse proxies like Nginx
+      "X-Accel-Buffering": "no",
     },
   });
 }

@@ -5,8 +5,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { OnboardingStepViewProps } from "@/types/onboarding-types";
 
-// next/dynamic only accepts an inline object literal for its options, so the
-// shared fallback is a component and each call passes `{ loading: StepLoading }`.
 const StepLoading = () => <Skeleton className="h-[400px] w-full" />;
 
 const Step1 = dynamic(() => import("./step1"), { loading: StepLoading });

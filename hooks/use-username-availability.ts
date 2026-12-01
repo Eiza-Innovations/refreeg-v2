@@ -11,7 +11,7 @@ export function useUsernameAvailability(username: string, userId?: string) {
 
   useEffect(() => {
     const handle = username.trim();
-    // Do not report a handle as free when it could not be saved anyway.
+
     if (!usernameSchema.safeParse(handle).success) {
       setStatus("idle");
       return;

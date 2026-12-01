@@ -75,6 +75,32 @@ describe("Flutterwave Webhook", () => {
     } as any;
   };
 
+  it.each([
+    [1_024_341, "independent-v1", true],
+    [1_014_199, undefined, true],
+    [1_014_199, "independent-v1", false],
+  ])(
+    "verifies large Flutterwave totals %s under policy %s",
+    async (total, policy, accepted) => {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+      (Flutterwave.verifyByReferenceFull as jest.Mock).mockResolvedValueOnce({
+        status: "successful",
+        tx_ref: "flw_large",
+        currency: "NGN",
+        amount: total,
+        meta: { cause_id: "c1", amount: 1_000_000, fee_policy: policy },
+      });
+      await POST(
+        mockRequest({
+          event: "charge.completed",
+          data: { tx_ref: "flw_large" },
+        }),
+      );
+      await flushBackgroundTasks();
+      expect(createDonation).toHaveBeenCalledTimes(accepted ? 1 : 0);
+    },
+  );
+
   it("should reject if webhook hash is missing", async () => {
     const req = mockRequest({}, "");
     const res = await POST(req);
@@ -248,7 +274,7 @@ describe("Flutterwave Webhook", () => {
       status: "successful",
       tx_ref: "flw_tamper",
       currency: "NGN",
-      amount: 100, // tampered / mismatched
+      amount: 100,
       meta: {
         cause_id: "c1",
         amount: "5000",
@@ -316,7 +342,6 @@ describe("Flutterwave Webhook", () => {
       data: { tx_ref: "flw_boom" },
     });
 
-    // Transient outage: the verification call itself fails mid-processing.
     (Flutterwave.verifyByReferenceFull as jest.Mock).mockRejectedValueOnce(
       new Error("connect ECONNRESET"),
     );

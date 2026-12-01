@@ -46,7 +46,6 @@ export async function GET(request: NextRequest) {
   if (errorResponse) return errorResponse;
 
   try {
-    // Find the most recent NON-didit (legacy) KYC record
     const legacyKyc = await prisma.kyc_verifications.findFirst({
       where: {
         user_id: user!.id,

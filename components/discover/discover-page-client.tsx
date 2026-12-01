@@ -150,7 +150,6 @@ export function DiscoverPageClient({
     useState<DiscoverFilters>(initialFilters);
   const [draftCount, setDraftCount] = useState<number | null>(null);
 
-  // Stable set used to resolve `initialBookmarked` for each card.
   const bookmarkedSet = useMemo(
     () => new Set(initialBookmarks),
     [initialBookmarks],
@@ -162,7 +161,6 @@ export function DiscoverPageClient({
   );
   const chips = filterChips(activeFilters);
 
-  // "updated N minutes ago" counts from when the results were loaded.
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
@@ -185,7 +183,6 @@ export function DiscoverPageClient({
   const facetsKey = JSON.stringify({ ...activeFilters, categories: undefined });
   const lastFacetsKey = useRef(facetsKey);
   useEffect(() => {
-    // The server already rendered facets for the initial filters.
     if (facetsKey === lastFacetsKey.current) return;
     lastFacetsKey.current = facetsKey;
     const { categories: _categories, ...rest } = activeFilters;
@@ -221,7 +218,6 @@ export function DiscoverPageClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, JSON.stringify(activeFilters)]);
 
-  // Mobile sheet edits a draft, applied with "Show N results".
   useEffect(() => {
     if (!mobileFiltersOpen) return;
     setDraftFilters(filters);

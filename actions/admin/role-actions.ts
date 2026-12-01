@@ -123,7 +123,7 @@ async function userFilterWhere(
   const where: Prisma.UserWhereInput[] = [];
 
   if (filters.status === "blocked") where.push({ isBlocked: true });
-  // is_blocked is NULL for most accounts; NOT (is_blocked = true) would drop them.
+
   if (filters.status === "active") {
     where.push({ OR: [{ isBlocked: false }, { isBlocked: null }] });
   }
@@ -140,7 +140,6 @@ async function userFilterWhere(
   }
 
   if (filters.kyc !== "all") {
-    // Each user's most recent submission decides their KYC state.
     const latest = await prisma.kyc_verifications.findMany({
       distinct: ["user_id"],
       orderBy: [{ user_id: "asc" }, { created_at: "desc" }],
@@ -269,8 +268,6 @@ export async function listUsersWithRolesPage({
   };
 }
 
-// Users whose most recent KYC submission is still pending, used for the
-// "needs review" banner so it counts everyone, not just the visible page.
 export async function getPendingKycSummary(
   search?: string,
 ): Promise<{ count: number; firstUserId: string | null }> {
@@ -319,8 +316,6 @@ export async function getPendingKycSummary(
 
 const USER_EXPORT_BATCH_SIZE = 500;
 
-// Full listing for exports. Walks the table in bounded batches so no single
-// query carries every user id.
 export async function listUsersWithRoles(): Promise<UserWithRole[]> {
   await requireAdminOrManagerForUsers();
 
@@ -365,8 +360,6 @@ export async function getAdminEmails(): Promise<string[]> {
 }
 
 export async function ensureDefaultAdmin(): Promise<void> {
-  // The bootstrap admin address comes from the environment; it must not be
-  // hardcoded, or every deployment auto-promotes a fixed personal account.
   const DEFAULT_ADMIN_EMAIL = process.env.DEFAULT_ADMIN_EMAIL;
 
   if (!DEFAULT_ADMIN_EMAIL) {

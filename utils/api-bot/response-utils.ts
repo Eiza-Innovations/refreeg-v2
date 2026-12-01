@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { CORS_HEADERS } from "@/utils/api-bot/cors";
 
-
 export enum ApiErrorCode {
   INVALID_API_KEY = "invalid_api_key",
   RATE_LIMIT_EXCEEDED = "rate_limit_exceeded",
@@ -20,23 +19,21 @@ export enum ApiErrorCode {
   DATABASE_ERROR = "database_error",
 }
 
-
 export function successResponse(data: any, status = 200) {
   return NextResponse.json(
     {
       status: "success",
       data,
     },
-    { status, headers: CORS_HEADERS }
+    { status, headers: CORS_HEADERS },
   );
 }
-
 
 export function errorResponse(
   message: string,
   code: ApiErrorCode | string,
   status: number = 400,
-  details?: any
+  details?: any,
 ) {
   return NextResponse.json(
     {
@@ -47,17 +44,16 @@ export function errorResponse(
         ...(details ? { details } : {}),
       },
     },
-    { status, headers: CORS_HEADERS }
+    { status, headers: CORS_HEADERS },
   );
 }
-
 
 export function paginatedResponse(
   data: any[],
   total: number,
   limit: number,
   offset: number,
-  status = 200
+  status = 200,
 ) {
   return NextResponse.json(
     {
@@ -69,6 +65,6 @@ export function paginatedResponse(
         offset,
       },
     },
-    { status, headers: CORS_HEADERS }
+    { status, headers: CORS_HEADERS },
   );
 }

@@ -3,7 +3,6 @@ import { PrismaClient } from "@prisma/client";
 async function main() {
   const prisma = new PrismaClient();
   try {
-    // We use a raw query because auth.users is likely not in the schema
     const users = await prisma.$queryRawUnsafe(
       "SELECT id, email, encrypted_password FROM auth.users LIMIT 5;",
     );

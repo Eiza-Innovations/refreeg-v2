@@ -21,7 +21,6 @@ import {
 import { ConfirmUserActionDialog } from "./ConfirmUserActionDialog";
 import type { UserActionType, UserActionsProps } from "@/types/role-types";
 
-// Design-token focus colors; the shared menu item defaults to the legacy navy accent.
 const MENU_ITEM = "focus:bg-bone focus:text-ink";
 
 /** Row menu for one user; each choice opens the confirm dialog. */

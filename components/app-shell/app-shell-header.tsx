@@ -45,14 +45,7 @@ export function AppShellHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-        {/* EIZA Coins Pill (commented out per user request)
-        {isAuthenticated && (
-          <span className="hidden items-center gap-1.5 rounded-full bg-[#fdf3d9] border border-amber/30 px-3 py-1.5 text-sm font-semibold text-ink sm:flex">
-            <Coins className="h-4 w-4 text-amber" />
-            {totalPoints.toLocaleString()}
-          </span>
-        )}
-        */}
+        {}
 
         {isAuthenticated && <NotificationsMenu />}
 

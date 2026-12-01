@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { formatThousands } from "@/lib/format-number-input";
 import { WISHLIST_CONTRIBUTION_MIN } from "@/lib/schemas/wishlist.schema";
 import {
   CONTRIBUTE_LABEL_CLASS,
@@ -73,13 +74,12 @@ export function AmountPicker({
 
       {preset === "other" && (
         <input
-          type="number"
-          inputMode="numeric"
-          min={WISHLIST_CONTRIBUTION_MIN}
+          type="text"
+          inputMode="decimal"
           disabled={itemAlreadyFunded}
           autoFocus
-          value={other}
-          onChange={(e) => onOther(e.target.value)}
+          value={formatThousands(other, true)}
+          onChange={(e) => onOther(e.target.value.replaceAll(",", ""))}
           placeholder="Amount in naira"
           aria-label="Amount in naira"
           className="mt-2.5 h-12 w-full rounded-xl border border-hairline bg-bone px-4 text-[15px] text-ink outline-none focus:border-ink/40 disabled:cursor-not-allowed disabled:opacity-50"

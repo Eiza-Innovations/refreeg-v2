@@ -46,7 +46,6 @@ export function SignatureForm({
     event.preventDefault();
     if (isFormDisabled || !validate()) return;
 
-    // The hook shows the server's error as a toast.
     const signed = await createUserSignature(petitionId, profile?.id || null, {
       amount: 1,
       ...form,

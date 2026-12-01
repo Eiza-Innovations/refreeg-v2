@@ -25,7 +25,6 @@ export function useEmailTriggers() {
 
 type TriggersResult = Awaited<ReturnType<typeof getEmailTriggers>>;
 
-// The switch flips at once and goes back if the server refuses or fails.
 export function useSetEmailTrigger() {
   const queryClient = useQueryClient();
   const queryKey = ["email-triggers"];
@@ -73,7 +72,6 @@ export function useAudienceReach(audience: string) {
   };
 }
 
-// Poll while something is still going out so the History counts move.
 export function useAnnouncements() {
   const query = useQuery({
     queryKey: ["email-announcements"],

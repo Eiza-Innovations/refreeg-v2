@@ -51,7 +51,6 @@ export function DonateButton({
     </Button>
   );
 
-  // ✅ Prevent nested <a>
   if (disableLink) return button;
 
   return href || finalHref ? <Link href={finalHref}>{button}</Link> : button;

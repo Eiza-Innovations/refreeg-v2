@@ -3,8 +3,6 @@ import { DiscoverSearch } from "@/components/discover/discover-search";
 import { useDiscoverSearch } from "@/hooks/use-discover-search";
 import type { DiscoverItem } from "@/types/discover-types";
 
-// The hook is the boundary under test: the combobox UI must drive it and
-// render whatever it returns, regardless of how searchDiscover fetches.
 jest.mock("@/hooks/use-discover-search", () => ({
   useDiscoverSearch: jest.fn(),
 }));
@@ -57,7 +55,7 @@ const petition = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  // cmdk observes item sizing via ResizeObserver, which jsdom lacks.
+
   global.ResizeObserver = class ResizeObserver {
     observe() {}
     unobserve() {}
@@ -82,8 +80,6 @@ describe("DiscoverSearch (inline combobox)", () => {
   });
 
   it("shows no dropdown on focus with an empty query", () => {
-    // The placeholder already says what to do; focus alone must not pop
-    // an empty panel (no recent searches, no popular, no empty-state copy).
     setup();
 
     fireEvent.focus(screen.getByRole("combobox"));
@@ -105,8 +101,6 @@ describe("DiscoverSearch (inline combobox)", () => {
   });
 
   it("renders grouped results and selects a cause on click", () => {
-    // Query deliberately avoids matching the titles so the highlighter
-    // leaves the text intact and the full strings remain queryable.
     setup({
       query: "donate",
       results: {
@@ -171,7 +165,7 @@ describe("DiscoverSearch (inline combobox)", () => {
     setup({ query: "water" });
 
     const clear = screen.getByRole("button", { name: /clear search/i });
-    // mousedown is prevented so focus stays in the input while clearing
+
     fireEvent.mouseDown(clear);
 
     expect(mockSearch.setQuery).toHaveBeenCalledWith("");

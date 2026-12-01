@@ -14,8 +14,6 @@ export function UserSearch({ defaultValue }: UserSearchProps) {
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  // Wait for a pause in typing before navigating: each change is a server
-  // render, and a new search always starts back on the first page.
   const handleSearch = (value: string) => {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {

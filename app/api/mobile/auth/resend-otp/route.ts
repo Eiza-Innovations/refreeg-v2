@@ -27,7 +27,6 @@ export async function POST(request: NextRequest) {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    // 1. Check if there is an existing pending registration
     const pendingUser = await prisma.pendingRegistration.findUnique({
       where: { email: normalizedEmail },
     });
@@ -39,7 +38,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 2. Rate limit: prevent resending more than once per minute
     if (pendingUser.lastOtpSentAt) {
       const secondsSinceLastSend =
         (Date.now() - pendingUser.lastOtpSentAt.getTime()) / 1000;
@@ -52,13 +50,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 3. Generate a new 6-digit OTP and store only its HMAC so leaked DB rows cannot mint accounts.
-    // Preserve failedAttempts so requesting a new code never resets brute-force lockout.
     const newOtp = generateOtpCode();
     const newOtpHash = hashOtpCode(newOtp);
-    const newExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const newExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    // 4. Update pending registration
     await prisma.pendingRegistration.update({
       where: { email: normalizedEmail },
       data: {
@@ -68,7 +63,6 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // 5. Send the new OTP email
     const emailResult = await sendOtpEmail({
       email: normalizedEmail,
       userName: pendingUser.fullName,

@@ -385,9 +385,6 @@ export async function updateVerificationStatus(
       return { error: "No verification record found for this id." };
     }
 
-    // Idempotency: repeating a decision that is already in place must not
-    // re-sync Didit, re-log, or re-send the email — one impatient double-click
-    // used to send seven "KYC approved" emails.
     if (verification.status === status) {
       return { error: null, alreadyProcessed: true };
     }

@@ -16,8 +16,9 @@ import {
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { reference: string } },
+  { params: routeParams }: { params: Promise<{ reference: string }> },
 ) {
+  const params = await routeParams;
   const startedAt = Date.now();
   try {
     const reference = params.reference;

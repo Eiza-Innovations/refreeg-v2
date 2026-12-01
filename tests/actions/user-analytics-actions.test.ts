@@ -31,13 +31,13 @@ describe("getUserAnalytics", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRequireAdmin.mockResolvedValue(undefined);
-    // A minute back: the window ends at "now", and its end is exclusive.
+
     const justBefore = new Date(Date.now() - 60_000);
     mockPrisma.user.findMany.mockResolvedValue([
       { createdAt: justBefore },
       { createdAt: justBefore },
     ]);
-    // previous signups, total, at period start, blocked
+
     mockPrisma.user.count
       .mockResolvedValueOnce(5)
       .mockResolvedValueOnce(109)

@@ -23,7 +23,6 @@ function getAllowedAppleAudiences(): string[] {
   );
 }
 
-// Apple hashes the client nonce with SHA-256 hex before signing the identity token.
 function isValidAppleNonce(tokenNonce: unknown, rawNonce: unknown): boolean {
   const hasTokenNonce = typeof tokenNonce === "string" && tokenNonce.length > 0;
   const hasRawNonce =
@@ -86,7 +85,6 @@ export async function POST(request: NextRequest) {
       return apiError("Invalid Apple identity token", 401);
     }
 
-    // Look up existing Apple link first because Apple may omit email and fullName after first sign-in.
     const existingAppleAccount = await prisma.account.findFirst({
       where: {
         provider: "apple",

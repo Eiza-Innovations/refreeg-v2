@@ -1,6 +1,3 @@
-// One-off dev utility: promote a user to admin in the `roles` table.
-// Usage: npx tsx scripts/promote-admin.ts [email]
-// Safe to re-run: idempotent.
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 

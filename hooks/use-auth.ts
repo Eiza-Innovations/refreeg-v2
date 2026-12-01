@@ -75,8 +75,6 @@ export function useAuth() {
       const target = safeRedirect(redirectTo) || "/dashboard";
       window.location.href = target;
     } catch (error: any) {
-      // Thrown so the form can show the message inline; a toast alone
-      // disappears before slow connections finish the request.
       throw new Error(error.message || "Could not sign you in.");
     }
   };

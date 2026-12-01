@@ -1,6 +1,5 @@
 import { createHash } from "crypto";
 
-// Mock jose before importing the route because jose v6 ships ESM-only modules.
 jest.mock("jose", () => ({
   createRemoteJWKSet: jest.fn(() => "mock-apple-jwks"),
   jwtVerify: jest.fn(),

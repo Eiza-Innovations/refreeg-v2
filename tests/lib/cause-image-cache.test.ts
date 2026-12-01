@@ -20,9 +20,8 @@ describe("cause image cache", () => {
   });
 
   it("serves a complete cached file and ignores a half-written image", async () => {
-    const { readCachedCauseImage, writeCachedCauseImage } = await import(
-      "@/lib/media/cause-image-cache"
-    );
+    const { readCachedCauseImage, writeCachedCauseImage } =
+      await import("@/lib/media/cause-image-cache");
     const key = "uploads/causes/1/images/cover.jpg";
     const bytes = await sharp({
       create: {

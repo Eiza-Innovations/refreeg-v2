@@ -80,8 +80,6 @@ export function rateLimit(
   max = DEFAULT_MAX_REQUESTS,
   window = DEFAULT_WINDOW_MS,
 ) {
-  // Keyed by client address only: the Authorization header is attacker-chosen
-  // and rotating it must not reset the limit. The key set is bounded per namespace.
   const { limited } = checkRateLimit(request, {
     namespace: `api_bot:${max}:${window}`,
     limit: max,

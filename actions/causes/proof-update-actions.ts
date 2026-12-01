@@ -70,7 +70,6 @@ export async function submitProofUpdate(formData: FormData) {
   const media: { type: string; url: string; name: string }[] = [];
   for (const item of formData.getAll("media")) {
     if (typeof item === "string" && item.trim()) {
-      // Uploaded browser → S3 already: {"key","name"} with a key in this user's folder for this cause.
       let uploaded: { key?: unknown; name?: unknown };
       try {
         uploaded = JSON.parse(item);
@@ -142,7 +141,7 @@ export async function submitProofUpdate(formData: FormData) {
       user_id: userId,
       milestone,
       description,
-      media, // Stored as JSONB
+      media,
       receipt_title: receipt.receiptTitle || null,
       vendor: receipt.vendor || null,
       receipt_date: receipt.receiptDate ? new Date(receipt.receiptDate) : null,
@@ -151,7 +150,6 @@ export async function submitProofUpdate(formData: FormData) {
     },
   });
 
-  // A reply to an admin's info request replaces the parked receipt and takes over its milestone.
   const awaitingInfo = await prisma.campaign_proof_updates.findMany({
     where: { cause_id: causeId, milestone, status: "need_info" },
     select: { id: true },
@@ -169,7 +167,6 @@ export async function submitProofUpdate(formData: FormData) {
       }),
     ]);
   } else {
-    // Link to the oldest pending requirement this update satisfies
     const requirement = await prisma.campaign_proof_requirements.findFirst({
       where: {
         cause_id: causeId,

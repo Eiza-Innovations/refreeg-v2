@@ -13,7 +13,6 @@ export function createRenderQueue(limit: number) {
     try {
       return await fn();
     } finally {
-      // Hand the slot straight to the next waiter so a new arrival can't jump it.
       const next = waiting.shift();
       if (next) next();
       else active--;

@@ -21,9 +21,7 @@ describe("device campaign location", () => {
   });
 
   it("rejects missing, stale, and imprecise location readings", () => {
-    expect(() => validateDeviceLocation()).toThrow(
-      "Use your current location",
-    );
+    expect(() => validateDeviceLocation()).toThrow("Use your current location");
     expect(() =>
       validateDeviceLocation({
         latitude: 6.5244,

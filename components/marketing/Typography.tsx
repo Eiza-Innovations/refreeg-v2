@@ -3,8 +3,6 @@ import type { HTMLAttributes } from "react";
 import { typographyProps } from "@/lib/type";
 import { cn } from "@/lib/utils";
 
-// Home-page editorial type: Fraunces headlines that end on an <em> accent.
-// Unlike H1–P below, passed classes win, so colour and spacing can be set.
 const headingSizes = {
   display:
     "text-4xl leading-[1.05] tracking-tight sm:text-5xl md:text-6xl lg:text-7xl",

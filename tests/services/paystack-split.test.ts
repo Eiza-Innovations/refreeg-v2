@@ -28,8 +28,8 @@ describe("Paystack.initializeTransaction split calculation", () => {
     Paystack.api.post = mockPost;
 
     const amount = 100_000;
-    const serviceFee = calculateServiceFee(amount); // 2,000
-    const providerFee = calculateProviderFee(amount, "paystack", 0); // 1,655
+    const serviceFee = calculateServiceFee(amount);
+    const providerFee = calculateProviderFee(amount, "paystack", 0);
 
     await Paystack.initializeTransaction({
       amount,
@@ -46,8 +46,8 @@ describe("Paystack.initializeTransaction split calculation", () => {
     expect(mockPost).toHaveBeenCalledWith(
       "/transaction/initialize",
       expect.objectContaining({
-        amount: 10_365_500, // ₦103,655 in kobo
-        transaction_charge: 365_500, // ₦3,655 = serviceFee + providerFee + tip
+        amount: 10_365_500,
+        transaction_charge: 365_500,
         subaccount: "ACCT_123",
         bearer: "account",
       }),
@@ -57,9 +57,9 @@ describe("Paystack.initializeTransaction split calculation", () => {
       amount: number;
       transaction_charge: number;
     };
-    // Subaccount receives exact donation (₦100,000)
+
     expect(payload.amount - payload.transaction_charge).toBe(10_000_000);
-    // RefreeG clears at least the full ₦2,000 service fee after Paystack deducts 1.5% + ₦100
+
     const paystackActualFeeKobo = Math.round(payload.amount * 0.015 + 10_000);
     expect(
       payload.transaction_charge - paystackActualFeeKobo,

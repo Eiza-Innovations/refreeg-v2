@@ -1,9 +1,13 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { formatNaira } from "@/components/giving/format";
 import { ProviderPicker } from "@/components/giving/provider-picker";
 import { WISHLIST_CONTRIBUTION_MIN } from "@/lib/schemas/wishlist.schema";
+import {
+  calculateServiceFee,
+  calculateProviderFee,
+  formatCurrency,
+} from "@/lib/utils";
 import type {
   ContributeFormState,
   OverfundState,
@@ -19,7 +23,6 @@ export function ContributeFormPanel({
   wishlistTitle,
   itemName,
   amount,
-  fees,
   form,
   overfund,
   remaining,
@@ -39,7 +42,6 @@ export function ContributeFormPanel({
   wishlistTitle: string;
   itemName: string;
   amount: number;
-  fees: number;
   form: ContributeFormState;
   overfund: OverfundState;
   remaining: number;
@@ -56,7 +58,13 @@ export function ContributeFormPanel({
   onFallbackSwitch: (provider: "paystack" | "flutterwave") => void;
   onFallbackRetry: () => void;
 }) {
-  const { itemAlreadyFunded, splitNotice } = overfund;
+  const { splitNotice } = overfund;
+  const itemAlreadyFunded = remaining <= 0;
+
+  const serviceFee = calculateServiceFee(amount, form.provider);
+  const providerFee = calculateProviderFee(amount, form.provider);
+  const fees = serviceFee + providerFee;
+  const total = amount + fees;
 
   return (
     <div className="rounded-3xl bg-surface p-6 sm:p-7">
@@ -106,6 +114,15 @@ export function ContributeFormPanel({
         Review gift
       </Button>
 
+      {/* {!itemAlreadyFunded &&
+        amount >= WISHLIST_CONTRIBUTION_MIN &&
+        fees > 0 && (
+          <p className="mt-2 text-center text-xs text-ink/55">
+            {formatCurrency(total)} total, including {formatCurrency(fees)} in
+            fees
+          </p>
+        )} */}
+
       {showFallback && (
         <PaystackFallbackCard
           busy={busy}
@@ -113,15 +130,6 @@ export function ContributeFormPanel({
           onRetry={onFallbackRetry}
         />
       )}
-
-      {!itemAlreadyFunded &&
-        amount >= WISHLIST_CONTRIBUTION_MIN &&
-        fees > 0 && (
-          <p className="mt-2 text-center text-xs text-ink/55">
-            {formatNaira(amount + fees)} total, including {formatNaira(fees)} in
-            fees
-          </p>
-        )}
     </div>
   );
 }

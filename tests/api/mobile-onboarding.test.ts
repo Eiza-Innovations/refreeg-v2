@@ -1,4 +1,3 @@
-// ── Mock next/server BEFORE importing the route ───────────────────────────────
 jest.mock("next/server", () => ({
   NextResponse: {
     json: (body: any, init?: { status?: number }) => ({

@@ -116,7 +116,6 @@ export async function reconcileBreetTrades(
     errors: [],
   };
 
-  // 1. Collect completed trades from Breet, newest pages first.
   const trades: BreetTradeSummary[] = [];
   for (let page = 1; page <= maxPages; page++) {
     let rows: Record<string, any>[];
@@ -126,7 +125,7 @@ export async function reconcileBreetTrades(
       report.errors.push(
         `page ${page}: ${err?.message || "trades fetch failed"}`,
       );
-      break; // stop paging; still process whatever earlier pages yielded
+      break;
     }
     report.pagesFetched++;
     for (const row of rows) {
@@ -134,13 +133,11 @@ export async function reconcileBreetTrades(
       if (!trade || trade.status !== "completed") continue;
       trades.push(trade);
     }
-    if (rows.length === 0) break; // reached the last page
+    if (rows.length === 0) break;
   }
   report.scanned = trades.length;
   if (trades.length === 0) return report;
 
-  // 2. Fail-safe dedupe: if we cannot check what is already recorded, record
-  // nothing - a blind backfill could double-credit campaigns.
   let pending: BreetTradeSummary[];
   try {
     const keys = new Set<string>();
@@ -162,7 +159,6 @@ export async function reconcileBreetTrades(
     return report;
   }
 
-  // 3. Record the missing ones with the webhook's exact attribution rules.
   for (const trade of pending) {
     try {
       const { donorId, causeId } = parseBreetLabel(

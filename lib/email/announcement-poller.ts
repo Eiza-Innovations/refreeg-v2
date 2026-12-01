@@ -13,7 +13,7 @@ const POLLER_KEY = "__refreegAnnouncementPoller";
  */
 export function startAnnouncementPoller() {
   const scope = globalThis as unknown as Record<string, unknown>;
-  // Dev reloads re-run register(); keep a single timer.
+
   if (scope[POLLER_KEY] || process.env.ANNOUNCEMENT_POLLER === "off") return;
 
   const secret = process.env.CRON_SECRET;
@@ -28,7 +28,6 @@ export function startAnnouncementPoller() {
   let running = false;
 
   const tick = async () => {
-    // A long send must not start a second one on top of itself.
     if (running) return;
     running = true;
     try {

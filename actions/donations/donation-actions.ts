@@ -248,7 +248,6 @@ export async function createDonation(
     console.error("Error in milestone detection:", milestoneError);
   }
 
-  // Notify the campaign owner about the new donation
   try {
     const causeWithOwner = await prisma.cause.findUnique({
       where: { id: causeId },

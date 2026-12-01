@@ -38,8 +38,7 @@ try {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
-  // Changes every CI build; an open tab from an older build reloads instead
-  // of calling server actions that no longer exist. Unset locally.
+
   deploymentId: process.env.GITHUB_SHA,
   serverExternalPackages: ["sharp"],
   outputFileTracingIncludes: {
@@ -149,7 +148,6 @@ const nextConfig = {
 
   async rewrites() {
     return {
-      // Existing public files are served before these fallback rewrites.
       beforeFiles: [],
       afterFiles: [
         {
@@ -180,8 +178,7 @@ const nextConfig = {
             value: "X-Requested-With, Content-Type, Accept, Authorization",
           },
           { key: "Access-Control-Allow-Credentials", value: "true" },
-          // Security headers (SAW-014). CSP ships report-only first so real
-          // violations can be reviewed before enforcement.
+
           {
             key: "Strict-Transport-Security",
             value: "max-age=63072000; includeSubDomains; preload",
@@ -226,7 +223,7 @@ const sentryWrapped = withSentryConfig(nextConfig, {
   authToken: process.env.SENTRY_AUTH_TOKEN,
   silent: true,
   widenClientFileUpload: true,
-  // No tunnelRoute: CloudFront's WAF blocks request bodies over 8 KB, which drops larger reports.
+
   webpack: {
     treeshake: { removeDebugLogging: true },
     automaticVercelMonitors: false,

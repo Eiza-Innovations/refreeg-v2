@@ -23,6 +23,7 @@ import { sendPetitionSubmissionAdminNotification } from "@/services/mail";
 import { cache } from "react";
 import { isUuid } from "@/lib/uuid";
 import { removePetition } from "@/lib/petitions/remove-petition";
+import { notDeleted } from "@/lib/db/soft-delete";
 
 export async function getPetition(
   petitionId: string,
@@ -49,6 +50,14 @@ export async function getPetition(
   });
 
   if (!petition) return null;
+
+  if (petition.deleted_at) {
+    const canView = user?.id ? await isAdminOrManager(user.id) : false;
+    if (!canView) {
+      redirect("/");
+      return null;
+    }
+  }
 
   if (
     (petition.status === "pending" || petition.status === "rejected") &&
@@ -108,7 +117,6 @@ async function uploadFileToS3(
   }
 }
 
-// Strings are keys the browser already uploaded to S3; they must be in the signed-in user's folder.
 async function resolvePetitionMedia(
   item: File | string,
   userId: string,
@@ -209,7 +217,6 @@ export async function createPetition(
     });
   }
 
-  // Send admin notification in background
   try {
     const profile = await prisma.user.findUnique({
       where: { id: userId },
@@ -338,8 +345,9 @@ export async function updatePetition(
 
 export const listPetitions = cache(
   async (options: PetitionFilterOptions = {}): Promise<Petition[]> => {
-    // Build where clause dynamically
     const where: any = {};
+
+    Object.assign(where, notDeleted());
 
     if (options.categories && options.categories.length > 0) {
       where.category = { in: options.categories };
@@ -381,8 +389,6 @@ export const listPetitions = cache(
       default:
         orderBy = { created_at: "desc" };
         break;
-      // Petitions have no end_date, so "ending-soon" has no petition-side
-      // equivalent: falls back to newest first.
     }
 
     const petitions = await prisma.petitions.findMany({
@@ -401,8 +407,6 @@ export const listPetitions = cache(
         },
       },
     });
-
-    // Expiry side effect removed to optimize landing page (prevent unnecessary POST/UPDATE)
 
     const mapped = petitions.map((p) => ({
       ...p,
@@ -429,6 +433,8 @@ export const listPetitions = cache(
 
 async function buildPetitionCountWhere(options: PetitionFilterOptions) {
   const where: any = {};
+
+  Object.assign(where, notDeleted());
 
   if (options.categories && options.categories.length > 0) {
     where.category = { in: options.categories };
@@ -499,7 +505,6 @@ export async function updatePetitionStatus(
   if (!isAuthorized) throw new Error("Unauthorized");
 
   if (status === "approved") {
-    // Check for pending edit
     const edit = await prisma.petition_edits.findFirst({
       where: {
         original_petition_id: petitionId,
@@ -516,7 +521,6 @@ export async function updatePetitionStatus(
     let updatedPetition;
 
     if (edit) {
-      // Update petition with edit data
       updatedPetition = await prisma.petitions.update({
         where: { id: petitionId },
         data: {
@@ -533,7 +537,6 @@ export async function updatePetitionStatus(
         },
       });
 
-      // Replace sections if edit has sections
       if (edit.petition_edit_sections.length > 0) {
         await prisma.petition_sections.deleteMany({
           where: { petition_id: petitionId },
@@ -548,7 +551,6 @@ export async function updatePetitionStatus(
         });
       }
 
-      // Clean up edit and its sections
       await prisma.petition_edit_sections.deleteMany({
         where: { petition_edit_id: edit.id },
       });
@@ -565,7 +567,6 @@ export async function updatePetitionStatus(
       });
     }
 
-    // Send approval email
     try {
       await sendPetitionApprovedEmailForUser(updatedPetition.user_id, {
         petitionName: updatedPetition.title,
@@ -586,7 +587,6 @@ export async function updatePetitionStatus(
   }
 
   if (status === "rejected") {
-    // Check for pending edit
     const edit = await prisma.petition_edits.findFirst({
       where: {
         original_petition_id: petitionId,
@@ -614,7 +614,6 @@ export async function updatePetitionStatus(
       },
     });
 
-    // Send rejection email
     try {
       await sendPetitionRejectedEmailForUser(updatedPetition.user_id, {
         petitionName: updatedPetition.title,
@@ -669,7 +668,7 @@ export async function getPetitionEdits(): Promise<any[]> {
 
 export async function getUserPetitions(userId: string): Promise<Petition[]> {
   const petitions = await prisma.petitions.findMany({
-    where: { user_id: userId },
+    where: { user_id: userId, deleted_at: null },
     orderBy: { created_at: "desc" },
   });
 
@@ -703,15 +702,21 @@ export async function deletePetition(petitionId: string): Promise<void> {
 
   const petition = await prisma.petitions.findUnique({
     where: { id: petitionId },
-    select: { user_id: true },
+    select: { user_id: true, deleted_at: true },
   });
   if (!petition) throw new Error("Petition not found");
-  if (petition.user_id !== user.id && !(await isAdminOrManager(user.id))) {
+  if (petition.deleted_at) throw new Error("Petition already removed");
+  const isOwner = petition.user_id === user.id;
+  const isAdmin = !isOwner && (await isAdminOrManager(user.id));
+  if (!isOwner && !isAdmin) {
     throw new Error("You can only delete your own petitions");
   }
 
   try {
-    await removePetition(petitionId);
+    await removePetition(petitionId, {
+      deletedBy: isOwner ? "owner" : "admin",
+      deletedReason: isOwner ? "owner deleted petition" : "admin removal",
+    });
   } catch (error) {
     console.error("Error deleting petition:", error);
     throw new Error("Could not delete this petition. Please try again.");

@@ -95,7 +95,6 @@ export async function GET(
 
     const sessionData = await diditResponse.json();
 
-    // Fail closed: require vendor_data to match the authenticated user
     if (!sessionData.vendor_data || sessionData.vendor_data !== user!.id) {
       return apiError("Session does not belong to this user", 403);
     }
@@ -105,7 +104,7 @@ export async function GET(
       status: sessionData.status || "Unknown",
       created_at: sessionData.created_at,
       updated_at: sessionData.updated_at,
-      // Include verification details if available
+
       ...(sessionData.features && { features: sessionData.features }),
     });
   } catch (error: any) {

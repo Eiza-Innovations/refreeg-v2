@@ -5,7 +5,6 @@ import {
   addTagsToSubscriber,
 } from "../../services/convertkit";
 
-// Load environment variables from .env file
 dotenv.config({ path: path.resolve(process.cwd(), ".env") });
 
 async function testConvertKit() {
@@ -28,7 +27,6 @@ async function testConvertKit() {
     process.exit(1);
   }
 
-  // 1. Test Subscription
   console.log("\n--- Task 1: Testing Subscription ---");
   try {
     const result = await subscribeToConvertKit({
@@ -51,7 +49,6 @@ async function testConvertKit() {
     console.error(error);
   }
 
-  // 2. Test Tagging (if tag ID provided)
   if (tagId) {
     console.log(`\n--- Task 2: Testing Tagging (Tag ID: ${tagId}) ---`);
     try {

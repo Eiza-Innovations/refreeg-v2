@@ -44,7 +44,6 @@ export async function POST(request: NextRequest) {
     });
     if (emailRateLimited) return emailRateLimited;
 
-    // 1. Fetch pending registration
     const pending = await prisma.pendingRegistration.findUnique({
       where: { email: normalizedEmail },
     });
@@ -53,7 +52,6 @@ export async function POST(request: NextRequest) {
       return apiError("No pending registration found for this email.", 404);
     }
 
-    // 2. Check failed attempts
     if (pending.failedAttempts >= 5) {
       await prisma.pendingRegistration
         .delete({ where: { email: normalizedEmail } })
@@ -61,7 +59,6 @@ export async function POST(request: NextRequest) {
       return apiError("Too many failed attempts. Please sign up again.", 429);
     }
 
-    // 3. Check expiration
     if (new Date() > pending.expiresAt) {
       await prisma.pendingRegistration
         .delete({ where: { email: normalizedEmail } })
@@ -72,7 +69,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 4. Validate OTP in constant time via HMAC comparison
     if (!otpMatches(trimmedOtp, pending.otpCode)) {
       try {
         const updatedPending = await prisma.pendingRegistration.update({
@@ -104,7 +100,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 5. Create user and delete pending registration atomically
     const newProfile = await prisma.$transaction(async (tx) => {
       const nameParts = pending.fullName.trim().split(/\s+/).filter(Boolean);
       const firstName = nameParts[0] || null;
@@ -140,10 +135,8 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 6. Generate mobile auth token
     const token = await signMobileToken(newProfile.id, newProfile.email!);
 
-    // 7. Send welcome email and in-app notification (fire-and-forget, parity with web)
     try {
       const appUrl =
         process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com";

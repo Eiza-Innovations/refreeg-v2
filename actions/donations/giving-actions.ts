@@ -151,9 +151,6 @@ export async function getGivingOverview({
       }),
     ]);
 
-  // Wishlist gifts count as giving: they join the headline, the period
-  // totals and the gift list alongside cause donations. Guest gifts made with
-  // the giver's email count too, mirroring the pledge attribution rule.
   const wishlistGifts = await prisma.wishlist_contributions.findMany({
     where: wishlistGiftDonorFilter(user.id, user.email),
     select: {
@@ -186,7 +183,7 @@ export async function getGivingOverview({
           select: causeSelect,
         })
       : Promise.resolve([]),
-    // A gift counts as delivered once its campaign has an approved proof update.
+
     donatedCauseIds.length
       ? prisma.campaign_proof_updates.findMany({
           where: { cause_id: { in: donatedCauseIds }, status: "approved" },
@@ -233,7 +230,7 @@ export async function getGivingOverview({
       }),
     ];
   });
-  // flatMap skips overflow-credit rows, which carry no item.
+
   const wishlistRows = wishlistGifts.flatMap((g) =>
     g.item
       ? [

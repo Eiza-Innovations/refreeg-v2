@@ -212,7 +212,7 @@ export function SectionResources() {
             </button>
           </div>
 
-          {/* Tab Content: Node */}
+          {}
           {activeTab === "node" && (
             <div className="space-y-8 animate-in slide-in-from-bottom-2 fade-in duration-300">
               <div className="flex items-center gap-4">

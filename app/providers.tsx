@@ -19,8 +19,6 @@ function makeQueryClient() {
 
 let browserQueryClient: QueryClient | undefined;
 
-// A module-level client would be shared across requests during SSR, so the
-// server gets a fresh one each render and only the browser reuses a singleton.
 function getQueryClient() {
   if (typeof window === "undefined") return makeQueryClient();
   return (browserQueryClient ??= makeQueryClient());

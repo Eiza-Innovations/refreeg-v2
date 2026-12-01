@@ -16,6 +16,7 @@ import {
   requireOwnedWishlist,
   requireSession,
 } from "./_shared";
+import { removeWishlist } from "@/lib/wishlists/remove-wishlist";
 
 export async function createWishlist(input: {
   title: string;
@@ -159,13 +160,13 @@ export async function deleteWishlist(
       };
     }
 
-    await prisma.$transaction([
-      prisma.wishlist_items.deleteMany({ where: { wishlist_id: wishlistId } }),
-      prisma.bookmark.deleteMany({
-        where: { target_type: "wishlist", target_id: wishlistId },
-      }),
-      prisma.wishlists.delete({ where: { id: wishlistId } }),
-    ]);
+    await prisma.bookmark.deleteMany({
+      where: { target_type: "wishlist", target_id: wishlistId },
+    });
+    await removeWishlist(wishlistId, {
+      deletedBy: "owner",
+      deletedReason: "owner deleted wishlist",
+    });
     revalidateSharePath(wishlist.user.username, wishlist.slug);
     return { success: true };
   } catch (error) {

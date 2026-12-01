@@ -115,7 +115,6 @@ export default async function DashboardPage() {
     new Set(displayCauses.map((c) => c.category).filter(Boolean)),
   ).slice(0, 3);
 
-  // Interests saved from the older, longer list may no longer be offered.
   const offeredInterests = interests.filter((id) =>
     interestOptions.some((option) => option.id === id),
   );
@@ -143,8 +142,6 @@ export default async function DashboardPage() {
         : `Your account is ready. ${hereAre} you can support today.`
       : "Your account is ready. Browse campaigns from causes across Nigeria.";
 
-  // Discover filters by one category, so only link a filtered view when the
-  // interests map to exactly one; otherwise show (and count) everything.
   const matchedCategoryIds = [
     ...new Set(
       interestOptions
@@ -184,11 +181,11 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
-      {/* Main 2-Column Grid; the sidebar starts level with the welcome */}
+      {}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        {/* Left Column (Main content, 8 cols) */}
+        {}
         <div className="lg:col-span-8">
-          {/* Header Row */}
+          {}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="font-fraunces text-3xl font-medium tracking-tight text-ink sm:text-4xl">
@@ -208,7 +205,7 @@ export default async function DashboardPage() {
             </Link>
           </div>
 
-          {/* Callout Banner */}
+          {}
           <div className="mt-6">
             <DashboardFirstDonationBanner
               hasDonated={donorStats.givenSoFar > 0}
@@ -240,7 +237,7 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        {/* Right Column (Widgets, 4 cols) */}
+        {}
         <div className="lg:col-span-4 space-y-4">
           <DashboardGivingCard
             givenSoFar={donorStats.givenSoFar}

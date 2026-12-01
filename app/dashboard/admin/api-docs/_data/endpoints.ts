@@ -23,9 +23,6 @@ export interface EndpointDefinition {
 }
 
 export const API_ENDPOINTS: EndpointDefinition[] = [
-  // ═══════════════════════════════════════════════════
-  // AUTHENTICATION
-  // ═══════════════════════════════════════════════════
   {
     id: "auth-login",
     group: "Authentication",
@@ -190,9 +187,6 @@ export const API_ENDPOINTS: EndpointDefinition[] = [
     },
   },
 
-  // ═══════════════════════════════════════════════════
-  // PROFILE & ONBOARDING
-  // ═══════════════════════════════════════════════════
   {
     id: "profile-get",
     group: "Profile",
@@ -425,9 +419,6 @@ export const API_ENDPOINTS: EndpointDefinition[] = [
     },
   },
 
-  // ═══════════════════════════════════════════════════
-  // CAUSES
-  // ═══════════════════════════════════════════════════
   {
     id: "causes-list",
     group: "Causes",
@@ -594,9 +585,6 @@ export const API_ENDPOINTS: EndpointDefinition[] = [
     authRequired: false,
   },
 
-  // ═══════════════════════════════════════════════════
-  // PETITIONS
-  // ═══════════════════════════════════════════════════
   {
     id: "petitions-list",
     group: "Petitions",
@@ -731,9 +719,6 @@ export const API_ENDPOINTS: EndpointDefinition[] = [
     authRequired: false,
   },
 
-  // ═══════════════════════════════════════════════════
-  // DONATIONS & SIGNATURES
-  // ═══════════════════════════════════════════════════
   {
     id: "donations-create",
     group: "Donations & Signatures",
@@ -995,9 +980,6 @@ export const API_ENDPOINTS: EndpointDefinition[] = [
     ],
   },
 
-  // ═══════════════════════════════════════════════════
-  // COMMENTS
-  // ═══════════════════════════════════════════════════
   {
     id: "comments-list",
     group: "Comments",
@@ -1085,9 +1067,6 @@ export const API_ENDPOINTS: EndpointDefinition[] = [
     authRequired: false,
   },
 
-  // ═══════════════════════════════════════════════════
-  // DASHBOARD & ANALYTICS
-  // ═══════════════════════════════════════════════════
   {
     id: "dashboard-stats",
     group: "Dashboard",
@@ -1159,9 +1138,6 @@ export const API_ENDPOINTS: EndpointDefinition[] = [
     authRequired: true,
   },
 
-  // ═══════════════════════════════════════════════════
-  // WALLET & REWARDS
-  // ═══════════════════════════════════════════════════
   {
     id: "wallet-get",
     group: "Wallet & Rewards",
@@ -1230,9 +1206,6 @@ export const API_ENDPOINTS: EndpointDefinition[] = [
     },
   },
 
-  // ═══════════════════════════════════════════════════
-  // KYC & IDENTITY
-  // ═══════════════════════════════════════════════════
   {
     id: "kyc-get",
     group: "KYC & Identity",
@@ -1285,9 +1258,6 @@ export const API_ENDPOINTS: EndpointDefinition[] = [
     ],
   },
 
-  // ═══════════════════════════════════════════════════
-  // PAYMENTS & GEO
-  // ═══════════════════════════════════════════════════
   {
     id: "payments-init",
     group: "Payments & Geo",
@@ -1437,9 +1407,6 @@ export const API_ENDPOINTS: EndpointDefinition[] = [
     },
   },
 
-  // ═══════════════════════════════════════════════════
-  // UPLOADS
-  // ═══════════════════════════════════════════════════
   {
     id: "upload-presign",
     group: "Uploads",
@@ -1484,7 +1451,6 @@ export const API_ENDPOINTS: EndpointDefinition[] = [
   },
 ];
 
-// Helper to group endpoints
 export const ENDPOINT_GROUPS = Array.from(
   new Set(API_ENDPOINTS.map((ep) => ep.group)),
 );

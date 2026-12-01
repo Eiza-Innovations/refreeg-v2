@@ -54,7 +54,6 @@ export async function DELETE(
       where: { id },
     });
 
-    // If deleted card was default, make another card default if any exists
     if (card.is_default) {
       const nextCard = await prisma.user_saved_cards.findFirst({
         where: { user_id: user.id },

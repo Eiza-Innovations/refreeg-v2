@@ -27,8 +27,6 @@ export function ShareLinkDialog({
 }) {
   const [canShare, setCanShare] = useState(false);
 
-  // navigator.share exists only on supported devices; check after mount so
-  // server and client render the same markup on first paint.
   useEffect(() => {
     setCanShare(typeof navigator.share === "function");
   }, []);
@@ -42,9 +40,7 @@ export function ShareLinkDialog({
         text: SHARE_TEXT,
         url: referralLink,
       });
-    } catch {
-      // user dismissed the share sheet: nothing to do
-    }
+    } catch {}
   };
 
   return (

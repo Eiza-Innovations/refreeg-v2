@@ -63,6 +63,7 @@ playwright/.auth/
 scripts/delete-user-by-email.ts
 /scripts/list-fks.ts
 /promote-admin.ts
+/scripts/remove-comments.cjs
 
 # Firebase credentials
 firebase-service-account*.json

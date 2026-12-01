@@ -40,12 +40,10 @@ export function useSignupForm(copy: SignupCopy) {
     schema: signupSchema,
   });
 
-  // Read once. `router` changes identity on every render, so keeping this
-  // effect free of it stops the state update from looping.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const redirect = params.get("redirect");
-    // "Change email" on the code page links back here with the address typed.
+
     const email = params.get("email");
     if (email) setForm((current) => ({ ...current, email }));
     setTracking({
@@ -129,7 +127,6 @@ export function useSignupForm(copy: SignupCopy) {
     event.preventDefault();
     if (loadingType) return;
 
-    // Run both so every problem shows at once, each under its own field.
     const fieldsValid = validate();
     setTermsRejected(!form.agreeTerms);
     if (!fieldsValid || !form.agreeTerms) return;

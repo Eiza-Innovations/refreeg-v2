@@ -1,7 +1,6 @@
 import { prisma } from "../../lib/prisma";
 
 async function main() {
-  // Revert the real cause — don't use it for testing.
   const reverted = await prisma.cause.update({
     where: { id: "b57376a5-33e5-4735-a43a-0366a1c878f9" },
     data: { recovered_owner_email: null },

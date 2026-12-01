@@ -36,7 +36,7 @@ export function getBaseURL(): string {
 type PaymentProvider = "paystack" | "flutterwave";
 
 const SERVICE_FEE_CAP_NAIRA = 10000;
-const TOTAL_FEE_CAP_NAIRA = 10000;
+const LEGACY_TOTAL_FEE_CAP_NAIRA = 10000;
 
 function rawServiceFee(amount: number): number {
   if (!Number.isFinite(amount) || amount <= 0) return 0;
@@ -62,7 +62,6 @@ function grossUpProviderFeeForTarget(
     return Math.ceil(netTarget / 0.986 - netTarget);
   }
 
-  // Paystack charges 1.5% under ₦2,500, and 1.5% + ₦100 at/above ₦2,500, capped at ₦2,000.
   const totalWithoutFlat = Math.ceil(netTarget / (1 - 0.015));
 
   if (totalWithoutFlat < 2500) {
@@ -88,9 +87,7 @@ export const calculateLegacyProviderFee = (
     const totalNeeded = donationAmount / 0.986;
     const fee = Math.ceil(totalNeeded - donationAmount);
 
-    // The giver's combined fee (service + provider) must stay within
-    // TOTAL_FEE_CAP_NAIRA, so the provider share alone can never exceed it.
-    return Math.min(fee, TOTAL_FEE_CAP_NAIRA);
+    return Math.min(fee, LEGACY_TOTAL_FEE_CAP_NAIRA);
   }
 
   const percentageFee = Math.round(donationAmount * 0.015);
@@ -99,7 +96,7 @@ export const calculateLegacyProviderFee = (
   return Math.min(percentageFee + flatFee, 2000);
 };
 
-export const calculateServiceFee = (
+export const calculateLegacyServiceFee = (
   amount: number,
   provider: PaymentProvider = "paystack",
 ): number => {
@@ -114,10 +111,30 @@ export const calculateServiceFee = (
     provider,
   );
 
-  const room = Math.max(TOTAL_FEE_CAP_NAIRA - providerFee, 0);
+  const room = Math.max(LEGACY_TOTAL_FEE_CAP_NAIRA - providerFee, 0);
 
   return Math.min(baseServiceFee, SERVICE_FEE_CAP_NAIRA, room);
 };
+
+export const calculateServiceFee = (
+  amount: number,
+  _provider: PaymentProvider = "paystack",
+): number => rawServiceFee(amount);
+
+export function calculateLegacyCheckoutTotals(
+  amount: number,
+  provider: PaymentProvider,
+  tip = 0,
+): number[] {
+  const serviceFee = calculateLegacyServiceFee(amount, provider);
+  return [
+    amount +
+      serviceFee +
+      grossUpProviderFeeForTarget(amount + serviceFee + tip, provider) +
+      tip,
+    amount + serviceFee + calculateLegacyProviderFee(amount, provider) + tip,
+  ];
+}
 
 /**
  * Calculates the grossed-up provider processing fee (in naira) so the payment

@@ -45,6 +45,15 @@ model Cause {
   /// sendCauseRecoveredEmail, via scripts/send-recovery-emails.mjs) has gone
   /// out for recovered_owner_email  prevents re-sending on a re-run.
   recovery_email_sent_at DateTime?                    @db.Timestamptz(6)
+  /// Soft-delete tombstone. Null = live. Set by removeCause / account
+  /// deletion for unfunded causes instead of hard-deleting the row, so funnel
+  /// events and share data survive and historical analytics stay stable.
+  /// Public and owner queries filter this out; analytics queries read everything.
+  deleted_at             DateTime?                     @db.Timestamptz(6)
+  /// Who triggered the soft delete: "owner" | "admin" | "account-deletion".
+  deleted_by             String?                       @db.VarChar(40)
+  /// Free-text or enum reason for the deletion (moderation, takedown, erasure, etc.).
+  deleted_reason         String?                       @db.VarChar(255)
   follows              campaign_follows[]
   edits                cause_edits[]
   sections             cause_sections[]
@@ -63,6 +72,8 @@ model Cause {
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_causes_title_trgm")
   @@index([userId], map: "idx_causes_user_id")
   @@index([videoLinks], map: "idx_causes_video_links", type: Gin)
+  /// Partial-ish index over tombstoned causes for admin/analytics scans.
+  @@index([deleted_at(sort: Desc)], map: "idx_causes_deleted_at")
   @@map("causes")
 }
 
@@ -352,7 +363,9 @@ model subscriptions {
 model campaign_funnel_events {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   cause_id   String   @db.Uuid
-  session_id String
+  /// Nullable so the 12-month retention job (lib/analytics/anonymize-expired-
+  /// events.ts) can drop it once the row is outside the analytics window.
+  session_id String?
   step       String
   reason     String?
   device     String?
@@ -361,7 +374,10 @@ model campaign_funnel_events {
   user_id    String?  @db.Uuid
   first_time Boolean?
   created_at DateTime @default(now()) @db.Timestamptz(6)
-  cause      Cause    @relation(fields: [cause_id], references: [id], onDelete: Cascade)
+  /// No onDelete: Cascade — funnel events must survive cause soft delete so
+  /// historical drop-off analytics stay stable. The cause row is tombstoned,
+  /// never hard-deleted, so the FK stays valid. (Ticket 14.)
+  cause      Cause    @relation(fields: [cause_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([session_id, cause_id, step])
   @@index([cause_id])

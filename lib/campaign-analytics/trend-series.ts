@@ -5,9 +5,6 @@ import type {
   TrendPoint,
 } from "@/types/campaign-analytics-types";
 
-// Reporting windows are anchored to Lagos wall-clock (WAT, see period.ts);
-// these formatters read the same timezone so a row at 23:59 WAT lands in the
-// last bucket of its day, not the next one.
 const lagosHour = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   hour12: false,

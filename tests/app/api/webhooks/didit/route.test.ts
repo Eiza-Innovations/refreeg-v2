@@ -69,7 +69,7 @@ describe("Didit Webhook POST", () => {
   });
 
   it("returns 400 if session_id is missing from all fallback fields", async () => {
-    const req = createRequest({ status: "Approved" }); // No id, session_id, session
+    const req = createRequest({ status: "Approved" });
     const res = await POST(req);
     expect(res.status).toBe(400);
   });
@@ -134,7 +134,6 @@ describe("Didit Webhook POST", () => {
     });
     mockPrisma.user.findUnique.mockResolvedValue({ email: "test@test.com" });
 
-    // Simulate email crash (e.g. localhost)
     (sendKycApprovedEmail as jest.Mock).mockRejectedValue(
       new Error("Email failed"),
     );
@@ -146,7 +145,6 @@ describe("Didit Webhook POST", () => {
     });
     const res = await POST(req);
 
-    // Should still return 200 despite email error
     expect(res.status).toBe(200);
     expect(mockPrisma.kyc_verifications.update).toHaveBeenCalled();
   });

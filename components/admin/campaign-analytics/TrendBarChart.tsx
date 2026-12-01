@@ -2,7 +2,6 @@ import { Small } from "@/components/marketing/Typography";
 import { cn } from "@/lib/utils";
 import type { TrendBarChartProps } from "@/types/campaign-analytics-types";
 
-/** Vertical bar chart of one trend value per bucket. Pure CSS so it carries design tokens, no chart dependency. */
 export function TrendBarChart({
   series,
   measure,
@@ -10,7 +9,6 @@ export function TrendBarChart({
   hint,
 }: TrendBarChartProps) {
   const max = Math.max(1, ...series.map((point) => point[measure]));
-  // Sparse x-axis labels keep 24-hour and 31-day windows readable across mobile & desktop.
   const desktopStep = series.length > 16 ? Math.ceil(series.length / 8) : 1;
   const mobileStep = series.length > 8 ? Math.ceil(series.length / 5) : 1;
 
@@ -23,6 +21,7 @@ export function TrendBarChart({
       >
         {series.map((point, index) => {
           const value = point[measure];
+
           return (
             <div
               key={index}
@@ -46,6 +45,7 @@ export function TrendBarChart({
         {series.map((point, index) => {
           const showMobile = index % mobileStep === 0;
           const showDesktop = index % desktopStep === 0;
+
           return (
             <div key={index} className="relative min-w-0 flex-1">
               <Small
