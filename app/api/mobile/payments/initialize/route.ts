@@ -1,11 +1,19 @@
 import { NextRequest } from "next/server";
-import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
+import {
+  apiSuccess,
+  apiError,
+  handleCorsPreflight,
+  parseJsonObjectBody,
+} from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import Paystack from "@/services/paystack";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
-import { calculateServiceFee, calculateProviderFee } from "@/lib/utils";
+import {
+  calculatePaymentBreakdown,
+  isLocalOnlyPaystackChannel,
+} from "@/lib/payments/fee-breakdown";
 import {
   encodeStoreReviewDemoReference,
   isStoreReviewDemoAccount,
@@ -35,7 +43,9 @@ export async function POST(request: NextRequest) {
       authUser = authResult.user;
     }
 
-    const data = await request.json();
+    const parsedBody = await parseJsonObjectBody(request);
+    if (!parsedBody.ok) return parsedBody.response;
+    const data = parsedBody.data;
 
     if (!data.amount || !data.email || !data.causeId) {
       return apiError("Missing required fields (amount, email, causeId)", 400);
@@ -112,9 +122,16 @@ export async function POST(request: NextRequest) {
     }
     const callbackUrl = parsedCallbackUrl.toString();
     const normalizedEmail = String(data.email).trim().toLowerCase();
-
-    const serviceFee = calculateServiceFee(numAmount, "paystack");
-    const providerFee = calculateProviderFee(numAmount, "paystack", tipAmount);
+    const isInternational =
+      !isLocalOnlyPaystackChannel(data.channel) &&
+      Boolean(data.isInternational);
+    const breakdown = calculatePaymentBreakdown({
+      amount: numAmount,
+      provider: "paystack",
+      tipAmount,
+      isInternational,
+    });
+    const { serviceFee, providerFee, totalCharge } = breakdown;
 
     const effectiveDonorName = data.isAnonymous
       ? "Anonymous"
@@ -147,7 +164,7 @@ export async function POST(request: NextRequest) {
           serviceFee,
           providerFee,
           tipAmount,
-          total: numAmount + serviceFee + providerFee + tipAmount,
+          total: totalCharge,
         },
       });
     }
@@ -175,6 +192,7 @@ export async function POST(request: NextRequest) {
       serviceFee,
       providerFee,
       tipAmount,
+      isInternational,
       callbackUrl,
       subaccounts,
       message: data.message || "",
@@ -191,7 +209,7 @@ export async function POST(request: NextRequest) {
         serviceFee,
         providerFee,
         tipAmount,
-        total: numAmount + serviceFee + providerFee + tipAmount,
+        total: totalCharge,
       },
     });
   } catch (error: any) {

@@ -1,0 +1,173 @@
+/**
+ * @jest-environment node
+ */
+import {
+  calculatePaymentBreakdown,
+  isLocalOnlyPaystackChannel,
+  PAYSTACK_INTERNATIONAL_CHANNELS,
+  PAYSTACK_LOCAL_CHANNELS,
+  resolveProviderChargeSplit,
+} from "@/lib/payments/fee-breakdown";
+import { GET as getGeoRegion } from "@/app/api/geo/region/route";
+
+describe("calculatePaymentBreakdown (unified single source of truth)", () => {
+  const originalFee = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+  });
+
+  afterAll(() => {
+    if (originalFee === undefined) {
+      delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+    } else {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = originalFee;
+    }
+  });
+
+  it("prices local Paystack donations at 1.5% + ₦100 (capped at ₦2,000) and excludes apple_pay", () => {
+    const tenK = calculatePaymentBreakdown({
+      amount: 10_000,
+      provider: "paystack",
+      isInternational: false,
+    });
+    expect(tenK).toMatchObject({
+      donationAmount: 10_000,
+      serviceFee: 200,
+      providerFee: 257,
+      totalCharge: 10_457,
+      platformNetShare: 200,
+      providerSplitCharge: 457,
+      isInternational: false,
+    });
+    expect(tenK.paystackChannels).toEqual(PAYSTACK_LOCAL_CHANNELS);
+    expect(tenK.paystackChannels).not.toContain("apple_pay");
+
+    const oneMillion = calculatePaymentBreakdown({
+      amount: 1_000_000,
+      provider: "paystack",
+      isInternational: false,
+    });
+    expect(oneMillion.serviceFee).toBe(10_000);
+    expect(oneMillion.providerFee).toBe(2_000);
+  });
+
+  it("prices international Paystack & Apple Pay donations at 3.9% + ₦100 (uncapped) so campaigns receive 100%", () => {
+    const tenKIntl = calculatePaymentBreakdown({
+      amount: 10_000,
+      provider: "paystack",
+      isInternational: true,
+    });
+    expect(tenKIntl).toMatchObject({
+      donationAmount: 10_000,
+      serviceFee: 200,
+      providerFee: 519,
+      totalCharge: 10_719,
+      platformNetShare: 200,
+      providerSplitCharge: 719,
+      isInternational: true,
+    });
+    expect(tenKIntl.paystackChannels).toEqual(PAYSTACK_INTERNATIONAL_CHANNELS);
+
+    const paystackActual10k = tenKIntl.totalCharge * 0.039 + 100;
+    expect(
+      tenKIntl.providerSplitCharge - paystackActual10k,
+    ).toBeGreaterThanOrEqual(200);
+
+    const hundredKIntl = calculatePaymentBreakdown({
+      amount: 100_000,
+      provider: "paystack",
+      isInternational: true,
+    });
+    expect(hundredKIntl).toMatchObject({
+      donationAmount: 100_000,
+      serviceFee: 2_000,
+      providerFee: 4_244,
+      totalCharge: 106_244,
+      platformNetShare: 2_000,
+      providerSplitCharge: 6_244,
+    });
+
+    const largeIntl = calculatePaymentBreakdown({
+      amount: 1_000_000,
+      provider: "paystack",
+      isInternational: true,
+    });
+    expect(largeIntl.serviceFee).toBe(10_000);
+    expect(largeIntl.providerFee).toBe(41_093);
+  });
+
+  it("prices Flutterwave local (1.4%) and international (3.8%) with flat split excluding providerFee", () => {
+    const localFlw = calculatePaymentBreakdown({
+      amount: 10_000,
+      provider: "flutterwave",
+      tipAmount: 500,
+      isInternational: false,
+    });
+    expect(localFlw.serviceFee).toBe(200);
+    expect(localFlw.providerFee).toBe(152);
+    expect(localFlw.platformNetShare).toBe(700);
+    expect(localFlw.providerSplitCharge).toBe(700);
+    expect(localFlw.totalCharge).toBe(10_852);
+
+    const intlFlw = calculatePaymentBreakdown({
+      amount: 10_000,
+      provider: "flutterwave",
+      isInternational: true,
+    });
+    expect(intlFlw.providerFee).toBe(403);
+    expect(intlFlw.providerSplitCharge).toBe(200);
+    expect(intlFlw.totalCharge).toBe(10_603);
+  });
+});
+
+describe("GET /api/geo/region (AWS / non-Vercel header detection)", () => {
+  it("reads cloudfront-viewer-country and cf-ipcountry and returns null when absent", async () => {
+    const intlRes = await getGeoRegion({
+      headers: new Headers({ "cloudfront-viewer-country": "gb" }),
+    } as unknown as Request);
+    expect(await intlRes.json()).toEqual({
+      country: "GB",
+      isInternational: true,
+    });
+
+    const ngRes = await getGeoRegion({
+      headers: new Headers({ "cf-ipcountry": "NG" }),
+    } as unknown as Request);
+    expect(await ngRes.json()).toEqual({
+      country: "NG",
+      isInternational: false,
+    });
+
+    const noneRes = await getGeoRegion({
+      headers: new Headers(),
+    } as unknown as Request);
+    expect(await noneRes.json()).toEqual({
+      country: null,
+      isInternational: null,
+    });
+  });
+
+  it("resolveProviderChargeSplit strips apple_pay on local quotes and validates fee/amount inputs", () => {
+    const split = resolveProviderChargeSplit(
+      {
+        amount: 10_000,
+        isInternational: false,
+        channels: ["apple_pay", "APPLE_PAY"],
+      },
+      "paystack",
+    );
+    expect(split.channels).toEqual(PAYSTACK_LOCAL_CHANNELS);
+    expect(isLocalOnlyPaystackChannel("bank_transfer")).toBe(true);
+    expect(isLocalOnlyPaystackChannel("USSD")).toBe(true);
+    expect(isLocalOnlyPaystackChannel("opay")).toBe(true);
+    expect(isLocalOnlyPaystackChannel("card")).toBe(false);
+
+    expect(() =>
+      resolveProviderChargeSplit({ amount: -100 }, "paystack"),
+    ).toThrow("Invalid payment amount");
+    expect(() =>
+      resolveProviderChargeSplit({ amount: 1000, serviceFee: -1 }, "paystack"),
+    ).toThrow("Invalid serviceFee");
+  });
+});

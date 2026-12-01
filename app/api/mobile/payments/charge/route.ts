@@ -1,11 +1,19 @@
 import { NextRequest } from "next/server";
-import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
+import {
+  apiSuccess,
+  apiError,
+  handleCorsPreflight,
+  parseJsonObjectBody,
+} from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
 import Paystack from "@/services/paystack";
-import { calculateServiceFee, calculateProviderFee } from "@/lib/utils";
+import {
+  calculatePaymentBreakdown,
+  isLocalOnlyPaystackChannel,
+} from "@/lib/payments/fee-breakdown";
 import {
   decodeStoreReviewDemoReference,
   encodeStoreReviewDemoReference,
@@ -126,7 +134,9 @@ export async function POST(request: NextRequest) {
     });
     if (rateLimited) return rateLimited;
 
-    const data = await request.json();
+    const parsedBody = await parseJsonObjectBody(request);
+    if (!parsedBody.ok) return parsedBody.response;
+    const data = parsedBody.data;
 
     let authUser:
       { id: string; email: string; fullName: string | null } | undefined;
@@ -222,16 +232,21 @@ export async function POST(request: NextRequest) {
     if (!Number.isFinite(tipAmount) || tipAmount < 0) {
       return apiError("Invalid tip amount", 400);
     }
-    const serviceFee = isCardSetup ? 0 : calculateServiceFee(numAmount);
-    const providerFee = isCardSetup
-      ? 0
-      : calculateProviderFee(numAmount, "paystack", tipAmount);
-    const totalAmount = numAmount + serviceFee + providerFee + tipAmount;
-    const totalKobo = Math.round(totalAmount * 100);
     const channel = data.channel || "bank_transfer";
     if (!SUPPORTED_CHARGE_CHANNELS.has(channel)) {
       return apiError("Unsupported payment channel", 400);
     }
+    const isInternational =
+      !isLocalOnlyPaystackChannel(channel) && Boolean(data.isInternational);
+    const totalAmount = isCardSetup
+      ? numAmount
+      : calculatePaymentBreakdown({
+          amount: numAmount,
+          provider: "paystack",
+          tipAmount,
+          isInternational,
+        }).totalCharge;
+    const totalKobo = Math.round(totalAmount * 100);
 
     const normalizedEmail = String(data.email).trim().toLowerCase();
 
@@ -303,6 +318,7 @@ export async function POST(request: NextRequest) {
 
     const metadata = {
       fee_policy: "independent-v1",
+      is_international: isInternational,
       amount: numAmount,
       tip_amount: tipAmount,
       customer_name: effectiveDonorName,
@@ -369,7 +385,10 @@ export async function POST(request: NextRequest) {
         account_number: chargeResponse.account_number,
         account_name: chargeResponse.account_name,
         bank_name:
-          chargeResponse.bank?.name || chargeResponse.bank || "Wema Bank",
+          (typeof chargeResponse.bank === "object" &&
+          chargeResponse.bank !== null
+            ? chargeResponse.bank.name
+            : chargeResponse.bank) || "Wema Bank",
         ussd_code: chargeResponse.ussd_code,
         expires_at: chargeResponse.expires_at,
         url: chargeResponse.url,

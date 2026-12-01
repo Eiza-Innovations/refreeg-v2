@@ -1,55 +1,28 @@
 "use client";
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "nextjs-toploader/app";
 import { useQuery } from "@tanstack/react-query";
-import {
-  TransactionData,
-  PaymentProviderType,
-  WishlistGiftSummary,
-} from "@/types";
+import { TransactionData, PaymentProviderType } from "@/types";
+import type {
+  InitializePaymentOutcome,
+  PaymentInitializeError,
+  UsePaymentReturn,
+  VerifyPaymentOutcome,
+} from "@/types/payment-types";
 import {
   getGiftByReference,
   type GiftDetails,
 } from "@/actions/donations/gift-actions";
 import { toast } from "@/hooks/use-toast";
 import { trackFunnelStep } from "@/lib/campaign-analytics/track-funnel";
+import { calculatePaymentBreakdown } from "@/lib/payments/fee-breakdown";
 
-/** Outcome of /api/payments/verify. `pending` means the provider took the
- * payment but the ledger row is not written yet — never show "declined". */
-export interface VerifyPaymentOutcome {
-  verified: boolean;
-  pending: boolean;
-  gift?: WishlistGiftSummary | null;
-}
-
-/** Returned by initializePayment instead of redirecting when the server
- * proposes an overflow split for the giver to confirm. */
-export interface InitializePaymentOutcome {
-  code: "overflow_split";
-  quote: {
-    parts: { itemId: string; itemName: string; amount: number }[];
-    residue: number;
-    capacity: number;
-  };
-}
-
-interface UsePaymentReturn {
-  initializePayment: (
-    data: TransactionData,
-  ) => Promise<InitializePaymentOutcome | void>;
-  initializePledgeCheckout: (input: {
-    pledgeId: string;
-    guestToken?: string | null;
-  }) => Promise<void>;
-  verifyPayment: (
-    reference: string,
-    provider?: PaymentProviderType,
-    transactionId?: string,
-  ) => Promise<VerifyPaymentOutcome>;
-  isLoading: boolean;
-  error: string | null;
-}
+export type {
+  InitializePaymentOutcome,
+  PaymentInitializeError,
+  VerifyPaymentOutcome,
+} from "@/types/payment-types";
 
 async function verifyPaymentRequest(
   reference: string,
@@ -198,12 +171,12 @@ export function useVerifyDonationPayment({
   };
 }
 
-/** Failure shape attached by initializePayment for provider-side problems. */
-export interface PaymentInitializeError extends Error {
-  /** "provider_unavailable" ⇒ Paystack could not take the payment. */
-  code?: string;
-  /** True when the server says Flutterwave may take over right now. */
-  fallbackAvailable?: boolean;
+function detectInternationalTimezoneFallback(): boolean {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone !== "Africa/Lagos";
+  } catch {
+    return false;
+  }
 }
 
 export function usePaymentProviderSelect() {
@@ -214,6 +187,15 @@ export function usePaymentProviderSelect() {
     useState<PaymentProviderType | null>(null);
   const [txData, setTxData] = useState<TransactionData | null>(null);
   const [paystackUnavailable, setPaystackUnavailable] = useState(false);
+  const [isInternational, setIsInternationalState] = useState<boolean>(
+    detectInternationalTimezoneFallback,
+  );
+  const userToggledRef = useRef(false);
+
+  const setIsInternational = useCallback((next: boolean) => {
+    userToggledRef.current = true;
+    setIsInternationalState(next);
+  }, []);
 
   useEffect(() => {
     const stored = sessionStorage.getItem("pending_payment_data");
@@ -222,31 +204,82 @@ export function usePaymentProviderSelect() {
       router.replace(causeId ? `/campaigns/${causeId}` : "/causes");
       return;
     }
-    setTxData(JSON.parse(stored));
+    try {
+      const parsed = JSON.parse(stored) as TransactionData;
+      setTxData(parsed);
+      if (typeof parsed.isInternational === "boolean") {
+        userToggledRef.current = true;
+        setIsInternationalState(parsed.isInternational);
+      }
+    } catch {
+      sessionStorage.removeItem("pending_payment_data");
+      const causeId = searchParams.get("causeId");
+      router.replace(causeId ? `/campaigns/${causeId}` : "/causes");
+    }
   }, [router, searchParams]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/geo/region")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((region: { isInternational?: boolean | null } | null) => {
+        if (
+          active &&
+          !userToggledRef.current &&
+          typeof region?.isInternational === "boolean"
+        ) {
+          setIsInternationalState(region.isInternational);
+        }
+      })
+      .catch(() => {
+        // Keep timezone-based default if geo header endpoint is unavailable.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const { paystackTotal, flutterwaveTotal } = useMemo(() => {
+    if (!txData) {
+      return { paystackTotal: 0, flutterwaveTotal: 0 };
+    }
+    const tipAmount = txData.tipAmount || 0;
+    return {
+      paystackTotal: calculatePaymentBreakdown({
+        amount: txData.amount,
+        provider: "paystack",
+        tipAmount,
+        isInternational,
+      }).totalCharge,
+      flutterwaveTotal: calculatePaymentBreakdown({
+        amount: txData.amount,
+        provider: "flutterwave",
+        tipAmount,
+        isInternational,
+      }).totalCharge,
+    };
+  }, [txData, isInternational]);
 
   const handleSelectProvider = async (provider: PaymentProviderType) => {
     if (!txData || isLoading) return;
     setSelectedProvider(provider);
 
     try {
-      const data = { ...txData, paymentProvider: provider };
+      const breakdown = calculatePaymentBreakdown({
+        amount: txData.amount,
+        provider,
+        tipAmount: txData.tipAmount || 0,
+        isInternational,
+      });
 
-      if (provider === "flutterwave") {
-        const flwSub = (
-          txData as TransactionData & { _flutterwaveSubAccountId?: string }
-        )._flutterwaveSubAccountId;
-        if (flwSub) {
-          data.subaccounts = [
-            {
-              subaccount: flwSub,
-              share: data.subaccounts?.[0]?.share || data.amount * 100,
-            },
-          ];
-        } else {
-          data.subaccounts = [];
-        }
-      }
+      const data: TransactionData = {
+        ...txData,
+        paymentProvider: provider,
+        serviceFee: breakdown.serviceFee,
+        providerFee: breakdown.providerFee,
+        isInternational,
+      };
 
       await initializePayment(data);
     } catch (error) {
@@ -262,16 +295,13 @@ export function usePaymentProviderSelect() {
     }
   };
 
-  const total = txData
-    ? txData.amount +
-      txData.serviceFee +
-      (txData.providerFee || 0) +
-      (txData.tipAmount || 0)
-    : 0;
-
   return {
     txData,
-    total,
+    total: paystackUnavailable ? flutterwaveTotal : paystackTotal,
+    paystackTotal,
+    flutterwaveTotal,
+    isInternational,
+    setIsInternational,
     selectedProvider,
     isLoading,
     paystackUnavailable,
@@ -285,6 +315,7 @@ export const usePayment = (): UsePaymentReturn => {
 
   const initializePayment = useCallback(
     async (data: TransactionData): Promise<InitializePaymentOutcome | void> => {
+      let alreadyReported = false;
       try {
         setIsLoading(true);
         setError(null);
@@ -306,9 +337,8 @@ export const usePayment = (): UsePaymentReturn => {
         const result = await response.json().catch(() => null);
 
         if (!response.ok || !result?.success) {
-          const initError: PaymentInitializeError = new Error(
-            result?.error || "Failed to initialize payment",
-          );
+          const message = result?.error || "Failed to initialize payment";
+          const initError: PaymentInitializeError = new Error(message);
           initError.code = result?.code;
           initError.fallbackAvailable = result?.fallbackAvailable;
 
@@ -325,13 +355,10 @@ export const usePayment = (): UsePaymentReturn => {
             initError.code === "provider_unavailable" &&
             initError.fallbackAvailable
           )) {
-            const guardMessage = result?.error;
-            setError("Failed to initialize payment. Please try again.");
+            alreadyReported = true;
+            setError(message);
             toast({
-              title:
-                guardMessage ||
-                "Failed to initialize payment. Please try again.",
-              description: guardMessage ? undefined : "Please try again.",
+              title: message,
               variant: "destructive",
             });
           }
@@ -361,18 +388,21 @@ export const usePayment = (): UsePaymentReturn => {
       } catch (error) {
         console.error("Payment initialization failed:", error);
         const initError = error as PaymentInitializeError;
-        if (!initError.code) {
+        if (!initError.code && !alreadyReported) {
           initError.code = "provider_unavailable";
           initError.fallbackAvailable = false;
         }
-        if (!(
-          initError.code === "provider_unavailable" &&
-          initError.fallbackAvailable
-        )) {
-          setError("Failed to initialize payment. Please try again.");
+        if (
+          !alreadyReported &&
+          !(
+            initError.code === "provider_unavailable" &&
+            initError.fallbackAvailable
+          )
+        ) {
+          const message = initError.message || "Failed to initialize payment";
+          setError(message);
           toast({
-            title: "Failed to initialize payment. Please try again.",
-            description: "Please try again.",
+            title: message,
             variant: "destructive",
           });
         }

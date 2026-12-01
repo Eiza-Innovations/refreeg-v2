@@ -1,3 +1,79 @@
+import type {
+  PaymentProviderType,
+  TransactionData,
+} from "@/types/common-types";
+import type { WishlistGiftSummary } from "@/types/wishlist-types";
+
+export type PaymentProvider = PaymentProviderType;
+
+export interface PaymentBreakdownInput {
+  amount: number;
+  provider?: PaymentProvider;
+  tipAmount?: number;
+  isInternational?: boolean;
+}
+
+export interface PaymentFeeBreakdown {
+  donationAmount: number;
+  serviceFee: number;
+  providerFee: number;
+  tipAmount: number;
+  totalCharge: number;
+  platformNetShare: number;
+  providerSplitCharge: number;
+  isInternational: boolean;
+  paystackChannels: readonly string[];
+}
+
+export type PaystackChargeResult =
+  | { ok: true; reason: string; gift?: WishlistGiftSummary | null }
+  | { ok: false; reason: string };
+
+export interface VerifiedPaystackTx {
+  status?: string;
+  amount?: number;
+  currency?: string;
+  channel?: string;
+  metadata?: Record<string, string | number | boolean | undefined>;
+}
+
+export interface VerifyPaymentOutcome {
+  verified: boolean;
+  pending: boolean;
+  gift?: WishlistGiftSummary | null;
+}
+
+export interface InitializePaymentOutcome {
+  code: "overflow_split";
+  quote: {
+    parts: { itemId: string; itemName: string; amount: number }[];
+    residue: number;
+    capacity: number;
+  };
+}
+
+export interface UsePaymentReturn {
+  initializePayment: (
+    data: TransactionData,
+  ) => Promise<InitializePaymentOutcome | void>;
+  initializePledgeCheckout: (input: {
+    pledgeId: string;
+    guestToken?: string | null;
+  }) => Promise<void>;
+  verifyPayment: (
+    reference: string,
+    provider?: PaymentProviderType,
+    transactionId?: string,
+  ) => Promise<VerifyPaymentOutcome>;
+  isLoading: boolean;
+  error: string | null;
+}
+
+export interface PaymentInitializeError extends Error {
+  code?: string;
+  fallbackAvailable?: boolean;
+}
+
 export type FlutterwaveTransactionMeta = Record<
   string,
   string | number | boolean | undefined
@@ -31,4 +107,17 @@ export interface FlutterwaveWebhookPayload {
     id?: string | number;
     tx_ref?: string;
   };
+}
+
+export interface PaystackChargeResponse {
+  status: string;
+  reference: string;
+  display_text?: string;
+  account_number?: string;
+  account_name?: string;
+  bank?: { name?: string; [key: string]: unknown } | string | null;
+  ussd_code?: string;
+  expires_at?: string;
+  url?: string;
+  [key: string]: unknown;
 }

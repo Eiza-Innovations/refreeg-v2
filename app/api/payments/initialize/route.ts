@@ -129,10 +129,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Never trust client-supplied payout subaccounts or internal override flags.
+    // Never trust client-supplied payout subaccounts, channels, pledge flow hooks, or override flags.
     data.subaccounts = [];
-    delete (data as unknown as Record<string, unknown>)
-      ._flutterwaveSubAccountId;
+    delete data.channels;
+    const sanitized = data as unknown as Record<string, unknown>;
+    delete sanitized._flutterwaveSubAccountId;
+    delete sanitized.pledgeFlow;
+    delete sanitized.pledgeId;
+    delete sanitized.pledgeFutureAmount;
+    delete sanitized.reminderDate;
 
     const normalizedCallback = normalizeCallbackUrl(
       data.callbackUrl,
@@ -271,15 +276,14 @@ export async function POST(request: NextRequest) {
       data.referrer_code = cookieRef;
     }
 
-    data.serviceFee = calculateServiceFee(
-      Number(data.amount),
-      data.paymentProvider as "paystack" | "flutterwave",
-    );
+    data.isInternational = Boolean(data.isInternational);
+    data.serviceFee = calculateServiceFee(Number(data.amount), provider);
 
     data.providerFee = calculateProviderFee(
       Number(data.amount),
-      data.paymentProvider as "paystack" | "flutterwave",
+      provider,
       Number(data.tipAmount || 0),
+      data.isInternational,
     );
 
     // Always resolve the payout subaccount server-side from the cause/wishlist owner.

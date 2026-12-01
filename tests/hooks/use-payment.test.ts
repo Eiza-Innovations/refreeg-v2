@@ -196,9 +196,7 @@ describe("usePayment", () => {
       ).rejects.toThrow();
     });
 
-    expect(result.current.error).toBe(
-      "Failed to initialize payment. Please try again.",
-    );
+    expect(result.current.error).toBe("Failed");
     expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({ variant: "destructive" }),
     );

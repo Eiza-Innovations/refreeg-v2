@@ -1,6 +1,8 @@
 import { ICreateSubaccount, TransactionData } from "@/types";
 import axios, { type AxiosInstance } from "axios";
 import { getBaseURL } from "@/lib/utils";
+import { resolveProviderChargeSplit } from "@/lib/payments/fee-breakdown";
+import type { PaystackChargeResponse } from "@/types/payment-types";
 import {
   checkCircuit,
   recordFailure,
@@ -15,18 +17,7 @@ if (!PAYSTACK_SECRET_KEY) {
   );
 }
 
-export interface PaystackChargeResponse {
-  status: string;
-  reference: string;
-  display_text?: string;
-  account_number?: string;
-  account_name?: string;
-  bank?: any;
-  ussd_code?: string;
-  expires_at?: string;
-  url?: string;
-  [key: string]: unknown;
-}
+export type { PaystackChargeResponse };
 
 async function postWithCircuit<T = Record<string, unknown>>(
   api: AxiosInstance,
@@ -58,20 +49,13 @@ const Paystack = {
   initializeTransaction: async function (data: TransactionData) {
     checkCircuit("paystack");
     try {
-      if (!data.amount) {
+      if (!Number.isFinite(data.amount) || data.amount <= 0) {
         throw new Error(
           "Missing required fields for transaction initialization",
         );
       }
       const baseUrl = await getBaseURL();
-      const totalCharge =
-        data.amount +
-        data.serviceFee +
-        (data.providerFee || 0) +
-        (data.tipAmount || 0);
-
-      const mainAccountCharge =
-        data.serviceFee + (data.providerFee || 0) + (data.tipAmount || 0);
+      const split = resolveProviderChargeSplit(data, "paystack");
       const primarySubaccount = data.subaccounts?.find(
         (entry) => entry?.subaccount?.trim().length,
       )?.subaccount;
@@ -79,7 +63,7 @@ const Paystack = {
       const requestData = {
         currency: "NGN",
         email: data.email,
-        amount: Math.round(totalCharge * 100),
+        amount: Math.round(split.totalCharge * 100),
         callback_url:
           data.callbackUrl ||
           (data.causeId
@@ -89,15 +73,16 @@ const Paystack = {
           ? {
               subaccount: primarySubaccount,
               bearer: "account",
-              transaction_charge: Math.round(mainAccountCharge * 100),
+              transaction_charge: Math.round(split.providerSplitCharge * 100),
             }
           : {}),
         ...(data.plan ? { plan: data.plan } : {}),
-        ...(data.channels?.length ? { channels: data.channels } : {}),
+        channels: split.channels,
         metadata: {
           fee_policy: "independent-v1",
+          is_international: split.isInternational,
           amount: data.amount,
-          tip_amount: data.tipAmount || 0,
+          tip_amount: split.tipAmount,
           customer_name: data.full_name,
           ...(data.wishlistItemId
             ? { wishlist_item_id: data.wishlistItemId }

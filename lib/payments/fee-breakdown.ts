@@ -1,0 +1,213 @@
+import type {
+  PaymentBreakdownInput,
+  PaymentFeeBreakdown,
+  PaymentProvider,
+} from "@/types/payment-types";
+
+export const SERVICE_FEE_CAP_NAIRA = 10_000;
+const PAYSTACK_LOCAL_FEE_CAP_NAIRA = 2_000;
+const PAYSTACK_FLAT_THRESHOLD_NAIRA = 2_500;
+const PAYSTACK_FLAT_FEE_NAIRA = 100;
+
+export const PAYSTACK_LOCAL_CHANNELS = [
+  "card",
+  "bank",
+  "ussd",
+  "qr",
+  "mobile_money",
+  "bank_transfer",
+  "eft",
+] as const;
+
+export const PAYSTACK_INTERNATIONAL_CHANNELS = ["card", "apple_pay"] as const;
+
+const PAYSTACK_LOCAL_ONLY_MOBILE_CHANNELS = new Set([
+  "bank_transfer",
+  "ussd",
+  "opay",
+]);
+
+export function isLocalOnlyPaystackChannel(channel?: unknown): boolean {
+  if (typeof channel !== "string") return false;
+  return PAYSTACK_LOCAL_ONLY_MOBILE_CHANNELS.has(channel.trim().toLowerCase());
+}
+
+export function parseBooleanMeta(value: unknown): boolean {
+  return value === true || String(value).trim().toLowerCase() === "true";
+}
+
+export function rawServiceFee(amount: number): number {
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+
+  const serviceFeePercentage = Number(
+    process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE || "0",
+  );
+
+  if (!Number.isFinite(serviceFeePercentage) || serviceFeePercentage <= 0) {
+    return 0;
+  }
+
+  const fee = Math.round(amount * (serviceFeePercentage / 100));
+  return fee > 0 ? Math.min(fee, SERVICE_FEE_CAP_NAIRA) : 0;
+}
+
+export function grossUpProviderFeeForTarget(
+  netTarget: number,
+  provider: PaymentProvider,
+  isInternational = false,
+): number {
+  if (!Number.isFinite(netTarget) || netTarget <= 0) return 0;
+
+  if (provider === "flutterwave") {
+    const rate = isInternational ? 0.038 : 0.014;
+    return Math.ceil(netTarget / (1 - rate) - netTarget);
+  }
+
+  if (isInternational) {
+    // Paystack international cards & Apple Pay charge 3.9% + ₦100 with no fee cap.
+    const total = Math.ceil(
+      (netTarget + PAYSTACK_FLAT_FEE_NAIRA) / (1 - 0.039),
+    );
+    return total - netTarget;
+  }
+
+  const totalWithoutFlat = Math.ceil(netTarget / (1 - 0.015));
+  if (totalWithoutFlat < PAYSTACK_FLAT_THRESHOLD_NAIRA) {
+    return totalWithoutFlat - netTarget;
+  }
+
+  const totalWithFlat = Math.ceil(
+    (netTarget + PAYSTACK_FLAT_FEE_NAIRA) / (1 - 0.015),
+  );
+  return Math.min(totalWithFlat - netTarget, PAYSTACK_LOCAL_FEE_CAP_NAIRA);
+}
+
+/**
+ * Single authoritative fee and split breakdown shared across web, mobile,
+ * provider initializers, and webhook verifiers.
+ * Service fees are capped independently of processing fees so campaigns always
+ * receive the full `donationAmount` and RefreeG clears `serviceFee + tipAmount`.
+ */
+export function calculatePaymentBreakdown({
+  amount,
+  provider = "paystack",
+  tipAmount = 0,
+  isInternational = false,
+}: PaymentBreakdownInput): PaymentFeeBreakdown {
+  const safeDonation = Number.isFinite(amount) && amount > 0 ? amount : 0;
+  const safeTip = Number.isFinite(tipAmount) && tipAmount > 0 ? tipAmount : 0;
+  const normalizedIntl = Boolean(isInternational);
+
+  const serviceFee = safeDonation > 0 ? rawServiceFee(safeDonation) : 0;
+  const netTarget = safeDonation + serviceFee + safeTip;
+  const providerFee =
+    safeDonation > 0
+      ? grossUpProviderFeeForTarget(netTarget, provider, normalizedIntl)
+      : 0;
+
+  const totalCharge = safeDonation + serviceFee + providerFee + safeTip;
+  const platformNetShare = serviceFee + safeTip;
+  const providerSplitCharge =
+    provider === "paystack"
+      ? serviceFee + providerFee + safeTip
+      : platformNetShare;
+
+  return {
+    donationAmount: safeDonation,
+    serviceFee,
+    providerFee,
+    tipAmount: safeTip,
+    totalCharge,
+    platformNetShare,
+    providerSplitCharge,
+    isInternational: normalizedIntl,
+    paystackChannels: normalizedIntl
+      ? PAYSTACK_INTERNATIONAL_CHANNELS
+      : PAYSTACK_LOCAL_CHANNELS,
+  };
+}
+
+/**
+ * Resolves totals and split charge for provider clients (`services/paystack.ts`,
+ * `services/flutterwave.ts`) without duplicating arithmetic. Honors explicit fees
+ * supplied by callers/tests while computing defaults from `calculatePaymentBreakdown`.
+ */
+export function resolveProviderChargeSplit(
+  input: {
+    amount: number;
+    serviceFee?: number;
+    providerFee?: number;
+    tipAmount?: number;
+    isInternational?: boolean;
+    channels?: string[];
+  },
+  provider: PaymentProvider,
+): {
+  totalCharge: number;
+  providerSplitCharge: number;
+  serviceFee: number;
+  providerFee: number;
+  tipAmount: number;
+  isInternational: boolean;
+  channels: string[];
+} {
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    throw new Error("Invalid payment amount");
+  }
+
+  const isInternational = Boolean(input.isInternational);
+  const defaults = calculatePaymentBreakdown({
+    amount: input.amount,
+    provider,
+    tipAmount: input.tipAmount ?? 0,
+    isInternational,
+  });
+
+  if (
+    input.serviceFee !== undefined &&
+    (!Number.isFinite(input.serviceFee) || input.serviceFee < 0)
+  ) {
+    throw new Error("Invalid serviceFee");
+  }
+  if (
+    input.providerFee !== undefined &&
+    (!Number.isFinite(input.providerFee) || input.providerFee < 0)
+  ) {
+    throw new Error("Invalid providerFee");
+  }
+
+  const hasExplicitFees =
+    input.serviceFee !== undefined || input.providerFee !== undefined;
+  const serviceFee = input.serviceFee ?? defaults.serviceFee;
+  const providerFee =
+    input.providerFee ?? (hasExplicitFees ? 0 : defaults.providerFee);
+  const tipAmount = defaults.tipAmount;
+  const totalCharge =
+    defaults.donationAmount + serviceFee + providerFee + tipAmount;
+  const providerSplitCharge =
+    provider === "paystack"
+      ? serviceFee + providerFee + tipAmount
+      : serviceFee + tipAmount;
+
+  // Never permit Apple Pay on a local 1.5% pricing quote.
+  const requestedChannels = input.channels?.length
+    ? isInternational
+      ? input.channels
+      : input.channels.filter(
+          (channel) => String(channel).trim().toLowerCase() !== "apple_pay",
+        )
+    : [];
+  const channels = requestedChannels.length
+    ? requestedChannels
+    : [...defaults.paystackChannels];
+
+  return {
+    totalCharge,
+    providerSplitCharge,
+    serviceFee,
+    providerFee,
+    tipAmount,
+    isInternational,
+    channels,
+  };
+}

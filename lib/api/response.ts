@@ -115,3 +115,23 @@ export function handleCorsPreflight() {
     },
   });
 }
+
+/**
+ * Safely parse a JSON request body as a non-array plain object, returning a 400 apiError otherwise.
+ */
+export async function parseJsonObjectBody(
+  request: Request,
+): Promise<
+  | { ok: true; data: Record<string, any> }
+  | { ok: false; response: NextResponse }
+> {
+  try {
+    const parsed = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false, response: apiError("Invalid request body", 400) };
+    }
+    return { ok: true, data: parsed as Record<string, any> };
+  } catch {
+    return { ok: false, response: apiError("Invalid JSON body", 400) };
+  }
+}

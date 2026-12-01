@@ -1,5 +1,12 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import {
+  calculatePaymentBreakdown,
+  grossUpProviderFeeForTarget,
+  rawServiceFee,
+  SERVICE_FEE_CAP_NAIRA,
+} from "@/lib/payments/fee-breakdown";
+import type { PaymentProvider } from "@/types/payment-types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -33,45 +40,7 @@ export function getBaseURL(): string {
     : `https://${configured}`;
 }
 
-type PaymentProvider = "paystack" | "flutterwave";
-
-const SERVICE_FEE_CAP_NAIRA = 10000;
 const LEGACY_TOTAL_FEE_CAP_NAIRA = 10000;
-
-function rawServiceFee(amount: number): number {
-  if (!Number.isFinite(amount) || amount <= 0) return 0;
-
-  const serviceFeePercentage = Number(
-    process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE || "0",
-  );
-
-  if (!Number.isFinite(serviceFeePercentage) || serviceFeePercentage <= 0) {
-    return 0;
-  }
-
-  const fee = Math.round(amount * (serviceFeePercentage / 100));
-
-  return fee > 0 ? Math.min(fee, SERVICE_FEE_CAP_NAIRA) : 0;
-}
-
-function grossUpProviderFeeForTarget(
-  netTarget: number,
-  provider: PaymentProvider,
-): number {
-  if (provider === "flutterwave") {
-    return Math.ceil(netTarget / 0.986 - netTarget);
-  }
-
-  const totalWithoutFlat = Math.ceil(netTarget / (1 - 0.015));
-
-  if (totalWithoutFlat < 2500) {
-    return totalWithoutFlat - netTarget;
-  }
-
-  const totalWithFlat = Math.ceil((netTarget + 100) / (1 - 0.015));
-
-  return Math.min(totalWithFlat - netTarget, 2000);
-}
 
 /**
  * Legacy (non-grossed-up) provider fee calculation kept strictly so webhook
@@ -145,13 +114,11 @@ export const calculateProviderFee = (
   donationAmount: number,
   provider: PaymentProvider = "paystack",
   tipAmount = 0,
-): number => {
-  if (!Number.isFinite(donationAmount) || donationAmount <= 0) return 0;
-
-  const safeTip = Number.isFinite(tipAmount) && tipAmount > 0 ? tipAmount : 0;
-
-  const netTarget =
-    donationAmount + calculateServiceFee(donationAmount, provider) + safeTip;
-
-  return grossUpProviderFeeForTarget(netTarget, provider);
-};
+  isInternational = false,
+): number =>
+  calculatePaymentBreakdown({
+    amount: donationAmount,
+    provider,
+    tipAmount,
+    isInternational,
+  }).providerFee;
