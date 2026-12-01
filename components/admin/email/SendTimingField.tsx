@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fieldClass } from "@/components/ui/field-styles";
 import { cn } from "@/lib/utils";
+import type { SendTimingFieldProps } from "@/types/email-types";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const radioClass = "h-5 w-5 border-2 border-ink data-[state=checked]:bg-ink";
@@ -13,13 +14,7 @@ export function SendTimingField({
   error,
   onModeChange,
   onTimeChange,
-}: {
-  sendLater: boolean;
-  sendAt: string;
-  error?: string;
-  onModeChange: (sendLater: boolean) => void;
-  onTimeChange: (sendAt: string) => void;
-}) {
+}: SendTimingFieldProps) {
   return (
     <div className="space-y-2">
       <Label>Send</Label>

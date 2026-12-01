@@ -73,3 +73,11 @@ export type DeleteSavedAudienceDialogProps = {
   audience: SavedAudience | null;
   onClose: () => void;
 };
+
+export type AudienceChoiceProps = {
+  id: string;
+  label: string;
+  value: string;
+  options: readonly { label: string; value: string }[];
+  onChange: (value: string) => void;
+};

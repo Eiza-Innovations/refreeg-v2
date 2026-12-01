@@ -140,3 +140,22 @@ export type EmailTriggersResult =
   | { success: false; error: string };
 
 export type AnnouncementPreviewInput = { title: string; blocks: EmailBlock[] };
+
+export type SendTimingFieldProps = {
+  sendLater: boolean;
+  sendAt: string;
+  error?: string;
+  onModeChange: (sendLater: boolean) => void;
+  onTimeChange: (sendAt: string) => void;
+};
+
+export type ConfirmSendDialogProps = {
+  open: boolean;
+  reach: number | null;
+  audienceLabel: string;
+  /** Formatted time, or null to send right away. */
+  scheduledFor: string | null;
+  pending: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+};

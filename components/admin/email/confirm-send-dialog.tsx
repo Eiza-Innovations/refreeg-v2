@@ -11,6 +11,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { peopleLabel } from "@/lib/email/people-label";
+import type { ConfirmSendDialogProps } from "@/types/email-types";
 
 export function ConfirmSendDialog({
   open,
@@ -20,16 +21,7 @@ export function ConfirmSendDialog({
   pending,
   onConfirm,
   onClose,
-}: {
-  open: boolean;
-  reach: number | null;
-  audienceLabel: string;
-  /** Formatted time, or null to send right away. */
-  scheduledFor: string | null;
-  pending: boolean;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
+}: ConfirmSendDialogProps) {
   const people = reach === null ? audienceLabel : peopleLabel(reach);
   const audience =
     audienceLabel.charAt(0).toLowerCase() + audienceLabel.slice(1);

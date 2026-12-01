@@ -23,19 +23,12 @@ import {
 } from "@/lib/options/email-audience-filter.options";
 import { LOCATION_MAX } from "@/lib/schemas/email-audience.schema";
 import type {
+  AudienceChoiceProps,
   AudienceFilters as Filters,
   AudiencePanelProps,
 } from "@/types/email-audience-types";
 
-type ChoiceProps = {
-  id: string;
-  label: string;
-  value: string;
-  options: readonly { label: string; value: string }[];
-  onChange: (value: string) => void;
-};
-
-function Choice({ id, label, value, options, onChange }: ChoiceProps) {
+function Choice({ id, label, value, options, onChange }: AudienceChoiceProps) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
