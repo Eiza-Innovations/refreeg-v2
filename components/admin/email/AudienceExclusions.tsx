@@ -3,6 +3,7 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
+import { checkboxClass } from "@/components/ui/field-styles";
 import { AudienceEmailList } from "@/components/admin/email/AudienceEmailList";
 import { errorUnder } from "@/lib/email/form-errors";
 import { emailAudienceOptions } from "@/lib/options/email-audience.options";
@@ -43,6 +44,7 @@ export function AudienceExclusions({
               className="flex items-center gap-2 font-normal"
             >
               <Checkbox
+                className={checkboxClass}
                 checked={spec.excludeGroups.includes(option.value)}
                 onCheckedChange={() => toggleGroup(option.value)}
                 aria-label={option.label}

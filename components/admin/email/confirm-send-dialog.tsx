@@ -10,6 +10,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  dialogCancelClass,
+  dialogContentClass,
+  dialogPrimaryClass,
+} from "@/components/ui/field-styles";
 import { peopleLabel } from "@/lib/email/people-label";
 import type { ConfirmSendDialogProps } from "@/types/email-types";
 
@@ -28,7 +33,7 @@ export function ConfirmSendDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <AlertDialogContent>
+      <AlertDialogContent className={dialogContentClass}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {scheduledFor ? `Schedule for ${people}?` : `Send to ${people}?`}
@@ -41,9 +46,11 @@ export function ConfirmSendDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Go back</AlertDialogCancel>
+          <AlertDialogCancel className={dialogCancelClass} disabled={pending}>
+            Go back
+          </AlertDialogCancel>
           <AlertDialogAction
-            className="bg-ink text-ink-foreground hover:bg-ink/90"
+            className={dialogPrimaryClass}
             disabled={pending}
             onClick={(event) => {
               event.preventDefault();

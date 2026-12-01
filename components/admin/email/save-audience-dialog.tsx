@@ -15,7 +15,7 @@ import {
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { fieldClass } from "@/components/ui/field-styles";
+import { dialogContentClass, fieldClass } from "@/components/ui/field-styles";
 import { useToast } from "@/hooks/use-toast";
 import { SAVED_AUDIENCES_KEY } from "@/hooks/use-saved-audiences";
 import { useValidator } from "@/hooks/use-validator";
@@ -68,7 +68,7 @@ export function SaveAudienceDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent>
+      <DialogContent className={dialogContentClass}>
         <DialogHeader>
           <DialogTitle>Save this audience</DialogTitle>
           <DialogDescription>{describeAudience(spec)}</DialogDescription>

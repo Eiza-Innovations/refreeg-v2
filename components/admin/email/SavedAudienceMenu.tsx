@@ -4,6 +4,11 @@ import { useState } from "react";
 import { BookmarkCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  menuContentClass,
+  selectItemClass,
+} from "@/components/ui/field-styles";
+import { cn } from "@/lib/utils";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -32,7 +37,10 @@ export function SavedAudienceMenu({ onPick }: SavedAudienceMenuProps) {
             <BookmarkCheck className="h-4 w-4" aria-hidden /> Saved audiences
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-80">
+        <DropdownMenuContent
+          align="start"
+          className={cn("w-80", menuContentClass)}
+        >
           <DropdownMenuLabel>Use a saved audience</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {error ? (
@@ -45,7 +53,10 @@ export function SavedAudienceMenu({ onPick }: SavedAudienceMenuProps) {
             audiences.map((audience) => (
               <DropdownMenuItem
                 key={audience.id}
-                className="flex items-start justify-between gap-2"
+                className={cn(
+                  "flex items-start justify-between gap-2",
+                  selectItemClass,
+                )}
                 onSelect={() => onPick(audience.spec)}
               >
                 <span className="min-w-0">

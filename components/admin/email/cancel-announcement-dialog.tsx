@@ -12,6 +12,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { FieldError } from "@/components/ui/field-error";
+import {
+  dialogCancelClass,
+  dialogContentClass,
+  dialogDestructiveClass,
+} from "@/components/ui/field-styles";
 import { useCancelAnnouncement } from "@/hooks/use-email-admin";
 import type { CancelAnnouncementDialogProps } from "@/types/email-types";
 
@@ -41,7 +46,7 @@ export function CancelAnnouncementDialog({
       open={!!announcement}
       onOpenChange={(next) => !next && close()}
     >
-      <AlertDialogContent>
+      <AlertDialogContent className={dialogContentClass}>
         <AlertDialogHeader>
           <AlertDialogTitle>Cancel this announcement?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -51,11 +56,14 @@ export function CancelAnnouncementDialog({
         </AlertDialogHeader>
         <FieldError message={error ?? undefined} />
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={cancel.isPending}>
+          <AlertDialogCancel
+            className={dialogCancelClass}
+            disabled={cancel.isPending}
+          >
             Keep it
           </AlertDialogCancel>
           <AlertDialogAction
-            className="bg-rust text-rust-foreground hover:bg-rust/90"
+            className={dialogDestructiveClass}
             disabled={cancel.isPending}
             onClick={(event) => {
               event.preventDefault();

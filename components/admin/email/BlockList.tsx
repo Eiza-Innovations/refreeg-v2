@@ -9,6 +9,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import {
+  menuContentClass,
+  selectItemClass,
+} from "@/components/ui/field-styles";
 import { FieldError } from "@/components/ui/field-error";
 import { ButtonBlockField } from "@/components/admin/email/ButtonBlockField";
 import { ImageBlockField } from "@/components/admin/email/ImageBlockField";
@@ -128,10 +132,11 @@ export function BlockList({
             <Plus className="h-4 w-4" /> Add block
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuContent align="start" className={menuContentClass}>
           {emailBlockOptions.map((option) => (
             <DropdownMenuItem
               key={option.value}
+              className={selectItemClass}
               onSelect={() => onAdd(option.value)}
             >
               {option.label}

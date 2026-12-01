@@ -12,6 +12,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { FieldError } from "@/components/ui/field-error";
+import {
+  dialogCancelClass,
+  dialogContentClass,
+  dialogDestructiveClass,
+} from "@/components/ui/field-styles";
 import { useDeleteSavedAudience } from "@/hooks/use-saved-audiences";
 import type { DeleteSavedAudienceDialogProps } from "@/types/email-audience-types";
 
@@ -38,7 +43,7 @@ export function DeleteSavedAudienceDialog({
 
   return (
     <AlertDialog open={!!audience} onOpenChange={(next) => !next && close()}>
-      <AlertDialogContent>
+      <AlertDialogContent className={dialogContentClass}>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete this saved audience?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -48,11 +53,14 @@ export function DeleteSavedAudienceDialog({
         </AlertDialogHeader>
         <FieldError message={error ?? undefined} />
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>
+          <AlertDialogCancel
+            className={dialogCancelClass}
+            disabled={remove.isPending}
+          >
             Keep it
           </AlertDialogCancel>
           <AlertDialogAction
-            className="bg-rust text-rust-foreground hover:bg-rust/90"
+            className={dialogDestructiveClass}
             disabled={remove.isPending}
             onClick={(event) => {
               event.preventDefault();
