@@ -24,7 +24,8 @@ export type S3EntityType =
   | "petitions"
   | "kyc"
   | "organizations"
-  | "wishlist-items";
+  | "wishlist-items"
+  | "emails";
 export type S3MediaType = "images" | "videos" | "documents";
 
 const OWNED_ENTITY_TYPES: readonly S3EntityType[] = [

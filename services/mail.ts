@@ -1,16 +1,13 @@
 "use server";
 
 import nodemailer from "nodemailer";
-import fs from "fs";
-import path from "path";
-import Handlebars from "handlebars";
-import type { TemplateDelegate } from "handlebars";
 import { headers } from "next/headers";
 import { getClientIp } from "@/lib/api/client-ip";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/actions/users/auth-actions";
 import { getProfile } from "@/actions/users/profile-actions";
 import { isTemplateEnabled } from "@/lib/email/triggers";
+import { renderTemplate } from "@/lib/email/render-template";
 import { isWishlistSeasonActive } from "@/lib/wishlist/season";
 
 const transporter = nodemailer.createTransport({
@@ -30,8 +27,7 @@ const transporter = nodemailer.createTransport({
   socketTimeout: 20_000,
 });
 
-const TEMPLATE_DIR = path.join(process.cwd(), "services", "templates");
-
+// Sender identity policy: one table decides who sends what.
 // - noreply@: one-way system alerts (codes, reset links, security alerts).
 
 //   footer points to hello@ for anyone who needs help.
@@ -71,15 +67,6 @@ function senderFor(templateName: string): string {
   return SENDERS[SENDER_BY_TEMPLATE[templateName] ?? "support"];
 }
 
-function loadTemplate(templateName: string): TemplateDelegate {
-  if (!/^[a-z0-9-]+$/i.test(templateName)) {
-    throw new Error("Invalid email template name");
-  }
-  const templatePath = path.join(TEMPLATE_DIR, `${templateName}.html`);
-  const templateSource = fs.readFileSync(templatePath, "utf-8");
-  return Handlebars.compile(templateSource);
-}
-
 interface SendMailOptions {
   to: string;
   subject: string;
@@ -88,6 +75,10 @@ interface SendMailOptions {
   from?: string;
   cc?: string[];
   bcc?: string[];
+  /** Plain-text part; mail clients and spam filters prefer having one. */
+  text?: string;
+  /** Extra mail headers, such as List-Unsubscribe. */
+  mailHeaders?: Record<string, string>;
   /** How long to wait for the mail server. Callers that already answered the browser can allow more. */
   timeoutMs?: number;
 }
@@ -102,6 +93,8 @@ export async function sendMail({
   from,
   cc,
   bcc,
+  text,
+  mailHeaders,
   timeoutMs = DEFAULT_SEND_TIMEOUT_MS,
 }: SendMailOptions) {
   try {
@@ -109,8 +102,7 @@ export async function sendMail({
       return { success: true, skipped: true };
     }
 
-    const template = loadTemplate(templateName);
-    const html = template(context);
+    const html = renderTemplate(templateName, context);
     const resolvedFrom = from ?? senderFor(templateName);
 
     let timeout: NodeJS.Timeout | undefined;
@@ -122,6 +114,8 @@ export async function sendMail({
         bcc,
         subject,
         html,
+        text,
+        headers: mailHeaders,
       }),
       new Promise((_, reject) => {
         timeout = setTimeout(

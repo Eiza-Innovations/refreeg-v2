@@ -49,6 +49,7 @@ export function ConfirmSendDialog({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Go back</AlertDialogCancel>
           <AlertDialogAction
+            className="bg-ink text-ink-foreground hover:bg-ink/90"
             disabled={pending}
             onClick={(event) => {
               event.preventDefault();

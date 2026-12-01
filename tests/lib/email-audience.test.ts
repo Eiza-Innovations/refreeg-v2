@@ -23,12 +23,18 @@ const db = prisma as unknown as {
 
 const reachable = {
   email: { not: null },
+  marketing_emails: true,
   OR: [{ isBlocked: false }, { isBlocked: null }],
 };
 
 describe("audienceWhere", () => {
   it("all users: anyone with an email who is not blocked", async () => {
     expect(await audienceWhere("all_users")).toEqual(reachable);
+  });
+
+  it("never matches people who unsubscribed", async () => {
+    const where = await audienceWhere("all_users");
+    expect(where.marketing_emails).toBe(true);
   });
 
   it("never matches blocked users, including a null block flag", async () => {
