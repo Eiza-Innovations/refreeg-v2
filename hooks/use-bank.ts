@@ -176,7 +176,7 @@ export function useBank({ initialData, userId, businessEmail }: UseBankProps) {
         ...prev,
         [field]: value,
       };
-      // Clear account name and verification status when account number or bank changes
+
       if (field === "accountNumber" || field === "bankName") {
         newData.accountName = "";
         setVerificationFailed(false);
@@ -219,7 +219,6 @@ export function useBank({ initialData, userId, businessEmail }: UseBankProps) {
         throw new Error(result.error || "Failed to create subaccount");
       }
 
-      // The API now returns both Paystack and Flutterwave subaccount codes
       const subAccountData = result.data;
       const updatedProfile = await updateBankDetails(userId, {
         ...formData,

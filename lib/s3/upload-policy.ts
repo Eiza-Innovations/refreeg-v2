@@ -12,7 +12,6 @@ const ALLOWED_ENTITY_TYPES: S3EntityType[] = [
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
-// SVG and HTML are deliberately absent: they can carry script.
 const ALLOWED_TYPES: Record<S3MediaType, readonly string[]> = {
   images: IMAGE_TYPES,
   documents: ["application/pdf", ...IMAGE_TYPES],
@@ -25,7 +24,6 @@ const MAX_BYTES: Record<S3MediaType, number> = {
   videos: MAX_VIDEO_BYTES,
 };
 
-// Becomes a path segment of the S3 key; keep it to a plain id.
 const ENTITY_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 export type UploadRequest = {

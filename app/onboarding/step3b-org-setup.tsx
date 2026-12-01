@@ -80,7 +80,6 @@ export default function OrganizationDetailsStep({
     },
   });
 
-  // Fill the form once with whatever was saved on an earlier visit.
   useEffect(() => {
     if (!existing) return;
     const { org, username } = existing;
@@ -124,7 +123,6 @@ export default function OrganizationDetailsStep({
       return result;
     },
     onSuccess: () => {
-      // Without this, Back would show the form as it was before this save.
       queryClient.invalidateQueries({ queryKey: ["onboarding-organization"] });
       queryClient.invalidateQueries({
         queryKey: ["organization-onboarding-summary"],

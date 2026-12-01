@@ -39,7 +39,6 @@ export default async function SavedPage() {
     prisma.userAlertPrefs.findUnique({ where: { user_id: userId } }),
   ]);
 
-  // target_id is polymorphic, so fetch each kind by id and join in code.
   const causeIds = bookmarks
     .filter((b) => b.target_type === "cause")
     .map((b) => b.target_id);

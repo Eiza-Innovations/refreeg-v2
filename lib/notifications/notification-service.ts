@@ -102,10 +102,7 @@ export async function createNotification(
           console.error("Failed to send push notification:", pushErr);
         });
       } catch (pushImportErr) {
-        console.warn(
-          "FCM push notification dispatch skipped:",
-          pushImportErr,
-        );
+        console.warn("FCM push notification dispatch skipped:", pushImportErr);
       }
     }
 

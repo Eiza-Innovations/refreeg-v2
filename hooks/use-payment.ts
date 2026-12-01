@@ -232,7 +232,6 @@ export function usePaymentProviderSelect() {
     try {
       const data = { ...txData, paymentProvider: provider };
 
-      // If Flutterwave, swap the subaccount to the Flutterwave subaccount ID, or clear it if none
       if (provider === "flutterwave") {
         const flwSub = (
           txData as TransactionData & { _flutterwaveSubAccountId?: string }
@@ -245,7 +244,6 @@ export function usePaymentProviderSelect() {
             },
           ];
         } else {
-          // DO NOT send Paystack subaccount IDs to Flutterwave!
           data.subaccounts = [];
         }
       }
@@ -258,8 +256,6 @@ export function usePaymentProviderSelect() {
         initError?.code === "provider_unavailable" &&
         initError?.fallbackAvailable
       ) {
-        // Paystack is down: tell the donor to pick Flutterwave instead of
-        // leaving them stuck on the loading state.
         setPaystackUnavailable(true);
       }
       setSelectedProvider(null);
@@ -316,10 +312,6 @@ export const usePayment = (): UsePaymentReturn => {
           initError.code = result?.code;
           initError.fallbackAvailable = result?.fallbackAvailable;
 
-          // A 5xx without a server-assigned code is still provider-side
-          // (our infra failing in front of Paystack), so the fallback rules
-          // apply; 4xx responses are user/business errors and never fall back.
-          // A failed Flutterwave attempt must not re-offer Flutterwave.
           if (
             !initError.code &&
             response.status >= 500 &&
@@ -329,9 +321,6 @@ export const usePayment = (): UsePaymentReturn => {
             initError.fallbackAvailable = result?.fallbackAvailable ?? true;
           }
 
-          // Provider-side failures get dedicated UI (the fallback card);
-          // only other failures need the generic toast — and the guard's own
-          // message ("This item only needs ₦2,000 more…") beats a generic one.
           if (!(
             initError.code === "provider_unavailable" &&
             initError.fallbackAvailable
@@ -349,8 +338,6 @@ export const usePayment = (): UsePaymentReturn => {
           throw initError;
         }
 
-        // Overflow gifting: the route proposes a split instead of a charge.
-        // The caller shows it for confirmation and retries with confirmSplit.
         if (result.code === "overflow_split" && result.quote) {
           return { code: "overflow_split", quote: result.quote };
         }
@@ -368,7 +355,6 @@ export const usePayment = (): UsePaymentReturn => {
           data.paymentProvider || "paystack",
         );
 
-        // Shown on the declined screen, where no donation record exists.
         localStorage.setItem("payment_amount", String(data.amount));
 
         window.location.href = result.data.authorization_url;
@@ -376,9 +362,6 @@ export const usePayment = (): UsePaymentReturn => {
         console.error("Payment initialization failed:", error);
         const initError = error as PaymentInitializeError;
         if (!initError.code) {
-          // No response at all (network error / timeout): provider-side from
-          // the giver's perspective, but the server never confirmed a
-          // fallback, so the UI retries instead of offering Flutterwave.
           initError.code = "provider_unavailable";
           initError.fallbackAvailable = false;
         }

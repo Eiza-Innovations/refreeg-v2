@@ -86,9 +86,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-      // No allowDangerousEmailAccountLinking: an OAuth identity that merely
-      // shares an email with a local account must never sign in as it
-      // without proving ownership of the original credentials.
     }),
     ...(process.env.APPLE_ID && process.env.APPLE_SECRET
       ? [
@@ -192,8 +189,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             return null;
           }
 
-          // Lock out repeated failures against one account so stolen or
-          // guessed passwords cannot be cycled indefinitely (SAW-007).
           if (
             user.locked_until &&
             new Date(user.locked_until).getTime() > Date.now()
@@ -252,7 +247,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   events: {
-    // Fires only for adapter-created (Google/Apple) users.
     async createUser({ user }) {
       if (!user.id || !process.env.AUTH_SECRET) return;
       try {
@@ -367,10 +361,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return null;
       }
 
-      // Per-user revocation cutoff (sessions_invalidated_after). The dashboard
-      // layout checked this, but API routes and server actions did not, so a
-      // revoked session kept working against APIs. Skipped on the Edge
-      // runtime (middleware), where Prisma cannot execute.
       if (!user && token.id && process.env.NEXT_RUNTIME === "nodejs") {
         try {
           const dbUser = await prisma.user.findUnique({
@@ -384,8 +374,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (!dbUser || dbUser.isBlocked) {
             return null;
           }
-          // The token's name is the sign-up one; onboarding and profile edits
-          // change it, so keep it current from the row we just read.
+
           if (dbUser.fullName) token.name = dbUser.fullName;
           const revokedAfter = dbUser.sessions_invalidated_after;
           if (
@@ -395,7 +384,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           ) {
             return null;
           }
-          // Seen today; feeds the active-users figure on the admin users page.
+
           recordDailyActivity(token.id as string);
         } catch (error) {
           console.error("[NextAuth] Per-user revocation check failed:", error);

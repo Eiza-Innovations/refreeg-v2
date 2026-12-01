@@ -22,8 +22,6 @@ const COOLDOWN_MS = 5 * 60 * 1000;
 
 type CircuitState = { failures: number; openedAt: number | null };
 
-// globalThis keeps the state stable across dev-time module reloads; on
-// serverless each instance starts cold, which is the desired default.
 const globalCircuit = globalThis as {
   __paystackCircuit?: CircuitState;
 };
@@ -40,8 +38,6 @@ export function isPaystackForceDisabled(): boolean {
 export function isPaystackCircuitOpen(): boolean {
   if (circuit.openedAt === null) return false;
   if (Date.now() - circuit.openedAt >= COOLDOWN_MS) {
-    // Half-open: allow one attempt through. A success closes the breaker
-    // (recordPaystackSuccess); a single failure re-opens it immediately.
     circuit.openedAt = null;
     circuit.failures = FAILURE_THRESHOLD - 1;
     return false;

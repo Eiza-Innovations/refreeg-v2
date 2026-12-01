@@ -14,7 +14,7 @@ describe("lagosDay", () => {
 });
 
 describe("trendSeries", () => {
-  const from = new Date("2026-11-30T23:00:00Z"); // 1 Dec 00:00 WAT
+  const from = new Date("2026-11-30T23:00:00Z");
   const to = new Date("2026-12-01T23:00:00Z");
 
   it("buckets a day window by Lagos hour", () => {

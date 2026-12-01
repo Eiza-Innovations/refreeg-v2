@@ -151,7 +151,7 @@ describe("Mobile KYC Route (/api/mobile/kyc)", () => {
       expect(data.data.session_id).toBe("didit-existing-session");
       expect(data.data.session_token).toBe("resumed-token-abc-456");
       expect(data.data.resumed).toBe(true);
-      // Ensure Didit API was NOT called again to create a new session
+
       expect(global.fetch).not.toHaveBeenCalled();
     });
 
@@ -187,7 +187,6 @@ describe("Mobile KYC Route (/api/mobile/kyc)", () => {
         "https://verification.didit.me/v3/session/didit-session-999",
       );
 
-      // Verify fetch was called with correct payload
       expect(global.fetch).toHaveBeenCalledWith(
         "https://verification.didit.me/v3/session/",
         expect.objectContaining({

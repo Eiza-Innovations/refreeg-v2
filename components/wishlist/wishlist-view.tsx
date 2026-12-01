@@ -102,9 +102,6 @@ export function WishlistView({
     scheduleWishlistGiftReminder();
   }, []);
 
-  // Desktop: cap the givers card so its bottom never passes the bottom of the
-  // last item card. The card scrolls inside once it reaches that height. The
-  // cap is exposed as a CSS variable that WishlistGivers reads.
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1024px)");
 
@@ -262,9 +259,7 @@ export function WishlistView({
         )}
 
         <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
-          {/* lg:self-start keeps this column as tall as its own content. Without
-              it the grid stretches it to the sidebar's height and the givers
-              cap below could never be measured. */}
+          {}
           <div ref={itemsColRef} className="space-y-4 lg:self-start">
             {items.length === 0 ? (
               <EmptyState
@@ -325,7 +320,7 @@ export function WishlistView({
                 slug={wishlist.slug}
                 ownerUsername={ownerUsername}
               />
-              {/* Save works for everyone; owners manage visibility in Edit details. */}
+              {}
               <WishlistSaveButton
                 wishlistId={wishlist.id}
                 initialSaved={initialSaved}

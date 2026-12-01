@@ -5,7 +5,6 @@
  * This function is used by both the OTP signup path and the Google OAuth path.
  */
 
-// ── Mock Prisma ────────────────────────────────────────────────────────────────
 const mockUserFindUnique = jest.fn();
 const mockReferralsV1FindFirst = jest.fn();
 const mockReferralsV1Create = jest.fn();
@@ -29,7 +28,7 @@ const REFERRAL_CODE = "REF123";
 describe("createReferralRecord", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // Default: referrer found by referralCode, no existing record
+
     mockUserFindUnique.mockResolvedValue({ id: REFERRER_ID });
     mockReferralsV1FindFirst.mockResolvedValue(null);
     mockReferralsV1Create.mockResolvedValue({ id_v1: "new-referral-id" });
@@ -80,7 +79,6 @@ describe("createReferralRecord", () => {
       referralCode: REFERRAL_CODE,
       newUserId: NEW_USER_ID,
       email: "newuser@example.com",
-      // no utmFields
     });
 
     const createArg = mockReferralsV1Create.mock.calls[0][0].data;
@@ -92,7 +90,7 @@ describe("createReferralRecord", () => {
   });
 
   it("returns { created: false } for unknown referral code", async () => {
-    mockUserFindUnique.mockResolvedValue(null); // not found by referralCode or id
+    mockUserFindUnique.mockResolvedValue(null);
 
     const result = await createReferralRecord({
       referralCode: "INVALID_CODE",
@@ -106,13 +104,12 @@ describe("createReferralRecord", () => {
   });
 
   it("falls back to user ID lookup when referralCode field doesn't match", async () => {
-    // First call (by referralCode field) returns null, second call (by id) returns referrer
     mockUserFindUnique
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ id: REFERRER_ID });
 
     const result = await createReferralRecord({
-      referralCode: REFERRER_ID, // passing raw UUID as code
+      referralCode: REFERRER_ID,
       newUserId: NEW_USER_ID,
       email: "newuser@example.com",
     });
@@ -122,7 +119,7 @@ describe("createReferralRecord", () => {
   });
 
   it("blocks self-referral: referrer and new user are the same person", async () => {
-    mockUserFindUnique.mockResolvedValue({ id: NEW_USER_ID }); // same as newUserId
+    mockUserFindUnique.mockResolvedValue({ id: NEW_USER_ID });
 
     const result = await createReferralRecord({
       referralCode: REFERRAL_CODE,
@@ -158,6 +155,5 @@ describe("createReferralRecord", () => {
     });
 
     expect(result.created).toBe(false);
-    // Should NOT throw
   });
 });

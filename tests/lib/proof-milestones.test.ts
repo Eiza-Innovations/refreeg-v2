@@ -6,7 +6,6 @@ import {
   assertCauseAcceptingDonations,
 } from "@/lib/causes/proof-milestones";
 
-// Mock Prisma
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     cause: { findUnique: jest.fn() },
@@ -14,7 +13,6 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-// Mock Mail
 jest.mock("@/services/mail", () => ({
   sendProofUpdateRequiredEmail: jest.fn(),
 }));
@@ -39,7 +37,7 @@ describe("syncMilestoneRequirements", () => {
       goal: 10000,
       user: { email: "creator@test.com", fullName: "Creator" },
     });
-    // Simulate that both 25% and 50% were just created
+
     mockPrisma.campaign_proof_requirements.createMany.mockResolvedValue({
       count: 2,
     });
@@ -87,7 +85,7 @@ describe("syncMilestoneRequirements", () => {
       goal: 10000,
       user: { email: "creator@test.com", fullName: "Creator" },
     });
-    // Simulate that the DB ignored the insert because they already existed (skipDuplicates)
+
     mockPrisma.campaign_proof_requirements.createMany.mockResolvedValue({
       count: 0,
     });

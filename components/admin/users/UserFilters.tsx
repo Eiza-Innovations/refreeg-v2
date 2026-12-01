@@ -31,7 +31,6 @@ const FIELDS = [
   { key: "kyc", label: "KYC", options: userKycFilterOptions },
 ] as const;
 
-// Every key falls back to "all".
 const ALL_CLEAR = adminUserFiltersSchema.parse({});
 
 /** Filter popover for the admin users table. Picks stay a draft until Apply, which writes them to the URL and returns to page 1. */
@@ -47,7 +46,6 @@ export function UserFilters({ filters }: { filters: AdminUserFilters }) {
   const setDraftField = (key: keyof AdminUserFilters, value: string) =>
     setDraft((current) => ({ ...current, [key]: value }));
 
-  // Each opening starts from what the table is showing now.
   const handleOpenChange = (next: boolean) => {
     if (next) setDraft(filters);
     setOpen(next);

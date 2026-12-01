@@ -8,7 +8,7 @@ export function checkCircuit(service: string) {
     if (Date.now() - state.lastFailure < RESET_TIME) {
       throw new Error(`${service} is temporarily unavailable (Circuit Open)`);
     }
-    // Reset if time has passed
+
     failures.delete(service);
   }
 }

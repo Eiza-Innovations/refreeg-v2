@@ -80,7 +80,6 @@ export async function gotoCreateCauseVisualImpact(
       timeout: 20_000,
     });
   } else {
-    // Backward-compatible path for production runs during a rolling deploy.
     await page.locator("#location").fill(location);
   }
   await selectCategory(page, category);

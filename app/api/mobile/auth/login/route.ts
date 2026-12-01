@@ -98,10 +98,8 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Track login for rewards/streaks (fire and forget)
     trackLoginCore(user.id).catch(console.error);
 
-    // Send login security email notification (parity with web login)
     import("@/services/mail")
       .then(({ sendLoginNotificationEmail }) =>
         sendLoginNotificationEmail({
@@ -113,7 +111,6 @@ export async function POST(request: NextRequest) {
       )
       .catch((err) => console.error("Mobile login email error:", err));
 
-    // Generate token
     const token = await signMobileToken(user.id, user.email!);
 
     return apiSuccess({

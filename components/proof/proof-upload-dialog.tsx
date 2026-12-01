@@ -113,7 +113,6 @@ export function ProofUploadDialog({
     setSubmitting(true);
     setError(null);
 
-    // Files go straight to S3; only their keys are sent with the update.
     try {
       for (const f of files) {
         const { key } = await uploadFileWithPresign(f, {

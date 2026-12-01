@@ -28,8 +28,7 @@ export const organizationDetailsSchema = z.object({
     .string()
     .trim()
     .regex(/^\S+@\S+\.\S+$/, "Enter a valid work email"),
-  // Count digits, not characters: "+234 901 744 6760" is the form's own
-  // placeholder and is longer than 15 characters once spaces are included.
+
   phone: z
     .string()
     .trim()

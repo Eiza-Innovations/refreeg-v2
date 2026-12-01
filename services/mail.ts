@@ -17,16 +17,14 @@ const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST || "smtp.gmail.com",
   port: Number(process.env.SMTP_PORT) || 587,
   secure: process.env.SMTP_SECURE === "true",
-  // Reuse the authenticated connection: this provider's connect + login can
-  // take over ten seconds, which should be paid once rather than per email.
+
   pool: true,
   maxConnections: 3,
   auth: {
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASSWORD,
   },
-  // Bound every phase of the SMTP conversation so a stalled mail server
-  // can never wedge a request (or a post-response send) indefinitely.
+
   connectionTimeout: 10_000,
   greetingTimeout: 10_000,
   socketTimeout: 20_000,
@@ -34,15 +32,14 @@ const transporter = nodemailer.createTransport({
 
 const TEMPLATE_DIR = path.join(process.cwd(), "services", "templates");
 
-// Sender identity policy: one table decides who sends what.
 // - noreply@: one-way system alerts (codes, reset links, security alerts).
-//   A reply thread would go nowhere, so the From sets that expectation; the
+
 //   footer points to hello@ for anyone who needs help.
 // - support@: product and account mail a customer might answer (money,
-//   verification outcomes, campaign reviews, reminders).
+
 // - hello@: general communication (welcome, organization invitations).
 // refreegcorrespondence@gmail.com is for grants and service admin only and
-// must never email customers.
+
 const SENDERS = {
   noreply: process.env.EMAIL_FROM_NOREPLY || "noreply@refreeg.com",
   support: process.env.EMAIL_FROM_SUPPORT || "support@refreeg.com",
@@ -52,7 +49,7 @@ const SENDERS = {
 type SenderKey = keyof typeof SENDERS;
 
 // Template name -> sender; anything not listed sends as support@.
-// Receipts and one-way alerts a customer cannot act on by replying go from
+
 // noreply@; the footer points at hello@ for anyone who needs help.
 const SENDER_BY_TEMPLATE: Partial<Record<string, SenderKey>> = {
   "otp-verification": "noreply",
@@ -108,7 +105,6 @@ export async function sendMail({
   timeoutMs = DEFAULT_SEND_TIMEOUT_MS,
 }: SendMailOptions) {
   try {
-    // Admins can switch some events off on the Triggers tab.
     if (!(await isTemplateEnabled(templateName))) {
       return { success: true, skipped: true };
     }
@@ -117,7 +113,6 @@ export async function sendMail({
     const html = template(context);
     const resolvedFrom = from ?? senderFor(templateName);
 
-    // Bounded wait so a stalled mail server cannot hang the request
     let timeout: NodeJS.Timeout | undefined;
     const info = (await Promise.race([
       transporter.sendMail({
@@ -138,7 +133,6 @@ export async function sendMail({
 
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    // Log it, but DO NOT throw. The user flow must continue.
     console.error("[MailService] Failed to send email:", error);
     return { success: false, error };
   }
@@ -608,8 +602,6 @@ export async function sendLoginNotificationEmail(context: {
   try {
     const headersList = await headers();
 
-    // Trust only proxy-derived values (X-Real-IP, or the proxy-appended
-    // rightmost XFF entry); the first XFF entry is client-controlled.
     let detectedIp = getClientIp(headersList) || "Unknown IP";
 
     if (detectedIp === "::1" || detectedIp === "127.0.0.1") {
@@ -617,9 +609,7 @@ export async function sendLoginNotificationEmail(context: {
     }
 
     ipAddress = detectedIp;
-  } catch {
-    // headers() may fail outside of a request context
-  }
+  } catch {}
 
   return sendMail({
     to: profileEmail,
@@ -1256,7 +1246,6 @@ export async function sendWishlistGiftReminderEmail(context: {
   });
 }
 
-// The giver's own receipt for a cause donation, mirroring the wishlist
 // gift receipt. Sends from noreply@ per the sender table; the template
 // footer routes any problem to support@.
 export async function sendCauseDonationReceiptEmail({

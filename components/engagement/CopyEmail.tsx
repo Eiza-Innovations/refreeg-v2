@@ -17,7 +17,6 @@ export function CopyEmail({ email }: CopyEmailProps) {
         description: `${email} has been copied to clipboard.`,
       });
 
-      // Reset the copied state after 2 seconds
       setTimeout(() => {
         setCopied(false);
       }, 2000);

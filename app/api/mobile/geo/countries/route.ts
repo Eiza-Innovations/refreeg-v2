@@ -15,8 +15,8 @@ export async function GET(request: NextRequest) {
     const countries = countriesData.map((c: any) => ({
       name: c.name,
       code: c.country,
-      flag: "", // Not available in DB
-      phonecode: "", // Not available in DB
+      flag: "",
+      phonecode: "",
     }));
 
     return apiSuccess(countries);

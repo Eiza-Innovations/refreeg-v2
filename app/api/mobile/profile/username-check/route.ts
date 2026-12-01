@@ -16,7 +16,6 @@ export async function GET(request: NextRequest) {
       return apiError("Username parameter is required", 400);
     }
 
-    // Try extracting authenticated user so the user's current username is not marked as taken
     let currentUserId: string | undefined = undefined;
     try {
       const { user } = await authenticateMobileRequest(request);

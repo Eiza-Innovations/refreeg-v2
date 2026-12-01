@@ -12,10 +12,6 @@ import {
   sendKycSubmissionAdminNotification,
 } from "@/services/mail";
 
-// This endpoint flips user.isVerified - the KYC gate for payouts and
-// referrals - so unsigned payloads must never reach the logic below. Didit
-// signs each delivery with HMAC-SHA256 over the raw body and the shared
-// webhook secret (X-Didit-Signature header).
 export async function POST(request: Request) {
   try {
     const rawBody = await request.text();
@@ -66,7 +62,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true });
     }
 
-    // Log only event metadata - full payloads carry names, DOB, addresses.
     console.log(
       "[Didit Webhook] Event received:",
       body.webhook_type || "untyped",
@@ -98,7 +93,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Session routes store document_url as "<sessionId>:::<url>"; webhook-created rows store the bare id.
     let kyc = await prisma.kyc_verifications.findFirst({
       where: {
         document_type: "didit",
@@ -162,7 +156,6 @@ export async function POST(request: Request) {
     const lowerStatus = status?.toLowerCase() || "";
     const isApproved = lowerStatus === "approved" || lowerStatus === "verified";
 
-    // A reviewer approving a declined session on Didit must override our rejection.
     const isManualOverride = kyc.status === "rejected" && isApproved;
     if (
       kyc.status !== "pending" &&
@@ -198,25 +191,21 @@ export async function POST(request: Request) {
       });
     }
 
-    // Extract rejection reason if available
     const rejectionReason =
       body.decision_reason ||
       body.reason ||
       body.message ||
       "Your document or selfie did not meet our verification requirements.";
 
-    // Default to in_progress if not started / in progress, or pending if awaiting manual review
     let newStatus = "pending";
     if (isInProgress) newStatus = "in_progress";
     if (isApproved) newStatus = "approved";
     if (isRejected) newStatus = "rejected";
     if (isResubmitted) newStatus = "resubmitted";
 
-    // Only consider it manual review if status explicitly mentions review or pending
     const requiresManualReview =
       lowerStatus.includes("review") || lowerStatus === "pending";
 
-    // Extract additional KYC data if Didit provides it in the body or inside a nested data object
     const webhookData = body.data || body;
     const dob =
       webhookData.date_of_birth ||
@@ -244,10 +233,8 @@ export async function POST(request: Request) {
       fullName = webhookData.full_name || body.full_name;
     }
 
-    // Cache decision-derived fields for the admin KYC queue.
     const cached = extractCachedDecisionFields(webhookData);
 
-    // Update kyc record
     await prisma.kyc_verifications.update({
       where: { id: kyc.id },
       data: {

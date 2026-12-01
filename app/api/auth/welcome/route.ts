@@ -29,7 +29,6 @@ export async function POST(req: Request) {
     select: { email: true, fullName: true, accountType: true, createdAt: true },
   });
 
-  // Only freshly created accounts, so a replayed call can't re-send.
   if (
     !user?.email ||
     Date.now() - new Date(user.createdAt).getTime() > NEW_USER_WINDOW_MS

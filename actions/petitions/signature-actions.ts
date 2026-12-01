@@ -94,7 +94,6 @@ export async function createSignature(
  * @param petitionId - The ID of the petition to check
  */
 async function checkAndSendPetitionGoalReachedEmail(petitionId: string) {
-  // Get the petition details including goal
   const petition = await prisma.petitions.findUnique({
     where: { id: petitionId },
     select: { id: true, goal: true, user_id: true, title: true },
@@ -105,7 +104,6 @@ async function checkAndSendPetitionGoalReachedEmail(petitionId: string) {
     return;
   }
 
-  // Get the total signatures amount for this petition
   const result = await prisma.signatures.aggregate({
     where: { petition_id: petitionId },
     _sum: { amount: true },
@@ -113,9 +111,7 @@ async function checkAndSendPetitionGoalReachedEmail(petitionId: string) {
 
   const totalAmount = Number(result._sum.amount || 0);
 
-  // Check if goal is reached (only if goal is defined and greater than 0)
   if (petition.goal && petition.goal > 0 && totalAmount >= petition.goal) {
-    // Get creator's profile
     const creatorProfile = await prisma.user.findUnique({
       where: { id: petition.user_id },
       select: { email: true, fullName: true },

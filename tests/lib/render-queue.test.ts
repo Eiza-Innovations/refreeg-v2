@@ -58,7 +58,7 @@ describe("createRenderQueue", () => {
 
     gates[0].resolve();
     await flush();
-    // A job arriving now must not jump the queued ones past the limit.
+
     const late = queue.run("cover-late", async () => {
       running++;
       peak = Math.max(peak, running);

@@ -38,7 +38,6 @@ describe("search-fts (graceful full-text helper)", () => {
   });
 
   it("degrades to null when the database lacks the index/extension", async () => {
-    // e.g. migration not applied yet, or pg_trgm unavailable
     db.$queryRawUnsafe.mockRejectedValue(
       new Error("function similarity(text, unknown) does not exist"),
     );

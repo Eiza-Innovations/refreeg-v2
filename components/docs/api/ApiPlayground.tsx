@@ -165,7 +165,7 @@ export default function ApiPlayground() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2">
-        {/* Left: Configuration */}
+        {}
         <div className="p-6 border-r border-slate-800 space-y-6 text-[15px]">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
@@ -245,7 +245,7 @@ export default function ApiPlayground() {
           </button>
         </div>
 
-        {/* Right: Response */}
+        {}
         <div className="p-6 bg-slate-950/50 space-y-4">
           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
             RESPONSE

@@ -29,7 +29,6 @@ export async function createShortUrl(
     return `${baseUrl}/s/${existing.short_code}`;
   }
 
-  // Generate a unique short code
   let shortCode = generateShortCode();
   let attempts = 0;
   const maxAttempts = 10;
@@ -76,7 +75,6 @@ export async function getOriginalUrl(
     return null;
   }
 
-  // Atomic increment: no race condition
   await prisma.short_urls.update({
     where: { short_code: shortCode },
     data: { clicks: { increment: 1 } },

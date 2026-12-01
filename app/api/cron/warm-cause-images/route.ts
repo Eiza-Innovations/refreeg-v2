@@ -6,8 +6,6 @@ import { warmProcessedImage } from "@/lib/media/cause-image-render";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-// remote-deploy.sh derives the same token from AUTH_SECRET, so no extra
-// secret has to be provisioned. Without AUTH_SECRET the route stays closed.
 function expectedToken(): string | null {
   const secret = process.env.AUTH_SECRET;
   if (!secret) return null;

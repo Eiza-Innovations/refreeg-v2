@@ -1,6 +1,3 @@
-
-
-
 export const ALL_COUNTRIES = [
   "Afghanistan",
   "Albania",
@@ -200,31 +197,26 @@ export const ALL_COUNTRIES = [
   "Zimbabwe",
 ];
 
-
 export const getCountries = async (): Promise<string[]> => {
   try {
-    
     const response = await fetch("/api/countries");
     if (response.ok) {
       const data = await response.json();
-      
+
       if (Array.isArray(data) && data.length > 0) {
         return data.map((item: any) =>
           typeof item === "string" ? item : item.name,
         );
       }
     }
-    
+
     console.warn("Country API returned invalid data, using fallback list");
   } catch (error) {
     console.warn("Country API failed, using fallback list:", error);
   }
 
-  
-
   return ALL_COUNTRIES;
 };
-
 
 export const searchCountries = (query: string): string[] => {
   const lowercaseQuery = query.toLowerCase();
@@ -233,11 +225,9 @@ export const searchCountries = (query: string): string[] => {
   );
 };
 
-
 export const isValidCountry = (country: string): boolean => {
   return ALL_COUNTRIES.includes(country);
 };
-
 
 export const findCountry = (partialName: string): string | null => {
   const lowercasePartial = partialName.toLowerCase();

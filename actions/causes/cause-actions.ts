@@ -138,6 +138,11 @@ async function getCauseUncached(
 
   const isAdmin = user?.id ? await isAdminOrManager(user.id) : false;
 
+  if (data.deleted_at && !isAdmin) {
+    redirect("/");
+    return null;
+  }
+
   if (
     (data.status === "pending" ||
       data.status === "rejected" ||
@@ -186,13 +191,6 @@ async function getCauseUncached(
   return cause;
 }
 
-/**
- * React cache() memoizes getCause for the lifetime of a single server
- * render. Campaign pages call it twice (generateMetadata + the page
- * component): this drops that from two database round-trips to one.
- * Per-request only, so session-aware behavior (owner/admin visibility,
- * following state) is unchanged.
- */
 export const getCause = cache(getCauseUncached);
 
 async function uploadFileToS3(
@@ -245,8 +243,6 @@ export async function createCause(
   userId: string,
   causeData: CauseFormData,
 ): Promise<Cause> {
-  // GPS verification temporarily disabled while live location data is restored.
-  // const location = await resolveDeviceCampaignLocation(causeData.deviceLocation);
   const location = causeData.location?.trim();
   if (!location) throw new Error("Campaign location is required");
   if (location.length > 100) {
@@ -373,7 +369,6 @@ export async function createCause(
       console.error("Error sending cause admin notification:", error);
     }
 
-    // Render the card image now so the first visitor doesn't pay for it.
     after(() =>
       warmCauseImage(coverImageUrl).catch((err) =>
         console.error("Cause cover warm failed:", err),
@@ -396,8 +391,6 @@ export async function updateCause(
   userId: string,
   causeData: Partial<CauseFormData>,
 ): Promise<any> {
-  // Exported server action: confirm the caller is the signed-in owner of the
-  // cause before creating an edit request in their name.
   const session = await auth();
   const sessionUserId = session?.user?.id;
   if (!sessionUserId || sessionUserId !== userId) {
@@ -416,7 +409,6 @@ export async function updateCause(
 
   const location = await resolveCampaignLocation(causeData.location);
 
-  // Check for existing pending edit for this cause
   const existingEdit = await prisma.cause_edits.findFirst({
     where: { original_cause_id: causeId, status: "pending" },
     select: { id: true },
@@ -473,7 +465,7 @@ export async function updateCause(
     try {
       multimediaUrls = await Promise.all(
         causeData.multimedia.map(async (item) => {
-          if (typeof item === "string") return item; // Keep existing URL
+          if (typeof item === "string") return item;
           return await uploadFileToS3(
             item as File,
             userId,
@@ -549,7 +541,6 @@ export async function updateCause(
       console.error("Error sending cause edit admin notification:", error);
     }
 
-    // Render the card image now so the first visitor doesn't pay for it.
     after(() =>
       warmCauseImage(coverImageUrl).catch((err) =>
         console.error("Cause cover warm failed:", err),
@@ -569,15 +560,14 @@ export async function updateCause(
  */
 async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
   let whereClause: any = {};
+  whereClause.deleted_at = null;
 
-  // Category filter
   if (options.categories && options.categories.length > 0) {
     whereClause.category = { in: options.categories };
   } else if (options.category && options.category !== "all") {
     whereClause.category = options.category;
   }
 
-  // Status filter
   if (options.status) {
     whereClause.status = options.status;
   } else {
@@ -586,11 +576,9 @@ async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
     }
   }
 
-  // User filter
   if (options.userId) {
     whereClause.userId = options.userId;
   } else {
-    // Hide compliance-paused and paused causes from public listings
     whereClause.compliance_paused = false;
     whereClause.paused = false;
   }
@@ -605,8 +593,6 @@ async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
     ];
   }
 
-  // Location filter: Cause.location is free text, so this is a
-  // contains-match, not a structured lookup against State/City.
   if (options.location && options.location.trim()) {
     whereClause.location = {
       contains: options.location.trim(),
@@ -614,17 +600,12 @@ async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
     };
   }
 
-  // Urgent filter: only causes with an explicit end_date within 7 days
-  // can be expressed as a DB predicate; causes that derive daysLeft from
-  // days_active/created_at (see utils/cause/cause-utils.ts) aren't covered.
   if (options.urgentOnly) {
     const sevenDaysFromNow = new Date();
     sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
     whereClause.end_date = { gt: new Date(), lte: sevenDaysFromNow };
   }
 
-  // Verified-NGO filter: derived from the creator's account verification;
-  // there's no org-level verified field.
   if (options.verifiedOnly) {
     whereClause.user = { isVerified: true };
   }
@@ -636,7 +617,6 @@ async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
     };
   }
 
-  // Sorting
   let orderByClause: any = { createdAt: "desc" };
 
   switch (options.sortBy) {
@@ -655,9 +635,6 @@ async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
       break;
   }
 
-  // Amount-still-needed range can't be expressed as a Prisma where clause
-  // (it's goal - raised, a column-to-column computation): fetch a wider
-  // candidate slice and trim in JS when that filter is active.
   const hasAmountRange =
     options.minAmountNeeded != null || options.maxAmountNeeded != null;
   const fetchTake =
@@ -723,10 +700,6 @@ async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
   }
 }
 
-// Cross-request cache for PUBLIC cause listings (home rails, /causes).
-// Same 60s / "discover" tag policy as Discover, so approve/pause/donation
-// mutations already bust it. User-scoped listings and free-text searches
-// bypass the cache (user-specific and high-cardinality respectively).
 const listCausesCached = unstable_cache(queryCauses, ["public-causes"], {
   revalidate: DISCOVER_CACHE_SECONDS,
   tags: [DISCOVER_CACHE_TAG],
@@ -743,6 +716,8 @@ export const listCauses = cache(async (options: CauseFilterOptions = {}) => {
 async function buildCauseCountWhere(options: CauseFilterOptions) {
   let whereClause: any = {};
 
+  whereClause.deleted_at = null;
+
   if (!options.userId) {
     whereClause.OR = [{ end_date: null }, { end_date: { gt: new Date() } }];
     if (!options.status) {
@@ -750,7 +725,7 @@ async function buildCauseCountWhere(options: CauseFilterOptions) {
     } else {
       whereClause.status = options.status;
     }
-    // Hide compliance-paused and paused causes from public counts
+
     whereClause.compliance_paused = false;
     whereClause.paused = false;
   } else {
@@ -829,9 +804,6 @@ export async function countCauses(
 
   try {
     if (hasAmountRangeFilter(options)) {
-      // No column-to-column (goal - raised) predicate in Prisma's filter
-      // API: count by fetching just the two numeric fields and filtering
-      // in JS instead of pulling full rows.
       const rows = await prisma.cause.findMany({
         where: whereClause,
         select: { goal: true, raised: true },
@@ -1093,7 +1065,7 @@ export async function getCauseEdits(): Promise<any[]> {
 export async function getUserCauses(userId: string): Promise<Cause[]> {
   try {
     const data = await prisma.cause.findMany({
-      where: { userId: userId },
+      where: { userId: userId, deleted_at: null },
       orderBy: { createdAt: "desc" },
     });
     return data.map((d: any) => mapPrismaToCause(d));
@@ -1109,15 +1081,21 @@ export async function deleteCause(causeId: string): Promise<void> {
 
   const cause = await prisma.cause.findUnique({
     where: { id: causeId },
-    select: { userId: true },
+    select: { userId: true, deleted_at: true },
   });
   if (!cause) throw new Error("Cause not found");
-  if (cause.userId !== user.id && !(await isAdminOrManager(user.id))) {
+  if (cause.deleted_at) throw new Error("Campaign already removed");
+  const isOwner = cause.userId === user.id;
+  const isAdmin = !isOwner && (await isAdminOrManager(user.id));
+  if (!isOwner && !isAdmin) {
     throw new Error("You can only delete your own campaigns");
   }
 
   try {
-    await removeCause(causeId);
+    await removeCause(causeId, {
+      deletedBy: isOwner ? "owner" : "admin",
+      deletedReason: isOwner ? "owner deleted campaign" : "admin removal",
+    });
   } catch (error) {
     if (error instanceof CauseDeleteBlockedError) throw error;
     console.error("Error deleting cause:", error);
@@ -1176,7 +1154,6 @@ export async function saveCauseShare(
       data: { shared: { increment: 1 } },
     });
 
-    // Record event for reward tracking if userId provided
     if (userId) {
       try {
         const { recordEventCore: recordEvent } =
@@ -1192,7 +1169,6 @@ export async function saveCauseShare(
         console.error("Error recording share event:", eventError);
       }
 
-      // Emit SSE event
       try {
         const { eventBus } = await import("@/lib/event-bus");
         eventBus.emit("share", {

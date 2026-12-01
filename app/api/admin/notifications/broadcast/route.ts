@@ -27,7 +27,9 @@ async function authorizeAdmin() {
 
   const isAuthorized = await isAdminOrManager(session.user.id);
   if (!isAuthorized) {
-    return { error: jsonError("Forbidden: Admin or Manager role required", 403) };
+    return {
+      error: jsonError("Forbidden: Admin or Manager role required", 403),
+    };
   }
 
   return { error: null };

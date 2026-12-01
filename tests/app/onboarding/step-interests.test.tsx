@@ -72,7 +72,7 @@ describe("StepInterests counts", () => {
     for (const category of campaignCategoryStyles) {
       expect(screen.getByText(category.name)).toBeTruthy();
     }
-    // The old placeholders with no campaigns behind them are gone.
+
     for (const name of ["Water", "Women & girls", "Accountability"]) {
       expect(screen.queryByText(name)).toBeNull();
     }

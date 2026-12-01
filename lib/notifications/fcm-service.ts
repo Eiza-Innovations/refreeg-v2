@@ -9,7 +9,6 @@ import {
   deleteInvalidTokens,
 } from "@/lib/notifications/device-token-service";
 
-// FCM sendEachForMulticast enforces a hard limit of 500 registration tokens per call.
 const FCM_MULTICAST_BATCH_SIZE = 500;
 const INVALID_TOKEN_ERROR_CODES = new Set([
   "messaging/invalid-registration-token",

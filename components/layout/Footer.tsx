@@ -26,8 +26,6 @@ const footerColumns = [
       { label: "Discover causes", href: "/causes" },
       { label: "Recurring giving", href: "/causes" },
       { label: "Give to a wishlist", href: "/wishlist" },
-      // { label: "Import portfolio", href: "/businesses" },
-      // { label: "Tax receipts", href: "/healthcare" },
     ],
   },
   {
@@ -35,9 +33,6 @@ const footerColumns = [
     links: [
       { label: "Launch a campaign", href: "/dashboard/causes/create" },
       { label: "Create a wishlist", href: "/dashboard/wishlists/create" },
-      // { label: "Steward program", href: "/#faq" },
-      // { label: "Verification", href: "/crowdfund/fees" },
-      // { label: "Embed receipts", href: "/docs/api" },
     ],
   },
   {
@@ -47,18 +42,11 @@ const footerColumns = [
       { label: "Fee policy", href: "/crowdfund/fees" },
       { label: "Terms of service", href: "/terms" },
       { label: "Privacy policy", href: "/privacy" },
-      // { label: "Smart contracts", href: "/how-it-works" },
-      // { label: "Audits", href: "/#faq" },
     ],
   },
   {
     title: "COMPANY",
-    links: [
-      { label: "About", href: "/about-us" },
-      // { label: "Press", href: "/#faq" },
-      // { label: "Careers", href: "/how-it-works" },
-      // { label: "Contact", href: "/#faq" },
-    ],
+    links: [{ label: "About", href: "/about-us" }],
   },
   {
     title: "COMMUNITY",
@@ -68,7 +56,7 @@ const footerColumns = [
         href: COMMUNITY_LINK,
         external: true,
       },
-      // { label: "Our Mission", href: "/about-us/OurMission" },
+
       { label: "Success Stories", href: "/about-us" },
     ],
   },
@@ -93,7 +81,7 @@ export function Footer() {
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: footerRef.current,
-          // clamp() caps the start at max scroll so short pages still reach it.
+
           start: "clamp(top 80%)",
         },
       });
@@ -153,14 +141,14 @@ export function Footer() {
         );
     },
     footerRef,
-    // The footer stays mounted across client navigation; re-measure per page.
+
     [pathname],
   );
 
   return (
     <footer ref={footerRef} className="bg-background text-black">
       <div className="mx-auto max-w-7xl px-6 py-12 lg:px-8">
-        {/* Logo */}
+        {}
         <div className="pb-4 footer-logo">
           <Image
             src="/logo.svg"
@@ -171,7 +159,7 @@ export function Footer() {
           />
         </div>
 
-        {/* Brand and Footer Links */}
+        {}
         <div className="grid items-center gap-14 py-4 lg:grid-cols-[0.25fr_0.75fr]">
           <div className="footer-brand">
             <p className="mt-4 max-w-lg text-blue-accent text-sm leading-snug">
@@ -206,7 +194,7 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Social Links */}
+        {}
         <div className="footer-social flex flex-col gap-6 pt-8 pb-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center border p-2 rounded-xl gap-3 text-sm">
             <Image
@@ -234,7 +222,7 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Footer Bottom */}
+        {}
         <div className="footer-bottom w-full flex flex-col gap-8 py-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="w-3/4 flex flex-col gap-4 lg:flex-row lg:items-center">
             <p className="text-sm">© {year} RefreeG</p>
@@ -275,7 +263,7 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Legal Disclaimer */}
+        {}
         <div className="pt-4">
           <p className="max-w-6xl text-xs font-medium leading-tight">
             RefreeG is a next-generation decentralized philanthropy

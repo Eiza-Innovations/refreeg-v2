@@ -297,7 +297,6 @@ export async function blockUserForModeration(input: {
     update: {},
   });
 
-  // Auto-escalate to moderators within the 48-hour SLA (deduplicated per open target).
   const report = await createOrReusePendingReport({
     reporterId: input.blockerUserId,
     targetType: input.commentId ? "comment" : "user",
@@ -685,9 +684,7 @@ export async function resolveModerationReport(input: {
   }
   try {
     revalidateTag(DISCOVER_CACHE_TAG);
-  } catch {
-    // No Next.js request cache active in standalone scripts/tests
-  }
+  } catch {}
 
   return {
     success: true,

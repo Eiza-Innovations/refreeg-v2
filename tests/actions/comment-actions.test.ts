@@ -139,7 +139,6 @@ describe("comment-actions", () => {
 
       await createComment("cause-1", "user-1", "Great cause!");
 
-      // Fire-and-forget: give the un-awaited notification microtask a chance to run.
       await new Promise((resolve) => setImmediate(resolve));
 
       expect(sendNewCommentEmail).toHaveBeenCalledWith(

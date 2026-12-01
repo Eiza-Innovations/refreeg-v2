@@ -88,12 +88,6 @@ export async function POST(request: Request) {
           );
         }
 
-        // Awaiting the recording is the point of this handler. The old
-        // fire-and-forget answered 200 before the promise ran, so a frozen
-        // serverless invocation could silently drop the donation (the
-        // ₦8,380 bank-transfer incident). A thrown error or unknown reason
-        // now returns 500 and Paystack redelivers; recording is idempotent
-        // by reference, so retries are safe.
         const result = await processSuccessfulCharge(reference);
         if (result.ok) {
           return new NextResponse(
@@ -125,8 +119,6 @@ export async function POST(request: Request) {
           );
         }
 
-        // Awaited for the same reason as charge.success: a frozen invocation
-        // must not silently drop the subscription row.
         await createSubscription({
           user_id: metadata.user_id || undefined,
           cause_id: String(metadata.cause_id),

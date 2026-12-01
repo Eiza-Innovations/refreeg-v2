@@ -1,10 +1,10 @@
 onlyBuiltDependencies:
-  - '@heroui/shared-utils'
-  - '@prisma/client'
+  - "@heroui/shared-utils"
+  - "@prisma/client"
   - bufferutil
   - prisma
   - sharp
   - utf-8-validate
 
 packages:
-  - 'sdks/javascript'
+  - "sdks/javascript"

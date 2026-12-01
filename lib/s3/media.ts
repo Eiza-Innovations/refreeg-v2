@@ -15,16 +15,10 @@ export function getMediaUrl(key: string | null | undefined): string {
     return key;
   }
 
-  // Root paths are files in public/; anything else (e.g. stale /Support.png) has no S3 object.
   if (key.startsWith("/")) {
     return PUBLIC_FILES.has(key) ? key : "";
   }
 
-  // Cause covers, wishlist covers and wishlist item photos all go through the
-  // same processed presentation: rendered once with sharp, cached on disk, and
-  // served as bytes the Next.js optimizer can resize. This is what makes the
-  // LiveCampaigns and LiveSpotlight covers load instantly, and it now applies
-  // to every wishlist image too.
   const isProcessedImage =
     (key.startsWith("uploads/causes/") ||
       key.startsWith("uploads/wishlists/") ||

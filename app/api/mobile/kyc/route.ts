@@ -75,7 +75,6 @@ export async function POST(request: NextRequest) {
       body = {};
     }
 
-    // Check if user already has an approved KYC
     const existingKyc = await prisma.kyc_verifications.findFirst({
       where: { user_id: user!.id },
       orderBy: { created_at: "desc" },
@@ -85,8 +84,6 @@ export async function POST(request: NextRequest) {
       return apiError("KYC already approved", 409);
     }
 
-    // Cost saving: If an in_progress or pending session exists, reuse it unless force_new is requested.
-    // Didit manages expiration natively via webhooks (Expired/Abandoned status).
     if (
       existingKyc &&
       (existingKyc.status === "in_progress" ||
@@ -114,7 +111,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Mark old in-progress/pending sessions as abandoned before creating a new one (preserves audit trail)
     await prisma.kyc_verifications.updateMany({
       where: {
         user_id: user!.id,
@@ -126,8 +122,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Parse and validate optional callback_url from request body
-    let callbackUrl = "refreeg://kyc/callback"; // Default deep link for Flutter
+    let callbackUrl = "refreeg://kyc/callback";
     if (body.callback_url !== undefined && body.callback_url !== null) {
       if (
         typeof body.callback_url !== "string" ||
@@ -138,7 +133,6 @@ export async function POST(request: NextRequest) {
       callbackUrl = body.callback_url.trim();
     }
 
-    // Create a new Didit verification session
     const apiKey =
       process.env.DIDIT_API_KEY || process.env.DIDIT_CLIENT_SECRET || "";
 
@@ -170,7 +164,6 @@ export async function POST(request: NextRequest) {
     const verificationUrl =
       diditData.url || `https://verification.didit.me/v3/session/${sessionId}`;
 
-    // Record session in database so it is tracked
     await prisma.kyc_verifications.create({
       data: {
         user_id: user!.id,

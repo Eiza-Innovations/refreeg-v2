@@ -29,8 +29,6 @@ export default function PaymentProviderSelectPage() {
     );
   }
 
-  // Both providers are always shown. Paystack is only disabled after the
-  // server reports it unavailable (kill switch or open circuit breaker).
   const providers: { id: PaymentProviderType; name: string; logo: string }[] = [
     { id: "paystack", name: "Paystack", logo: "/paystack.png" },
     { id: "flutterwave", name: "Flutterwave", logo: "/flutterwave.png" },
@@ -97,9 +95,12 @@ export default function PaymentProviderSelectPage() {
           title="Processing fees differ between providers"
           description={
             <>
-              <strong>Paystack</strong> caps its processing fee at ₦2,000.{" "}
-              <strong>Flutterwave</strong> charges 1.4%, capped at ₦10,000
-              total.
+              <strong>Paystack</strong> charges 1.5% plus ₦100 (the ₦100 is
+              waived below ₦2,500) and caps its fee at ₦2,000.{" "}
+              <strong>Flutterwave</strong> charges 1.4% with no cap. Your
+              service fee is capped at ₦10,000 separately from processing fees,
+              so the combined fees may exceed ₦10,000. Full details are on our
+              fee policy page.
             </>
           }
         />

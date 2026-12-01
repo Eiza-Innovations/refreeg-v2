@@ -93,7 +93,7 @@ export function SavedCard({
         isSelected && "border-ink ring-2 ring-ink",
       )}
     >
-      {/* The dim sits on an inner wrapper: framer-motion owns the article's inline opacity. */}
+      {}
       <div
         className={cn(
           "transition-opacity duration-150",

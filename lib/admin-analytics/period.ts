@@ -1,6 +1,5 @@
 import type { Period } from "@/components/admin/workspace/types";
 
-// Reporting windows follow Lagos wall-clock time (WAT, UTC+1, no DST).
 const LAGOS_OFFSET_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MONTHS = [

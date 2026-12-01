@@ -9,12 +9,18 @@ import {
 describe("deriveFullNameFromEmail", () => {
   it("derives readable capitalized names from dotted emails", () => {
     expect(deriveFullNameFromEmail("john.doe@example.com")).toBe("John Doe");
-    expect(deriveFullNameFromEmail("ada.lovelace@charity.org")).toBe("Ada Lovelace");
+    expect(deriveFullNameFromEmail("ada.lovelace@charity.org")).toBe(
+      "Ada Lovelace",
+    );
   });
 
   it("derives names from underscores and hyphens", () => {
-    expect(deriveFullNameFromEmail("sandra_smith@domain.com")).toBe("Sandra Smith");
-    expect(deriveFullNameFromEmail("david-miller@company.org")).toBe("David Miller");
+    expect(deriveFullNameFromEmail("sandra_smith@domain.com")).toBe(
+      "Sandra Smith",
+    );
+    expect(deriveFullNameFromEmail("david-miller@company.org")).toBe(
+      "David Miller",
+    );
   });
 
   it("capitalizes single-word usernames", () => {

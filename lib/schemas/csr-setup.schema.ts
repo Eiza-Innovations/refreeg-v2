@@ -4,8 +4,6 @@ const stripCommas = (value: unknown) =>
   typeof value === "string" ? value.replace(/,/g, "") : value;
 
 const inviteRowSchema = z.object({
-  // A blank row is the form's starting state and is skipped on save, so it is
-  // valid; only a typed address has to look like an email.
   email: z
     .string()
     .trim()
@@ -18,7 +16,6 @@ const inviteRowSchema = z.object({
 
 export const csrSetupSchema = z
   .object({
-    // The field shows thousands separators ("5,000,000"); strip them before parsing.
     csrBudget: z.preprocess(
       stripCommas,
       z.coerce

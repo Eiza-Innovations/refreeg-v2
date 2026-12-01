@@ -9,7 +9,6 @@ const load = (name: string) =>
     fs.readFileSync(path.join(TEMPLATE_DIR, `${name}.html`), "utf-8"),
   );
 
-// Normalize HTML whitespace so assertions are not affected by template formatting.
 const normalize = (html: string) => html.replace(/\s+/g, " ").trim();
 
 const baseContext = {

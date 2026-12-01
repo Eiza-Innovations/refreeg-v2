@@ -1,7 +1,3 @@
-// Profile and onboarding mutation core. Deliberately NOT a "use server" module:
-// actions/users/profile-actions.ts enforces cookie session ownership (assertSelf)
-// and Next cache revalidation, while mobile API routes authenticate via Bearer JWT
-// and invoke these functions directly without NextAuth cookie sessions.
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
@@ -219,10 +215,6 @@ export async function updateBankDetailsCore(
   userId: string,
   bankData: BankDetailsFormData,
 ): Promise<Profile> {
-  // When the Breet settlement integration is configured, verify the account
-  // against its bank list so crypto auto-settlement is pointed at a real
-  // account. Only a definitive rejection blocks the save; provider outages
-  // and unsupported banks stay fail-open.
   if (
     process.env.BREET_APP_ID &&
     process.env.BREET_APP_SECRET &&
@@ -349,8 +341,6 @@ export async function createOnboardingProfileCore(
   }`.trim();
 
   const updateData: Prisma.UserUpdateInput = {
-    // The wizard is completed explicitly on its final screen. Keeping this
-    // false here prevents the onboarding guard from skipping KYC and success.
     onboarding_completed: false,
   };
 
@@ -430,8 +420,6 @@ export async function saveStep1ProgressCore(
   meta?: Step1Meta,
 ): Promise<void> {
   try {
-    // Switching between individual and organisation is a normal wizard
-    // choice now that both paths run through the same onboarding flow.
     await prisma.user.update({
       where: { id: userId },
       data: {

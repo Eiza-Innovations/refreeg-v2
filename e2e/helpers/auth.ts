@@ -1,8 +1,5 @@
 import { expect, type Page } from "@playwright/test";
 
-// Credentials come from the environment only (SAW-016): a test account's
-// password must never be committed to the repository. Provide
-// REFREEG_E2E_EMAIL / REFREEG_E2E_PASSWORD when running the suite.
 export const TEST_EMAIL = process.env.REFREEG_E2E_EMAIL || "";
 export const TEST_PASSWORD = process.env.REFREEG_E2E_PASSWORD || "";
 
@@ -29,7 +26,6 @@ export async function signIn(
     timeout: 60_000,
   });
 
-  // Already authenticated → land on dashboard
   if (page.url().includes("/dashboard")) {
     console.log("Already authenticated; using existing session.");
     return;
@@ -37,7 +33,6 @@ export async function signIn(
 
   const emailInput = page.locator("#email");
 
-  // Wait for either dashboard redirect or the sign-in form (retry once if blank)
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       await Promise.race([

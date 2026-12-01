@@ -179,7 +179,6 @@ describe("auth-actions", () => {
 
   describe("trackLogin", () => {
     it("records login event and updates streaks", async () => {
-      // trackLogin only acts for the signed-in user (session-guarded).
       mockAuth.mockResolvedValue({ user: { id: "user-1" } });
       mockRecordEvent.mockResolvedValue(undefined);
       mockUpdateUserStreaks.mockResolvedValue(undefined);

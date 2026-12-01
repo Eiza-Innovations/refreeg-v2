@@ -2,12 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Keep campaign photos unobstructed while the full-screen gallery is open. */
 body[data-media-lightbox-open="true"] [data-support-bot] {
   display: none;
 }
 
-/* Prevent Chrome autofill styles */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus,
@@ -18,14 +16,12 @@ select:-webkit-autofill,
 select:-webkit-autofill:hover,
 select:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0px 1000px white inset !important;
-  /* keep white background */
+
   -webkit-text-fill-color: #000 !important;
-  /* keep black text */
+
   transition: background-color 5000s ease-in-out 0s;
-  /* disable flashing */
 }
 
-/* Ensure focus does not change bg/text */
 input:focus,
 textarea:focus,
 select:focus {
@@ -34,10 +30,8 @@ select:focus {
   outline: none !important;
   box-shadow: none !important;
   border-color: #003366 !important;
-  /* optional: keep blue border, or set your brand */
 }
 
-/* Design-guide dialogs: forest focus, bone field, ink text. */
 [data-design-dialog] input:focus,
 [data-design-dialog] textarea:focus,
 [data-design-dialog] select:focus {
@@ -52,12 +46,10 @@ select:focus {
     --background: 0 0% 100%;
     --foreground: 222.2 84% 4.9%;
 
-    /* White as primary color */
     --primary: 0 0% 100%;
     --primary-foreground: 210 100% 20%;
     /* #003366 */
 
-    /* Navy blue (#003366) as secondary color */
     --secondary: 210 100% 20%;
     --secondary-foreground: 0 0% 100%;
 
@@ -82,7 +74,6 @@ select:focus {
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
 
-    /* Brand color */
     --brand: 210 100% 20%;
     --brand-foreground: 0 0% 100%;
     --chart-1: 12 76% 61%;
@@ -91,17 +82,11 @@ select:focus {
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
 
-    /* Announcement marquee tokens */
     --announcement-background: 76 78% 59%;
     --announcement-foreground: 220 81% 34%;
     --announcement-status: 216 31% 18%;
     --announcement-border: 83 57% 46%;
 
-    /* Fintech surface system (see docs/DESIGN_GUIDE.md): additive, opt-in
-       tokens for new/rebuilt screens. Do not repoint --background/--primary
-       at these; existing pages keep the navy/white theme until re-themed. */
-
-    /* Primary Palette */
     --ink: 148 32% 8%;
     /* #0e1b14 near-black dark surfaces, headers, borders, strong text */
     --ink-foreground: 0 0% 100%;
@@ -122,7 +107,6 @@ select:focus {
     /* #1c3cd5 marketing-page brand blue: hero highlights, bands, CTA pills */
     --brand-blue-foreground: 0 0% 100%;
 
-    /* Secondary Palette */
     --sand: 44 69% 81%;
     /* #f0deae secondary warm neutral, soft callouts */
     --sand-foreground: 148 32% 8%;
@@ -143,7 +127,6 @@ select:focus {
     /* #0eb7f1 light info badges, tech tags, public verify indicators */
     --cyan-foreground: 0 0% 100%;
 
-    /* Neutrals */
     --cream: 36 25% 97.5%;
     /* #faf9f6 page background (warm off-white) */
     --cream-foreground: 148 32% 8%;
@@ -171,7 +154,6 @@ select:focus {
     --verified-soft: 150 20% 91.8%;
     /* #e6eeea VERIFIED chip fill */
 
-    /* Frequently used legacy colors, RGB channels so opacity modifiers work. */
     --navy-royal: 10 42 92;
     /* #0a2a5c */
     --blue-steel: 35 93 167;
@@ -199,49 +181,6 @@ select:focus {
     --steel: 83 100 122;
     /* #53647a */
   }
-
-  /* Dark theme commented out
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-
-    Dark mode - keep white as primary but with slight adjustment for dark mode
-    --primary: 0 0% 90%;
-    --primary-foreground: 210 100% 30%;
-
-    Dark mode - lighter navy blue for better visibility
-    --secondary: 210 100% 30%;
-    --secondary-foreground: 0 0% 100%;
-
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-
-    --accent: 210 100% 30%;
-    --accent-foreground: 0 0% 100%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
-
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-
-    Brand color for dark mode
-    --brand: 210 100% 30%;
-    --brand-foreground: 0 0% 100%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-  }
-  */
 }
 
 @layer base {
@@ -257,7 +196,6 @@ select:focus {
   }
 }
 
-/* Custom utility classes for brand colors */
 .bg-brand {
   background-color: hsl(var(--brand));
   color: hsl(var(--brand-foreground));
@@ -271,13 +209,10 @@ select:focus {
   border-color: hsl(var(--brand));
 }
 
-/* Small-caps section labels used throughout the fintech surface system,
-   e.g. "STEP 1 OF 4", "WHAT LEVEL 2 INCLUDES". See docs/DESIGN_GUIDE.md. */
 .label-eyebrow {
   @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground;
 }
 
-/* Toast styles */
 .ToastRoot {
   background-color: white;
   border-radius: 6px;
@@ -380,7 +315,6 @@ select:focus {
   outline: none;
 }
 
-/* Premium Glassmorphism & UI Utilities */
 .glass-panel {
   @apply bg-white/70 backdrop-blur-md border border-white/20 shadow-xl;
 }
@@ -409,7 +343,6 @@ select:focus {
   @apply bg-white/50 border-gray-200/50 focus:border-brand/50 focus:ring-brand/20 transition-all duration-300;
 }
 
-/* Flat, product-led styling for the cause creation workspace. */
 .cause-flow .premium-input {
   @apply rounded-xl border-transparent bg-bone shadow-none transition-colors duration-150 focus:border-forest focus:ring-forest/15 aria-[invalid=true]:border-rust;
 }

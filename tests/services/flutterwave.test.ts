@@ -4,7 +4,6 @@ import axios from "axios";
 jest.mock("axios");
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
-// Create a mock instance for axios.create
 const mockAxiosInstance = {
   post: jest.fn(),
   get: jest.fn(),
@@ -13,7 +12,6 @@ const mockAxiosInstance = {
 // @ts-ignore
 mockedAxios.create.mockReturnValue(mockAxiosInstance);
 
-// Redefine Flutterwave.api since the module already instantiated it before our mock took effect
 Flutterwave.api = mockAxiosInstance as any;
 
 describe("Flutterwave Service", () => {

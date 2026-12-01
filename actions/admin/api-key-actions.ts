@@ -77,7 +77,7 @@ export async function revokeApiKey(id: string) {
     await prisma.api_keys.update({
       where: {
         id,
-        user_id: session.user.id as string, // Ensure user owns the key
+        user_id: session.user.id as string,
       },
       data: { revoked_at: new Date() },
     });

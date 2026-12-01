@@ -33,7 +33,6 @@ export async function withMobileCache<T>(
     try {
       const result = await fetcher();
       if (cacheStore.size >= MAX_CACHE_ENTRIES) {
-        // Evict oldest / expired entries to prevent unbounded growth during soak tests
         for (const [k, v] of cacheStore.entries()) {
           if (
             Date.now() >= v.expiresAt ||

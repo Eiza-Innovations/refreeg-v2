@@ -38,7 +38,7 @@ describe("recordDonorReferralAttribution", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockDRAFindUnique.mockResolvedValue(null); // not yet recorded
+    mockDRAFindUnique.mockResolvedValue(null);
     mockUserFindUnique.mockResolvedValue({ id: REFERRER_ID });
     mockCauseFindUnique.mockResolvedValue({ userId: CAUSE_OWNER_ID });
     mockDRACreate.mockResolvedValue({ id: "dra-123" });

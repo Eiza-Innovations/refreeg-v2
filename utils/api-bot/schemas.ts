@@ -6,36 +6,49 @@ export const CreateBankSchema = z.object({
   bank_account_name: z.string().min(2),
 });
 
-export const CreateCampaignSchema = z.object({
-  title: z.string().min(5).max(100),
-  description: z.string().min(20).max(5000),
-  goal_amount: z.number().positive(),
-  payout_mode: z.enum(["manual", "automated"]), 
-  deadline: z.string().datetime().optional(),
-  category_id: z.string().uuid().optional(),
-  
-  
-  bank_id: z.string().uuid().optional(),
-  bank_account_number: z.string().min(10).max(20).optional(),
-  bank_code: z.string().min(2).optional(),
-  bank_account_name: z.string().min(2).optional(),
-}).refine((data) => {
-  if (data.payout_mode === "automated" && !data.deadline) {
-    return false;
-  }
-  return true;
-}, {
-  message: "Deadline is required when payout_mode is 'automated'",
-  path: ["deadline"]
-}).refine((data) => {
-  if (!data.bank_id && (!data.bank_account_number || !data.bank_code || !data.bank_account_name)) {
-    return false;
-  }
-  return true;
-}, {
-  message: "Either bank_id or full bank details are required",
-  path: ["bank_id"]
-});
+export const CreateCampaignSchema = z
+  .object({
+    title: z.string().min(5).max(100),
+    description: z.string().min(20).max(5000),
+    goal_amount: z.number().positive(),
+    payout_mode: z.enum(["manual", "automated"]),
+    deadline: z.string().datetime().optional(),
+    category_id: z.string().uuid().optional(),
+
+    bank_id: z.string().uuid().optional(),
+    bank_account_number: z.string().min(10).max(20).optional(),
+    bank_code: z.string().min(2).optional(),
+    bank_account_name: z.string().min(2).optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.payout_mode === "automated" && !data.deadline) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message: "Deadline is required when payout_mode is 'automated'",
+      path: ["deadline"],
+    },
+  )
+  .refine(
+    (data) => {
+      if (
+        !data.bank_id &&
+        (!data.bank_account_number ||
+          !data.bank_code ||
+          !data.bank_account_name)
+      ) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message: "Either bank_id or full bank details are required",
+      path: ["bank_id"],
+    },
+  );
 
 export const UpdateCampaignSchema = z.object({
   title: z.string().min(5).max(100).optional(),
@@ -59,7 +72,7 @@ export const InitiateDonationSchema = z.object({
   message: z.string().optional(),
   is_anonymous: z.boolean().optional().default(false),
   tip_amount: z.number().nonnegative().optional().default(0),
-  callback_url: z.string().url().optional()
+  callback_url: z.string().url().optional(),
 });
 
 export const ReportCampaignSchema = z.object({

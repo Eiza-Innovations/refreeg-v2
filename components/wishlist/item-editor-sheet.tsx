@@ -14,6 +14,7 @@ import { CalloutBanner } from "@/components/ui/callout-banner";
 import { ItemPhotoField } from "@/components/wishlist/item-photo-field";
 import { useValidator } from "@/hooks/use-validator";
 import { toast } from "@/hooks/use-toast";
+import { formatThousands } from "@/lib/format-number-input";
 import { wishlistItemSchema } from "@/lib/schemas/wishlist.schema";
 import { uploadWishlistItemImage } from "@/lib/wishlist/item-image-upload";
 import { formatNaira } from "@/components/giving/format";
@@ -214,16 +215,15 @@ export function ItemEditorSheet({
 
           <input
             id="editor-price"
-            type="number"
-            inputMode="numeric"
-            min={100}
+            type="text"
+            inputMode="decimal"
             disabled={priceLocked}
-            value={form.price}
+            value={formatThousands(form.price, true)}
             onChange={(e) => {
-              setForm({ ...form, price: e.target.value });
+              setForm({ ...form, price: e.target.value.replaceAll(",", "") });
               clearError("price");
             }}
-            placeholder="80000"
+            placeholder="80,000"
             className="mt-2 h-12 w-full rounded-md border border-hairline bg-surface px-4 text-[15px] text-ink outline-none focus:border-ink/40 disabled:cursor-not-allowed disabled:bg-bone disabled:text-ink/50"
           />
 

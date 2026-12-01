@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { inputClass, labelClass } from "@/components/wishlist/form-classes";
 import { ItemPhotoField } from "@/components/wishlist/item-photo-field";
+import { formatThousands } from "@/lib/format-number-input";
 import type { ItemRow, RowFieldErrors } from "@/lib/wishlist/item-rows";
 import { cn } from "@/lib/utils";
 
@@ -83,13 +84,14 @@ export function ItemRowCard({
           </Label>
           <Input
             id={`item-price-${index}`}
-            type="number"
-            inputMode="numeric"
-            min={100}
-            value={row.price}
+            type="text"
+            inputMode="decimal"
+            value={formatThousands(row.price, true)}
             aria-label={`Price (₦) ${index + 1}`}
-            onChange={(e) => onChange({ price: e.target.value })}
-            placeholder="80000"
+            onChange={(e) =>
+              onChange({ price: e.target.value.replaceAll(",", "") })
+            }
+            placeholder="80,000"
             className={cn(inputClass, errors?.price && "border-rust")}
           />
           <FieldError message={errors?.price} />

@@ -14,7 +14,6 @@ export default async function ApiDocsPage() {
     redirect("/login");
   }
 
-  // Check if user is admin or manager
   const roles = await prisma.role.findMany({
     where: { user_id: session.user.id },
   });
@@ -29,12 +28,12 @@ export default async function ApiDocsPage() {
 
   return (
     <div className="flex flex-col md:flex-row gap-8 items-start relative">
-      {/* Sidebar Navigation — sticky, scrolls naturally with the page */}
+      {}
       <aside className="w-full md:w-56 lg:w-64 shrink-0 hidden md:block md:sticky md:top-8 md:self-start md:max-h-[calc(100vh-8rem)] md:overflow-y-auto md:pr-4 md:border-r md:border-slate-200">
         <ApiDocsSidebar />
       </aside>
 
-      {/* Main Content */}
+      {}
       <main className="flex-1 min-w-0 pb-20 md:pl-2">
         {ENDPOINT_GROUPS.map((group) => (
           <section

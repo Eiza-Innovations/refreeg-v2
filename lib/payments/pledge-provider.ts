@@ -266,7 +266,7 @@ export async function chargeDuePledgesForToday() {
       const subaccount = profile?.subAccountCode?.trim() || undefined;
       const pledgeAmount = Number(pledge.amount);
       const serviceFee = calculateServiceFee(pledgeAmount);
-      // Deterministic per pledge + day so retries do not double-charge (Paystack rejects duplicate reference).
+
       const reference = `pledgech_${pledge.id.replace(/-/g, "")}_${today.replace(/-/g, "")}`;
 
       try {

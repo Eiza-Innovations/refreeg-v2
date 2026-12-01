@@ -98,8 +98,7 @@ const userDashboardItems = [
   { title: "My Wishlists", href: "/dashboard/wishlists", icon: Gift },
   { title: "My Petitions", href: "/dashboard/petitions", icon: FileText },
   { title: "My Donations", href: "/dashboard/donations", icon: Users },
-  // Hidden until /dashboard/crypto exists.
-  // { title: "Crypto Wallet", href: "/dashboard/crypto", icon: Wallet },
+
   { title: "Referrals", href: "/referrals", icon: Share2 },
 ];
 

@@ -14,7 +14,7 @@ export function WishlistAnalyticsSkeleton({
       role="status"
       aria-label="Loading wishlist analytics"
     >
-      {/* Optional header skeleton for Suspense fallback before AnalyticsHeader mounts */}
+      {}
       {includeHeader && (
         <div className="flex flex-col justify-between gap-4 border-b border-hairline pb-4 sm:flex-row sm:items-end">
           <div className="space-y-2">
@@ -29,7 +29,7 @@ export function WishlistAnalyticsSkeleton({
         </div>
       )}
 
-      {/* 4 KPI Cards */}
+      {}
       <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, index) => (
           <Card key={index} variant="surface" className="p-4">
@@ -45,7 +45,7 @@ export function WishlistAnalyticsSkeleton({
         ))}
       </div>
 
-      {/* Gifts over time (3fr) + Top gifted items (2fr) */}
+      {}
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
         <Card variant="surface" className="min-w-0">
           <CardHeader className="space-y-1.5 pb-2">
@@ -96,7 +96,7 @@ export function WishlistAnalyticsSkeleton({
         </Card>
       </div>
 
-      {/* Top wishlists table */}
+      {}
       <Card variant="surface" className="min-w-0 overflow-hidden py-0">
         <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 border-b border-hairline px-4 py-3 sm:px-6">
           <Skeleton className="h-5 w-48" />
@@ -104,7 +104,7 @@ export function WishlistAnalyticsSkeleton({
         </CardHeader>
         <CardContent className="p-0">
           <div className="divide-y divide-hairline">
-            {/* Table header row */}
+            {}
             <div className="grid grid-cols-3 gap-4 px-4 py-3 sm:grid-cols-6 sm:px-6">
               <Skeleton className="h-3 w-16" />
               <Skeleton className="h-3 w-20" />
@@ -113,7 +113,7 @@ export function WishlistAnalyticsSkeleton({
               <Skeleton className="hidden h-3 w-10 sm:block" />
               <Skeleton className="hidden h-3 w-12 sm:block" />
             </div>
-            {/* 5 placeholder table rows */}
+            {}
             {Array.from({ length: 5 }, (_, rowIndex) => (
               <div
                 key={rowIndex}

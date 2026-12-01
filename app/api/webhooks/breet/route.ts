@@ -139,25 +139,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, message: "Already processed" });
     }
 
-    // Our label is `donorId_causeId`, but Breet prefixes labels with its
-    // merchant reference (e.g. "Partner_B-XXXX_donorId_causeId"), so parse
-    // from the END of the string, not the front (parseBreetLabel is shared
-    // with the reconciliation backfill).
     const labelDescription: string = payload.destinationDescription || "";
     const { donorId, causeId } = parseBreetLabel(labelDescription);
 
-    // Record the GROSS donation (amountInUSD × rate) so campaign totals show
-    // what donors actually gave; the 5% markup and Breet's fees are payout
-    // economics (amountSettled) and must not shrink the public figure.
     const finalAmountNaira = Math.round(
       Number(payload.amountInUSD || 0) * Number(payload.rate || 0),
     );
     const cryptoReceived = Number(payload.cryptoAmount || 0);
     const verifiedNetwork = breetAssetNetwork(payload.asset);
 
-    // A trade we cannot attribute to a live cause is settled by Breet either
-    // way; recording it would only crash, trigger retries and eventually get
-    // the webhook auto-disabled. Acknowledge and log instead.
     if (causeId) {
       const causeExists = await prisma.cause.findUnique({
         where: { id: causeId },
@@ -182,9 +172,6 @@ export async function POST(req: Request) {
       });
     }
 
-    // Breet's recommended extra verification: confirm the trade exists on
-    // their side before acting. A definitive miss is ignored; API downtime
-    // fails open because IP + secret checks already passed.
     const breetTrade = await fetchBreetTransaction(String(payload.id || ""));
     if (breetTrade === "not-found") {
       console.error(
@@ -201,7 +188,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // 1. CRITICAL: Create DB record (Must succeed)
     const result = await createCryptoDonation({
       cause_id: causeId,
       user_id: donorId,
@@ -210,7 +196,7 @@ export async function POST(req: Request) {
       status: "completed",
       tx_hash: uniqueBreetEventId || payload.txHash,
       tx_signature: payload.txHash,
-      // Breet's field is senderAddress; sourceAddress kept as a legacy alias.
+
       donor_wallet_address:
         payload.senderAddress ||
         payload.sourceAddress ||
@@ -220,18 +206,14 @@ export async function POST(req: Request) {
       currency: "USDT",
     });
 
-    // 2. FIRE-AND-FORGET: Move heavy lifting to background
     Promise.resolve().then(async () => {
       try {
         await syncMilestoneRequirements(causeId);
-        // The creator is paid exactly once, by Breet auto-settlement at
-        // address-generation time. The webhook deliberately never moves money.
       } catch (bgError) {
         console.error("[Webhook Background] Failed:", bgError);
       }
     });
 
-    // 3. Return 200 OK immediately to Breet
     return NextResponse.json({
       success: true,
       message: "Database tracking synchronized.",

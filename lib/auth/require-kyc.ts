@@ -16,8 +16,6 @@ export async function requireKycAndProfile(
     return `/dashboard/settings/kyc?error=kyc_${kycVerification.status}`;
   }
 
-  // 2. Check profile completeness (fullName + profilePhoto)
-  // Note: The model name is 'User' in Prisma, mapping to 'profiles' table.
   const profile = await prisma.user.findUnique({
     where: { id: userId },
     select: {

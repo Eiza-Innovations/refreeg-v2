@@ -135,7 +135,7 @@ export default function WebhookLogViewer() {
                       })}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {/* Detailed log view could be a modal, keeping it simple for now */}
+                      {}
                       <span className="text-[10px] px-1.5 py-0.5 bg-muted rounded">
                         {log.response_body ? "Response Received" : "No Body"}
                       </span>

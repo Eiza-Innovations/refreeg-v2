@@ -21,13 +21,11 @@ export async function POST(
       return apiError("Invalid cause id", 400);
     }
 
-    // Check if cause exists
     const cause = await prisma.cause.findUnique({ where: { id } });
     if (!cause) {
       return apiError("Cause not found", 404);
     }
 
-    // Check if already following
     const existing = await prisma.campaign_follows.findFirst({
       where: { user_id: user!.id, cause_id: id },
     });

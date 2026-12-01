@@ -16,7 +16,6 @@ const SPAM_USER_ID = "f80d2c41-3970-4295-8daf-32e0d2fa689c";
 
 type RawRow = { causeId: string; userId: string; filename: string };
 
-// causeId,userId,filename — parsed from the full S3 uploads/causes/ listing
 const rawRows: RawRow[] = [
   {
     causeId: "1f670024-a4d8-4075-9d45-ae2de1b8bba2",
@@ -245,7 +244,6 @@ const rawRows: RawRow[] = [
   },
 ];
 
-// Real content recovered from Wayback Machine for a handful of these
 const knownContent: Record<
   string,
   {

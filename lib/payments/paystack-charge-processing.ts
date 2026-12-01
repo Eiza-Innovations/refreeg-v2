@@ -1,7 +1,7 @@
 import { createDonation } from "@/actions/donations/donation-actions";
 import { verifyTransactionFull } from "@/services/payment-provider";
 import {
-  calculateLegacyProviderFee,
+  calculateLegacyCheckoutTotals,
   calculateProviderFee,
   calculateServiceFee,
 } from "@/lib/utils";
@@ -22,18 +22,11 @@ type VerifiedPaystackTx = {
   metadata?: Record<string, string | number | boolean | undefined>;
 };
 
-// Cross-check the amount the provider actually charged against the total the
-// server-side fee formulas imply from the metadata. metadata.amount is the
-// giver's chosen amount in naira; the provider reports the charged total in
-// kobo. A mismatch means the transaction does not match what was initialized,
-// so the charge is left for manual review rather than recorded (SAW-013).
 function expectedKoboFor(
-  full: { amount?: number },
+  full: VerifiedPaystackTx,
   giftNaira: number,
   tipNaira: number,
 ): { ok: boolean; chargedKobo: number; expectedTotalNaira: number } {
-  // The provider argument must match the one used at initialization, or the
-  // recomputed fee drifts and legitimate charges fail the cross-check.
   const serviceFee = calculateServiceFee(giftNaira, "paystack");
   const expectedTotalNaira =
     giftNaira +
@@ -42,13 +35,11 @@ function expectedKoboFor(
     tipNaira;
 
   const expectedTotalKobo = Math.round(expectedTotalNaira * 100);
-  const legacyTotalKobo = Math.round(
-    (giftNaira +
-      serviceFee +
-      calculateLegacyProviderFee(giftNaira, "paystack") +
-      tipNaira) *
-      100,
-  );
+  const legacyTotalsKobo = calculateLegacyCheckoutTotals(
+    giftNaira,
+    "paystack",
+    tipNaira,
+  ).map((total) => Math.round(total * 100));
 
   const chargedKobo = Number(full.amount);
 
@@ -59,7 +50,8 @@ function expectedKoboFor(
       giftNaira > 0 &&
       Number.isFinite(tipNaira) &&
       tipNaira >= 0 &&
-      (chargedKobo === expectedTotalKobo || chargedKobo === legacyTotalKobo),
+      (chargedKobo === expectedTotalKobo ||
+        (!full.metadata?.fee_policy && legacyTotalsKobo.includes(chargedKobo))),
     chargedKobo,
     expectedTotalNaira,
   };
@@ -94,16 +86,6 @@ export async function processSuccessfulCharge(
     return processPledgeScheduledChargeSuccess(reference, "paystack");
   }
 
-  // Wishlist gifts ride the same rails but land in their own ledger, so the
-  // branch must come before the cause_id guard.
-  //
-  // Recording must not depend on Paystack preserving the transaction metadata:
-  // a charge whose metadata was stripped (a Paystack quirk, an older deploy,
-  // or a flow that did not attach it) still has to land on the wishlist. So
-  // when the metadata is missing we look up the server-side payment intent
-  // that was written at initialization (keyed by reference) and treat it as
-  // the source of truth. The intent lookup only runs in that fallback case, so
-  // cause donations (which carry cause_id) pay nothing for it.
   if (meta.wishlist_item_id) {
     const giftNaira = Number(meta.amount);
     const check = expectedKoboFor(full, giftNaira, 0);
@@ -142,8 +124,6 @@ export async function processSuccessfulCharge(
     };
   }
 
-  // No wishlist metadata. Before giving up, recover the gift from the
-  // server-side payment intent (covers metadata stripped in transit).
   if (reference) {
     const {
       findWishlistPaymentIntent,

@@ -31,7 +31,6 @@ export function AuthField({
       type={isPassword && revealed ? "text" : type}
       aria-invalid={!!error}
       className={cn(
-        // The global input:focus rule forces a navy border; this field uses the accent blue.
         "h-12 rounded-md border-transparent bg-cream-muted px-4 text-sm text-ink shadow-none placeholder:text-ink/40 focus-visible:ring-0 focus:!border-blue-accent focus:!shadow-[0_0_0_3px_hsl(var(--blue-accent)/0.15)]",
         isPassword && "pr-11",
         error && "border-rust bg-rust/5",

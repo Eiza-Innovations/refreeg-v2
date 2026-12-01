@@ -91,8 +91,6 @@ export function SavedGrid({ items, lists, alertPrefs, user }: Props) {
     [selectedIds, byId],
   );
 
-  // Header stats now read from `liveItems`, so they drop the moment a card is
-  // hidden: no server round trip, no stale "2 saved" after removing one.
   const closingSoon = liveItems.filter(isClosingSoon).length;
   const closed = liveItems.filter((i) => i.status === "closed").length;
 
@@ -112,9 +110,6 @@ export function SavedGrid({ items, lists, alertPrefs, user }: Props) {
     });
   };
 
-  // Re-create bookmarks after an Undo, then refresh the route so the new
-  // bookmark ids replace the stale ones in `items` (toggleBookmark mints a
-  // new row, so the old bookmark id is gone for good).
   const recreate = useCallback(
     async (snapshot: SavedItem[]) => {
       let lastCount: number | null = null;
@@ -122,9 +117,7 @@ export function SavedGrid({ items, lists, alertPrefs, user }: Props) {
         try {
           const res = await toggleBookmark(item.targetId, item.kind);
           lastCount = res.count;
-        } catch {
-          // best effort: leave it to the next refresh to reconcile
-        }
+        } catch {}
       }
       if (lastCount !== null) setSavedCount(lastCount);
       router.refresh();
@@ -132,9 +125,6 @@ export function SavedGrid({ items, lists, alertPrefs, user }: Props) {
     [router],
   );
 
-  // Removal commits immediately. Undo re-creates via toggleBookmark. This
-  // fixes the old bug where a refresh during the undo window brought the
-  // bookmark back, because the deletion had not been sent yet.
   const scheduleRemoval = (ids: string[]) => {
     if (ids.length === 0) return;
     const key = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -142,7 +132,6 @@ export function SavedGrid({ items, lists, alertPrefs, user }: Props) {
       .map((id) => byId.get(id))
       .filter((i): i is SavedItem => !!i);
 
-    // Optimistic: hide the cards and nudge the sidebar badge right now.
     setHiddenIds((prev) => new Set([...prev, ...ids]));
     bumpSavedCount(-ids.length);
 
@@ -154,16 +143,15 @@ export function SavedGrid({ items, lists, alertPrefs, user }: Props) {
     };
     pending.current.set(key, entry);
 
-    // Commit the deletion immediately: no timer.
     removeBookmarks(ids)
       .then((res) => {
         entry.committed = true;
         if (res.count !== null) setSavedCount(res.count);
-        // If Undo fired while the commit was in flight, re-create now.
+
         if (entry.undone) void recreate(snapshot);
       })
       .catch(() => {
-        if (entry.undone) return; // Undo already restored visibility.
+        if (entry.undone) return;
         setHiddenIds((prev) => {
           const next = new Set(prev);
           ids.forEach((id) => next.delete(id));
@@ -179,7 +167,6 @@ export function SavedGrid({ items, lists, alertPrefs, user }: Props) {
       if (!e) return;
       pending.current.delete(key);
 
-      // Un-hide optimistically and bump the badge back.
       setHiddenIds((prev) => {
         const next = new Set(prev);
         ids.forEach((id) => next.delete(id));
@@ -188,10 +175,8 @@ export function SavedGrid({ items, lists, alertPrefs, user }: Props) {
       bumpSavedCount(ids.length);
 
       if (e.committed) {
-        // Already deleted: re-create now.
         void recreate(snapshot);
       } else {
-        // Commit still in flight: flag it so the .then() re-creates.
         e.undone = true;
       }
     };

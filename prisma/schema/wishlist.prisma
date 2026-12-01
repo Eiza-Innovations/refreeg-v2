@@ -3,13 +3,22 @@ model wishlists {
   user_id    String           @db.Uuid
   title      String           @db.VarChar(120)
   slug       String           @db.VarChar(80)
- message    String?          @db.VarChar(500)
-image_url  String?          @db.VarChar(500)
+  message    String?          @db.VarChar(500)
+  image_url  String?          @db.VarChar(500)
   admin_notes String?        @db.VarChar(500)
   status     String           @default("active")
   is_public  Boolean          @default(false)
   created_at DateTime         @default(now()) @db.Timestamptz(6)
   updated_at DateTime         @default(now()) @updatedAt @db.Timestamptz(6)
+  /// Soft-delete tombstone. Null = live. Set by removeWishlist / account
+  /// deletion for no-gift wishlists instead of hard-deleting the row, so gift
+  /// and contribution history stay stable. Public and owner queries filter
+  /// this out; analytics queries read everything.
+  deleted_at DateTime?        @db.Timestamptz(6)
+  /// Who triggered the soft delete: "owner" | "admin" | "account-deletion".
+  deleted_by String?          @db.VarChar(40)
+  /// Free-text or enum reason for the deletion (moderation, takedown, erasure, etc.).
+  deleted_reason String?      @db.VarChar(255)
   items      wishlist_items[]
   user       User             @relation(fields: [user_id], references: [id])
 
@@ -17,6 +26,7 @@ image_url  String?          @db.VarChar(500)
   @@index([status], map: "idx_wishlists_status")
   @@index([user_id], map: "idx_wishlists_user_id")
   @@index([created_at], map: "idx_wishlists_created_at")
+  @@index([deleted_at(sort: Desc)], map: "idx_wishlists_deleted_at")
 }
 
 model wishlist_items {

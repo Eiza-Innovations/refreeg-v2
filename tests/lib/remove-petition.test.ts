@@ -2,6 +2,8 @@ jest.mock("@/lib/prisma", () => {
   const model = () => ({
     deleteMany: jest.fn(() => "op"),
     delete: jest.fn(() => "op"),
+    update: jest.fn(() => "op"),
+    updateMany: jest.fn(() => "op"),
   });
   return {
     prisma: {
@@ -22,13 +24,28 @@ import { removePetition } from "@/lib/petitions/remove-petition";
 const db = prisma as unknown as Record<string, any>;
 
 describe("removePetition", () => {
-  it("deletes the dependents and the petition in one transaction", async () => {
+  it("anonymizes signatures and soft-deletes the petition in one transaction", async () => {
     await removePetition("p1");
 
-    expect(db.signatures.deleteMany).toHaveBeenCalledWith({
+    expect(db.signatures.updateMany).toHaveBeenCalledWith({
       where: { petition_id: "p1" },
+      data: expect.objectContaining({
+        user_id: null,
+        message: null,
+        receipt_url: null,
+        is_anonymous: true,
+      }),
     });
-    expect(db.petitions.delete).toHaveBeenCalledWith({ where: { id: "p1" } });
+    expect(db.signatures.deleteMany).not.toHaveBeenCalled();
+    expect(db.petitions.update).toHaveBeenCalledWith({
+      where: { id: "p1" },
+      data: expect.objectContaining({
+        title: "[Removed petition]",
+        deleted_at: expect.any(Date),
+        deleted_by: "owner",
+      }),
+    });
+    expect(db.petitions.delete).not.toHaveBeenCalled();
     expect(db.$transaction).toHaveBeenCalledTimes(1);
     expect(db.$transaction.mock.calls[0][0]).toHaveLength(6);
   });

@@ -183,8 +183,6 @@ function getCropSetup(imageAspect: number, cropAspect: number) {
           height: 100,
         };
 
-  // The preview frame uses the requested output aspect ratio, so equal
-  // percentage width and height produces an exact crop of that ratio.
   const size = Math.min(bounds.width, bounds.height);
   return {
     bounds,

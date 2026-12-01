@@ -4,8 +4,7 @@ import { signOut } from "@/lib/auth/auth";
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const requested = url.searchParams.get("redirect") || "";
-  // Only same-site relative paths: a single leading "/", no "//", "/\\" or
-  // control characters that browsers could read as another host.
+
   const redirectTo = /^\/(?![/\\])[^\x00-\x1f]*$/.test(requested)
     ? requested
     : "/auth/signin";

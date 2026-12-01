@@ -1,10 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from "crypto";
 
-// Signup OTPs are six digits - only a million possibilities - so the value
-// stored server-side must not be reusable offline against a leaked database.
-// We store HMAC-SHA256(code, AUTH_SECRET) and compare in constant time.
 export function generateOtpCode(): string {
-  // CSPRNG; Math.random() is predictable and must not mint codes.
   return randomInt(100000, 1000000).toString();
 }
 

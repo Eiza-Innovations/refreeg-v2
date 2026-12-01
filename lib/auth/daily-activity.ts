@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { lagosDay } from "@/lib/campaign-analytics/period";
 
-// Per-process memo so a signed-in user costs one insert per day, not one per request.
 const recorded = new Set<string>();
 let recordedDay = "";
 

@@ -93,7 +93,6 @@ export async function executeUserAccountDeletion(
   try {
     const outcome: TxPrepOutcome = await prisma.$transaction(
       async (tx) => {
-        // Lock the user row first so concurrent deletions or status changes serialize.
         await tx.$queryRaw`SELECT id FROM profiles WHERE id = ${userId}::uuid FOR UPDATE`;
 
         const user = await tx.user.findUnique({
@@ -117,7 +116,6 @@ export async function executeUserAccountDeletion(
           };
         }
 
-        // 1. Check for active campaigns that currently have raised funds
         const activeFundedCause = await tx.cause.findFirst({
           where: {
             userId,
@@ -143,7 +141,6 @@ export async function executeUserAccountDeletion(
           };
         }
 
-        // 2. Gather KYC records, causes, petitions, wishlists, organization, webhooks, and API campaigns
         const [
           kycRecords,
           userCauses,
@@ -341,7 +338,6 @@ export async function executeUserAccountDeletion(
         const anonymizedName =
           DATA_RETENTION_POLICY.DELETED_ACCOUNT_DISPLAY_NAME;
 
-        // 3a. Anonymize financial records (retained for audit/tax compliance without PII)
         await tx.donation.updateMany({
           where: {
             OR: [
@@ -404,7 +400,6 @@ export async function executeUserAccountDeletion(
           },
         });
 
-        // 3b. Delete personal records, developer keys/webhooks, organizations, & tokens
         await tx.kyc_verifications.deleteMany({ where: { user_id: userId } });
         await tx.device_tokens.deleteMany({ where: { user_id: userId } });
         await tx.user_saved_cards.deleteMany({ where: { user_id: userId } });
@@ -430,7 +425,16 @@ export async function executeUserAccountDeletion(
             ],
           },
         });
-        await tx.cause_shares.deleteMany({ where: { user_id: userId } });
+
+        await tx.cause_shares.updateMany({
+          where: { user_id: userId },
+          data: { user_id: null },
+        });
+
+        await tx.campaign_funnel_events.updateMany({
+          where: { user_id: userId },
+          data: { user_id: null },
+        });
         await tx.userStreak.deleteMany({ where: { userId } });
         await tx.userWallet.deleteMany({ where: { userId } });
         await tx.rewardTransaction.deleteMany({ where: { userId } });
@@ -498,6 +502,7 @@ export async function executeUserAccountDeletion(
                 name: anonymizedName,
                 email: anonymizedEmail,
                 message: null,
+                receipt_url: null,
                 is_anonymous: true,
               },
             }),
@@ -519,12 +524,20 @@ export async function executeUserAccountDeletion(
         await tx.organizationMember.deleteMany({ where: { userId } });
         await tx.organization.deleteMany({ where: { ownerId: userId } });
 
-        // 3c. Delete comments & petition signatures authored by the user
         await tx.comments.deleteMany({ where: { user_id: userId } });
         await tx.petition_comments.deleteMany({ where: { user_id: userId } });
-        await tx.signatures.deleteMany({ where: { user_id: userId } });
+        await tx.signatures.updateMany({
+          where: { user_id: userId },
+          data: {
+            user_id: null,
+            name: anonymizedName,
+            email: anonymizedEmail,
+            message: null,
+            receipt_url: null,
+            is_anonymous: true,
+          },
+        });
 
-        // 3d. Delete cause/petition edit drafts created by the user
         const userCauseEdits = await tx.cause_edits.findMany({
           where: {
             OR: [
@@ -567,7 +580,6 @@ export async function executeUserAccountDeletion(
           });
         }
 
-        // 3e. Delete user's petitions and their child records
         if (petitionIds.length > 0) {
           await tx.petition_comments.deleteMany({
             where: { petition_id: { in: petitionIds } },
@@ -575,15 +587,32 @@ export async function executeUserAccountDeletion(
           await tx.petition_sections.deleteMany({
             where: { petition_id: { in: petitionIds } },
           });
-          await tx.signatures.deleteMany({
+          await tx.signatures.updateMany({
             where: { petition_id: { in: petitionIds } },
+            data: {
+              user_id: null,
+              name: anonymizedName,
+              email: anonymizedEmail,
+              message: null,
+              receipt_url: null,
+              is_anonymous: true,
+            },
           });
-          await tx.petitions.deleteMany({
+          await tx.petitions.updateMany({
             where: { id: { in: petitionIds } },
+            data: {
+              title: "[Removed petition]",
+              description: "This petition was removed.",
+              image: null,
+              multimedia: [],
+              video_links: [],
+              deleted_at: new Date(),
+              deleted_by: "account-deletion",
+              deleted_reason: "account erasure",
+            },
           });
         }
 
-        // 3f. Delete unfunded causes and their child records
         if (deletableCauseIds.length > 0) {
           await tx.comments.deleteMany({
             where: { cause_id: { in: deletableCauseIds } },
@@ -592,9 +621,6 @@ export async function executeUserAccountDeletion(
             where: { cause_id: { in: deletableCauseIds } },
           });
           await tx.campaign_follows.deleteMany({
-            where: { cause_id: { in: deletableCauseIds } },
-          });
-          await tx.cause_shares.deleteMany({
             where: { cause_id: { in: deletableCauseIds } },
           });
           await tx.bookmark.deleteMany({
@@ -609,8 +635,22 @@ export async function executeUserAccountDeletion(
           await tx.campaign_proof_requirements.deleteMany({
             where: { cause_id: { in: deletableCauseIds } },
           });
-          await tx.cause.deleteMany({
+          await tx.cause.updateMany({
             where: { id: { in: deletableCauseIds } },
+            data: {
+              title: "[Removed campaign]",
+              description: "This campaign was removed.",
+              summary: null,
+              location: null,
+              faqs: [],
+              image: null,
+              multimedia: Prisma.DbNull,
+              videoLinks: [],
+              trust_score: Prisma.DbNull,
+              deleted_at: new Date(),
+              deleted_by: "account-deletion",
+              deleted_reason: "account erasure",
+            },
           });
         }
 
@@ -624,18 +664,31 @@ export async function executeUserAccountDeletion(
             is_anonymous: true,
           },
         });
+
         if (deletableWishlistIds.length > 0) {
-          await tx.wishlists.deleteMany({
+          await tx.wishlist_items.updateMany({
+            where: { wishlist_id: { in: deletableWishlistIds } },
+            data: { name: "[Removed item]", note: null, image_url: null },
+          });
+          await tx.wishlists.updateMany({
             where: { id: { in: deletableWishlistIds } },
+            data: {
+              title: "[Removed wishlist]",
+              message: null,
+              image_url: null,
+              admin_notes: null,
+              is_public: false,
+              deleted_at: new Date(),
+              deleted_by: "account-deletion",
+              deleted_reason: "account erasure",
+            },
           });
         }
 
-        // 3h. Delete OAuth accounts, sessions, and roles
         await tx.session.deleteMany({ where: { userId } });
         await tx.account.deleteMany({ where: { userId } });
         await tx.role.deleteMany({ where: { user_id: userId } });
 
-        // 3i. Tombstone if historical funded causes remain; hard-delete otherwise.
         if (historicalFundedCauseIds.length > 0) {
           await tx.user.update({
             where: { id: userId },
@@ -695,7 +748,6 @@ export async function executeUserAccountDeletion(
       return outcome.result;
     }
 
-    // 4. Commit succeeded: purge external KYC sessions and personal S3 files (best-effort)
     await Promise.allSettled([
       deleteDiditSessions(outcome.diditSessionIds),
       deleteUserPersonalS3Files(userId, outcome.extraS3Keys),

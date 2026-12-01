@@ -14,8 +14,9 @@ import {
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } },
+  { params: routeParams }: { params: Promise<{ id: string }> },
 ) {
+  const params = await routeParams;
   const startedAt = Date.now();
   try {
     const donationId = params.id;

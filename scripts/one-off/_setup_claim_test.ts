@@ -7,7 +7,6 @@ async function main() {
   const email = "test-claim@example.com";
   const password = await bcrypt.hash("password123", 10);
 
-  // 1. Ensure the user exists
   const user = await prisma.user.upsert({
     where: { email },
     update: { password, onboarding_completed: true },
@@ -21,7 +20,6 @@ async function main() {
     },
   });
 
-  // 2. Ensure an 'unclaimed' placeholder user exists (needs to own the cause temporarily)
   const unclaimed = await prisma.user.upsert({
     where: { email: "unclaimed-recovered@refreeg.internal" },
     update: {},
@@ -44,7 +42,7 @@ async function main() {
       image: "https://via.placeholder.com/150",
       reconstructed: true,
       recovered_owner_email: email,
-      userId: unclaimed.id, // Currently owned by the placeholder
+      userId: unclaimed.id,
     },
   });
 

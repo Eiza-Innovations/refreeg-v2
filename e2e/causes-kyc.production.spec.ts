@@ -115,7 +115,6 @@ test.describe("RefreeG Production — Causes & KYC", () => {
       timeout: 60_000,
     });
 
-    // If still gated by KYC, fail with a clear message
     if (/\/dashboard\/settings\/kyc/i.test(page.url())) {
       throw new Error(
         "Cause create redirected to KYC settings — KYC is not approved.",
@@ -128,7 +127,6 @@ test.describe("RefreeG Production — Causes & KYC", () => {
       goal: "150000",
     });
 
-    // Exact list route — not /dashboard/causes/create
     await page.waitForURL(
       (url) => url.pathname.replace(/\/$/, "") === "/dashboard/causes",
       { timeout: 90_000 },
@@ -137,7 +135,6 @@ test.describe("RefreeG Production — Causes & KYC", () => {
       timeout: 30_000,
     });
 
-    // Prefer toast, but list presence is enough if toast already dismissed
     const toast = page.getByText(
       /Cause created successfully|submitted for approval/i,
     );
@@ -150,7 +147,6 @@ test.describe("RefreeG Production — Causes & KYC", () => {
       console.log("Create-success toast visible.");
     }
 
-    // Prefer the "View cause" / analytics link inside the matching card
     const viewLink = page
       .locator("div")
       .filter({ hasText: causeTitle })
@@ -218,7 +214,6 @@ test.describe("RefreeG Production — Causes & KYC", () => {
     await expect(row).toBeVisible({ timeout: 30_000 });
 
     if (!causeId) {
-      // Try extracting from row data attributes / links
       const html = await row.innerHTML();
       const match = html.match(
         /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i,
@@ -246,7 +241,6 @@ test.describe("RefreeG Production — Causes & KYC", () => {
   }) => {
     test.skip(!causeId, "causeId not captured from create/approve flow");
 
-    // Re-resolve id from My Causes to avoid stale sibling UUIDs
     await page.goto("/dashboard/causes", {
       waitUntil: "domcontentloaded",
       timeout: 60_000,
@@ -260,7 +254,6 @@ test.describe("RefreeG Production — Causes & KYC", () => {
       timeout: 60_000,
     });
 
-    // Quick-donate page: custom amount or presets
     const customAmount = page.getByPlaceholder(
       /Or enter custom amount|Enter amount/i,
     );
@@ -289,7 +282,6 @@ test.describe("RefreeG Production — Causes & KYC", () => {
       await name.fill("E2E Donor");
     }
 
-    // Paystack rejects TLDs like .test — use a real-looking address
     const email = page.locator("#email");
     if (await email.isVisible({ timeout: 5_000 }).catch(() => false)) {
       await email.fill("e2e.donor@gmail.com");
@@ -305,8 +297,6 @@ test.describe("RefreeG Production — Causes & KYC", () => {
     await donateBtn.click();
     console.log("Clicked Donate — waiting for Paystack checkout to load...");
 
-    // Pass only if Paystack checkout opens (redirect page or inline modal/iframe).
-    // Fail if neither appears within the timeout.
     const paystackUrl = /paystack\.com|checkout\.paystack/i;
     const paystackFrame = page.locator(
       'iframe[src*="paystack"], iframe[src*="checkout.paystack"]',
@@ -340,7 +330,6 @@ test.describe("RefreeG Production — Causes & KYC", () => {
       timeout: 60_000,
     });
 
-    // Gate: pending edit already exists
     const pendingEdit = page.getByText(/Edit Already Pending/i);
     if (await pendingEdit.isVisible({ timeout: 5_000 }).catch(() => false)) {
       console.log("Edit already pending — verifying gate UI.");
@@ -355,11 +344,9 @@ test.describe("RefreeG Production — Causes & KYC", () => {
     await page.locator("#title").fill(editedTitle);
     await page.locator("#summary").fill("Updated summary from Playwright E2E");
 
-    // Walk through remaining steps if wizard requires Continue
     for (let step = 0; step < 3; step++) {
       const continueBtn = page.getByRole("button", { name: /^Continue to /i });
       if (await continueBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
-        // Ensure story fields if we're on story step
         const heading = page.locator("#section-heading-0");
         if (await heading.isVisible({ timeout: 1_000 }).catch(() => false)) {
           if (!(await heading.inputValue())) {
@@ -370,7 +357,6 @@ test.describe("RefreeG Production — Causes & KYC", () => {
           }
         }
 
-        // Timeline
         if (
           await page
             .locator("#start-date")
@@ -385,11 +371,10 @@ test.describe("RefreeG Production — Causes & KYC", () => {
           }
         }
 
-        // Media — keep existing or upload if required
         const fileInput = page.locator('input[type="file"]').first();
         if (await fileInput.isVisible({ timeout: 1_000 }).catch(() => false)) {
           const coverError = page.getByText(/Cover image is required/i);
-          // Only set if no preview
+
           const hasPreview = await page
             .locator('img[src^="blob:"], img[src*="http"]')
             .first()
@@ -476,7 +461,6 @@ test.describe("RefreeG Production — Causes & KYC", () => {
       timeout: 60_000,
     });
 
-    // Wait for status card (copy differs across KYC UI revisions)
     await expect(
       page.getByText(/Identity Verification|KYC Verification Status/i).first(),
     ).toBeVisible({ timeout: 30_000 });

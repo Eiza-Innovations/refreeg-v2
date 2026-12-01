@@ -14,7 +14,6 @@ const emptyCopy: Record<string, string> = {
 };
 
 export async function MyCausesList({ status, userId }: MyCausesListProps) {
-  // Suspended campaigns are approved ones the compliance check has paused.
   const causes = await listUserCausesWithStatus(
     userId,
     status === "suspended" ? "approved" : status,

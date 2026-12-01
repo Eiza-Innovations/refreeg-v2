@@ -13,9 +13,6 @@ const STATUS = {
   given: { label: "Given", variant: "verified" },
 } as const;
 
-// Wishlist gifts arrive with status "given"; anything else unknown still
-// has to render instead of crashing the giving page (reading .variant of
-// undefined was the /dashboard/donations crash).
 const FALLBACK_STATUS = { label: "Gift", variant: "pending" } as const;
 
 export function GiftRow({ gift }: { gift: Gift }) {

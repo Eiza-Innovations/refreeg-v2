@@ -32,7 +32,7 @@ describe("paystack availability (one source of truth for the fallback)", () => {
       process.env.PAYSTACK_DISABLED = value;
       expect(isPaystackForceDisabled()).toBe(true);
       expect(isPaystackAvailable()).toBe(false);
-      // The kill switch is not a circuit state — the breaker stays closed.
+
       expect(isPaystackCircuitOpen()).toBe(false);
       process.env.PAYSTACK_DISABLED = "off";
       expect(isPaystackForceDisabled()).toBe(false);
@@ -69,12 +69,10 @@ describe("paystack availability (one source of truth for the fallback)", () => {
     recordPaystackFailure();
     expect(isPaystackAvailable()).toBe(false);
 
-    // Six minutes later the breaker lets one attempt through.
     jest.setSystemTime(new Date("2026-11-29T09:06:00Z"));
     expect(isPaystackCircuitOpen()).toBe(false);
     expect(isPaystackAvailable()).toBe(true);
 
-    // A single failure inside the half-open window re-opens it at once.
     recordPaystackFailure();
     expect(isPaystackCircuitOpen()).toBe(true);
     expect(isPaystackAvailable()).toBe(false);

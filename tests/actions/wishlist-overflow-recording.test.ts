@@ -180,7 +180,7 @@ describe("recordWishlistContribution (overflow gifting)", () => {
 
   it("splits an oversized gift across open items while recording one contribution row", async () => {
     const tx = makeTx();
-    // The desk can only take ₦27,600 of the ₦30,000; the Generator takes ₦2,400.
+
     queueFill(tx, [
       { filled: 27600, needBefore: 27600 },
       { filled: 2400, needBefore: 2400 },
@@ -207,7 +207,6 @@ describe("recordWishlistContribution (overflow gifting)", () => {
     });
     expect(result.paystack_reference).toBe("ref_2");
 
-    // ONE receipt per charge to the giver and ONE consolidated email to the owner.
     expect(sendWishlistGiftReceiptEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         amount: 30000,
@@ -233,7 +232,7 @@ describe("recordWishlistContribution (overflow gifting)", () => {
 
   it("drops any unabsorbable residue in a race instead of creating a credit row", async () => {
     const tx = makeTx({
-      target: { contributed: 78000 }, // desk needs ₦2,000 of the ₦30,000
+      target: { contributed: 78000 },
       candidates: [
         {
           id: "item-9",

@@ -99,7 +99,6 @@ export default function EizaRewardsScreen() {
     }
   }, [user?.id, fetchWalletData]);
 
-  // Set up event listeners
   useEventListeners({
     userId: user?.id,
     onComment: async (payload) => {
@@ -122,11 +121,10 @@ export default function EizaRewardsScreen() {
   });
 
   const handleEventPayload = (payload: EventPayload) => {
-    // Update balance optimistically
     const rewardAmounts: Record<string, number> = {
       comment: 50,
       share: 100,
-      donation: 100, // Default, actual amount depends on donation size
+      donation: 100,
       login: 0.5,
       weekly_streak: 500,
       monthly_active: 1000,
@@ -135,7 +133,6 @@ export default function EizaRewardsScreen() {
     const amount = rewardAmounts[payload.type] || 0;
     setBalance((prev) => prev + amount);
 
-    // Add transaction to list
     const newTransaction: Transaction = {
       id: `${payload.type}-${payload.timestamp}`,
       label: formatTransactionLabel(payload.type),

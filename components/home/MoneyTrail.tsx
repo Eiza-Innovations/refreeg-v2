@@ -167,7 +167,7 @@ export function MoneyTrail() {
       className="w-full py-10 md:py-5 bg-blue-accent md:bg-transparent overflow-hidden"
     >
       <div className="flex flex-col">
-        {/* Top Section */}
+        {}
         <div className="relative min-h-[280px] sm:min-h-[350px] md:min-h-[600px] w-full">
           <Image
             src="/images/concave-down.svg"
@@ -203,7 +203,7 @@ export function MoneyTrail() {
           </div>
         </div>
 
-        {/* Bottom Section */}
+        {}
         <div className="relative md:min-h-[600px] w-full">
           <Image
             src="/images/concave-up.svg"

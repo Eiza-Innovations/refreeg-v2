@@ -24,4 +24,14 @@ describe("formatThousands", () => {
     expect(formatThousands("000500")).toBe("500");
     expect(formatThousands("0")).toBe("0");
   });
+
+  it("groups wishlist amounts while preserving decimal input", () => {
+    expect(formatThousands("1000", true)).toBe("1,000");
+    expect(formatThousands("10000", true)).toBe("10,000");
+    expect(formatThousands("150000", true)).toBe("150,000");
+    expect(formatThousands("1000000", true)).toBe("1,000,000");
+    expect(formatThousands("150000.", true)).toBe("150,000.");
+    expect(formatThousands("150000.50", true)).toBe("150,000.50");
+    expect(formatThousands("", true)).toBe("");
+  });
 });

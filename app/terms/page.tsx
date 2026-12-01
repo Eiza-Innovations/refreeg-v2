@@ -57,7 +57,7 @@ const sections: {
   {
     title: "6. Fees",
     body: [
-      "RefreeG charges no platform service fee on donations today: creators keep 100% of what is raised. Payment processing fees charged by Paystack or Flutterwave apply to transactions and are shown to the giver before payment. Our full, current fee schedule — including any future changes — lives on the Fee Policy page, which forms part of these terms.",
+      "RefreeG charges givers a platform service fee of 2% of the donation, capped at ₦10,000, on top of the amount they choose to give. Creators and wishlist owners receive the full amount the giver chooses. Payment processing fees charged by Paystack or Flutterwave also apply and are shown to the giver, with the total, before payment. Our full, current fee schedule, including any future changes, lives on the Fee Policy page, which forms part of these terms.",
     ],
   },
   {
@@ -126,7 +126,7 @@ export default function TermsPage() {
         Terms of Service
       </h1>
       <p className="mt-3 text-sm text-ink/60">
-        Last updated 28 November 2026 · Eiza Innovations Limited (RC 8032815)
+        Last updated 30 November 2026 · Eiza Innovations Limited (RC 8032815)
       </p>
       <p className="mt-6 text-base leading-7 text-ink/70">
         The rules for giving, raising and being part of RefreeG — written to be

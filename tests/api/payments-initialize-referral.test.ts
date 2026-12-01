@@ -4,7 +4,6 @@
  * Tests for referral code propagation in /api/payments/initialize.
  */
 
-// ── Mock next/server ─────────────────────────────────────────────────────────
 jest.mock("next/server", () => ({
   NextResponse: {
     json: (body: any, init?: { status?: number }) => ({

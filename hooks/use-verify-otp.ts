@@ -69,8 +69,7 @@ export function useVerifyOtp({ email, redirect }: VerifyOtpOptions) {
           : "/onboarding",
       );
     },
-    // The message shows inline under the field. Clear the rejected code so the
-    // next one is typed or pasted into an empty field.
+
     onError: () => setOtpCode(""),
   });
 
@@ -80,7 +79,6 @@ export function useVerifyOtp({ email, redirect }: VerifyOtpOptions) {
       toast.success("A new code has been sent to your email.");
       setCooldown(RESEND_COOLDOWN_SECONDS);
     },
-    // A failed resend shows inline, in the same place as a rejected code.
   });
 
   const changeCode = (value: string) => {
@@ -97,8 +95,6 @@ export function useVerifyOtp({ email, redirect }: VerifyOtpOptions) {
     if (cooldown === 0 && !resend.isPending) resend.mutate();
   };
 
-  // Locked out, or the sign-up is gone: no code will ever work, so the page
-  // offers a fresh start rather than Resend and Verify.
   const restartRequired = [verify.error, resend.error].some(
     (error) => !!error && RESTART_REQUIRED.test(error.message),
   );

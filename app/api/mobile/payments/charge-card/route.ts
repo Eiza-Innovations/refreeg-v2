@@ -90,7 +90,6 @@ export async function POST(request: NextRequest) {
       return apiError("Invalid tip amount", 400);
     }
 
-    // Fetch cause details and verify it is approved and accepting donations
     const cause = await prisma.cause.findUnique({
       where: { id: causeId },
       select: {
@@ -122,7 +121,6 @@ export async function POST(request: NextRequest) {
       return apiError("This cause cannot accept donations currently", 403);
     }
 
-    // Calculate exact fees
     const serviceFee = calculateServiceFee(numAmount, "paystack");
     const providerFee = calculateProviderFee(numAmount, "paystack", tip);
     const totalFees = serviceFee + providerFee + tip;
@@ -161,7 +159,6 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Fetch the saved card
     const card = await prisma.user_saved_cards.findFirst({
       where: {
         id: cardId,
@@ -229,8 +226,6 @@ export async function POST(request: NextRequest) {
     const subaccount = cause.user?.subAccountCode || undefined;
 
     try {
-      // Call Paystack chargeAuthorization with bearer: "account" so providerFee
-      // is not double-deducted from the creator's subaccount.
       const chargeResult = await Paystack.chargeAuthorization({
         authorizationCode: card.authorization_code,
         email: card.email || user.email,
@@ -241,6 +236,7 @@ export async function POST(request: NextRequest) {
         subaccount,
         bearer: "account",
         metadata: {
+          fee_policy: "independent-v1",
           cause_id: causeId,
           user_id: user.id,
           amount: numAmount,
@@ -260,7 +256,6 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Process the successful charge to record donation, update stats, notify donor
       const processResult = await processSuccessfulCharge(reference);
       if (!processResult.ok) {
         return apiError(
@@ -269,7 +264,6 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Fetch created donation details
       const donation = await prisma.donation.findFirst({
         where: { paystack_reference: reference },
         include: {

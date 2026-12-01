@@ -3,7 +3,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
-// The default radio border is white in this theme, so it needs an explicit one.
 const radioClass = "h-5 w-5 border-2 border-ink data-[state=checked]:bg-ink";
 
 export function SendTimingField({

@@ -35,7 +35,7 @@ export async function logApiRequest({
         error_code: errorCode ?? null,
         ip_address: ipAddress,
         response_time_ms: startedAt ? Date.now() - startedAt : null,
-      }
+      },
     });
   } catch (error) {
     console.error("Failed to log API request", error);

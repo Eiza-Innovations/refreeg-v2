@@ -1,5 +1,3 @@
-// Referral dashboard core. Deliberately NOT a "use server" module so both web
-// server actions and Bearer-JWT mobile API routes can share this query logic.
 import { randomBytes } from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -29,10 +27,6 @@ export type ReferralDashboardData = {
   referrals: ReferralRow[];
 };
 
-// Short, human-shareable referral codes. The alphabet drops 0/O/1/I/L so a
-// code read aloud or typed from a screenshot can't be misread. 8 chars from
-// 31 symbols is ~850 billion combinations, so collisions are rare and the
-// retry loop in ensureReferralCode handles the ones that still happen.
 const REFERRAL_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const REFERRAL_CODE_LENGTH = 8;
 
@@ -67,15 +61,13 @@ async function ensureReferralCode(
       });
       return code;
     } catch (err) {
-      // Unique-violation: someone else drew the same code: draw again.
       if (
         err instanceof Prisma.PrismaClientKnownRequestError &&
         err.code === "P2002"
       ) {
         continue;
       }
-      // Anything else (connectivity, etc.): fall back to the user id rather
-      // than failing the whole dashboard over a cosmetic code.
+
       break;
     }
   }

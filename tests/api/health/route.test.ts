@@ -7,10 +7,7 @@ jest.mock("@/lib/health/checks", () => ({
 }));
 
 import { GET } from "@/app/api/health/route";
-import {
-  isHealthCheckAuthorized,
-  runHealthChecks,
-} from "@/lib/health/checks";
+import { isHealthCheckAuthorized, runHealthChecks } from "@/lib/health/checks";
 
 describe("GET /api/health", () => {
   beforeEach(() => {

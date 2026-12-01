@@ -13,7 +13,6 @@ export async function GET(request: Request) {
       );
     }
 
-    // The state table is empty in production; cities carries every state name.
     const states = await prisma.city.findMany({
       where: {
         country_name: { equals: countryName, mode: "insensitive" },

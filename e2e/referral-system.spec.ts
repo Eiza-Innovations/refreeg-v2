@@ -80,7 +80,6 @@ test.describe("RefreeG - Referral System Flow", () => {
     page,
     context,
   }) => {
-    // FIX: Use non-null assertion since browser is guaranteed in test context
     const newContext = await context.browser()!.newContext();
     const newPage = await newContext.newPage();
 

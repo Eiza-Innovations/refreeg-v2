@@ -5,7 +5,6 @@ import {
   recentMonths,
 } from "@/lib/admin-analytics/period";
 
-// 23:30 UTC on 10 Nov is 00:30 on 11 Nov in Lagos.
 const now = new Date("2026-11-10T23:30:00.000Z");
 
 it("uses Lagos midnight for the day window and compares with last week", () => {

@@ -14,7 +14,7 @@ export default function DashboardCausesLoading() {
       aria-busy="true"
       aria-label="Loading your campaigns"
     >
-      {/* Header row (eyebrow + title + lead, Start a campaign button) */}
+      {}
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Skeleton className="h-3 w-28 rounded-full" />
@@ -24,7 +24,7 @@ export default function DashboardCausesLoading() {
         <Skeleton className="h-11 w-full rounded-xl sm:w-48" />
       </div>
 
-      {/* Status filter pills */}
+      {}
       <div className="mt-6 flex flex-wrap gap-2">
         {Array.from({ length: 5 }).map((_, i) => (
           <Skeleton
@@ -35,7 +35,7 @@ export default function DashboardCausesLoading() {
         ))}
       </div>
 
-      {/* Campaign cards */}
+      {}
       <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <div

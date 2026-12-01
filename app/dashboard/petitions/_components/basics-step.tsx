@@ -59,7 +59,7 @@ export function PetitionBasicsStep({
             <Label htmlFor="category">Category</Label>
             <Select
               value={form.category}
-              // Radix reports "" when a restored draft value is applied after mount.
+
               onValueChange={(value) =>
                 value && setFormFields("category", value)
               }

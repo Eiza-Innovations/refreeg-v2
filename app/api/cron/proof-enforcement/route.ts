@@ -17,7 +17,6 @@ export async function POST(req: NextRequest) {
   let pausedCount = 0;
   let remindedCount = 0;
 
-  // 0. EXPIRE: receipts sent back for info with no reply by the deadline are rejected.
   const expiredReceipts = await prisma.campaign_proof_updates.findMany({
     where: { status: "need_info", info_reply_by: { lt: now } },
     select: {
@@ -60,7 +59,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 1. PAUSE: Find pending requirements past their 7-day deadline
   const overdueReqs = await prisma.campaign_proof_requirements.findMany({
     where: { status: "pending", deadline: { lt: now } },
     include: {
@@ -103,7 +101,6 @@ export async function POST(req: NextRequest) {
     pausedCount++;
   }
 
-  // 2. REMIND: Find pending requirements due within 48h (respecting a 2-day cooldown)
   const in48h = new Date(now.getTime() + 48 * 60 * 60 * 1000);
   const cooldown = new Date(now.getTime() - 48 * 60 * 60 * 1000);
 

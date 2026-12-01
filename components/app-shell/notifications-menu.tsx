@@ -91,7 +91,6 @@ export function NotificationsMenu() {
       .catch(() => {});
   }, []);
 
-  // On mount for the dot, and again whenever the panel opens.
   useEffect(load, [load]);
   useEffect(() => {
     if (open) load();

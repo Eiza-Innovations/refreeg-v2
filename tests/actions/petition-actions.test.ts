@@ -220,7 +220,7 @@ describe("petition-actions", () => {
 
       expect(mockPrisma.petitions.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { status: "approved" },
+          where: { status: "approved", deleted_at: null },
         }),
       );
       expect(result[0].goal).toBe(100);
@@ -233,7 +233,7 @@ describe("petition-actions", () => {
 
       expect(await countPetitions()).toBe(3);
       expect(mockPrisma.petitions.count).toHaveBeenCalledWith({
-        where: { status: "approved" },
+        where: { status: "approved", deleted_at: null },
       });
     });
   });
@@ -346,7 +346,7 @@ describe("petition-actions", () => {
         }),
       );
       expect(mockPrisma.petitions.findMany).toHaveBeenCalledWith({
-        where: { user_id: "owner-1" },
+        where: { user_id: "owner-1", deleted_at: null },
         orderBy: { created_at: "desc" },
       });
     });
@@ -363,7 +363,10 @@ describe("petition-actions", () => {
     it("lets the owner delete a petition", async () => {
       await deletePetition("petition-1");
 
-      expect(removePetition).toHaveBeenCalledWith("petition-1");
+      expect(removePetition).toHaveBeenCalledWith("petition-1", {
+        deletedBy: "owner",
+        deletedReason: "owner deleted petition",
+      });
       expect(revalidatePath).toHaveBeenCalledWith("/dashboard/petitions");
     });
 

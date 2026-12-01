@@ -49,8 +49,7 @@ export default function Step2({
         </div>
       </div>
 
-      {/* CTA row sits after the choice cards so Continue is the last thing on
-          screen on phones; on desktop it spans beneath both columns. */}
+      {}
       <div className="flex gap-3 lg:col-span-2">
         <Button
           type="button"

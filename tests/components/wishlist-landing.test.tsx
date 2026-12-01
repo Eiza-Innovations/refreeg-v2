@@ -11,8 +11,6 @@ describe("WishlistLanding", () => {
     jest.clearAllMocks();
   });
 
-  // The accent word renders in its own span (the "lands." styling), so
-  // match the eyebrow element by its full text.
   const eyebrow = (text: string) =>
     screen.getByText(
       (_, el) =>
@@ -43,8 +41,7 @@ describe("WishlistLanding", () => {
     render(<WishlistLanding seasonal={true} />);
 
     expect(eyebrow("The Refreeg holiday wishlist")).toBeInTheDocument();
-    // The hero variant swaps with the season, per the seasonal contract:
-    // eyebrow, hero headline, body copy and placeholder all read the helper.
+
     expect(
       screen.getByRole("heading", {
         name: "This Christmas, ask for the gifts you'd actually love.",

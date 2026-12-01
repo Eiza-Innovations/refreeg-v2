@@ -25,8 +25,6 @@ import { wishlistAnalyticsColumns } from "./top-wishlists/columns";
 
 const BASE = "/dashboard/admin/wishlist-analytics";
 
-// percentChange already returns null when either side is null, so avgGift (which
-// is null when no gifts were made) flows through unchanged.
 const changeOf = (
   current: number | null,
   previous: number | null,

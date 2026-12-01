@@ -167,8 +167,6 @@ describe("POST /api/payments/initialize: Paystack and Flutterwave side by side",
       expect(res.body.fallbackAvailable).toBe(true);
     }
 
-    // Three provider-side failures: the breaker is open, Flutterwave is
-    // now allowed even without the kill switch.
     expect(isPaystackAvailable()).toBe(false);
     const fallback = await post({
       ...basePayload,
@@ -191,8 +189,6 @@ describe("POST /api/payments/initialize: Paystack and Flutterwave side by side",
   });
 
   it("reports an unconfigured Flutterwave instead of failing opaquely", async () => {
-    // No FLUTTERWAVE_SECRET_KEY configured.
-
     const res = await post({
       ...basePayload,
       paymentProvider: "flutterwave",

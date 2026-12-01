@@ -106,7 +106,6 @@ export default function AdminAnalytics() {
     csvContent += `Active Causes,${analytics.activeCauses.active}/${analytics.activeCauses.total},-,-\n`;
     csvContent += "\n";
 
-    // Donation Trends
     csvContent += "DONATION TRENDS\n";
     csvContent += "Period,Regular,Crypto,Total,Count\n";
     donationTrends.forEach((d) => {
@@ -189,7 +188,6 @@ export default function AdminAnalytics() {
     );
   }
 
-  // Chart Configs
   const donationConfig = {
     regular: {
       label: "Regular (₦)",
@@ -504,7 +502,7 @@ export default function AdminAnalytics() {
 
         <TabsContent value="operations" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-3">
-            {/* KYC Module */}
+            {}
             <Card className="col-span-1">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -567,7 +565,7 @@ export default function AdminAnalytics() {
               </CardContent>
             </Card>
 
-            {/* Failed Payments */}
+            {}
             <Card className="col-span-1">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -621,7 +619,7 @@ export default function AdminAnalytics() {
               </CardContent>
             </Card>
 
-            {/* Cause Lifecycle */}
+            {}
             <Card className="col-span-1">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">

@@ -117,7 +117,7 @@ export const faqCategories: FaqCategory[] = [
         id: "fees",
         question: "What fees does Refreeg charge?",
         answer:
-          "Our fee policy lists every fee up front, with no hidden charges. See the fee policy page for the current breakdown.",
+          "Givers pay a 2% platform service fee (capped at ₦10,000) plus the payment provider's processing fee, both shown before you confirm. Creators receive the full amount the giver chooses. The fee policy page lists every fee in full.",
       },
       {
         id: "payout-speed",

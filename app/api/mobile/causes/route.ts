@@ -124,9 +124,6 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
 
-    // We need to bypass the 'createCause' server action because it expects a 'File' object
-    // for coverImage and multimedia. The mobile app will send S3 keys instead.
-
     if (!body.title || !body.category || !body.goal) {
       return apiError("Missing required fields (title, category, goal)", 400);
     }

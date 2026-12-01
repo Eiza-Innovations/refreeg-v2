@@ -33,8 +33,6 @@ async function ftsIds(sql: string, query: string): Promise<string[] | null> {
     );
     return rows.map((r) => r.id);
   } catch {
-    // Migration not applied / extension missing / mocked prisma — the
-    // caller's `contains` predicate still stands on its own.
     return null;
   }
 }

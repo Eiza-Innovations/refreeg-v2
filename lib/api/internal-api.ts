@@ -1,9 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 
-// Internal-only HTTP endpoints (email dispatch etc.) are reachable by anyone
-// on the internet, so they must present a shared secret that is not part of
-// any client bundle. Server-side callers use internalApiHeaders() to attach it.
 export const INTERNAL_API_KEY_HEADER = "x-internal-api-key";
 
 export function assertInternalApiKey(request: Request): NextResponse | null {

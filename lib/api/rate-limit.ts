@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { getClientIp } from "@/lib/api/client-ip";
 import { apiError } from "@/lib/api/response";
 
-// Small fixed-window in-memory limiter with a bounded key set per namespace.
-// Per process: pair with edge limits (CloudFront/WAF) for distributed enforcement.
 type Bucket = { count: number; resetAt: number };
 
 export interface RateLimitOptions {
@@ -37,7 +35,6 @@ function evictOverflow(
     if (b.resetAt <= now) buckets.delete(k);
   }
 
-  // Still full of live buckets: drop oldest insertion order so memory stays bounded.
   while (buckets.size >= maxKeys) {
     const oldest = buckets.keys().next().value;
     if (oldest === undefined) break;
@@ -47,7 +44,7 @@ function evictOverflow(
 
 function resolveClientKey(headers?: Headers): string {
   if (!headers) return "unknown";
-  // Non-production load tests can simulate distinct clients without weakening production spoofing guards.
+
   if (process.env.NODE_ENV !== "production") {
     const simulated = headers.get("x-simulated-client-ip")?.trim();
     if (simulated) return simulated;

@@ -77,7 +77,7 @@ describe("GiveModal (Paystack and Flutterwave side by side)", () => {
       expect.objectContaining({
         amount: 5000,
         paymentProvider: "paystack",
-        // The fee preview and the payload agree on the Paystack formula.
+
         serviceFee: calculateServiceFee(5000, "paystack"),
         subaccounts: [{ subaccount: "ACCT_owner", share: 500000 }],
       }),
@@ -153,7 +153,6 @@ describe("GiveModal (Paystack and Flutterwave side by side)", () => {
     renderModal();
     fireEvent.click(await screen.findByRole("button", { name: "Give ₦5,000" }));
 
-    // The fallback card appears and explains the situation.
     const fallback = await screen.findByRole("alert");
     expect(fallback).toHaveTextContent("Paystack is unavailable right now");
 
@@ -166,7 +165,7 @@ describe("GiveModal (Paystack and Flutterwave side by side)", () => {
       expect.objectContaining({
         amount: 5000,
         paymentProvider: "flutterwave",
-        // No Paystack subaccount may reach Flutterwave.
+
         subaccounts: [],
       }),
     );

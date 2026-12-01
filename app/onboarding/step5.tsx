@@ -14,8 +14,7 @@ export default function Step5({
   onboardingData,
 }: Step5Props) {
   const isOrg = onboardingData.accountType === "organization";
-  // With a redirect from the page they came from, the button takes them back
-  // there, so "Go to dashboard" would be wrong.
+
   const hasRedirect = !!safeRedirect(useSearchParams().get("redirect"));
   const name = onboardingData.profile.firstName || user.name || "there";
 

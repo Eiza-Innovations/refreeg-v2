@@ -15,7 +15,7 @@ export default function DashboardPetitionsLoading() {
       aria-busy="true"
       aria-label="Loading your petitions"
     >
-      {/* Header row (eyebrow + title + lead, Start a petition button) */}
+      {}
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Skeleton className="h-3 w-24 rounded-full" />
@@ -25,7 +25,7 @@ export default function DashboardPetitionsLoading() {
         <Skeleton className="h-11 w-full rounded-xl sm:w-48" />
       </div>
 
-      {/* Status filter pills */}
+      {}
       <div className="mt-6 flex flex-wrap gap-2">
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton
@@ -36,7 +36,7 @@ export default function DashboardPetitionsLoading() {
         ))}
       </div>
 
-      {/* Petition cards */}
+      {}
       <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <div

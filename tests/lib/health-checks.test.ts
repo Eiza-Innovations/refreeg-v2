@@ -113,9 +113,7 @@ describe("runHealthChecks", () => {
   it("returns unavailable when a service check times out", async () => {
     jest.useFakeTimers();
 
-    mockPrisma.$queryRaw.mockImplementation(
-      () => new Promise(() => undefined),
-    );
+    mockPrisma.$queryRaw.mockImplementation(() => new Promise(() => undefined));
     mockPrisma.pledges.findFirst.mockResolvedValue({ id: "pledge-1" });
     (global.fetch as jest.Mock).mockResolvedValue({ ok: true });
 
@@ -157,9 +155,7 @@ describe("runDatabaseHealthCheck", () => {
   it("returns unavailable when the database check times out", async () => {
     jest.useFakeTimers();
 
-    mockPrisma.$queryRaw.mockImplementation(
-      () => new Promise(() => undefined),
-    );
+    mockPrisma.$queryRaw.mockImplementation(() => new Promise(() => undefined));
 
     const resultPromise = runDatabaseHealthCheck();
     await jest.advanceTimersByTimeAsync(5_001);

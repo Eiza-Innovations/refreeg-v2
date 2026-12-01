@@ -71,8 +71,7 @@ function GiveForm({ props }: { props: QuickDonateModalProps }) {
         full_name: form.name.trim() || "Supporter",
         serviceFee: calculateServiceFee(amount, payWith),
         paymentProvider: payWith,
-        // Flutterwave needs its own sub-account; the server creates or looks
-        // it up when none is sent. Never send the Paystack one there.
+
         subaccounts:
           payWith === "paystack" && props.subaccount
             ? [{ subaccount: props.subaccount, share: amount * 100 }]
@@ -82,8 +81,7 @@ function GiveForm({ props }: { props: QuickDonateModalProps }) {
       });
     } catch (error) {
       const initError = error as PaymentInitializeError;
-      // Only a failed Paystack attempt (with the server confirming the
-      // fallback) opens the Flutterwave card — never a failed fallback.
+
       if (
         payWith === "paystack" &&
         initError?.code === "provider_unavailable" &&

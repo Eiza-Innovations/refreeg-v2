@@ -83,7 +83,6 @@ describe("useSignupForm", () => {
       "Accept the terms and privacy policy to continue.",
     );
 
-    // Ticking the box again clears it.
     act(() => result.current.setFormFields("agreeTerms", true));
     expect(result.current.termsError).toBeUndefined();
   });
@@ -126,7 +125,6 @@ describe("useSignupForm", () => {
     );
     expect(push).not.toHaveBeenCalled();
 
-    // Editing a field clears the stale error.
     act(() => result.current.setFormFields("email", "other@example.com"));
     expect(result.current.submitError).toBeNull();
   });

@@ -24,7 +24,6 @@ export async function GET(
 
     const { user: authUser } = await authenticateMobileRequest(request);
 
-    // Find profile by UUID or username or case-insensitive username/fullName
     let profile = null;
     if (UUID_REGEX.test(username)) {
       profile = await prisma.user.findUnique({
@@ -53,7 +52,6 @@ export async function GET(
       return apiError("Profile not found", 404);
     }
 
-    // Fetch user's causes (approved)
     const causes = await prisma.cause.findMany({
       where: {
         userId: profile.id,
@@ -75,7 +73,6 @@ export async function GET(
 
     const causeIds = causes.map((c) => c.id);
 
-    // Calculate real stats
     const campaignsCount = causes.length;
     const deliveredAmount = causes.reduce(
       (acc, c) => acc + Number(c.raised || 0),
@@ -92,9 +89,6 @@ export async function GET(
           })
         : 0;
 
-    // Giving metrics for this profile owner: completed cause donations plus
-    // wishlist gifts (guest gifts made with their email count too). Additive
-    // fields — existing clients keep working.
     const [donationsMade, wishlistGifts] = await Promise.all([
       prisma.donation.count({
         where: { userId: profile.id, status: "completed" },
