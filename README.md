@@ -45,6 +45,7 @@ Optional integrations, enabled by their variables:
 | AWS S3 uploads              | `AWS_REGION`, `AWS_S3_BUCKET` (or an EC2 instance role)                                                     |
 | ConvertKit newsletter       | `CONVERTKIT_API_KEY`, `CONVERTKIT_API_SECRET`, `CONVERTKIT_FORM_ID`                                         |
 | Cron and internal endpoints | `CRON_SECRET`, `INTERNAL_API_KEY`, `REVALIDATION_SECRET`                                                    |
+| Admin announcements         | `UNSUBSCRIBE_SECRET` (required), `ANNOUNCEMENT_MAX_RECIPIENTS` (optional, default 10000)                    |
 
 Payment webhooks need a public URL during development; run `ngrok http 3000` and point the provider dashboards at it.
 
