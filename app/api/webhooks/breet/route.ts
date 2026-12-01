@@ -1,3 +1,7 @@
+import {
+  compareCryptoAmount,
+  CRYPTO_MINIMUM_USDT,
+} from "@/lib/payments/breet-estimate";
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/prisma";
@@ -69,12 +73,40 @@ export async function GET(req: Request) {
           status: "completed",
           donationId: { not: null },
         },
-        select: { donationId: true },
+        select: {
+          tradeId: true,
+          cryptoAmount: true,
+          amountUsd: true,
+          rate: true,
+          feeUsd: true,
+          flagFeeUsd: true,
+          markupPercent: true,
+        },
+        orderBy: { updatedAt: "desc" },
       });
+      const receipt = recorded
+        ? {
+            reference: recorded.tradeId,
+            amount: String(recorded.cryptoAmount),
+            amountUsd: String(recorded.amountUsd),
+            rate: String(recorded.rate),
+            feeUsd: recorded.feeUsd?.toString() ?? null,
+            flagFeeUsd: recorded.flagFeeUsd?.toString() ?? null,
+            markupPercent: recorded.markupPercent?.toString() ?? null,
+            amountMatch: compareCryptoAmount(
+              intent.expectedCryptoAmount == null
+                ? null
+                : Number(intent.expectedCryptoAmount),
+              Number(recorded.cryptoAmount),
+            ),
+            belowMinimum: Number(recorded.cryptoAmount) < CRYPTO_MINIMUM_USDT,
+          }
+        : null;
       return NextResponse.json(
         {
           hasNewDonation: Boolean(recorded),
           paymentStatus: recorded ? "received" : intent.status,
+          receipt,
         },
         {
           headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" },

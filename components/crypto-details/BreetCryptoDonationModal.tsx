@@ -1,6 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  parseCryptoAmount,
+  CRYPTO_MINIMUM_USDT,
+  CRYPTO_MARKUP_PERCENT,
+  CRYPTO_PROVIDER_PERCENT,
+} from "@/lib/payments/breet-estimate";
+import { Input } from "@/components/ui/input";
+import type { BreetQuote, BreetReceipt } from "@/types/breet-checkout-types";
 import QRCode from "react-qr-code";
 import {
   Dialog,
@@ -23,12 +31,19 @@ import type {
 } from "@/types/breet-checkout-types";
 import { P } from "@/components/marketing/Typography";
 
+const naira = (amount: number) =>
+  amount.toLocaleString("en-NG", { style: "currency", currency: "NGN" });
+
 export function BreetCryptoDonationModal({
   causeId,
   donorId,
   triggerClassName,
   triggerLabel = "Donate with Crypto (USDT)",
 }: BreetCryptoDonationModalProps) {
+  const [amount, setAmount] = useState(String(CRYPTO_MINIMUM_USDT));
+  const [quote, setQuote] = useState<BreetQuote | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [receipt, setReceipt] = useState<BreetReceipt | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -52,7 +67,41 @@ export function BreetCryptoDonationModal({
     [],
   );
 
+  useEffect(() => {
+    if (!isOpen || paymentData || loading) return;
+    const controller = new AbortController();
+    setQuote(null);
+    setQuoteLoading(false);
+    if (parseCryptoAmount(amount) === null) return;
+    setQuoteLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(
+          `/api/webhooks/breet/quote?amount=${encodeURIComponent(amount)}`,
+          { signal: controller.signal, cache: "no-store" },
+        );
+        if (!response.ok) throw new Error("Quote unavailable");
+        const result = await response.json();
+        if (!controller.signal.aborted) setQuote(result);
+      } catch {
+        /* Display unavailable state, never a fabricated rate. */
+      } finally {
+        if (!controller.signal.aborted) setQuoteLoading(false);
+      }
+    }, 400);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOpen, amount, paymentData, loading]);
+
+  const canContinue =
+    quote !== null &&
+    quote.amount === parseCryptoAmount(amount) &&
+    !quoteLoading;
+
   async function initializeCryptoCheckout() {
+    if (loading || !canContinue) return;
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -66,7 +115,7 @@ export function BreetCryptoDonationModal({
       const response = await fetch("/api/webhooks/breet/get-address", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ causeId, donorId }),
+        body: JSON.stringify({ causeId, donorId, amount }),
         signal: controller.signal,
       });
       const result = await response.json();
@@ -83,11 +132,13 @@ export function BreetCryptoDonationModal({
             : "Crypto checkout could not be prepared. Please try again.",
         );
       }
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted) {
         setPaymentData({
           address: result.address,
           checkoutToken: result.checkoutToken,
         });
+        if (result.quote) setQuote(result.quote);
+      }
     } catch (err) {
       if (!controller.signal.aborted)
         setError(
@@ -129,6 +180,7 @@ export function BreetCryptoDonationModal({
         if (typeof result.paymentStatus === "string")
           setPaymentStatus(result.paymentStatus);
         if (result.hasNewDonation === true) {
+          setReceipt(result.receipt ?? null);
           setIsConfirmed(true);
           localStorage.removeItem("donationAttempt");
           router.refresh();
@@ -153,6 +205,8 @@ export function BreetCryptoDonationModal({
     requestRef.current?.abort();
     if (copyTimer.current) clearTimeout(copyTimer.current);
     setIsOpen(false);
+    setQuote(null);
+    setReceipt(null);
     setLoading(false);
     setIsConfirmed(false);
     setPaymentData(null);
@@ -185,7 +239,6 @@ export function BreetCryptoDonationModal({
       onOpenChange={(open) => {
         if (open) {
           setIsOpen(true);
-          void initializeCryptoCheckout();
         } else handleClose();
       }}
     >
@@ -238,6 +291,45 @@ export function BreetCryptoDonationModal({
               Your crypto donation has been recorded. Bank settlement is handled
               separately by our payment provider.
             </P>
+            {receipt && (
+              <div className="w-full space-y-2 rounded-xl border border-hairline p-4 text-left text-sm">
+                <P>Received: {receipt.amount} USDT</P>
+                <P>
+                  Gross converted value:{" "}
+                  {naira(Number(receipt.amountUsd) * Number(receipt.rate))}
+                </P>
+                <P>
+                  Breet fee:{" "}
+                  {receipt.feeUsd === null
+                    ? "Not yet reported"
+                    : `$${receipt.feeUsd}`}
+                </P>
+                <P>
+                  Resolution fee:{" "}
+                  {receipt.flagFeeUsd === null
+                    ? "Not reported"
+                    : `$${receipt.flagFeeUsd}`}
+                </P>
+                <P>
+                  Reported markup:{" "}
+                  {receipt.markupPercent === null
+                    ? "Not yet reported"
+                    : `${receipt.markupPercent}%`}
+                </P>
+                <P className="break-all text-xs">
+                  Trade reference: {receipt.reference}
+                </P>
+                {(receipt.belowMinimum ||
+                  receipt.amountMatch === "underpaid" ||
+                  receipt.amountMatch === "overpaid") && (
+                  <P className="text-rust">
+                    The received amount differs from the requested amount or
+                    minimum. The actual verified deposit has been recorded.
+                    Contact support before sending more funds.
+                  </P>
+                )}
+              </div>
+            )}
             <Button variant="ink" onClick={handleClose} className="w-full">
               Close
             </Button>
@@ -254,6 +346,12 @@ export function BreetCryptoDonationModal({
               </div>
               <Badge variant="blue">USDT · Solana (SPL)</Badge>
             </div>
+            {quote && (
+              <P className="text-sm text-ink/70">
+                Requested amount: {quote.amount} USDT. Estimated organizer
+                proceeds: {naira(quote.net)} before additional charges.
+              </P>
+            )}
             <P className="text-sm leading-relaxed text-ink/70">
               Send only USDT on Solana to this address. Breet converts eligible
               donations to naira for settlement to the organizer’s bank account.
@@ -325,18 +423,76 @@ export function BreetCryptoDonationModal({
           </div>
         ) : (
           <div className="space-y-4">
-            <CalloutBanner
-              variant="rust"
-              title="Checkout unavailable"
-              description={error || "Crypto checkout could not be prepared."}
-              role="alert"
+            <label htmlFor="breet-amount" className="block text-sm font-medium">
+              Donation amount (USDT)
+            </label>
+            <Input
+              id="breet-amount"
+              inputMode="decimal"
+              value={amount}
+              onChange={(event) => {
+                setAmount(event.target.value);
+                setQuote(null);
+              }}
+              className="w-full rounded-xl border border-hairline bg-surface p-3 text-ink"
             />
+            <CalloutBanner
+              variant="blue"
+              title={`Minimum donation: ${CRYPTO_MINIMUM_USDT} USDT`}
+              description="RefreeG requires a minimum donation of 15 USDT to account for crypto processing and settlement costs."
+            />
+            {quoteLoading ? (
+              <div role="status">
+                <P className="text-sm text-ink/70">
+                  Retrieving conversion estimate…
+                </P>
+              </div>
+            ) : quote ? (
+              <div className="space-y-2 rounded-xl border border-hairline p-4 text-sm">
+                <P>Indicative rate: {naira(quote.rate)} / USDT</P>
+                <P>Gross value: {naira(quote.gross)}</P>
+                <P>
+                  RefreeG markup ({CRYPTO_MARKUP_PERCENT}%):{" "}
+                  {naira(quote.markup)}
+                </P>
+                <P>
+                  Breet fee ({CRYPTO_PROVIDER_PERCENT}%):{" "}
+                  {naira(quote.providerFee)}
+                </P>
+                <P className="font-semibold">
+                  Estimated proceeds: {naira(quote.net)}
+                </P>
+                <P className="text-xs text-ink/70">
+                  Estimate only. Assumes both fees apply to the gross value.
+                  Actual rate, deduction order and additional wallet or
+                  settlement fees may differ. The estimate is refreshed when
+                  preparing the address.
+                </P>
+              </div>
+            ) : (
+              <div role="status">
+                <P className="text-sm text-ink/70">
+                  {parseCryptoAmount(amount) === null
+                    ? "Enter at least 15 USDT, up to six decimal places."
+                    : "Conversion estimate unavailable. Change the amount or reopen the checkout to retry."}
+                </P>
+              </div>
+            )}
+            {error && (
+              <CalloutBanner
+                variant="rust"
+                title="Checkout unavailable"
+                description={error}
+                role="alert"
+              />
+            )}
             <Button
               variant="ink"
+              disabled={!canContinue}
               onClick={() => void initializeCryptoCheckout()}
               className="w-full"
             >
-              Try again
+              Continue to payment
             </Button>
           </div>
         )}

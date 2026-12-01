@@ -1,3 +1,5 @@
+import { parseCryptoAmount } from "@/lib/payments/breet-estimate";
+import { getBreetQuote } from "@/lib/payments/breet-quote";
 import { NextResponse } from "next/server";
 import {
   breetAccountFingerprint,
@@ -31,6 +33,14 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { causeId, donorId } = body;
+    // Older clients may omit amount; new web checkout always sends it.
+    const expectedAmount =
+      body.amount === undefined ? null : parseCryptoAmount(body.amount);
+    if (body.amount !== undefined && expectedAmount === null)
+      return NextResponse.json(
+        { error: "Enter at least 15 USDT." },
+        { status: 400 },
+      );
     const signingSecret = process.env.AUTH_SECRET;
     if (!signingSecret) {
       return NextResponse.json(
@@ -222,6 +232,17 @@ export async function POST(req: Request) {
         { status: 503 },
       );
     }
+    let quote: Awaited<ReturnType<typeof getBreetQuote>> | null = null;
+    if (expectedAmount !== null) {
+      try {
+        quote = await getBreetQuote(expectedAmount);
+      } catch {
+        return NextResponse.json(
+          { error: "Conversion estimate temporarily unavailable." },
+          { status: 503 },
+        );
+      }
+    }
     const intent = await prisma.cryptoPaymentIntent.create({
       data: {
         environment,
@@ -238,6 +259,9 @@ export async function POST(req: Request) {
         ),
         assetId,
         assetIdentifier,
+        expectedCryptoAmount: expectedAmount,
+        quotedRate: quote?.rate,
+        quotedAt: quote ? new Date(quote.quotedAt) : undefined,
         label,
         expiresAt: new Date(startedAt + 24 * 60 * 60 * 1000),
       },
@@ -267,6 +291,7 @@ export async function POST(req: Request) {
               ? "SANDBOX_BREET_GATEWAY"
               : "LIVE_BREET_GATEWAY",
           address: wallet.address,
+          quote,
           checkoutToken: signBreetCheckout(
             {
               causeId,

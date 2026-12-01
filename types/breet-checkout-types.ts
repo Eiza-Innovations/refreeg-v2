@@ -18,3 +18,23 @@ export type BreetCryptoDonationModalProps = {
   triggerClassName?: string;
   triggerLabel?: string;
 };
+
+export type BreetQuote = ReturnType<
+  typeof import("@/lib/payments/breet-estimate").estimateCryptoDonation
+> & {
+  quotedAt: string;
+};
+
+export type BreetReceipt = {
+  reference: string;
+  amount: string;
+  amountUsd: string;
+  rate: string;
+  feeUsd: string | null;
+  flagFeeUsd: string | null;
+  markupPercent: string | null;
+  amountMatch: ReturnType<
+    typeof import("@/lib/payments/breet-estimate").compareCryptoAmount
+  >;
+  belowMinimum: boolean;
+};
