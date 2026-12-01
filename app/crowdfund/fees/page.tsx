@@ -11,12 +11,12 @@ const processingFees = [
   {
     provider: "Paystack",
     detail:
-      "1.5% of the donation, plus a ₦100 flat fee on donations above ₦2,500. Capped at ₦2,000 per transaction.",
+      "1.5% of the payment, plus a ₦100 flat fee on payments of ₦2,500 or more (the flat fee is waived below ₦2,500). Capped at ₦2,000 per transaction.",
   },
   {
     provider: "Flutterwave",
     detail:
-      "1.4% of the donation (the amount is adjusted so the net lands whole). This fee is not capped.",
+      "1.4% of the payment (the amount is adjusted so the net lands whole). This fee is not capped.",
   },
 ];
 
@@ -24,7 +24,7 @@ const rows: { title: string; body: string[] }[] = [
   {
     title: "What giving costs",
     body: [
-      "You pay the amount you choose to give, plus a platform service fee and a payment processing fee charged by the payment provider (Paystack or Flutterwave). Both fees are calculated in Naira and shown on the payment screen before you confirm. Nothing is added silently.",
+      "You pay the amount you choose to give, plus a platform service fee and a payment processing fee charged by the payment provider (Paystack or Flutterwave). Both fees are calculated in Naira and shown, with your total, before you confirm. The total updates if you switch between Paystack and Flutterwave. Nothing is added silently.",
       "Guest giving works the same way: you do not need an account, and the receipt goes to the email you enter.",
     ],
   },
@@ -78,7 +78,7 @@ export default function FeePolicyPage() {
         Fee Policy
       </h1>
       <p className="mt-3 text-sm text-ink/60">
-        Last updated 28 November 2026 · Eiza Innovations Limited (RC 8032815)
+        Last updated 30 November 2026 · Eiza Innovations Limited (RC 8032815)
       </p>
       <p className="mt-6 text-base leading-7 text-ink/70">
         Every fee on RefreeG, up front. No hidden charges, no fine print

@@ -97,9 +97,12 @@ export default function PaymentProviderSelectPage() {
           title="Processing fees differ between providers"
           description={
             <>
-              <strong>Paystack</strong> caps its processing fee at ₦2,000.{" "}
-              <strong>Flutterwave</strong> charges 1.4%, capped at ₦10,000
-              total.
+              <strong>Paystack</strong> charges 1.5% plus ₦100 (the ₦100 is
+              waived below ₦2,500) and caps its fee at ₦2,000.{" "}
+              <strong>Flutterwave</strong> charges 1.4% with no cap. Your
+              service fee and processing fee together stay within ₦10,000 unless
+              Flutterwave&apos;s fee alone exceeds it, in which case no service
+              fee is added. Full details are on our fee policy page.
             </>
           }
         />

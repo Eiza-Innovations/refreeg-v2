@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import AdBanner from "@/components/marketing/AdBanner";
 
 export const metadata: Metadata = {
-  title: "How It Works | Refreeg",
+  title: "How It Works",
   description:
     "Learn how Refreeg connects donors with cause creators through our secure donation platform.",
 };
@@ -79,7 +79,9 @@ export default function HowItWorksPage() {
                 <span>Browse and discover causes that matter to you</span>
               </li>
               <li className="flex items-start gap-2">
-                <span>Make secure donations through Paystack</span>
+                <span>
+                  Make secure donations through Paystack or Flutterwave
+                </span>
               </li>
               <li className="flex items-start gap-2">
                 <span>Receive instant confirmation of your donation</span>
@@ -101,10 +103,15 @@ export default function HowItWorksPage() {
                 <span>Create and share your cause with the world</span>
               </li>
               <li className="flex items-start gap-2">
-                <span>Receive donations directly to your Paystack account</span>
+                <span>
+                  Receive donations directly to your registered bank account
+                </span>
               </li>
               <li className="flex items-start gap-2">
-                <span>No platform fees - keep 100% of donations</span>
+                <span>
+                  Givers cover the fees, so you receive the full amount they
+                  give
+                </span>
               </li>
               <li className="flex items-start gap-2">
                 <span>Engage with your donors and share updates</span>
