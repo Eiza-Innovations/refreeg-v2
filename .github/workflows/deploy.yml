@@ -266,7 +266,7 @@ jobs:
           STORE_REVIEW_DEMO_EMAIL: ${{ secrets.STORE_REVIEW_DEMO_EMAIL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           UNSUBSCRIBE_SECRET: ${{ secrets.UNSUBSCRIBE_SECRET }}
-          ANNOUNCEMENT_MAX_RECIPIENTS: ${{ secrets.ANNOUNCEMENT_MAX_RECIPIENTS }}
+          ANNOUNCEMENT_MAX_RECIPIENTS: ${{ vars.ANNOUNCEMENT_MAX_RECIPIENTS }}
         run: |
           cat > secrets.env <<EOF
           DIDIT_WEBHOOK_SECRET=${DIDIT_WEBHOOK_SECRET}
