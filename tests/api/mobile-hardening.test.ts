@@ -2,6 +2,7 @@ import { parsePagination } from "@/lib/api/pagination";
 import { prisma } from "@/lib/prisma";
 import { GET as getKycSession } from "@/app/api/mobile/kyc/session/[sessionId]/route";
 import { POST as createKycSession } from "@/app/api/mobile/kyc/route";
+import { signBreetCheckout } from "@/lib/payments/breet-checkout";
 import { GET as getBreetStatus } from "@/app/api/webhooks/breet/route";
 import { GET as getUserDonations } from "@/app/api/mobile/donations/user/route";
 import { GET as getBanks } from "@/app/api/mobile/geo/banks/route";
@@ -91,7 +92,11 @@ describe("QA Security & Performance Hardening", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    process.env = { ...originalEnv, DIDIT_API_KEY: "test-didit-key" };
+    process.env = {
+      ...originalEnv,
+      DIDIT_API_KEY: "test-didit-key",
+      AUTH_SECRET: "test-checkout-secret",
+    };
     global.fetch = jest.fn();
   });
 
@@ -181,6 +186,44 @@ describe("QA Security & Performance Hardening", () => {
       expect(prisma.crypto_donations.findFirst).not.toHaveBeenCalled();
     });
 
+    it("rejects unsigned campaign-only polling", async () => {
+      const res = await getBreetStatus({
+        url: "https://www.refreeg.com/api/webhooks/breet?checkStatus=true&causeId=11111111-1111-4111-8111-111111111111",
+        headers: new Headers(),
+      } as any);
+      expect(res.status).toBe(403);
+      expect(prisma.crypto_donations.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("scopes confirmation to the signed checkout address and donor", async () => {
+      const causeId = "11111111-1111-4111-8111-111111111111";
+      const startedAt = Date.now();
+      const token = signBreetCheckout(
+        { causeId, donorId: null, address: "guest-wallet-a", startedAt },
+        process.env.AUTH_SECRET!,
+      );
+      (prisma.crypto_donations.findFirst as jest.Mock).mockResolvedValueOnce(
+        null,
+      );
+      const res = await getBreetStatus({
+        url: `https://www.refreeg.com/api/webhooks/breet?checkStatus=true&causeId=${causeId}`,
+        headers: new Headers({ "x-breet-checkout": token }),
+      } as any);
+      expect(await res.json()).toEqual({ hasNewDonation: false });
+      expect(prisma.crypto_donations.findFirst).toHaveBeenCalledWith({
+        where: {
+          cause_id: causeId,
+          user_id: null,
+          recipient_address: "guest-wallet-a",
+          status: "completed",
+          network: "Solana Mainnet",
+          currency: "USDT",
+          created_at: { gte: new Date(startedAt) },
+        },
+        select: { id: true },
+      });
+    });
+
     it("does not leak raw error messages on internal failure", async () => {
       const errorSpy = jest
         .spyOn(console, "error")
@@ -191,6 +234,17 @@ describe("QA Security & Performance Hardening", () => {
 
       const res = await getBreetStatus({
         url: "https://www.refreeg.com/api/webhooks/breet?checkStatus=true&causeId=11111111-1111-4111-8111-111111111111",
+        headers: new Headers({
+          "x-breet-checkout": signBreetCheckout(
+            {
+              causeId: "11111111-1111-4111-8111-111111111111",
+              donorId: null,
+              address: "test-address",
+              startedAt: Date.now(),
+            },
+            process.env.AUTH_SECRET!,
+          ),
+        }),
       } as any);
 
       expect(res.status).toBe(500);

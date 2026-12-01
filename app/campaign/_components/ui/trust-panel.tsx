@@ -1,3 +1,5 @@
+"use client";
+
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { ShieldCheck, ChevronDown } from "lucide-react";
@@ -17,6 +19,7 @@ const ShareModal = dynamic(
   () =>
     import("@/components/engagement/ShareModal").then((mod) => mod.ShareModal),
   {
+    ssr: false,
     loading: () => <Skeleton className="h-10 w-10 rounded-full" />,
   },
 );

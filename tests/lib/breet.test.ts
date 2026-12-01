@@ -47,10 +47,13 @@ describe("resolveBreetBankId", () => {
     expect(resolveBreetBankId("First Bank", BANKS)).toBe("12");
   });
 
-  it("matches when the saved name is a substring of Breet's name", () => {
+  it("matches explicit aliases", () => {
     expect(resolveBreetBankId("Kuda", BANKS)).toBe("23");
     expect(resolveBreetBankId("Opay", BANKS)).toBe("25");
-    expect(resolveBreetBankId("Wema", BANKS)).toBe("42");
+    expect(
+      resolveBreetBankId("OPay Digital Services Limited (OPay)", BANKS),
+    ).toBe("25");
+    expect(resolveBreetBankId("Access", BANKS)).toBeNull();
   });
 
   it("ignores case, spaces and punctuation on both sides", () => {
@@ -95,18 +98,18 @@ const ASSETS: BreetDepositAsset[] = [
 ];
 
 describe("resolveBreetDepositAssetId", () => {
-  it("picks the symbol's asset on the requested network, preferring the identifier", () => {
+  it("picks the symbol's asset on the requested network, returning the asset id", () => {
     expect(resolveBreetDepositAssetId(ASSETS, "USDT", "Solana")).toBe(
-      "USDT_B7ZDHS8D_TOR7",
+      "64b7f0aa1111aaaaaaaaaa01",
     );
     expect(resolveBreetDepositAssetId(ASSETS, "USDT", "Ethereum")).toBe(
-      "USDT_ERC20",
+      "64b7f0aa1111aaaaaaaaaa02",
     );
   });
 
   it("is case-insensitive on symbol and network", () => {
     expect(resolveBreetDepositAssetId(ASSETS, "usdt", "solana")).toBe(
-      "USDT_B7ZDHS8D_TOR7",
+      "64b7f0aa1111aaaaaaaaaa01",
     );
   });
 

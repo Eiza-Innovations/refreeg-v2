@@ -4,7 +4,7 @@
 jest.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
-    campaign_funnel_events: { findFirst: jest.fn(), create: jest.fn() },
+    campaign_funnel_events: { findFirst: jest.fn(), createMany: jest.fn() },
   },
 }));
 
@@ -98,7 +98,7 @@ describe("recordPaymentOutcome", () => {
   it("ignores payments the web funnel didn't start", async () => {
     mockPrisma.campaign_funnel_events.findFirst.mockResolvedValue(null);
     await recordPaymentOutcome("ref_1", { status: "success" });
-    expect(mockPrisma.campaign_funnel_events.create).not.toHaveBeenCalled();
+    expect(mockPrisma.campaign_funnel_events.createMany).not.toHaveBeenCalled();
   });
 
   it("records a failed step with its reason on the started session", async () => {
@@ -111,13 +111,14 @@ describe("recordPaymentOutcome", () => {
       first_time: null,
     });
     await recordPaymentOutcome("ref_1", { status: "failed", channel: "card" });
-    expect(mockPrisma.campaign_funnel_events.create).toHaveBeenCalledWith({
+    expect(mockPrisma.campaign_funnel_events.createMany).toHaveBeenCalledWith({
       data: expect.objectContaining({
         cause_id: "c1",
         session_id: "s1",
         step: "failed",
         reason: "card_declined",
       }),
+      skipDuplicates: true,
     });
   });
 });

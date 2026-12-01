@@ -1,25 +1,27 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "react-qr-code";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Copy, Check, Loader2, Info, CheckCircle2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { CalloutBanner } from "@/components/ui/callout-banner";
+import { Check, CheckCircle2, Copy, Info, Loader2, Wallet } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 
-interface BreetCryptoDonationModalProps {
-  causeId: string;
-  donorId: string | null;
-  triggerClassName?: string;
-  triggerLabel?: string;
-}
+import type {
+  BreetCheckoutPayment,
+  BreetCryptoDonationModalProps,
+} from "@/types/breet-checkout-types";
+import { P } from "@/components/marketing/Typography";
 
 export function BreetCryptoDonationModal({
   causeId,
@@ -30,100 +32,147 @@ export function BreetCryptoDonationModal({
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [paymentData, setPaymentData] = useState<{
-    address: string;
-  } | null>(null);
-
+  const [paymentData, setPaymentData] = useState<BreetCheckoutPayment | null>(
+    null,
+  );
   const [isConfirmed, setIsConfirmed] = useState(false);
-  const pollingRef = useRef<NodeJS.Timeout | null>(null);
-
+  const [error, setError] = useState("");
+  const [pollError, setPollError] = useState("");
+  const requestRef = useRef<AbortController | null>(null);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { toast } = useToast();
   const router = useRouter();
 
-  const initializeCryptoCheckout = async () => {
+  useEffect(
+    () => () => {
+      requestRef.current?.abort();
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+    },
+    [],
+  );
+
+  async function initializeCryptoCheckout() {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
     setLoading(true);
+    setError("");
+    setPollError("");
+    setPaymentData(null);
     setIsConfirmed(false);
     try {
       const response = await fetch("/api/webhooks/breet/get-address", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ causeId, donorId }),
+        signal: controller.signal,
       });
-
       const result = await response.json();
-
-      if (!response.ok || !result.success) {
+      if (
+        !response.ok ||
+        !result.success ||
+        typeof result.address !== "string" ||
+        !result.address ||
+        typeof result.checkoutToken !== "string"
+      ) {
         throw new Error(
-          result.error || "Failed to acquire target wallet channel keys",
+          typeof result.error === "string"
+            ? result.error
+            : "Crypto checkout could not be prepared. Please try again.",
         );
       }
-
-      setPaymentData({
-        address: result.address,
-      });
-    } catch (error: any) {
-      console.error("Checkout modal launch breakdown:", error.message);
-      toast({
-        variant: "destructive",
-        title: "Gateway Connection Error",
-        description:
-          "Unable to establish secure stablecoin rails. Please close and try again.",
-      });
+      if (!controller.signal.aborted)
+        setPaymentData({
+          address: result.address,
+          checkoutToken: result.checkoutToken,
+        });
+    } catch (err) {
+      if (!controller.signal.aborted)
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Crypto checkout could not be prepared.",
+        );
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  };
+  }
 
   useEffect(() => {
-    if (isOpen && paymentData && !isConfirmed) {
-      pollingRef.current = setInterval(async () => {
-        try {
-          const checkResponse = await fetch(
-            `/api/webhooks/breet?checkStatus=true&causeId=${causeId}`,
+    if (!isOpen || !paymentData || isConfirmed) return;
+    const controller = new AbortController();
+    const { checkoutToken } = paymentData;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const response = await fetch(
+          `/api/webhooks/breet?checkStatus=true&causeId=${encodeURIComponent(causeId)}`,
+          {
+            headers: { "x-breet-checkout": checkoutToken },
+            cache: "no-store",
+            signal: controller.signal,
+          },
+        );
+        if (controller.signal.aborted) return;
+        if (response.status === 403) {
+          setPollError(
+            "This checkout has expired. If you already sent USDT, contact support with your transaction reference.",
           );
-          const checkResult = await checkResponse.json();
-
-          if (checkResult.hasNewDonation) {
-            setIsConfirmed(true);
-
-            localStorage.removeItem("donationAttempt");
-
-            if (pollingRef.current) clearInterval(pollingRef.current);
-            toast({
-              title: "Payment Confirmed! 🎉",
-              description: "Your crypto donation has settled successfully.",
-            });
-            router.refresh();
-          }
-        } catch (e) {
-          console.error("Status polling error:", e);
+          return;
         }
-      }, 3000);
+        if (!response.ok) throw new Error("Status unavailable");
+        const result = await response.json();
+        if (controller.signal.aborted) return;
+        setPollError("");
+        if (result.hasNewDonation === true) {
+          setIsConfirmed(true);
+          localStorage.removeItem("donationAttempt");
+          router.refresh();
+          return;
+        }
+      } catch {
+        if (!controller.signal.aborted)
+          setPollError(
+            "Payment status is temporarily unavailable. We will keep checking.",
+          );
+      }
+      if (!controller.signal.aborted) timer = setTimeout(poll, 3000);
     }
-
+    timer = setTimeout(poll, 3000);
     return () => {
-      if (pollingRef.current) clearInterval(pollingRef.current);
+      controller.abort();
+      clearTimeout(timer);
     };
-  }, [isOpen, paymentData, isConfirmed, causeId, router, toast]);
+  }, [isOpen, paymentData, isConfirmed, causeId, router]);
 
-  const handleClose = () => {
-    if (pollingRef.current) clearInterval(pollingRef.current);
+  function handleClose() {
+    requestRef.current?.abort();
+    if (copyTimer.current) clearTimeout(copyTimer.current);
     setIsOpen(false);
+    setLoading(false);
     setIsConfirmed(false);
     setPaymentData(null);
     setCopied(false);
-  };
+    setError("");
+    setPollError("");
+  }
 
-  const copyAddressToClipboard = () => {
+  async function copyAddressToClipboard() {
     if (!paymentData) return;
-    navigator.clipboard.writeText(paymentData.address);
-    setCopied(true);
-    toast({
-      title: "Copied!",
-      description: "Solana SPL USDT address copied to clipboard cleanly.",
-    });
-    setTimeout(() => setCopied(false), 2000);
-  };
+    try {
+      await navigator.clipboard.writeText(paymentData.address);
+      setCopied(true);
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 2000);
+      toast({ title: "Address copied" });
+    } catch {
+      toast({
+        variant: "destructive",
+        title: "Could not copy address",
+        description: "Select and copy the address manually.",
+      });
+    }
+  }
 
   return (
     <Dialog
@@ -131,10 +180,8 @@ export function BreetCryptoDonationModal({
       onOpenChange={(open) => {
         if (open) {
           setIsOpen(true);
-          if (!paymentData) initializeCryptoCheckout();
-        } else {
-          handleClose();
-        }
+          void initializeCryptoCheckout();
+        } else handleClose();
       }}
     >
       <DialogTrigger asChild>
@@ -142,124 +189,134 @@ export function BreetCryptoDonationModal({
           variant={triggerClassName ? "surface" : "ink"}
           className={
             triggerClassName ||
-            "w-full gap-x-2 rounded-xl py-6 text-base font-semibold"
+            "w-full gap-2 rounded-xl py-6 text-base font-semibold"
           }
         >
-          <svg
-            className="h-5 w-5 fill-[#14F195] bg-white rounded-full p-0.5 shrink-0"
-            viewBox="0 0 24 24"
-          >
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.62 6.77h3.46v2.18h-3.46v1.4c1.19.11 2.29.38 3.19.78l-.63 1.95c-.96-.4-2.12-.66-3.32-.73v4.88h-1.74v-4.87c-1.2.06-2.35.31-3.32.72l-.63-1.95c.9-.4 2-.67 3.19-.78v-1.4H6.92V8.77h3.46V5.45h1.62v3.32z" />
-          </svg>
+          <Wallet className="h-5 w-5 shrink-0" aria-hidden="true" />
           {triggerLabel}
         </Button>
       </DialogTrigger>
-
-      <DialogContent className="sm:max-w-md bg-white border border-slate-100 rounded-2xl p-6 shadow-xl">
-        <DialogHeader>
-          <DialogTitle className="text-xl font-bold text-center text-slate-900">
-            {isConfirmed
-              ? "Donation Received!"
-              : "Send Solana-USDT Contribution"}
+      <DialogContent className="max-h-[90dvh] w-[calc(100%_-_2rem)] overflow-y-auto rounded-3xl border-hairline bg-surface p-6 text-ink shadow-sheet sm:max-w-md sm:rounded-3xl">
+        <DialogHeader className="pr-6 text-left">
+          <DialogTitle className="font-fraunces text-2xl font-medium leading-tight text-ink">
+            {isConfirmed ? "Donation received" : "Donate with USDT"}
           </DialogTitle>
+          <DialogDescription className="text-sm leading-relaxed text-ink/70">
+            {isConfirmed
+              ? "Thank you for supporting this campaign."
+              : "Send USDT using the Solana network."}
+          </DialogDescription>
         </DialogHeader>
-
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-12 space-y-4">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-            <p className="text-sm text-slate-500 font-medium">
-              Generating your secure payment address...
-            </p>
+          <div
+            className="flex flex-col items-center gap-3 py-10 text-center"
+            role="status"
+          >
+            <Loader2
+              className="h-7 w-7 animate-spin text-gold motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            <P className="text-sm text-ink/70">
+              Preparing your payment address…
+            </P>
           </div>
         ) : isConfirmed ? (
-          <div className="flex flex-col items-center justify-center py-8 space-y-4 text-center">
-            <div className="rounded-full bg-emerald-50 p-3 text-emerald-500 animate-bounce">
-              <CheckCircle2 className="h-16 w-16" />
-            </div>
-            <h3 className="text-lg font-bold text-slate-900">
-              Donation Received Successfully!
-            </h3>
-            <p className="text-sm text-slate-500 px-6">
-              Thank you! Your donation has been safely sent and converted to
-              local cash for the organizer.
-            </p>
-
-            <Button
-              onClick={handleClose}
-              className="mt-4 rounded-xl bg-slate-900 px-6 text-white hover:bg-slate-800"
-            >
-              Close Window
+          <div
+            className="flex flex-col items-center gap-4 py-5 text-center"
+            role="status"
+          >
+            <CheckCircle2
+              className="h-12 w-12 text-forest"
+              aria-hidden="true"
+            />
+            <P className="text-sm text-ink/70">
+              Your crypto donation has been recorded. Bank settlement is handled
+              separately by our payment provider.
+            </P>
+            <Button variant="ink" onClick={handleClose} className="w-full">
+              Close
             </Button>
           </div>
         ) : paymentData ? (
-          <div className="flex flex-col items-center space-y-5 pt-2">
-            <div className="relative p-4 border border-slate-100 bg-white rounded-2xl shadow-inner max-w-[200px] aspect-square flex items-center justify-center">
-              {}
-              <QRCode
-                value={paymentData.address}
-                size={168}
-                style={{ width: "100%", height: "100%" }}
-              />
-            </div>
-
-            <div className="w-full text-center space-y-3">
-              {}
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#14F195]/10 border border-[#14F195]/20 px-3 py-1 text-xs font-bold text-[#14F195] bg-slate-900 select-none">
-                <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
-                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.62 6.77h3.46v2.18h-3.46v1.4c1.19.11 2.29.38 3.19.78l-.63 1.95c-.96-.4-2.12-.66-3.32-.73v4.88h-1.74v-4.87c-1.2.06-2.35.31-3.32.72l-.63-1.95c.9-.4 2-.67 3.19-.78v-1.4H6.92V8.77h3.46V5.45h1.62v3.32z" />
-                </svg>
-                <span>USDT • Solana (SPL) Network</span>
+          <div className="flex flex-col gap-4">
+            <div className="mx-auto flex flex-col items-center gap-3">
+              <div className="rounded-2xl border border-hairline bg-surface p-4">
+                <QRCode
+                  value={paymentData.address}
+                  size={168}
+                  title="USDT Solana deposit address"
+                />
               </div>
-
-              <p className="text-xs text-slate-500 px-2 leading-relaxed">
-                Transfer stablecoin <strong>USDT</strong> straight to this
-                address. It will automatically liquidate to Naira (NGN) and
-                settle inside the organizer&apos;s bank account.
-              </p>
+              <Badge variant="blue">USDT · Solana (SPL)</Badge>
             </div>
-
-            <div className="w-full flex items-center bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-x-2">
-              <p className="font-mono text-xs text-slate-700 truncate flex-1 select-all pl-2">
-                {paymentData.address}
-              </p>
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={copyAddressToClipboard}
-                className="h-9 w-9 shrink-0 text-slate-400 hover:text-slate-900 rounded-lg transition-colors"
-              >
-                {copied ? (
-                  <Check className="h-4 w-4 text-emerald-500" />
-                ) : (
-                  <Copy className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
-
-            <div className="w-full flex items-start gap-2.5 rounded-xl bg-blue-50/50 border border-blue-100 p-3.5 text-xs text-slate-600">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-              <div className="leading-normal space-y-1">
-                <p>
-                  <strong>
-                    Note: there is a 15 USDT minimum requirement for crypto
-                    donations on this network.
-                  </strong>
-                </p>
+            <P className="text-sm leading-relaxed text-ink/70">
+              Send only USDT on Solana to this address. Breet converts eligible
+              donations to naira for settlement to the organizer’s bank account.
+            </P>
+            <div className="space-y-1.5">
+              <P className="text-sm font-medium">Deposit address</P>
+              <div className="flex items-center gap-2 rounded-xl border border-hairline bg-bone p-3">
+                <P className="min-w-0 flex-1 select-all break-all font-mono text-xs">
+                  {paymentData.address}
+                </P>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={copyAddressToClipboard}
+                  aria-label={
+                    copied ? "Address copied" : "Copy deposit address"
+                  }
+                  className="h-11 w-11 shrink-0"
+                >
+                  {copied ? (
+                    <Check className="h-4 w-4 text-forest" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
+                </Button>
               </div>
             </div>
-
-            <div className="w-full text-center border-t border-slate-100 pt-4 flex items-center justify-center space-x-2 text-xs font-semibold text-slate-400">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#14F195]" />
-              <span>
-                Awaiting transaction verification proof confirmations over the
-                wire...
-              </span>
-            </div>
+            <CalloutBanner
+              variant="blue"
+              title="Note"
+              description="RefreeG requires a minimum donation of 15 USDT to account for crypto processing and settlement costs."
+              icon={
+                <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              }
+            />
+            <CalloutBanner
+              variant="gold"
+              title="Awaiting payment"
+              description="Once you send USDT, we will check for your transaction automatically."
+              icon={
+                <Loader2
+                  className="mt-0.5 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+              }
+              role="status"
+            />
+            {pollError && (
+              <div role="status">
+                <P className="text-sm text-rust">{pollError}</P>
+              </div>
+            )}
           </div>
         ) : (
-          <div className="text-center py-6 text-sm text-red-500">
-            System initialization failure. Please close and re-trigger this
-            modal container.
+          <div className="space-y-4">
+            <CalloutBanner
+              variant="rust"
+              title="Checkout unavailable"
+              description={error || "Crypto checkout could not be prepared."}
+              role="alert"
+            />
+            <Button
+              variant="ink"
+              onClick={() => void initializeCryptoCheckout()}
+              className="w-full"
+            >
+              Try again
+            </Button>
           </div>
         )}
       </DialogContent>

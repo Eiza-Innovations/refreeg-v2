@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  newBreetCheckoutLabel,
+  signBreetCheckout,
+} from "@/lib/payments/breet-checkout";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth/auth";
 import {
@@ -14,16 +18,23 @@ import {
 
 import { getClientIp } from "@/lib/api/client-ip";
 import { checkRateLimit } from "@/lib/api/rate-limit";
+import { isUuid } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
 
-const FALLBACK_ASSET_ID = "USDT_SOL";
 const NARRATION = "Refreeg Solana Checkout";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { causeId, donorId } = body;
+    const signingSecret = process.env.AUTH_SECRET;
+    if (!signingSecret) {
+      return NextResponse.json(
+        { error: "Crypto checkout is temporarily unavailable" },
+        { status: 503 },
+      );
+    }
 
     if (!causeId) {
       return NextResponse.json(
@@ -32,10 +43,12 @@ export async function POST(req: Request) {
       );
     }
 
-    if (typeof causeId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(causeId)) {
+    if (typeof causeId !== "string" || !isUuid(causeId)) {
       return NextResponse.json({ error: "Invalid causeId" }, { status: 400 });
     }
 
+    // Donor identity comes from the session only; a caller-supplied donorId
+    // is never trusted. Signed-out checkouts are attributed to "guest".
     const session = await auth();
     const sessionUserId = session?.user?.id;
     if (donorId && donorId !== "guest" && donorId !== sessionUserId) {
@@ -65,7 +78,7 @@ export async function POST(req: Request) {
       include: { user: true },
     });
 
-    if (!causeDetails || !causeDetails.user) {
+    if (!causeDetails || !causeDetails.user || causeDetails.deleted_at) {
       return NextResponse.json(
         { error: "Target campaign records not found" },
         { status: 404 },
@@ -95,10 +108,23 @@ export async function POST(req: Request) {
       );
     }
 
-    const banks = await fetchBreetBanks().catch((err: any) => {
-      console.error("💥 Could not load Breet bank list:", err?.message);
-      return [];
-    });
+    // Breet routes the payout by ITS bank id (GET /payments/banks), so the
+    // creator's saved bank name must resolve - guessing a code would send
+    // the settlement to the wrong bank.
+    let banks: Awaited<ReturnType<typeof fetchBreetBanks>>;
+    try {
+      banks = await fetchBreetBanks();
+      if (!banks.length) throw new Error("Empty settlement bank list");
+    } catch (error) {
+      console.error(
+        "[Breet] Settlement bank list unavailable",
+        error instanceof Error ? error.message : "Unknown error",
+      );
+      return NextResponse.json(
+        { error: "Crypto settlement services are temporarily unavailable." },
+        { status: 503 },
+      );
+    }
     const bankId = resolveBreetBankId(bankName, banks);
     if (!bankId) {
       console.error(
@@ -113,23 +139,41 @@ export async function POST(req: Request) {
       );
     }
 
-    const trackingDonorId = verifiedDonorId;
-    const label = `${trackingDonorId}_${causeId}`;
-
-    let assetId = process.env.BREET_ASSET_ID || null;
-    if (!assetId) {
-      const assets = await fetchBreetDepositAssets().catch((err: any) => {
-        console.error("💥 Could not load Breet deposit assets:", err?.message);
-        return [];
-      });
+    const label = newBreetCheckoutLabel(verifiedDonorId, causeId);
+    const startedAt = Date.now();
+    let assetId: string | null;
+    try {
+      const assets = await fetchBreetDepositAssets();
       assetId = resolveBreetDepositAssetId(assets, "USDT", "Solana");
-      if (!assetId) {
-        console.warn(
-          `⚠️ No USDT/Solana deposit asset found; falling back to ${FALLBACK_ASSET_ID}`,
-        );
-        assetId = FALLBACK_ASSET_ID;
-      }
+    } catch (error) {
+      console.error(
+        "[Breet] Deposit assets unavailable",
+        error instanceof Error ? error.message : "Unknown error",
+      );
+      return NextResponse.json(
+        { error: "Crypto checkout is temporarily unavailable." },
+        { status: 503 },
+      );
     }
+    if (!assetId) {
+      return NextResponse.json(
+        { error: "USDT on Solana is temporarily unavailable." },
+        { status: 503 },
+      );
+    }
+    const checkoutResponse = (address: string) =>
+      NextResponse.json(
+        {
+          success: true,
+          source: "LIVE_BREET_GATEWAY",
+          address,
+          checkoutToken: signBreetCheckout(
+            { causeId, donorId: sessionUserId || null, address, startedAt },
+            signingSecret,
+          ),
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      );
 
     try {
       const wallet = await generateBreetWalletAddress({
@@ -139,28 +183,25 @@ export async function POST(req: Request) {
         accountNumber: bankAccountNumber,
         narration: NARRATION,
       });
-      return NextResponse.json({
-        success: true,
-        source: "LIVE_BREET_GATEWAY",
-        address: wallet.address,
-      });
+      return checkoutResponse(wallet.address);
     } catch (genError: any) {
+      // Recover only the exact checkout label and only after bank update succeeds.
       if (genError?.breetStatus === 400) {
         const existing = await findBreetWalletByLabel(label);
         if (existing) {
           try {
             await updateBreetWalletBank(existing.id, bankId, bankAccountNumber);
-          } catch (bankErr: any) {
-            console.warn(
-              "⚠️ Could not refresh linked bank on existing wallet:",
-              bankErr?.message,
+          } catch {
+            console.error("[Breet] Existing wallet settlement update failed");
+            return NextResponse.json(
+              {
+                error:
+                  "Crypto settlement services are temporarily unavailable.",
+              },
+              { status: 503 },
             );
           }
-          return NextResponse.json({
-            success: true,
-            source: "LIVE_BREET_GATEWAY",
-            address: existing.address,
-          });
+          return checkoutResponse(existing.address);
         }
       }
       console.error("💥 Breet address generation failed:", genError?.message);

@@ -1,3 +1,5 @@
+"use client";
+
 import { motion } from "framer-motion";
 import { CalendarClock } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -13,6 +15,7 @@ const ShareModal = dynamic(
   () =>
     import("@/components/engagement/ShareModal").then((mod) => mod.ShareModal),
   {
+    ssr: false,
     loading: () => <Skeleton className="h-10 w-10 rounded-full" />,
   },
 );

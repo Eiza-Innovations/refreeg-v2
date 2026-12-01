@@ -10,6 +10,7 @@ import {
 } from "@/lib/payments/breet";
 import { getClientIp } from "@/lib/api/client-ip";
 import { isUuid } from "@/lib/uuid";
+import { verifyBreetCheckout } from "@/lib/payments/breet-checkout";
 
 export const dynamic = "force-dynamic";
 
@@ -24,30 +25,39 @@ const BREET_IPS = [
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const checkStatus = searchParams.get("checkStatus");
     const causeId = searchParams.get("causeId");
-
-    if (checkStatus && causeId) {
-      if (!isUuid(causeId)) {
-        return NextResponse.json({ error: "Invalid causeId" }, { status: 400 });
-      }
-      const dynamicWindow = new Date(Date.now() - 3 * 60 * 1000);
-      const recentRecord = await prisma.crypto_donations.findFirst({
-        where: {
-          cause_id: causeId,
-          created_at: { gte: dynamicWindow },
-        },
-        orderBy: { created_at: "desc" },
-      });
-
+    const token = req.headers?.get("x-breet-checkout") || "";
+    if (!searchParams.get("checkStatus") || !causeId || !isUuid(causeId)) {
       return NextResponse.json(
-        { hasNewDonation: !!recentRecord },
-        {
-          headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" },
-        },
+        { error: "Invalid checkout criteria" },
+        { status: 400 },
       );
     }
-    return NextResponse.json({ error: "Missing criteria" }, { status: 400 });
+    const checkout = verifyBreetCheckout(token, process.env.AUTH_SECRET || "");
+    if (!checkout || checkout.causeId !== causeId) {
+      return NextResponse.json(
+        { error: "Invalid or expired checkout" },
+        { status: 403 },
+      );
+    }
+    const recentRecord = await prisma.crypto_donations.findFirst({
+      where: {
+        cause_id: checkout.causeId,
+        user_id: checkout.donorId,
+        recipient_address: checkout.address,
+        status: "completed",
+        network: "Solana Mainnet",
+        currency: "USDT",
+        created_at: { gte: new Date(checkout.startedAt) },
+      },
+      select: { id: true },
+    });
+    return NextResponse.json(
+      { hasNewDonation: Boolean(recentRecord) },
+      {
+        headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" },
+      },
+    );
   } catch (err: any) {
     console.error("Breet webhook status check error:", err);
     return NextResponse.json(
