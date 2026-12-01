@@ -51,7 +51,7 @@ export function createUsersColumns(currentUserRole: string) {
           );
         }
         return (
-          <Badge variant="outline" className="gap-1 text-ink/70">
+          <Badge variant="held" className="gap-1 text-ink/70">
             <User className="h-3 w-3" />
             User
           </Badge>

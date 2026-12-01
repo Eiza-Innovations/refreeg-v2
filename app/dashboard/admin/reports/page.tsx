@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getUserRole } from "@/actions/admin/role-actions";
+import { getUserRole } from "@/lib/auth/admin-auth";
 import {
   Card,
   CardDescription,

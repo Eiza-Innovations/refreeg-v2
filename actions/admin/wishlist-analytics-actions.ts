@@ -1,10 +1,10 @@
 "use server";
 
+import { runReport } from "@/lib/campaign-analytics/run-report";
 import { unstable_cache } from "next/cache";
-import { requireAdminOrManager } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/prisma";
-import { DAY_MS, reportingWindow } from "@/lib/campaign-analytics/period";
-import { analyticsPeriodSchema } from "@/lib/schemas/campaign-analytics.schema";
+import { reportingWindow } from "@/lib/campaign-analytics/period";
+import { trendSeries } from "@/lib/campaign-analytics/trend-series";
 import {
   WISHLIST_ANALYTICS_TAG,
   wishlistOwnerName,
@@ -16,43 +16,10 @@ import type {
   WishlistAnalyticsRow,
   WishlistItemRow,
   WishlistOverview,
-  WishlistTrendPoint,
 } from "@/types/wishlist-analytics-types";
 
 const TOP_PREVIEW = 5;
 const TOP_WISHLISTS_LIMIT = 100;
-const SERIES_MAX_BUCKETS = 31;
-
-// The reporting window is anchored to Lagos wall-clock (WAT, see
-// lib/campaign-analytics/period.ts); these formatters read the same timezone so
-// a gift at 23:59 WAT lands in the last hour of a "day" window, not the next.
-const lagosHour = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  hour12: false,
-  timeZone: "Africa/Lagos",
-});
-const lagosDay = new Intl.DateTimeFormat("en-GB", {
-  day: "2-digit",
-  timeZone: "Africa/Lagos",
-});
-const lagosMonth = new Intl.DateTimeFormat("en-GB", {
-  month: "numeric",
-  timeZone: "Africa/Lagos",
-});
-const MONTH_LABELS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
 
 async function completedContributions(
   from: Date,
@@ -74,57 +41,6 @@ async function completedContributions(
         ]
       : [],
   );
-}
-
-function hourLabel(hour: number) {
-  const h = ((hour + 11) % 12) + 1;
-  return `${h}${hour < 12 ? "a" : "p"}`;
-}
-
-/** Bucket contributions into a trend series sized for the period; Decimal→number already done. */
-function buildSeries(
-  rows: ContributionPoint[],
-  period: AnalyticsPeriod,
-  from: Date,
-  to: Date,
-): WishlistTrendPoint[] {
-  const rawBuckets =
-    period === "day"
-      ? 24
-      : period === "year"
-        ? 12
-        : Math.max(1, Math.ceil((to.getTime() - from.getTime()) / DAY_MS));
-  const total = Math.min(rawBuckets, SERIES_MAX_BUCKETS);
-  const buckets = Array.from({ length: total }, () => ({
-    amount: 0,
-    count: 0,
-  }));
-
-  for (const row of rows) {
-    if (row.createdAt < from || row.createdAt >= to) continue;
-    let idx =
-      period === "day"
-        ? Number(lagosHour.format(row.createdAt))
-        : period === "year"
-          ? Number(lagosMonth.format(row.createdAt)) - 1
-          : Number(lagosDay.format(row.createdAt)) - 1;
-    // A long month window that exceeds the cap folds older days into the last bucket.
-    if (period === "month" && idx >= total) idx = total - 1;
-    if (idx < 0 || idx >= total) continue;
-    buckets[idx].amount += row.amount;
-    buckets[idx].count += 1;
-  }
-
-  return buckets.map((bucket, idx) => ({
-    label:
-      period === "day"
-        ? hourLabel(idx)
-        : period === "year"
-          ? MONTH_LABELS[idx]
-          : `${idx + 1}`,
-    amount: bucket.amount,
-    count: bucket.count,
-  }));
 }
 
 function rankByItem(rows: ContributionPoint[]) {
@@ -320,7 +236,7 @@ async function loadOverview(
     activeWishlists,
     totalRaised: Number(totals._sum.contributed ?? 0),
     totalTarget: Number(totals._sum.price ?? 0),
-    series: buildSeries(current, period, w.from, w.to),
+    series: trendSeries(current, period, w.from, w.to),
     cohortLabel: w.label,
     topWishlists,
     topItems,
@@ -347,30 +263,14 @@ const getTopWishlistsData = unstable_cache(
   { revalidate: 300, tags: [WISHLIST_ANALYTICS_TAG] },
 );
 
-async function runReport<T>(
-  period: AnalyticsPeriod | null,
-  load: () => Promise<T>,
-) {
-  try {
-    await requireAdminOrManager();
-    if (period !== null && !analyticsPeriodSchema.safeParse(period).success) {
-      return { success: false, error: "Unknown period", data: null };
-    }
-    return { success: true, error: null, data: await load() };
-  } catch (error) {
-    console.error("Wishlist analytics report failed:", error);
-    return {
-      success: false,
-      error: "Couldn't load this report. Try again.",
-      data: null,
-    };
-  }
-}
-
 export async function getWishlistOverview(period: AnalyticsPeriod) {
-  return runReport(period, () => getWishlistOverviewData(period));
+  return runReport("Wishlist analytics", period, () =>
+    getWishlistOverviewData(period),
+  );
 }
 
 export async function getTopWishlists(period: AnalyticsPeriod) {
-  return runReport(period, () => getTopWishlistsData(period));
+  return runReport("Wishlist analytics", period, () =>
+    getTopWishlistsData(period),
+  );
 }

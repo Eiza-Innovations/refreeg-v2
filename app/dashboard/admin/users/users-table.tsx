@@ -5,16 +5,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { PaginationButton } from "@/components/engagement/PaginationButton";
 import { Small } from "@/components/marketing/Typography";
 import { createUsersColumns } from "./columns";
-import type { UserWithRole } from "@/types";
-
-interface UsersTableProps {
-  users: UserWithRole[];
-  currentUserRole: string;
-  page: number;
-  pageSize: number;
-  total: number;
-  totalPages: number;
-}
+import type { UsersTableProps } from "@/types/role-types";
 
 export function UsersTable({
   users,
@@ -31,11 +22,9 @@ export function UsersTable({
 
   return (
     <div>
-      <div className="rounded-lg border border-hairline">
-        <DataTable columns={columns} data={users} />
-      </div>
-      <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
-        <Small className="text-ink/60">
+      <DataTable columns={columns} data={users} />
+      <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row sm:px-6">
+        <Small className="text-xs text-ink/50">
           {total === 0
             ? "0 users"
             : `Showing ${(page - 1) * pageSize + 1}–${

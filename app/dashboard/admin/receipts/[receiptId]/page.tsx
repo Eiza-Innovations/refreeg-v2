@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, ChevronLeft } from "lucide-react";
 import { auth } from "@/lib/auth/auth";
-import { getUserRole } from "@/actions/admin/role-actions";
+import { getUserRole } from "@/lib/auth/admin-auth";
 import {
   getAdminReceiptDetail,
   getAdminReceiptQueue,

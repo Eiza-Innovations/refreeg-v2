@@ -1,4 +1,4 @@
-import type { Kpi } from "@/types/campaign-analytics-types";
+import type { Kpi, TrendPoint } from "@/types/campaign-analytics-types";
 
 /**
  * Internal loader row: a completed contribution with Decimal→number already
@@ -8,13 +8,6 @@ export type ContributionPoint = {
   amount: number;
   createdAt: Date;
   itemId: string;
-};
-
-/** One bar in the gifts-over-time trend chart. */
-export type WishlistTrendPoint = {
-  label: string;
-  amount: number;
-  count: number;
 };
 
 /** A wishlist ranked by gift activity, for the top-wishlists table and overview preview. */
@@ -59,7 +52,7 @@ export type WishlistOverview = {
   activeWishlists: number;
   totalRaised: number;
   totalTarget: number;
-  series: WishlistTrendPoint[];
+  series: TrendPoint[];
   cohortLabel: string;
   topWishlists: WishlistAnalyticsRow[];
   topItems: WishlistItemRow[];

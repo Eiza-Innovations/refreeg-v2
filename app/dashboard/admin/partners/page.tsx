@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getAdminPartnerCreditsDashboard } from "@/actions/partners/partner-credit-actions";
-import { getUserRole } from "@/actions/admin/role-actions";
+import { getUserRole } from "@/lib/auth/admin-auth";
 import {
   Card,
   CardDescription,
