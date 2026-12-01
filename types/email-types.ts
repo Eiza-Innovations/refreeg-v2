@@ -1,3 +1,5 @@
+import type { AudienceSpec } from "@/types/email-audience-types";
+
 export type EmailTriggerItem = {
   key: string;
   label: string;
@@ -12,7 +14,9 @@ export type AnnouncementStatus =
 export type AnnouncementItem = {
   id: string;
   title: string;
+  /** Base group; see `customAudience` for whether it was narrowed. */
   audience: string;
+  customAudience: boolean;
   status: AnnouncementStatus;
   scheduledAt: string;
   completedAt: string | null;
@@ -64,7 +68,7 @@ export type TemplateBlock =
 
 export type AnnouncementDetail = {
   id: string;
-  audience: string;
+  audience: AudienceSpec;
   title: string;
   blocks: EmailBlock[];
   scheduledAt: string;

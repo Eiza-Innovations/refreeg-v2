@@ -6,6 +6,9 @@ import {
   toTemplateBlocks,
 } from "@/lib/email/announcement-content";
 import { unsubscribeUrl } from "@/lib/email/unsubscribe-token";
+import { defaultAudienceSpec } from "@/lib/email/audience-label";
+import type { EmailAudience } from "@/lib/options/email-audience.options";
+import type { AudienceSpec } from "@/types/email-audience-types";
 import type {
   AnnouncementContent,
   EmailBlock,
@@ -26,6 +29,16 @@ export const announcementBlocks = (row: {
   link_path: string | null;
   blocks: unknown;
 }) => (row.blocks as EmailBlock[] | null) ?? legacyBlocks(row);
+
+/** Audience for a stored row; rows saved before filters use their base group alone. */
+export const announcementAudience = (row: {
+  audience: string;
+  audience_spec: unknown;
+}) =>
+  (row.audience_spec as AudienceSpec | null) ?? {
+    ...defaultAudienceSpec(),
+    base: row.audience as EmailAudience,
+  };
 
 /**
  * Template context for one recipient, shared by real sends, the admin's test

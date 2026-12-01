@@ -10,11 +10,12 @@ import { sendTestAnnouncement } from "@/actions/admin/email-announcement-preview
 import { ANNOUNCEMENTS_KEY, useAnnouncement } from "@/hooks/use-email-admin";
 import { useToast } from "@/hooks/use-toast";
 import { useValidator } from "@/hooks/use-validator";
-import type { EmailAudience } from "@/lib/options/email-audience.options";
+import { defaultAudienceSpec } from "@/lib/email/audience-label";
 import {
   announcementErrors,
   announcementSchema,
 } from "@/lib/schemas/email-announcement.schema";
+import type { AudienceSpec } from "@/types/email-audience-types";
 import type {
   AnnouncementFormOptions,
   EmailBlock,
@@ -37,7 +38,7 @@ const newBlock = (
 };
 
 const emptyForm = () => ({
-  audience: "all_users" as EmailAudience,
+  audience: defaultAudienceSpec(),
   title: "",
   // Fixed ids: this runs on the server too, and random ones would not match
   // the browser's, breaking hydration of each field's label and id.
@@ -79,7 +80,7 @@ export function useAnnouncementForm({
     if (!editingId) return setForm(emptyForm());
     if (!announcement) return;
     setForm({
-      audience: announcement.audience as EmailAudience,
+      audience: announcement.audience,
       title: announcement.title,
       blocks: announcement.blocks,
       sendLater: true,
@@ -93,6 +94,15 @@ export function useAnnouncementForm({
   ) => {
     setForm((current) => ({ ...current, [key]: value }));
     clearError(key);
+  };
+
+  const setAudience = (audience: AudienceSpec) => {
+    setForm((current) => ({ ...current, audience }));
+    setErrors((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(([key]) => !key.startsWith("audience")),
+      ),
+    );
   };
 
   const setBlocks = (change: (blocks: EmailBlock[]) => EmailBlock[]) => {
@@ -172,6 +182,7 @@ export function useAnnouncementForm({
     submitError,
     setForm,
     setFormFields,
+    setAudience,
     blockActions,
     check,
     sendMutation,

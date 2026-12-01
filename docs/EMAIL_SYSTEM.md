@@ -39,9 +39,33 @@ secrets (Settings, Secrets and variables, Actions) rather than editing
 `ANNOUNCEMENT_MAX_RECIPIENTS`, set the secret again and redeploy. If it is
 missing, the workflows fall back to 10000.
 
-Audiences are defined in `lib/options/email-audience.options.ts` and resolved in
-`lib/email/audience.ts`. Blocked users and users without an email are never
-included. "Identity verified" means an approved KYC record.
+## Audiences
+
+An audience is a base group, narrowing filters, and exclusions (`AudienceSpec` in
+`types/email-audience-types.ts`):
+
+- **Base group**: All users, Campaign owners, Campaign owners (identity
+  verified), Donors, Identity verified users, or Organisations
+  (`lib/options/email-audience.options.ts`).
+- **Filters** narrow it: location (text the profile or interest location
+  contains), joined between two dates (Lagos calendar days), gave in the last N
+  days, gave at least an amount or number of donations, has a live campaign,
+  started or signed a petition, has or gave to a wishlist, and identity-check
+  status.
+- **Exclusions** leave out whole groups or specific email addresses.
+- **Saved audiences** store a spec under a name (`EmailAudienceSegment`) so it can
+  be reused; any admin or manager can load one, only admins save or delete.
+
+People who are blocked, have no email, or unsubscribed are never included,
+whatever the filters say.
+
+The audience is evaluated in one SQL query (`lib/email/audience-sql.ts`, run by
+`lib/email/audience.ts`), not by loading users into memory. Every value is a
+bound parameter. Text filters match literally (a `%` or `_` typed by an admin is
+not a wildcard). "Gave at least" filters group completed donations once, so they
+cost a scan of completed donations; the other filters use the indexes on the
+user columns. `EmailAnnouncement.audience` keeps the base group for lists and
+older rows, and `audience_spec` holds the full spec.
 
 ## Triggers
 

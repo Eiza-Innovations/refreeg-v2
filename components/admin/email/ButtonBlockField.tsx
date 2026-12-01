@@ -1,6 +1,7 @@
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fieldClass } from "@/components/ui/field-styles";
 import {
   BUTTON_LABEL_MAX,
   URL_MAX,
@@ -19,6 +20,7 @@ export function ButtonBlockField({
       <div className="space-y-1.5">
         <Label htmlFor={blockFieldId(block.id, "label")}>Button text</Label>
         <Input
+          className={fieldClass}
           id={blockFieldId(block.id, "label")}
           value={block.label}
           maxLength={BUTTON_LABEL_MAX}
@@ -30,6 +32,7 @@ export function ButtonBlockField({
       <div className="space-y-1.5">
         <Label htmlFor={blockFieldId(block.id, "url")}>Opens</Label>
         <Input
+          className={fieldClass}
           id={blockFieldId(block.id, "url")}
           value={block.url}
           maxLength={URL_MAX}

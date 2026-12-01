@@ -12,6 +12,7 @@ import {
   getAudienceReach,
 } from "@/actions/admin/email-announcement-actions";
 import { previewAnnouncement } from "@/actions/admin/email-announcement-preview-actions";
+import type { AudienceSpec } from "@/types/email-audience-types";
 import { emailBlockSchema } from "@/lib/schemas/email-announcement.schema";
 import { useDebounce } from "@/hooks/use-debounce";
 import type { EmailBlock, EmailTriggersResult } from "@/types/email-types";
@@ -65,12 +66,15 @@ export function useSetEmailTrigger() {
   });
 }
 
-export function useAudienceReach(audience: string) {
+/** How many people an audience reaches, refreshed once the admin pauses typing. */
+export function useAudienceReach(spec: AudienceSpec) {
+  // A string, so the debounce settles; a fresh object each render never would.
+  const key = useDebounce(JSON.stringify(spec), 400);
   const query = useQuery({
-    queryKey: ["email-reach", audience],
-    queryFn: () => getAudienceReach(audience),
-    enabled: !!audience,
+    queryKey: ["email-reach", key],
+    queryFn: () => getAudienceReach(JSON.parse(key)),
     staleTime: 30_000,
+    placeholderData: (previous) => previous,
   });
   const result = query.data;
   return {

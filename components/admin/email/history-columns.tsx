@@ -44,6 +44,7 @@ export const announcementColumns = ({
         <Span className="text-sm text-ink/70">
           {emailAudienceOptions.find((o) => o.value === row.original.audience)
             ?.label ?? row.original.audience}
+          {row.original.customAudience && " · custom"}
         </Span>
       ),
     }),

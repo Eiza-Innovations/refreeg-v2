@@ -1,6 +1,8 @@
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fieldClass } from "@/components/ui/field-styles";
+import { cn } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const radioClass = "h-5 w-5 border-2 border-ink data-[state=checked]:bg-ink";
@@ -42,7 +44,7 @@ export function SendTimingField({
           <Input
             type="datetime-local"
             aria-label="Send at"
-            className="w-auto"
+            className={cn("w-auto", fieldClass)}
             value={sendAt}
             onChange={(event) => onTimeChange(event.target.value)}
           />

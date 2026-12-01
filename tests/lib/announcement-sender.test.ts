@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import { prisma } from "@/lib/prisma";
+import { spec } from "../helpers/audience";
 import { sendMail } from "@/services/mail";
 import { countAudience, getRecipientBatch } from "@/lib/email/audience";
 import { loadMergeTagValues } from "@/lib/email/merge-tag-data";
@@ -162,8 +163,18 @@ describe("sendAnnouncement", () => {
       { sent_count: 3, failed_count: 0, last_user_id: "u3" },
       expect.objectContaining({ status: "sent" }),
     ]);
-    expect(mockBatch).toHaveBeenNthCalledWith(1, "campaign_owners", null, 100);
-    expect(mockBatch).toHaveBeenNthCalledWith(2, "campaign_owners", "u2", 100);
+    expect(mockBatch).toHaveBeenNthCalledWith(
+      1,
+      spec({ base: "campaign_owners" }),
+      null,
+      100,
+    );
+    expect(mockBatch).toHaveBeenNthCalledWith(
+      2,
+      spec({ base: "campaign_owners" }),
+      "u2",
+      100,
+    );
   });
 
   it("personalises each email and only loads the tags it uses", async () => {
@@ -233,12 +244,33 @@ describe("sendAnnouncement", () => {
 
     await sendAnnouncement("a1");
 
-    expect(mockBatch).toHaveBeenNthCalledWith(1, "campaign_owners", "u2", 100);
+    expect(mockBatch).toHaveBeenNthCalledWith(
+      1,
+      spec({ base: "campaign_owners" }),
+      "u2",
+      100,
+    );
     expect(updates()[0]).toEqual({
       sent_count: 3,
       failed_count: 1,
       last_user_id: "u3",
     });
+  });
+
+  it("sends to the saved filters and exclusions, not just the base group", async () => {
+    const audience = spec({
+      base: "donors",
+      filters: { location: "Lagos", minTotalDonated: 50000 },
+      excludeGroups: ["campaign_owners"],
+      excludeEmails: ["a@b.com"],
+    });
+    announcements.findUnique.mockResolvedValue(
+      row({ audience: "donors", audience_spec: audience }),
+    );
+    mockBatch.mockResolvedValue([]);
+    await sendAnnouncement("a1");
+    expect(mockCount).toHaveBeenCalledWith(audience);
+    expect(mockBatch).toHaveBeenCalledWith(audience, null, 100);
   });
 
   it("recounts the audience when a run starts", async () => {
@@ -344,7 +376,11 @@ describe("processDueAnnouncements", () => {
       where: { id: "a1", status: "sending", updated_at: stale },
       data: { status: "sending" },
     });
-    expect(mockBatch).toHaveBeenCalledWith("campaign_owners", "u2", 100);
+    expect(mockBatch).toHaveBeenCalledWith(
+      spec({ base: "campaign_owners" }),
+      "u2",
+      100,
+    );
   });
 
   it("does nothing when nothing is due", async () => {

@@ -9,19 +9,18 @@ import { countAudience } from "@/lib/email/audience";
 import { EMAIL_ADMIN_PATH } from "@/lib/email/admin-path";
 import { toPlainText } from "@/lib/email/announcement-content";
 import {
+  announcementAudience,
   announcementBlocks,
   maxRecipients,
   overCapMessage,
 } from "@/lib/email/announcement-mail";
+import { customizationCount } from "@/lib/email/audience-label";
+import { audienceSpecSchema } from "@/lib/schemas/email-audience.schema";
 import { processDueAnnouncements } from "@/lib/email/announcement-sender";
 import {
   announcementSchema,
   type AnnouncementInput,
 } from "@/lib/schemas/email-announcement.schema";
-import {
-  emailAudienceValues,
-  type EmailAudience,
-} from "@/lib/options/email-audience.options";
 import { isUuid } from "@/lib/uuid";
 import type {
   AnnouncementDetail,
@@ -29,6 +28,7 @@ import type {
   AnnouncementStatus,
   AudienceReach,
 } from "@/types/email-types";
+import type { AudienceSpec } from "@/types/email-audience-types";
 
 const HISTORY_LIMIT = 50;
 const UNKNOWN_ANNOUNCEMENT = {
@@ -37,16 +37,17 @@ const UNKNOWN_ANNOUNCEMENT = {
 } as const;
 
 export async function getAudienceReach(
-  audience: string,
+  input: AudienceSpec,
 ): Promise<
   { success: true; data: AudienceReach } | { success: false; error: string }
 > {
   try {
     await requireAdminOrManager();
-    if (!(emailAudienceValues as string[]).includes(audience)) {
-      return { success: false, error: "Unknown audience" };
+    const parsed = audienceSpecSchema.safeParse(input);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0].message };
     }
-    const count = await countAudience(audience as EmailAudience);
+    const count = await countAudience(parsed.data);
     return { success: true, data: { count, max: maxRecipients() } };
   } catch (error) {
     return { success: false, error: actionErrorMessage(error) };
@@ -68,7 +69,8 @@ async function parseAnnouncement(input: AnnouncementInput) {
     sendNow: !sendAt,
     data: {
       title,
-      audience,
+      audience: audience.base,
+      audience_spec: audience,
       blocks,
       message: toPlainText(blocks, {}),
       scheduled_at: sendAt ? new Date(sendAt) : new Date(),
@@ -164,6 +166,7 @@ export async function getAnnouncement(
       select: {
         id: true,
         audience: true,
+        audience_spec: true,
         title: true,
         message: true,
         link_path: true,
@@ -177,7 +180,7 @@ export async function getAnnouncement(
       success: true,
       data: {
         id: row.id,
-        audience: row.audience,
+        audience: announcementAudience(row),
         title: row.title,
         blocks: announcementBlocks(row),
         status: row.status as AnnouncementStatus,
@@ -202,6 +205,7 @@ export async function getAnnouncements(): Promise<
         id: true,
         title: true,
         audience: true,
+        audience_spec: true,
         status: true,
         scheduled_at: true,
         completed_at: true,
@@ -217,6 +221,7 @@ export async function getAnnouncements(): Promise<
         id: row.id,
         title: row.title,
         audience: row.audience,
+        customAudience: customizationCount(announcementAudience(row)) > 0,
         status: row.status as AnnouncementStatus,
         scheduledAt: row.scheduled_at.toISOString(),
         completedAt: row.completed_at?.toISOString() ?? null,

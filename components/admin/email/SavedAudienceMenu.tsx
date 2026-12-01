@@ -1,0 +1,82 @@
+"use client";
+
+import { useState } from "react";
+import { BookmarkCheck, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { DeleteSavedAudienceDialog } from "@/components/admin/email/delete-saved-audience-dialog";
+import { useSavedAudiences } from "@/hooks/use-saved-audiences";
+import { describeAudience } from "@/lib/email/audience-label";
+import type {
+  SavedAudience,
+  SavedAudienceMenuProps,
+} from "@/types/email-audience-types";
+import { Small } from "@/components/marketing/Typography";
+
+export function SavedAudienceMenu({ onPick }: SavedAudienceMenuProps) {
+  const { audiences, error } = useSavedAudiences();
+  const [deleting, setDeleting] = useState<SavedAudience | null>(null);
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="surface" size="sm" className="gap-2">
+            <BookmarkCheck className="h-4 w-4" aria-hidden /> Saved audiences
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-80">
+          <DropdownMenuLabel>Use a saved audience</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {error ? (
+            <Small className="block px-2 py-1.5 text-rust">{error}</Small>
+          ) : audiences.length === 0 ? (
+            <Small className="block px-2 py-1.5 text-ink/60">
+              Nothing saved yet. Build an audience, then choose “Save audience”.
+            </Small>
+          ) : (
+            audiences.map((audience) => (
+              <DropdownMenuItem
+                key={audience.id}
+                className="flex items-start justify-between gap-2"
+                onSelect={() => onPick(audience.spec)}
+              >
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">
+                    {audience.name}
+                  </span>
+                  <span className="block truncate text-xs text-ink/60">
+                    {describeAudience(audience.spec)}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Delete ${audience.name}`}
+                  className="rounded p-1 text-ink/50 hover:bg-rust/10 hover:text-rust"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setDeleting(audience);
+                  }}
+                  onKeyDown={(event) => event.stopPropagation()}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </DropdownMenuItem>
+            ))
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DeleteSavedAudienceDialog
+        audience={deleting}
+        onClose={() => setDeleting(null)}
+      />
+    </>
+  );
+}

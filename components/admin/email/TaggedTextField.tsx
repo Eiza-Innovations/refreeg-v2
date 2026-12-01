@@ -12,6 +12,7 @@ import {
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fieldClass } from "@/components/ui/field-styles";
 import { Textarea } from "@/components/ui/textarea";
 import { emailMergeTagOptions } from "@/lib/options/email-merge-tag.options";
 import type { TaggedTextFieldProps } from "@/types/email-types";
@@ -44,6 +45,7 @@ export function TaggedTextField({
 
   const fieldProps = {
     id,
+    className: fieldClass,
     ref,
     value,
     maxLength,

@@ -31,6 +31,8 @@ export function ConfirmSendDialog({
   onClose: () => void;
 }) {
   const people = reach === null ? audienceLabel : peopleLabel(reach);
+  const audience =
+    audienceLabel.charAt(0).toLowerCase() + audienceLabel.slice(1);
 
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -41,8 +43,8 @@ export function ConfirmSendDialog({
           </AlertDialogTitle>
           <AlertDialogDescription>
             {scheduledFor
-              ? `It goes out ${scheduledFor} to ${audienceLabel.toLowerCase()}.`
-              : `It goes out now to ${audienceLabel.toLowerCase()}.`}{" "}
+              ? `It goes out ${scheduledFor} to ${audience}.`
+              : `It goes out now to ${audience}.`}{" "}
             Emails cannot be recalled once they are sent.
           </AlertDialogDescription>
         </AlertDialogHeader>

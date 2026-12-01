@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireAdminOrManager } from "@/lib/auth/admin-auth";
 import { sendMail } from "@/services/mail";
 import { countAudience } from "@/lib/email/audience";
+import { spec } from "../helpers/audience";
 import { processDueAnnouncements } from "@/lib/email/announcement-sender";
 import { after } from "next/server";
 import { loadMergeTagValues } from "@/lib/email/merge-tag-data";
@@ -69,7 +70,7 @@ const blocks = [
 ];
 
 const input = {
-  audience: "all_users" as const,
+  audience: spec(),
   title: "Hello",
   blocks,
   sendAt: "",
@@ -107,7 +108,7 @@ describe("access", () => {
     mockManager.mockRejectedValue(new Error("Not authenticated"));
     for (const result of await Promise.all([
       getAnnouncements(),
-      getAudienceReach("all_users"),
+      getAudienceReach(spec()),
     ])) {
       expect(result).toEqual({ success: false, error: "Not authenticated" });
     }
@@ -132,18 +133,26 @@ describe("access", () => {
 });
 
 describe("getAudienceReach", () => {
-  it("returns the count for a known audience", async () => {
-    expect(await getAudienceReach("donors")).toEqual({
+  it("counts the full audience, filters and exclusions included", async () => {
+    const audience = spec({
+      base: "donors",
+      filters: { location: "Lagos", minTotalDonated: 50000 },
+      excludeGroups: ["campaign_owners"],
+    });
+    expect(await getAudienceReach(audience)).toEqual({
       success: true,
       data: { count: 25, max: 10_000 },
     });
-    expect(mockCount).toHaveBeenCalledWith("donors");
+    expect(mockCount).toHaveBeenCalledWith(audience);
   });
 
-  it("rejects an unknown audience before querying", async () => {
-    expect(await getAudienceReach("nobody")).toEqual({
+  it("rejects an invalid audience before querying", async () => {
+    const result = await getAudienceReach(
+      spec({ filters: { joinedFrom: "2026-05-01", joinedTo: "2026-01-01" } }),
+    );
+    expect(result).toEqual({
       success: false,
-      error: "Unknown audience",
+      error: "End date must be on or after the start date",
     });
     expect(mockCount).not.toHaveBeenCalled();
   });
@@ -159,6 +168,7 @@ describe("createAnnouncement", () => {
     expect(data).toMatchObject({
       title: "Hello",
       audience: "all_users",
+      audience_spec: spec(),
       blocks,
       message: expect.stringContaining("Go: "),
       recipient_count: 25,
@@ -235,6 +245,7 @@ describe("getAnnouncements", () => {
         id: "a1",
         title: "T",
         audience: "donors",
+        audience_spec: spec({ base: "donors", filters: { location: "Lagos" } }),
         status: "sent",
         scheduled_at: at,
         completed_at: at,
@@ -247,6 +258,7 @@ describe("getAnnouncements", () => {
         id: "a2",
         title: "U",
         audience: "all_users",
+        audience_spec: null,
         status: "scheduled",
         scheduled_at: at,
         completed_at: null,
@@ -265,6 +277,7 @@ describe("getAnnouncements", () => {
       id: "a1",
       title: "T",
       audience: "donors",
+      customAudience: true,
       status: "sent",
       scheduledAt: at.toISOString(),
       completedAt: at.toISOString(),
@@ -274,6 +287,7 @@ describe("getAnnouncements", () => {
       failureReason: null,
     });
     expect(result.data[1].completedAt).toBeNull();
+    expect(result.data[1].customAudience).toBe(false);
   });
 });
 
@@ -329,6 +343,7 @@ describe("getAnnouncement", () => {
     db.emailAnnouncement.findUnique.mockResolvedValue({
       id: ID,
       audience: "donors",
+      audience_spec: null,
       title: "Old",
       message: "Body",
       link_path: "/wallet",
@@ -338,6 +353,7 @@ describe("getAnnouncement", () => {
     });
     const result = await getAnnouncement(ID);
     if (!result.success) throw new Error("expected success");
+    expect(result.data.audience).toEqual(spec({ base: "donors" }));
     expect(result.data.blocks.map((b: { type: string }) => b.type)).toEqual([
       "heading",
       "paragraph",

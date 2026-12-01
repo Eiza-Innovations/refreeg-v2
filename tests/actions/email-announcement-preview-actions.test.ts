@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireAdminOrManager } from "@/lib/auth/admin-auth";
 import { sendMail } from "@/services/mail";
 import { countAudience } from "@/lib/email/audience";
+import { spec } from "../helpers/audience";
 import { processDueAnnouncements } from "@/lib/email/announcement-sender";
 import { after } from "next/server";
 import { loadMergeTagValues } from "@/lib/email/merge-tag-data";
@@ -65,7 +66,7 @@ const blocks = [
 ];
 
 const input = {
-  audience: "all_users" as const,
+  audience: spec(),
   title: "Hello",
   blocks,
   sendAt: "",

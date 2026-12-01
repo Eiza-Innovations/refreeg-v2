@@ -26,6 +26,12 @@ import {
   previewAnnouncement,
   sendTestAnnouncement,
 } from "@/actions/admin/email-announcement-preview-actions";
+import {
+  deleteSavedAudience,
+  getSavedAudiences,
+  saveAudience,
+} from "@/actions/admin/email-audience-actions";
+import { spec } from "../helpers/audience";
 
 jest.mock("@/actions/admin/email-actions", () => ({
   getEmailTriggers: jest.fn(),
@@ -43,6 +49,11 @@ jest.mock("@/actions/admin/email-announcement-preview-actions", () => ({
   previewAnnouncement: jest.fn(),
   sendTestAnnouncement: jest.fn(),
 }));
+jest.mock("@/actions/admin/email-audience-actions", () => ({
+  deleteSavedAudience: jest.fn(),
+  getSavedAudiences: jest.fn(),
+  saveAudience: jest.fn(),
+}));
 
 const mocks = {
   cancel: cancelAnnouncement as jest.Mock,
@@ -55,6 +66,9 @@ const mocks = {
   triggers: getEmailTriggers as jest.Mock,
   test: sendTestAnnouncement as jest.Mock,
   setTrigger: setEmailTrigger as jest.Mock,
+  saved: getSavedAudiences as jest.Mock,
+  saveAudience: saveAudience as jest.Mock,
+  deleteAudience: deleteSavedAudience as jest.Mock,
 };
 
 const wrap = (ui: ReactNode) => {
@@ -70,6 +84,7 @@ const announcement = (overrides = {}) => ({
   id: "a1",
   title: "Give to all 13 launch",
   audience: "all_users",
+  customAudience: false,
   status: "sent",
   scheduledAt: "2026-11-14T09:00:00.000Z",
   completedAt: "2026-11-14T09:05:00.000Z",
@@ -90,6 +105,7 @@ beforeEach(() => {
     data: { html: "<p>rendered</p>" },
   });
   mocks.list.mockResolvedValue({ success: true, data: [] });
+  mocks.saved.mockResolvedValue({ success: true, data: [] });
   mocks.create.mockResolvedValue({ success: true, data: { id: "n1" } });
   mocks.test.mockResolvedValue({
     success: true,
@@ -134,7 +150,7 @@ describe("ComposeAnnouncement", () => {
   it("shows how many people the audience reaches", async () => {
     compose();
     expect(await screen.findByText("3,412 people")).toBeInTheDocument();
-    expect(mocks.reach).toHaveBeenCalledWith("all_users");
+    expect(mocks.reach).toHaveBeenCalledWith(spec());
   });
 
   it("says '1 person', not '1 people', for a single recipient", async () => {
@@ -341,7 +357,7 @@ describe("ComposeAnnouncement", () => {
       success: true,
       data: {
         id: "s1",
-        audience: "donors",
+        audience: spec({ base: "donors", filters: { location: "Lagos" } }),
         title: "Christmas drive",
         blocks: [{ id: "p", type: "paragraph", text: "Hi {first_name}" }],
         scheduledAt: "2099-12-24T09:00:00.000Z",
@@ -369,7 +385,7 @@ describe("ComposeAnnouncement", () => {
     await waitFor(() => expect(mocks.test).toHaveBeenCalledTimes(1));
     expect(mocks.test.mock.calls[0][0]).toMatchObject({
       title: "Proof is required",
-      audience: "all_users",
+      audience: spec(),
     });
     expect(mocks.create).not.toHaveBeenCalled();
   });
@@ -524,6 +540,7 @@ describe("AnnouncementHistory", () => {
     id: "a2",
     title: "Scheduled maintenance",
     audience: "donors",
+    customAudience: true,
     status: "scheduled",
     completedAt: null,
     recipientCount: 500,
