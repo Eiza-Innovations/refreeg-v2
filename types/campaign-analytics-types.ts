@@ -2,6 +2,25 @@ export type AnalyticsPeriod = "day" | "month" | "year";
 
 export type Kpi = { value: number | null; previous: number | null };
 
+/** One bar in a period trend chart: an hour, day or month bucket. */
+export type TrendPoint = {
+  label: string;
+  amount: number;
+  count: number;
+};
+
+/** A dated row to bucket into a trend; amount is 1 when only counting. */
+export type TrendInput = { createdAt: Date; amount: number };
+
+export type TrendBarChartProps = {
+  series: TrendPoint[];
+  /** Which value sets bar height. */
+  measure: "amount" | "count";
+  ariaLabel: string;
+  /** Tooltip text after the bucket label. */
+  hint: (point: TrendPoint) => string;
+};
+
 export type CampaignOverview = {
   successRate: Kpi;
   velocityPerDay: Kpi;

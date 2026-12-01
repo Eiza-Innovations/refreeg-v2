@@ -1,10 +1,10 @@
 "use server";
 
+import { runReport } from "@/lib/campaign-analytics/run-report";
 import { unstable_cache } from "next/cache";
-import { requireAdminOrManager } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/prisma";
-import { DAY_MS, reportingWindow } from "@/lib/campaign-analytics/period";
-import { analyticsPeriodSchema } from "@/lib/schemas/campaign-analytics.schema";
+import { reportingWindow } from "@/lib/campaign-analytics/period";
+import { trendSeries } from "@/lib/campaign-analytics/trend-series";
 import {
   WISHLIST_ANALYTICS_TAG,
   wishlistOwnerName,
@@ -16,50 +16,28 @@ import type {
   WishlistAnalyticsRow,
   WishlistItemRow,
   WishlistOverview,
-  WishlistTrendPoint,
 } from "@/types/wishlist-analytics-types";
 
 const TOP_PREVIEW = 5;
 const TOP_WISHLISTS_LIMIT = 100;
-const SERIES_MAX_BUCKETS = 31;
-
-const lagosHour = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  hour12: false,
-  timeZone: "Africa/Lagos",
-});
-const lagosDay = new Intl.DateTimeFormat("en-GB", {
-  day: "2-digit",
-  timeZone: "Africa/Lagos",
-});
-const lagosMonth = new Intl.DateTimeFormat("en-GB", {
-  month: "numeric",
-  timeZone: "Africa/Lagos",
-});
-const MONTH_LABELS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
 
 async function completedContributions(
   from: Date,
   to: Date,
 ): Promise<ContributionPoint[]> {
   const rows = await prisma.wishlist_contributions.findMany({
-    where: { status: "completed", created_at: { gte: from, lt: to } },
-    select: { amount: true, created_at: true, item_id: true },
+    where: {
+      status: "completed",
+      created_at: { gte: from, lt: to },
+    },
+    select: {
+      amount: true,
+      created_at: true,
+      item_id: true,
+    },
     orderBy: { created_at: "asc" },
   });
+
   return rows.flatMap((row) =>
     row.item_id
       ? [
@@ -73,93 +51,63 @@ async function completedContributions(
   );
 }
 
-function hourLabel(hour: number) {
-  const h = ((hour + 11) % 12) + 1;
-  return `${h}${hour < 12 ? "a" : "p"}`;
-}
-
-/** Bucket contributions into a trend series sized for the period; Decimal→number already done. */
-function buildSeries(
-  rows: ContributionPoint[],
-  period: AnalyticsPeriod,
-  from: Date,
-  to: Date,
-): WishlistTrendPoint[] {
-  const rawBuckets =
-    period === "day"
-      ? 24
-      : period === "year"
-        ? 12
-        : Math.max(1, Math.ceil((to.getTime() - from.getTime()) / DAY_MS));
-  const total = Math.min(rawBuckets, SERIES_MAX_BUCKETS);
-  const buckets = Array.from({ length: total }, () => ({
-    amount: 0,
-    count: 0,
-  }));
-
-  for (const row of rows) {
-    if (row.createdAt < from || row.createdAt >= to) continue;
-    let idx =
-      period === "day"
-        ? Number(lagosHour.format(row.createdAt))
-        : period === "year"
-          ? Number(lagosMonth.format(row.createdAt)) - 1
-          : Number(lagosDay.format(row.createdAt)) - 1;
-
-    if (period === "month" && idx >= total) idx = total - 1;
-    if (idx < 0 || idx >= total) continue;
-    buckets[idx].amount += row.amount;
-    buckets[idx].count += 1;
-  }
-
-  return buckets.map((bucket, idx) => ({
-    label:
-      period === "day"
-        ? hourLabel(idx)
-        : period === "year"
-          ? MONTH_LABELS[idx]
-          : `${idx + 1}`,
-    amount: bucket.amount,
-    count: bucket.count,
-  }));
-}
-
 function rankByItem(rows: ContributionPoint[]) {
   const byItem = new Map<string, { total: number; count: number }>();
+
   for (const row of rows) {
-    const entry = byItem.get(row.itemId) ?? { total: 0, count: 0 };
+    const entry = byItem.get(row.itemId) ?? {
+      total: 0,
+      count: 0,
+    };
+
     entry.total += row.amount;
     entry.count += 1;
+
     byItem.set(row.itemId, entry);
   }
+
   return [...byItem.entries()]
     .map(([id, stat]) => ({ id, ...stat }))
     .sort((a, b) => b.total - a.total);
 }
 
-/** Wishlists ranked by gift volume in the period, with all-time target/raised joined. */
 async function rankWishlists(
   current: ContributionPoint[],
   limit: number,
 ): Promise<WishlistAnalyticsRow[]> {
   const rankedItems = rankByItem(current);
+
   if (rankedItems.length === 0) return [];
 
   const items = await prisma.wishlist_items.findMany({
-    where: { id: { in: rankedItems.map((r) => r.id) } },
-    select: { id: true, wishlist_id: true },
+    where: {
+      id: { in: rankedItems.map((r) => r.id) },
+    },
+    select: {
+      id: true,
+      wishlist_id: true,
+    },
   });
+
   const itemToWishlist = new Map(
     items.map((item) => [item.id, item.wishlist_id]),
   );
 
   const byWishlist = new Map<string, { total: number; count: number }>();
+
   for (const { id, total, count } of rankedItems) {
     const wishlistId = itemToWishlist.get(id);
+
     if (!wishlistId) continue;
-    const entry = byWishlist.get(wishlistId) ?? { total: 0, count: 0 };
+
+    const entry = byWishlist.get(wishlistId) ?? {
+      total: 0,
+      count: 0,
+    };
+
     entry.total += total;
     entry.count += count;
+
     byWishlist.set(wishlistId, entry);
   }
 
@@ -167,12 +115,16 @@ async function rankWishlists(
     .map(([id, stat]) => ({ id, ...stat }))
     .sort((a, b) => b.total - a.total)
     .slice(0, limit);
+
   if (ranked.length === 0) return [];
 
   const wishlistIds = ranked.map((r) => r.id);
+
   const [wishlists, allItems] = await Promise.all([
     prisma.wishlists.findMany({
-      where: { id: { in: wishlistIds } },
+      where: {
+        id: { in: wishlistIds },
+      },
       select: {
         id: true,
         title: true,
@@ -184,8 +136,14 @@ async function rankWishlists(
       },
     }),
     prisma.wishlist_items.findMany({
-      where: { wishlist_id: { in: wishlistIds } },
-      select: { wishlist_id: true, price: true, contributed: true },
+      where: {
+        wishlist_id: { in: wishlistIds },
+      },
+      select: {
+        wishlist_id: true,
+        price: true,
+        contributed: true,
+      },
     }),
   ]);
 
@@ -193,26 +151,32 @@ async function rankWishlists(
     string,
     { target: number; raised: number; count: number }
   >();
+
   for (const item of allItems) {
     const entry = totalsByWishlist.get(item.wishlist_id) ?? {
       target: 0,
       raised: 0,
       count: 0,
     };
+
     entry.target += Number(item.price);
     entry.raised += Number(item.contributed);
     entry.count += 1;
+
     totalsByWishlist.set(item.wishlist_id, entry);
   }
+
   const wishlistById = new Map(wishlists.map((wl) => [wl.id, wl]));
 
   return ranked.map((row) => {
     const wishlist = wishlistById.get(row.id);
+
     const totals = totalsByWishlist.get(row.id) ?? {
       target: 0,
       raised: 0,
       count: 0,
     };
+
     return {
       id: row.id,
       title: wishlist?.title ?? "Untitled",
@@ -234,30 +198,36 @@ async function rankWishlists(
   });
 }
 
-/** Most-gifted items in the period, with their wishlist and funding progress joined. */
 async function rankItems(
   current: ContributionPoint[],
   limit: number,
 ): Promise<WishlistItemRow[]> {
   const ranked = rankByItem(current).slice(0, limit);
+
   if (ranked.length === 0) return [];
 
   const items = await prisma.wishlist_items.findMany({
-    where: { id: { in: ranked.map((r) => r.id) } },
+    where: {
+      id: { in: ranked.map((r) => r.id) },
+    },
     select: {
       id: true,
       name: true,
       price: true,
       contributed: true,
-      wishlist: { select: { title: true } },
+      wishlist: {
+        select: { title: true },
+      },
     },
   });
+
   const itemById = new Map(items.map((item) => [item.id, item]));
 
   return ranked.map((row) => {
     const item = itemById.get(row.id);
     const price = item ? Number(item.price) : 0;
     const contributed = item ? Number(item.contributed) : 0;
+
     return {
       id: row.id,
       name: item?.name ?? "Item",
@@ -287,18 +257,31 @@ async function loadOverview(
     completedContributions(w.from, w.to),
     completedContributions(w.previousFrom, w.previousTo),
     prisma.wishlist_items.count({
-      where: { funded_at: { gte: w.from, lt: w.to } },
+      where: {
+        funded_at: { gte: w.from, lt: w.to },
+      },
     }),
     prisma.wishlist_items.count({
-      where: { funded_at: { gte: w.previousFrom, lt: w.previousTo } },
+      where: {
+        funded_at: {
+          gte: w.previousFrom,
+          lt: w.previousTo,
+        },
+      },
     }),
-    prisma.wishlists.count({ where: { status: "active" } }),
+    prisma.wishlists.count({
+      where: { status: "active" },
+    }),
     prisma.wishlist_items.aggregate({
-      _sum: { price: true, contributed: true },
+      _sum: {
+        price: true,
+        contributed: true,
+      },
     }),
   ]);
 
   const currentTotal = current.reduce((sum, row) => sum + row.amount, 0);
+
   const previousTotal = previous.reduce((sum, row) => sum + row.amount, 0);
 
   const [topWishlists, topItems] = await Promise.all([
@@ -307,17 +290,26 @@ async function loadOverview(
   ]);
 
   return {
-    giftsTotal: { value: currentTotal, previous: previousTotal },
-    giftsCount: { value: current.length, previous: previous.length },
+    giftsTotal: {
+      value: currentTotal,
+      previous: previousTotal,
+    },
+    giftsCount: {
+      value: current.length,
+      previous: previous.length,
+    },
     avgGift: {
       value: current.length > 0 ? currentTotal / current.length : null,
       previous: previous.length > 0 ? previousTotal / previous.length : null,
     },
-    fundedItems: { value: fundedCurrent, previous: fundedPrevious },
+    fundedItems: {
+      value: fundedCurrent,
+      previous: fundedPrevious,
+    },
     activeWishlists,
     totalRaised: Number(totals._sum.contributed ?? 0),
     totalTarget: Number(totals._sum.price ?? 0),
-    series: buildSeries(current, period, w.from, w.to),
+    series: trendSeries(current, period, w.from, w.to),
     cohortLabel: w.label,
     topWishlists,
     topItems,
@@ -329,45 +321,36 @@ async function loadTopWishlists(
 ): Promise<WishlistAnalyticsRow[]> {
   const w = reportingWindow(period);
   const current = await completedContributions(w.from, w.to);
+
   return rankWishlists(current, TOP_WISHLISTS_LIMIT);
 }
 
 const getWishlistOverviewData = unstable_cache(
   loadOverview,
   ["wishlist-analytics-overview"],
-  { revalidate: 300, tags: [WISHLIST_ANALYTICS_TAG] },
+  {
+    revalidate: 300,
+    tags: [WISHLIST_ANALYTICS_TAG],
+  },
 );
 
 const getTopWishlistsData = unstable_cache(
   loadTopWishlists,
   ["wishlist-analytics-top-wishlists"],
-  { revalidate: 300, tags: [WISHLIST_ANALYTICS_TAG] },
+  {
+    revalidate: 300,
+    tags: [WISHLIST_ANALYTICS_TAG],
+  },
 );
 
-async function runReport<T>(
-  period: AnalyticsPeriod | null,
-  load: () => Promise<T>,
-) {
-  try {
-    await requireAdminOrManager();
-    if (period !== null && !analyticsPeriodSchema.safeParse(period).success) {
-      return { success: false, error: "Unknown period", data: null };
-    }
-    return { success: true, error: null, data: await load() };
-  } catch (error) {
-    console.error("Wishlist analytics report failed:", error);
-    return {
-      success: false,
-      error: "Couldn't load this report. Try again.",
-      data: null,
-    };
-  }
-}
-
 export async function getWishlistOverview(period: AnalyticsPeriod) {
-  return runReport(period, () => getWishlistOverviewData(period));
+  return runReport("Wishlist analytics", period, () =>
+    getWishlistOverviewData(period),
+  );
 }
 
 export async function getTopWishlists(period: AnalyticsPeriod) {
-  return runReport(period, () => getTopWishlistsData(period));
+  return runReport("Wishlist analytics", period, () =>
+    getTopWishlistsData(period),
+  );
 }

@@ -17,6 +17,12 @@ import { logAdminActivity } from "@/actions/admin/database-actions";
 import { toast } from "@/hooks/use-toast";
 import type { CauseStatus, UserRole, UserWithRole } from "@/types";
 
+async function changeRole(userId: string, role: UserRole) {
+  const result = await setUserRole(userId, role);
+  if (!result.success) throw new Error(result.error ?? undefined);
+  return true;
+}
+
 export type PetitionStatus = "pending" | "approved" | "rejected";
 
 export function useAdmin(
@@ -42,7 +48,7 @@ export function useAdmin(
   const userRole = roleInfo?.role ?? "user";
 
   const appointManagerMutation = useMutation({
-    mutationFn: (targetUserId: string) => setUserRole(targetUserId, "manager"),
+    mutationFn: (targetUserId: string) => changeRole(targetUserId, "manager"),
     onSuccess: (_, targetUserId) => {
       logAdminActivity("appoint-manager", userId!);
       queryClient.invalidateQueries({ queryKey: ["userRole", targetUserId] });
@@ -61,7 +67,7 @@ export function useAdmin(
   });
 
   const removeManagerMutation = useMutation({
-    mutationFn: (targetUserId: string) => setUserRole(targetUserId, "user"),
+    mutationFn: (targetUserId: string) => changeRole(targetUserId, "user"),
     onSuccess: (_, targetUserId) => {
       logAdminActivity("remove-manager", userId!);
       queryClient.invalidateQueries({ queryKey: ["userRole", targetUserId] });

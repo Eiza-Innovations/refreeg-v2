@@ -1,8 +1,8 @@
 "use server";
 
+import { runReport } from "@/lib/campaign-analytics/run-report";
 import { unstable_cache } from "next/cache";
 import { getFraudRiskData } from "@/actions/admin/campaign-risk-actions";
-import { requireAdminOrManager } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { worstSteps } from "@/lib/campaign-analytics/funnel";
 import { DAY_MS, reportingWindow } from "@/lib/campaign-analytics/period";
@@ -16,7 +16,6 @@ import {
   ownerSelect,
 } from "@/lib/campaign-analytics/shared";
 import { funnelStepOptions } from "@/lib/options/campaign-analytics.options";
-import { analyticsPeriodSchema } from "@/lib/schemas/campaign-analytics.schema";
 import type {
   AnalyticsPeriod,
   CampaignOverview,
@@ -444,38 +443,20 @@ const getDropOffData = unstable_cache(
   { revalidate: 300, tags: [CAMPAIGN_ANALYTICS_TAG] },
 );
 
-async function runReport<T>(
-  period: AnalyticsPeriod | null,
-  load: () => Promise<T>,
-) {
-  try {
-    await requireAdminOrManager();
-    if (period !== null && !analyticsPeriodSchema.safeParse(period).success) {
-      return { success: false, error: "Unknown period", data: null };
-    }
-    return { success: true, error: null, data: await load() };
-  } catch (error) {
-    console.error("Campaign analytics report failed:", error);
-    return {
-      success: false,
-      error: "Couldn't load this report. Try again.",
-      data: null,
-    };
-  }
-}
-
 export async function getCampaignOverview(period: AnalyticsPeriod) {
-  return runReport(period, () => getCampaignOverviewData(period));
+  return runReport("Campaign analytics", period, () =>
+    getCampaignOverviewData(period),
+  );
 }
 
 export async function getFundingVelocity(period: AnalyticsPeriod) {
-  return runReport(period, () => getVelocityData(period));
+  return runReport("Campaign analytics", period, () => getVelocityData(period));
 }
 
 export async function getCampaignDropOff(period: AnalyticsPeriod) {
-  return runReport(period, () => getDropOffData(period));
+  return runReport("Campaign analytics", period, () => getDropOffData(period));
 }
 
 export async function getFraudRisk() {
-  return runReport(null, () => getFraudRiskData());
+  return runReport("Campaign analytics", null, () => getFraudRiskData());
 }

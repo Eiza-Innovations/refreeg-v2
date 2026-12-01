@@ -25,7 +25,7 @@ describe("actions/index", () => {
     expect(actions.getCurrentUser).toBeDefined();
     expect(actions.createCause).toBeDefined();
     expect(actions.signUpAction).toBeDefined();
-    expect(actions.getUserRole).toBeDefined();
+    expect(actions.setUserRole).toBeDefined();
     expect(actions.recordEvent).toBeDefined();
     expect(actions.createPledge).toBeDefined();
     expect(actions.createSubscription).toBeDefined();

@@ -1,68 +1,22 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
-import { exportUsersToCSV } from "@/actions/admin/admin-user-actions";
-import { useState } from "react";
-import { toast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { useExportUsersCsv } from "@/hooks/use-admin-user-tools";
 
 export function ExportCSVButton() {
-  const [isExporting, setIsExporting] = useState(false);
-
-  const handleExport = async () => {
-    setIsExporting(true);
-    try {
-      const { csv, error } = await exportUsersToCSV();
-
-      if (error) {
-        toast({
-          title: "Export Failed",
-          description: error,
-          variant: "destructive",
-        });
-        return;
-      }
-
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const link = document.createElement("a");
-      const url = URL.createObjectURL(blob);
-      link.setAttribute("href", url);
-      link.setAttribute(
-        "download",
-        `active-users-${new Date().toISOString().split("T")[0]}.csv`,
-      );
-      link.style.visibility = "hidden";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      toast({
-        title: "Export Successful",
-        description: "Active users data has been exported to CSV.",
-      });
-    } catch (error) {
-      toast({
-        title: "Export Failed",
-        description:
-          error instanceof Error
-            ? error.message
-            : "Failed to export users data",
-        variant: "destructive",
-      });
-    } finally {
-      setIsExporting(false);
-    }
-  };
+  const exportCsv = useExportUsersCsv();
 
   return (
     <Button
-      onClick={handleExport}
-      disabled={isExporting}
-      variant="outline"
+      onClick={() => exportCsv.mutate()}
+      disabled={exportCsv.isPending}
+      variant="subtle"
+      size="sm"
       className="gap-2"
     >
       <Download className="h-4 w-4" />
-      {isExporting ? "Exporting..." : "Export CSV"}
+      {exportCsv.isPending ? "Exporting..." : "Export CSV"}
     </Button>
   );
 }

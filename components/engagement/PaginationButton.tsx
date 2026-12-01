@@ -3,12 +3,9 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRouter } from "nextjs-toploader/app";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import type { PaginationButtonProps } from "@/types/role-types";
 import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
-
-interface PaginationButtonProps {
-  currentPage: number;
-  totalPages: number;
-}
 
 function getPageNumbers(
   currentPage: number,
@@ -66,7 +63,7 @@ export function PaginationButton({
         size="sm"
         onClick={() => router.push(createPageURL(currentPage - 1))}
         disabled={currentPage <= 1}
-        className="gap-1 px-2.5 text-muted-foreground hover:text-foreground"
+        className="gap-1 px-2.5 text-ink/60 hover:bg-bone hover:text-ink"
       >
         <ChevronLeft className="h-4 w-4" />
         <span className="hidden sm:inline">Previous</span>
@@ -79,7 +76,7 @@ export function PaginationButton({
             return (
               <span
                 key={`ellipsis-${index}`}
-                className="flex items-center justify-center w-9 h-9 text-muted-foreground"
+                className="flex h-9 w-9 items-center justify-center text-ink/40"
               >
                 <MoreHorizontal className="h-4 w-4" />
               </span>
@@ -91,14 +88,14 @@ export function PaginationButton({
           return (
             <Button
               key={page}
-              variant={isActive ? "default" : "ghost"}
+              variant={isActive ? "ink" : "ghost"}
               size="sm"
+              aria-current={isActive ? "page" : undefined}
               onClick={() => router.push(createPageURL(page))}
-              className={`w-9 h-9 p-0 text-sm font-medium ${
-                isActive
-                  ? "bg-blue-900 text-white hover:bg-blue-800 shadow-sm"
-                  : "text-muted-foreground hover:text-foreground hover:bg-gray-100"
-              }`}
+              className={cn(
+                "h-9 w-9 p-0 text-sm font-medium",
+                !isActive && "text-ink/60 hover:bg-bone hover:text-ink",
+              )}
             >
               {page}
             </Button>
@@ -112,7 +109,7 @@ export function PaginationButton({
         size="sm"
         onClick={() => router.push(createPageURL(currentPage + 1))}
         disabled={currentPage >= totalPages}
-        className="gap-1 px-2.5 text-muted-foreground hover:text-foreground"
+        className="gap-1 px-2.5 text-ink/60 hover:bg-bone hover:text-ink"
       >
         <span className="hidden sm:inline">Next</span>
         <ChevronRight className="h-4 w-4" />

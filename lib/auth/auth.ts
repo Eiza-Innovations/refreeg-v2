@@ -5,6 +5,7 @@ import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import Apple from "next-auth/providers/apple";
 import { prisma } from "@/lib/prisma";
+import { recordDailyActivity } from "@/lib/auth/daily-activity";
 import type { UserRole } from "@/types/role-types";
 import bcrypt from "bcryptjs";
 import { headers } from "next/headers";
@@ -383,6 +384,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           ) {
             return null;
           }
+
+          recordDailyActivity(token.id as string);
         } catch (error) {
           console.error("[NextAuth] Per-user revocation check failed:", error);
         }

@@ -8,7 +8,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { auth } from "@/lib/auth/auth";
-import { getUserRole } from "@/actions/admin/role-actions";
+import { getUserRole } from "@/lib/auth/admin-auth";
 import {
   getAdminKycDetail,
   getAdminKycNeighbors,

@@ -12,8 +12,8 @@ import { Progress } from "@/components/ui/progress";
 import { Small, Span } from "@/components/marketing/Typography";
 import { AnalyticsHeader } from "@/components/admin/campaign-analytics/AnalyticsHeader";
 import { KpiCard } from "@/components/admin/campaign-analytics/KpiCard";
+import { TrendBarChart } from "@/components/admin/campaign-analytics/TrendBarChart";
 import { WishlistAnalyticsSkeleton } from "@/components/admin/wishlist-analytics/WishlistAnalyticsSkeleton";
-import { WishlistTrendChart } from "@/components/admin/wishlist-analytics/WishlistTrendChart";
 import { useAnalyticsPeriod } from "@/hooks/use-campaign-analytics";
 import { useWishlistOverview } from "@/hooks/use-wishlist-analytics";
 import { downloadCsv } from "@/lib/download-csv";
@@ -164,7 +164,12 @@ export function WishlistAnalyticsClient() {
                     description="Gifts will appear here as contributors fund wishlist items."
                   />
                 ) : (
-                  <WishlistTrendChart series={data.series} />
+                  <TrendBarChart
+                    series={data.series}
+                    measure="amount"
+                    ariaLabel="Gift volume over the reporting period"
+                    hint={(point) => `${point.count} gifts`}
+                  />
                 )}
               </CardContent>
             </Card>

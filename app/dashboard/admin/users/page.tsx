@@ -1,30 +1,37 @@
 import type React from "react";
 import Link from "next/link";
 import { Shield } from "lucide-react";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { WorkspaceFrame } from "@/components/admin/workspace/workspace-frame";
-import { PageHeading } from "@/components/admin/workspace/page-heading";
-import { Heading } from "@/components/marketing/Typography";
 import { UserSearch } from "@/components/engagement/Search";
 import { auth } from "@/lib/auth/auth";
 import {
   listUsersWithRolesPage,
   getPendingKycSummary,
 } from "@/actions/admin/role-actions";
-import type { UsersWithRolesPage } from "@/actions/admin/role-actions";
+import type {
+  AdminUsersSearchParams,
+  UsersWithRolesPage,
+} from "@/types/role-types";
 import { ExportCSVButton } from "./components/export-csv-button";
 import { SendKycReminderButton } from "./components/send-kyc-reminder-button";
+import { UserFilters } from "@/components/admin/users/UserFilters";
+import { adminUserFiltersSchema } from "@/lib/schemas/admin-user-filters.schema";
 import { UsersTable } from "./users-table";
+import { UsersAnalytics } from "./UsersAnalytics";
+
+const USERS_PAGE_SIZE = 10;
 
 export default async function AdminUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string; page?: string }>;
+  searchParams: Promise<AdminUsersSearchParams>;
 }) {
   const params = await searchParams;
+  const filters = adminUserFiltersSchema.parse(params);
   const session = await auth();
   const currentUserRole =
     (session?.user as { role?: string } | undefined)?.role ?? "admin";
@@ -37,7 +44,9 @@ export default async function AdminUsersPage({
     [usersPage, pendingKyc] = await Promise.all([
       listUsersWithRolesPage({
         page: requestedPage,
+        pageSize: USERS_PAGE_SIZE,
         search: params.search,
+        filters,
       }),
       getPendingKycSummary(params.search),
     ]);
@@ -59,11 +68,8 @@ export default async function AdminUsersPage({
   const kycAttentionCount = pendingKyc.count;
 
   return (
-    <WorkspaceFrame className="mx-auto max-w-[1440px] space-y-6">
-      <PageHeading
-        title="Manage Users"
-        subtitle="View and manage user accounts and permissions."
-      />
+    <WorkspaceFrame className="mx-auto max-w-[1440px] space-y-4 sm:space-y-6">
+      <UsersAnalytics />
 
       {kycAttentionCount > 0 && pendingKyc.firstUserId && (
         <CalloutBanner
@@ -83,20 +89,17 @@ export default async function AdminUsersPage({
         />
       )}
 
-      <Card className="border border-hairline bg-surface shadow-flat">
-        <CardHeader className="border-b border-hairline pb-4">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <Heading as="h2" size="subsection" className="text-xl md:text-xl">
-              Users
-            </Heading>
-            <div className="flex flex-wrap items-center gap-2">
-              <SendKycReminderButton />
-              <ExportCSVButton />
-              <UserSearch defaultValue={params.search} />
-            </div>
+      <Card variant="surface" className="min-w-0 overflow-hidden py-0">
+        <CardHeader className="flex-col gap-3 space-y-0 border-b border-hairline px-4 py-3 sm:px-6 md:flex-row md:items-center md:justify-between">
+          <CardTitle className="text-base">All users</CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <SendKycReminderButton />
+            <ExportCSVButton />
+            <UserFilters filters={filters} />
+            <UserSearch defaultValue={params.search} />
           </div>
         </CardHeader>
-        <CardContent className="pt-6">
+        <CardContent className="p-0">
           <UsersTable
             users={users}
             currentUserRole={currentUserRole}

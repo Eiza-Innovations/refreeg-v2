@@ -76,6 +76,6 @@ describe("exportUsersToCSV", () => {
     const result = await exportUsersToCSV();
 
     expect(result.csv).toBe("");
-    expect(result.error).toBe("Database error");
+    expect(result.error).toBe("Couldn't export users. Try again.");
   });
 });
