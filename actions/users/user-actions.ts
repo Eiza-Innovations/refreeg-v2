@@ -2,35 +2,33 @@
 
 import { revalidatePath } from "next/cache";
 import { logAdminActivity } from "@/actions/admin/database-actions";
-import { getUserRole } from "@/actions/admin/role-actions";
+import { getUserRole } from "@/lib/auth/admin-auth";
 import { executeUserAccountDeletion } from "@/lib/auth/account-deletion";
 import { auth } from "@/lib/auth/auth";
 import { isStoreReviewDemoAccount } from "@/lib/auth/store-review-demo";
 import { prisma } from "@/lib/prisma";
+import type { AdminActionResult } from "@/types/role-types";
 
-export async function blockUser(userId: string): Promise<boolean> {
+export async function blockUser(userId: string): Promise<AdminActionResult> {
   const session = await auth();
-
   if (!session?.user?.id) {
-    console.error("Unauthorized: No user found");
-    return false;
+    return { success: false, error: "Sign in again to block users." };
   }
-
   if (session.user.id === userId) {
-    console.error("Unauthorized: Cannot block yourself");
-    return false;
+    return { success: false, error: "You can't block your own account." };
   }
 
   const currentUserRole = await getUserRole(session.user.id);
   if (currentUserRole !== "admin" && currentUserRole !== "manager") {
-    console.error("Unauthorized: Insufficient permissions to block user");
-    return false;
+    return {
+      success: false,
+      error: "Only admins and managers can block users.",
+    };
   }
 
   const targetUserRole = await getUserRole(userId);
   if (currentUserRole === "manager" && targetUserRole === "admin") {
-    console.error("Unauthorized: Managers cannot block admin accounts");
-    return false;
+    return { success: false, error: "Managers can't block admin accounts." };
   }
 
   try {
@@ -43,46 +41,43 @@ export async function blockUser(userId: string): Promise<boolean> {
         updatedAt: now,
       },
     });
-
     await logAdminActivity("block-user", session.user.id);
-    revalidatePath("/dashboard/admin/users");
-    return true;
   } catch (error) {
     console.error("Error blocking user:", error);
-    return false;
+    return { success: false, error: "Couldn't block this user. Try again." };
   }
+
+  revalidatePath("/dashboard/admin/users");
+  return { success: true, error: null };
 }
 
-export async function unblockUser(userId: string): Promise<boolean> {
+export async function unblockUser(userId: string): Promise<AdminActionResult> {
   const session = await auth();
-
   if (!session?.user?.id) {
-    console.error("Unauthorized: No user found");
-    return false;
+    return { success: false, error: "Sign in again to unblock users." };
   }
 
   const currentUserRole = await getUserRole(session.user.id);
   if (currentUserRole !== "admin" && currentUserRole !== "manager") {
-    console.error("Unauthorized: Insufficient permissions to unblock user");
-    return false;
+    return {
+      success: false,
+      error: "Only admins and managers can unblock users.",
+    };
   }
 
   try {
     await prisma.user.update({
       where: { id: userId },
-      data: {
-        isBlocked: false,
-        updatedAt: new Date(),
-      },
+      data: { isBlocked: false, updatedAt: new Date() },
     });
-
     await logAdminActivity("unblock-user", session.user.id);
-    revalidatePath("/dashboard/admin/users");
-    return true;
   } catch (error) {
     console.error("Error unblocking user:", error);
-    return false;
+    return { success: false, error: "Couldn't unblock this user. Try again." };
   }
+
+  revalidatePath("/dashboard/admin/users");
+  return { success: true, error: null };
 }
 
 export async function isUserBlocked(userId: string): Promise<boolean> {
@@ -105,7 +100,7 @@ export async function deleteUserAccount(
     const session = await auth();
 
     if (!session?.user?.id) {
-      return { error: "Not authenticated" };
+      return { error: "Sign in again to delete your account." };
     }
 
     if (session.user.id !== userId) {
@@ -119,63 +114,66 @@ export async function deleteUserAccount(
 
     const result = await executeUserAccountDeletion(userId);
     if (!result.success) {
-      return { error: result.error ?? "Failed to delete account" };
+      return {
+        error: result.error ?? "Couldn't delete your account. Try again.",
+      };
     }
 
     revalidatePath("/dashboard/settings");
     return { error: null };
   } catch (error) {
     console.error("Error in deleteUserAccount:", error);
-    return {
-      error:
-        error instanceof Error ? error.message : "Failed to delete account",
-    };
+    return { error: "Couldn't delete your account. Try again." };
   }
 }
 
 export async function deleteUserAsAdmin(
   userId: string,
-): Promise<{ error: string | null }> {
+): Promise<AdminActionResult> {
   try {
     const session = await auth();
 
     if (!session?.user?.id) {
-      return { error: "Not authenticated" };
+      return { success: false, error: "Sign in again to delete users." };
     }
 
     if (session.user.id === userId) {
       return {
-        error: "You cannot delete your own account from admin user management",
+        success: false,
+        error: "You can't delete your own account from user management.",
       };
     }
 
     const currentUserRole = await getUserRole(session.user.id);
     if (currentUserRole !== "admin" && currentUserRole !== "manager") {
       return {
-        error: "Unauthorized: Only admins and managers can delete users",
+        success: false,
+        error: "Only admins and managers can delete users.",
       };
     }
 
     const targetUserRole = await getUserRole(userId);
     if (currentUserRole === "manager" && targetUserRole === "admin") {
       return {
-        error: "Unauthorized: Managers cannot delete admin accounts",
+        success: false,
+        error: "Managers can't delete admin accounts.",
       };
     }
 
     const result = await executeUserAccountDeletion(userId);
     if (!result.success) {
-      return { error: result.error ?? "Failed to delete user" };
+      return {
+        success: false,
+        error: result.error ?? "Couldn't delete this user. Try again.",
+      };
     }
 
     await logAdminActivity("delete-user", session.user.id);
 
     revalidatePath("/dashboard/admin/users");
-    return { error: null };
+    return { success: true, error: null };
   } catch (error) {
     console.error("Error in deleteUserAsAdmin:", error);
-    return {
-      error: error instanceof Error ? error.message : "Failed to delete user",
-    };
+    return { success: false, error: "Couldn't delete this user. Try again." };
   }
 }
