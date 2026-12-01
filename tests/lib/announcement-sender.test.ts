@@ -4,10 +4,13 @@
 import { prisma } from "@/lib/prisma";
 import { sendMail } from "@/services/mail";
 import { countAudience, getRecipientBatch } from "@/lib/email/audience";
+import { loadMergeTagValues } from "@/lib/email/merge-tag-data";
 import {
+  announcementBlocks,
   announcementContext,
+} from "@/lib/email/announcement-mail";
+import {
   processDueAnnouncements,
-  recipientName,
   sendAnnouncement,
 } from "@/lib/email/announcement-sender";
 
@@ -26,6 +29,11 @@ jest.mock("@/lib/email/audience", () => ({
   countAudience: jest.fn(),
   getRecipientBatch: jest.fn(),
 }));
+jest.mock("@/lib/email/merge-tag-data", () => ({
+  loadMergeTagValues: jest.fn(),
+}));
+
+process.env.UNSUBSCRIBE_SECRET = "test-secret";
 
 const announcements = (
   prisma as unknown as {
@@ -38,13 +46,25 @@ const announcements = (
 const mockSendMail = sendMail as jest.Mock;
 const mockCount = countAudience as jest.Mock;
 const mockBatch = getRecipientBatch as jest.Mock;
+const mockValues = loadMergeTagValues as jest.Mock;
+
+const blocks = [
+  { id: "h", type: "heading", text: "Update" },
+  {
+    id: "p",
+    type: "paragraph",
+    text: "Hi {first_name},\nYou gave {total_donated}.",
+  },
+  { id: "b", type: "button", label: "Open", url: "/dashboard/causes" },
+];
 
 const row = (overrides = {}) => ({
   id: "a1",
-  title: "Proof of delivery is now required",
-  message: "From 1 December.\nUpload it from your campaign page.",
+  title: "News for {first_name}",
+  message: "plain",
+  blocks,
   audience: "campaign_owners",
-  link_path: "/dashboard/causes",
+  link_path: null,
   status: "sending",
   recipient_count: 3,
   sent_count: 0,
@@ -57,6 +77,7 @@ const user = (id: string, email: string | null = `${id}@x.com`) => ({
   id,
   email,
   firstName: id.toUpperCase(),
+  lastName: null,
   displayName: null,
   fullName: null,
 });
@@ -69,39 +90,47 @@ const updates = () =>
 beforeEach(() => {
   mockSendMail.mockResolvedValue({ success: true });
   announcements.update.mockResolvedValue({});
+  mockCount.mockResolvedValue(3);
+  mockValues.mockImplementation(
+    async (users: { id: string }[]) =>
+      new Map(
+        users.map((u) => [
+          u.id,
+          { first_name: u.id.toUpperCase(), total_donated: "₦5,000.00" },
+        ]),
+      ),
+  );
 });
 
-describe("announcementContext / recipientName", () => {
-  it("splits the message into paragraphs and builds the button url", () => {
+describe("announcementContext / announcementBlocks", () => {
+  it("fills merge tags in the subject and blocks and links unsubscribe", () => {
     const ctx = announcementContext(
-      { title: "T", message: "one\n\n two \nthree", linkPath: "/wallet" },
-      "Ada",
+      { title: "Hi {first_name}", blocks: blocks as never },
+      { first_name: "Ada", total_donated: "₦10.00" },
+      "user-1",
     );
-    expect(ctx.paragraphs).toEqual(["one", " two ", "three"]);
-    expect(ctx.ctaUrl).toMatch(/\/wallet$/);
-    expect(ctx.userName).toBe("Ada");
+    expect(ctx.title).toBe("Hi Ada");
+    expect(ctx.blocks[1]).toEqual({
+      lines: ["Hi Ada,", "You gave ₦10.00."],
+    });
+    expect(ctx.blocks[2]).toEqual({
+      button: {
+        label: "Open",
+        url: expect.stringMatching(/\/dashboard\/causes$/),
+      },
+    });
+    expect(ctx.unsubscribeUrl).toMatch(/\/api\/mail\/unsubscribe\?u=user-1&t=/);
   });
 
-  it("has no button url without a link", () => {
+  it("rebuilds old rows without blocks from their message and link", () => {
     expect(
-      announcementContext({ title: "T", message: "m", linkPath: null }, "Ada")
-        .ctaUrl,
-    ).toBeNull();
-  });
-
-  it("falls back from first name to display name to full name to 'there'", () => {
-    expect(
-      recipientName({ firstName: "A", displayName: "B", fullName: "C" }),
-    ).toBe("A");
-    expect(
-      recipientName({ firstName: null, displayName: "B", fullName: "C" }),
-    ).toBe("B");
-    expect(
-      recipientName({ firstName: null, displayName: null, fullName: "C" }),
-    ).toBe("C");
-    expect(
-      recipientName({ firstName: null, displayName: null, fullName: null }),
-    ).toBe("there");
+      announcementBlocks({
+        title: "Old",
+        message: "one\n\ntwo",
+        link_path: "/wallet",
+        blocks: null,
+      }).map((block) => block.type),
+    ).toEqual(["heading", "paragraph", "paragraph", "paragraph", "button"]);
   });
 });
 
@@ -119,11 +148,16 @@ describe("sendAnnouncement", () => {
     expect(mockSendMail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "u1@x.com",
-        subject: "Proof of delivery is now required",
+        subject: "News for U1",
         templateName: "announcement",
+        text: expect.stringContaining("You gave ₦5,000.00."),
+        mailHeaders: expect.objectContaining({
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        }),
       }),
     );
     expect(updates()).toEqual([
+      { recipient_count: 3 },
       { sent_count: 2, failed_count: 0, last_user_id: "u2" },
       { sent_count: 3, failed_count: 0, last_user_id: "u3" },
       expect.objectContaining({ status: "sent" }),
@@ -132,11 +166,27 @@ describe("sendAnnouncement", () => {
     expect(mockBatch).toHaveBeenNthCalledWith(2, "campaign_owners", "u2", 100);
   });
 
-  it("personalises each email with the recipient's name", async () => {
+  it("personalises each email and only loads the tags it uses", async () => {
     announcements.findUnique.mockResolvedValue(row());
     mockBatch.mockResolvedValueOnce([user("u1")]).mockResolvedValueOnce([]);
     await sendAnnouncement("a1");
-    expect(mockSendMail.mock.calls[0][0].context.userName).toBe("U1");
+    expect(mockSendMail.mock.calls[0][0].context.blocks[1].lines[0]).toBe(
+      "Hi U1,",
+    );
+    expect(mockValues.mock.calls[0][1]).toEqual(
+      new Set(["first_name", "total_donated"]),
+    );
+  });
+
+  it("refuses to start when the audience is over the limit", async () => {
+    announcements.findUnique.mockResolvedValue(row());
+    mockCount.mockResolvedValue(10_001);
+    await sendAnnouncement("a1");
+    expect(mockBatch).not.toHaveBeenCalled();
+    expect(updates()[0]).toMatchObject({
+      status: "failed",
+      failure_reason: expect.stringMatching(/over the limit of 10,000/),
+    });
   });
 
   it("counts failures and still finishes as sent when some went out", async () => {
@@ -150,7 +200,7 @@ describe("sendAnnouncement", () => {
 
     await sendAnnouncement("a1");
 
-    expect(updates()[0]).toMatchObject({ sent_count: 1, failed_count: 1 });
+    expect(updates()[1]).toMatchObject({ sent_count: 1, failed_count: 1 });
     expect(updates().at(-1)).toMatchObject({ status: "sent" });
   });
 
@@ -159,7 +209,10 @@ describe("sendAnnouncement", () => {
     mockSendMail.mockResolvedValue({ success: false });
     mockBatch.mockResolvedValueOnce([user("u1")]).mockResolvedValueOnce([]);
     await sendAnnouncement("a1");
-    expect(updates().at(-1)).toMatchObject({ status: "failed" });
+    expect(updates().at(-1)).toMatchObject({
+      status: "failed",
+      failure_reason: expect.any(String),
+    });
   });
 
   it("counts a user with no email as failed instead of crashing", async () => {
@@ -169,7 +222,7 @@ describe("sendAnnouncement", () => {
       .mockResolvedValueOnce([]);
     await sendAnnouncement("a1");
     expect(mockSendMail).not.toHaveBeenCalled();
-    expect(updates()[0]).toMatchObject({ sent_count: 0, failed_count: 1 });
+    expect(updates()[1]).toMatchObject({ sent_count: 0, failed_count: 1 });
   });
 
   it("resumes from the saved cursor and keeps earlier counts", async () => {
@@ -188,7 +241,7 @@ describe("sendAnnouncement", () => {
     });
   });
 
-  it("works out the audience size when none was stored", async () => {
+  it("recounts the audience when a run starts", async () => {
     announcements.findUnique.mockResolvedValue(row({ recipient_count: 0 }));
     mockCount.mockResolvedValue(7);
     mockBatch.mockResolvedValue([]);

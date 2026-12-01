@@ -5,8 +5,10 @@ import type { EmailAudience } from "@/lib/options/email-audience.options";
 /** Prisma's `in` list is capped by the database's bind-variable limit. */
 export const MAX_VERIFIED_USERS = 30_000;
 
+/** Has an email, is not blocked, and has not unsubscribed from announcements. */
 const reachable: Prisma.UserWhereInput = {
   email: { not: null },
+  marketing_emails: true,
   OR: [{ isBlocked: false }, { isBlocked: null }],
 };
 
@@ -72,6 +74,7 @@ export async function getRecipientBatch(
       id: true,
       email: true,
       firstName: true,
+      lastName: true,
       displayName: true,
       fullName: true,
     },
