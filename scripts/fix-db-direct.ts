@@ -1,7 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 
-// Supabase session mode pooler (port 6543) supports DDL
-const directUrl = "postgresql://postgres.eivlgwyipqojpeaxoajm:Refreeg4life%23@aws-0-us-east-2.pooler.supabase.com:6543/postgres";
+const directUrl =
+  "postgresql://postgres.eivlgwyipqojpeaxoajm:Refreeg4life%23@aws-0-us-east-2.pooler.supabase.com:6543/postgres";
 
 const prisma = new PrismaClient({
   datasources: {
@@ -16,7 +16,7 @@ async function main() {
 
   try {
     await prisma.$executeRawUnsafe(
-      `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS flutterwave_sub_account_id TEXT;`
+      `ALTER TABLE profiles ADD COLUMN IF NOT EXISTS flutterwave_sub_account_id TEXT;`,
     );
     console.log("Added flutterwave_sub_account_id to profiles");
   } catch (e) {
@@ -25,7 +25,7 @@ async function main() {
 
   try {
     await prisma.$executeRawUnsafe(
-      `ALTER TABLE donations ADD COLUMN IF NOT EXISTS payment_provider TEXT DEFAULT 'paystack';`
+      `ALTER TABLE donations ADD COLUMN IF NOT EXISTS payment_provider TEXT DEFAULT 'paystack';`,
     );
     console.log("Added payment_provider to donations");
   } catch (e) {

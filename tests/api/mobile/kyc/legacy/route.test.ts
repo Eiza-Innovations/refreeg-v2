@@ -97,7 +97,6 @@ describe("Legacy Mobile KYC Route (/api/mobile/kyc/legacy)", () => {
     expect(data.data.verification.document_type).toBe("passport");
     expect(data.data.verification.full_name).toBe("Legacy User");
 
-    // Check Prisma query filtered out "didit"
     expect(prisma.kyc_verifications.findFirst).toHaveBeenCalledWith({
       where: {
         user_id: "user-123",

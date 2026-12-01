@@ -51,8 +51,6 @@ export async function getPetition(
 
   if (!petition) return null;
 
-  // Soft-deleted petitions are hidden from public and owner views; only
-  // analytics (unfiltered) and admins see them (Ticket 13).
   if (petition.deleted_at) {
     const canView = user?.id ? await isAdminOrManager(user.id) : false;
     if (!canView) {
@@ -119,7 +117,6 @@ async function uploadFileToS3(
   }
 }
 
-// Strings are keys the browser already uploaded to S3; they must be in the signed-in user's folder.
 async function resolvePetitionMedia(
   item: File | string,
   userId: string,
@@ -220,7 +217,6 @@ export async function createPetition(
     });
   }
 
-  // Send admin notification in background
   try {
     const profile = await prisma.user.findUnique({
       where: { id: userId },
@@ -349,10 +345,8 @@ export async function updatePetition(
 
 export const listPetitions = cache(
   async (options: PetitionFilterOptions = {}): Promise<Petition[]> => {
-    // Build where clause dynamically
     const where: any = {};
-    // Exclude soft-deleted petitions from public/owner listings (Ticket 13).
-    // Analytics queries read everything via a separate unfiltered path.
+
     Object.assign(where, notDeleted());
 
     if (options.categories && options.categories.length > 0) {
@@ -395,8 +389,6 @@ export const listPetitions = cache(
       default:
         orderBy = { created_at: "desc" };
         break;
-      // Petitions have no end_date, so "ending-soon" has no petition-side
-      // equivalent: falls back to newest first.
     }
 
     const petitions = await prisma.petitions.findMany({
@@ -415,8 +407,6 @@ export const listPetitions = cache(
         },
       },
     });
-
-    // Expiry side effect removed to optimize landing page (prevent unnecessary POST/UPDATE)
 
     const mapped = petitions.map((p) => ({
       ...p,
@@ -443,7 +433,7 @@ export const listPetitions = cache(
 
 async function buildPetitionCountWhere(options: PetitionFilterOptions) {
   const where: any = {};
-  // Counts mirror the listings: exclude soft-deleted petitions (Ticket 13).
+
   Object.assign(where, notDeleted());
 
   if (options.categories && options.categories.length > 0) {
@@ -515,7 +505,6 @@ export async function updatePetitionStatus(
   if (!isAuthorized) throw new Error("Unauthorized");
 
   if (status === "approved") {
-    // Check for pending edit
     const edit = await prisma.petition_edits.findFirst({
       where: {
         original_petition_id: petitionId,
@@ -532,7 +521,6 @@ export async function updatePetitionStatus(
     let updatedPetition;
 
     if (edit) {
-      // Update petition with edit data
       updatedPetition = await prisma.petitions.update({
         where: { id: petitionId },
         data: {
@@ -549,7 +537,6 @@ export async function updatePetitionStatus(
         },
       });
 
-      // Replace sections if edit has sections
       if (edit.petition_edit_sections.length > 0) {
         await prisma.petition_sections.deleteMany({
           where: { petition_id: petitionId },
@@ -564,7 +551,6 @@ export async function updatePetitionStatus(
         });
       }
 
-      // Clean up edit and its sections
       await prisma.petition_edit_sections.deleteMany({
         where: { petition_edit_id: edit.id },
       });
@@ -581,7 +567,6 @@ export async function updatePetitionStatus(
       });
     }
 
-    // Send approval email
     try {
       await sendPetitionApprovedEmailForUser(updatedPetition.user_id, {
         petitionName: updatedPetition.title,
@@ -602,7 +587,6 @@ export async function updatePetitionStatus(
   }
 
   if (status === "rejected") {
-    // Check for pending edit
     const edit = await prisma.petition_edits.findFirst({
       where: {
         original_petition_id: petitionId,
@@ -630,7 +614,6 @@ export async function updatePetitionStatus(
       },
     });
 
-    // Send rejection email
     try {
       await sendPetitionRejectedEmailForUser(updatedPetition.user_id, {
         petitionName: updatedPetition.title,
@@ -685,7 +668,6 @@ export async function getPetitionEdits(): Promise<any[]> {
 
 export async function getUserPetitions(userId: string): Promise<Petition[]> {
   const petitions = await prisma.petitions.findMany({
-    // Owner's own list excludes their soft-deleted petitions (Ticket 13).
     where: { user_id: userId, deleted_at: null },
     orderBy: { created_at: "desc" },
   });

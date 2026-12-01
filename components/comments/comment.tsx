@@ -90,22 +90,18 @@ export function CommentComponent({
     }
   };
 
-  // Determine profile link behavior
   const getProfileLink = () => {
     const hasUsername = !!comment.user.username;
     const isCurrentUser = currentUserId === comment.user_id;
 
-    // If current user doesn't have username, direct to settings
     if (isCurrentUser && !hasUsername) {
       return "/dashboard/settings";
     }
 
-    // If other user doesn't have username, stay on current page (prevent navigation)
     if (!isCurrentUser && !hasUsername) {
       return "#";
     }
 
-    // For users with usernames, use normal profile link
     return `/${comment.user.username}`;
   };
 
@@ -120,7 +116,6 @@ export function CommentComponent({
           <Link
             href={profileLink}
             onClick={(e) => {
-              // Prevent navigation for other users without username
               if (!isCurrentUser && !hasUsername) {
                 e.preventDefault();
               }
@@ -160,7 +155,6 @@ export function CommentComponent({
             <Link
               href={profileLink}
               onClick={(e) => {
-                // Prevent navigation for other users without username
                 if (!isCurrentUser && !hasUsername) {
                   e.preventDefault();
                 }

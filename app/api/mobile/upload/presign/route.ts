@@ -51,7 +51,6 @@ export async function POST(request: NextRequest) {
         ? "documents"
         : "images";
 
-    // Fallback entityId to a random UUID if not provided
     const eId =
       entityId !== undefined && entityId !== null && entityId !== ""
         ? String(entityId)
@@ -100,7 +99,6 @@ export async function POST(request: NextRequest) {
         ? fileSize
         : undefined;
 
-    // Generate presigned URL valid for 15 minutes using shared S3 helper (AWS_S3_BUCKET)
     const uploadUrl = await generatePresignedPutUrl(
       s3Key,
       fileType,

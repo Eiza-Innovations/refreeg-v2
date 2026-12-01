@@ -78,7 +78,6 @@ export const logAdminActivity = async (action: Action, adminId: string) => {
     });
   } catch (error) {
     console.error("Error logging admin activity:", error);
-    // Don't throw - logging should not break the main action
   }
 };
 

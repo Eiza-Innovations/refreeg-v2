@@ -11,8 +11,6 @@ if (
   };
 }
 
-// jsdom has no matchMedia, which gsap's ScrollTrigger registers against at
-// import time (use-gsap powers the hero, bands and landing animations).
 if (typeof window !== "undefined" && !window.matchMedia) {
   window.matchMedia = ((query: string) => ({
     matches: false,

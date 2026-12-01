@@ -11,6 +11,7 @@ import {
 const model = () => ({
   deleteMany: jest.fn(),
   delete: jest.fn(),
+  update: jest.fn(),
   count: jest.fn().mockResolvedValue(0),
 });
 
@@ -31,7 +32,7 @@ function setup() {
 }
 
 describe("removeCause", () => {
-  it("deletes an unfunded campaign and its dependents", async () => {
+  it("soft-deletes an unfunded campaign and removes personal dependents", async () => {
     const tx = setup();
 
     await removeCause("c1");
@@ -39,7 +40,17 @@ describe("removeCause", () => {
     expect(tx.comments.deleteMany).toHaveBeenCalledWith({
       where: { cause_id: "c1" },
     });
-    expect(tx.cause.delete).toHaveBeenCalledWith({ where: { id: "c1" } });
+    expect(tx.cause.update).toHaveBeenCalledWith({
+      where: { id: "c1" },
+      data: expect.objectContaining({
+        title: "[Removed campaign]",
+        image: null,
+        deleted_at: expect.any(Date),
+        deleted_by: "owner",
+      }),
+    });
+    expect(tx.cause.delete).not.toHaveBeenCalled();
+    expect(tx.cause_shares.deleteMany).not.toHaveBeenCalled();
   });
 
   it("refuses a campaign that received donations", async () => {
@@ -50,6 +61,7 @@ describe("removeCause", () => {
       CauseDeleteBlockedError,
     );
     expect(tx.cause.delete).not.toHaveBeenCalled();
+    expect(tx.cause.update).not.toHaveBeenCalled();
   });
 
   it("refuses a campaign that received crypto donations", async () => {
@@ -60,5 +72,6 @@ describe("removeCause", () => {
       CauseDeleteBlockedError,
     );
     expect(tx.cause.delete).not.toHaveBeenCalled();
+    expect(tx.cause.update).not.toHaveBeenCalled();
   });
 });

@@ -23,9 +23,6 @@ const TOP_PREVIEW = 5;
 const TOP_WISHLISTS_LIMIT = 100;
 const SERIES_MAX_BUCKETS = 31;
 
-// The reporting window is anchored to Lagos wall-clock (WAT, see
-// lib/campaign-analytics/period.ts); these formatters read the same timezone so
-// a gift at 23:59 WAT lands in the last hour of a "day" window, not the next.
 const lagosHour = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   hour12: false,
@@ -108,7 +105,7 @@ function buildSeries(
         : period === "year"
           ? Number(lagosMonth.format(row.createdAt)) - 1
           : Number(lagosDay.format(row.createdAt)) - 1;
-    // A long month window that exceeds the cap folds older days into the last bucket.
+
     if (period === "month" && idx >= total) idx = total - 1;
     if (idx < 0 || idx >= total) continue;
     buckets[idx].amount += row.amount;

@@ -24,9 +24,7 @@ const makeImage = (
 describe("findLegacyNormalizedCenterCrop", () => {
   it("finds the sharp centered portrait in a legacy composite", () => {
     const image = makeImage((x, y) =>
-      x >= 92 && x < 228
-        ? [210, 85 + (y % 12), 35]
-        : [18 + (y % 4), 34, 61],
+      x >= 92 && x < 228 ? [210, 85 + (y % 12), 35] : [18 + (y % 4), 34, 61],
     );
 
     expect(findLegacyNormalizedCenterCrop(image)).toEqual({

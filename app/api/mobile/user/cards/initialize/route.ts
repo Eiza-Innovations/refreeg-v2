@@ -50,7 +50,6 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // ₦50 charge (5000 kobo)
     const response = await Paystack.initializeTransaction({
       amount: 50,
       email: user.email,
@@ -59,7 +58,7 @@ export async function POST(request: NextRequest) {
       serviceFee: 0,
       providerFee: 0,
       callbackUrl: "refreeg://payment/card-setup",
-      // Metadata to identify this as a card setup authorization
+
       id: user.id,
     });
 

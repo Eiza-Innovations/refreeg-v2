@@ -1,17 +1,3 @@
-// run with: npx tsx scripts/invalidate-incident-sessions.ts
-//
-// Sets sessions_invalidated_after = now() for every account affected by the
-// 2026-09-03 data-loss incident — the same population scripts/send-recovery-emails.ts
-// emails: anyone who currently owns a reconstructed cause, plus anyone whose
-// account email matches a reconstructed cause's recovered_owner_email (in
-// case they already had an account under that address before claiming).
-//
-// Once set, the next request either of those accounts makes to a
-// Node-runtime auth-guarded route (currently app/dashboard/layout.tsx —
-// see lib/auth/session-guard.ts) forces a fresh sign-in, clearing out
-// whatever broken/stale session state they were carrying. Accounts created
-// or signed into AFTER this script runs are unaffected — the check only
-// rejects sessions issued before the cutoff.
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();

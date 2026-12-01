@@ -4,8 +4,9 @@ import { prisma } from "@/lib/prisma";
 
 export async function DELETE(
   request: Request,
-  { params }: { params: { id: string } },
+  { params: routeParams }: { params: Promise<{ id: string }> },
 ) {
+  const params = await routeParams;
   try {
     const { id: commentId } = params;
     const { searchParams } = new URL(request.url);
@@ -59,8 +60,9 @@ export async function DELETE(
 
 export async function PUT(
   request: Request,
-  { params }: { params: { id: string } },
+  { params: routeParams }: { params: Promise<{ id: string }> },
 ) {
+  const params = await routeParams;
   try {
     const { id: commentId } = params;
     const { searchParams } = new URL(request.url);

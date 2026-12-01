@@ -192,13 +192,13 @@ export interface Database {
           updated_at: string;
           image: string | null;
           days_active: number | null;
-          trust_score: any; // jsonb
+          trust_score: any;
           verified_status: string;
           summary: string | null;
           location: string | null;
           multimedia: string[];
           video_links: string[];
-          faqs: any; // jsonb
+          faqs: any;
         };
         Insert: {
           id?: string;
@@ -214,13 +214,13 @@ export interface Database {
           updated_at?: string;
           image?: string | null;
           days_active?: number | null;
-          trust_score?: any; // jsonb
+          trust_score?: any;
           verified_status?: string;
           summary?: string | null;
           location?: string | null;
           multimedia?: string[];
           video_links?: string[];
-          faqs?: any; // jsonb
+          faqs?: any;
         };
         Update: {
           id?: string;
@@ -236,13 +236,13 @@ export interface Database {
           updated_at?: string;
           image?: string | null;
           days_active?: number | null;
-          trust_score?: any; // jsonb
+          trust_score?: any;
           verified_status?: string;
           summary?: string | null;
           location?: string | null;
           multimedia?: string[];
           video_links?: string[];
-          faqs?: any; // jsonb
+          faqs?: any;
         };
       };
       pledges: {

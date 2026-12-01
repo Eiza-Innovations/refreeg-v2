@@ -1,5 +1,7 @@
 import {
   cn,
+  getInitials,
+  calculateLegacyProviderFee,
   formatCurrency,
   calculateServiceFee,
   getBaseURL,
@@ -7,6 +9,39 @@ import {
 } from "@/lib/utils";
 
 describe("lib/utils", () => {
+  it("derives initials and handles blank names", () => {
+    expect(getInitials("  Ada  Obi Okafor ")).toBe("AO");
+    expect(getInitials("Ada")).toBe("A");
+    expect(getInitials(" ")).toBe("?");
+    expect(getInitials("", "NA")).toBe("NA");
+  });
+
+  it("calculates legacy fees for both providers and respects caps", () => {
+    expect(calculateLegacyProviderFee(NaN)).toBe(0);
+    expect(calculateLegacyProviderFee(0)).toBe(0);
+    expect(calculateLegacyProviderFee(1000)).toBe(15);
+    expect(calculateLegacyProviderFee(5000)).toBe(175);
+    expect(calculateLegacyProviderFee(1_000_000)).toBe(2000);
+    expect(calculateLegacyProviderFee(1000, "flutterwave")).toBe(15);
+    expect(calculateLegacyProviderFee(1_000_000, "flutterwave")).toBe(10000);
+  });
+
+  it("handles invalid fee settings, rounding and tip values", () => {
+    const original = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+    try {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "invalid";
+      expect(calculateServiceFee(1000)).toBe(0);
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+      expect(calculateServiceFee(1)).toBe(0);
+      expect(calculateProviderFee(1000, "paystack", NaN)).toBe(16);
+      expect(calculateProviderFee(1000, "paystack", -1)).toBe(16);
+      expect(calculateServiceFee(1_000_000, "flutterwave")).toBe(0);
+    } finally {
+      if (original === undefined)
+        delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+      else process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = original;
+    }
+  });
   it("merges class names with tailwind precedence", () => {
     expect(cn("px-2", "px-4")).toBe("px-4");
   });
@@ -22,10 +57,6 @@ describe("lib/utils", () => {
 
     expect(calculateServiceFee(1000)).toBe(20);
 
-    // The giver's combined fee (service + provider) is capped at ₦10,000.
-    // On Paystack the provider fee caps at ₦2,000, so even when 2% of
-    // 1,000,000 (₦20,000) exceeds the cap, the service fee can only take
-    // the remaining ₦8,000 of room.
     expect(calculateServiceFee(1_000_000)).toBe(8_000);
 
     if (original === undefined) {

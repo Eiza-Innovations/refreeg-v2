@@ -9,7 +9,7 @@ const STORAGE_KEYS = [
   "interests",
   "kyc_completed",
   "consent",
-  // Set once the first step has been confirmed, so a refresh does not show it again.
+
   "step1_confirmed",
 ];
 
@@ -29,9 +29,7 @@ export function hasConfirmedStep1(): boolean {
 export function markStep1Confirmed() {
   try {
     saveOnboardingAnswer("step1_confirmed", "1");
-  } catch {
-    // Private mode: the first step may show once more after a refresh.
-  }
+  } catch {}
 }
 
 /** Removes the onboarding answers the wizard keeps in localStorage. */

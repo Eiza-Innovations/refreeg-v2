@@ -5,7 +5,6 @@ import { reportingWindow } from "@/lib/campaign-analytics/period";
 import { toSeries } from "@/lib/operations-analytics/buckets";
 import { formatHours } from "@/lib/campaign-analytics/format";
 
-// 15 Nov 2026, 10:30 in Lagos.
 const now = new Date("2026-11-15T09:30:00Z");
 
 describe("toSeries", () => {

@@ -228,9 +228,7 @@ export function ProfileForm({ profile, user }: ProfileFormProps) {
 
     try {
       await updateProfilePhoto(uploadFile);
-    } catch {
-      // The profile mutation already shows the error toast.
-    }
+    } catch {}
   };
 
   const getInitials = () => {

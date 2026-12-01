@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
         id: data.id,
         url: data.url,
         events: data.events,
-        secret: data.secret, // Return once during registration
+        secret: data.secret,
         created_at: data.created_at,
       },
       201,

@@ -73,7 +73,6 @@ export function useProfileStepForm({
     schema: onboardingProfileSchema,
   });
 
-  // Upload directly to S3 via presigned PUT so the Server Action POST stays under CloudFront WAF's 8 KB limit.
   const uploadPhoto = useMutation({
     mutationFn: async (file: File) => {
       const { compressImage } = await import("@/utils/image-compression");
@@ -106,8 +105,6 @@ export function useProfileStepForm({
     },
   });
 
-  // Characters that can never be saved are flagged as they are typed; a
-  // too-short handle is only reported on submit so the first keystroke is not an error.
   const badCharacters =
     form.username.trim().length > 0 &&
     /[^a-zA-Z0-9_]/.test(form.username.trim());

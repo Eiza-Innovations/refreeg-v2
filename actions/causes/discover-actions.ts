@@ -38,11 +38,8 @@ import type {
   DiscoverSort,
 } from "@/types/discover-types";
 
-// Only the fields that change what the database returns. Sorting and
-// near-goal filtering happen afterwards, so they must not split the cache.
 function queryFilters(filters: DiscoverFilters) {
   return {
-    // Sorted so the same set in a different order shares a cache entry.
     categories: filters.categories?.length
       ? [...filters.categories].sort()
       : undefined,
@@ -59,8 +56,6 @@ function queryFilters(filters: DiscoverFilters) {
 
 type QueryFilters = ReturnType<typeof queryFilters>;
 
-// Free-text searches are high-cardinality and would fill the cache with
-// one-off entries, so they always hit the database.
 function cachedByArgs<I extends { search?: string }, T>(
   name: string,
   run: (args: I) => Promise<T>,
@@ -176,7 +171,6 @@ const getResultCount = cachedByArgs(
 export async function countDiscoverResults(
   filters: DiscoverFilters,
 ): Promise<number> {
-  // "Near its goal" is applied after the query, so count it the same way.
   if (filters.nearGoalOnly) {
     const items = await getCappedItems(queryFilters(filters));
     return items.filter((i) => i.percent >= 90 && i.percent < 100).length;
@@ -197,8 +191,6 @@ export async function explainNoResults(filters: DiscoverFilters): Promise<{
   const otherChips = chips.filter((c) => c.key !== "categories");
   const hasCauses = !!filters.categories?.length;
 
-  // Removing any single cause drops all of them from the explanation, so
-  // offer the causes as one suggestion rather than one per category.
   const candidates: FilterChip[] = [
     ...otherChips,
     ...(hasCauses ? [{ key: "categories" as const, label: "" }] : []),

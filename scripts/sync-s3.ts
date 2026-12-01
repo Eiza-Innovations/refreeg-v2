@@ -1,11 +1,16 @@
-import { S3Client, ListObjectsV2Command, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import {
+  S3Client,
+  ListObjectsV2Command,
+  GetObjectCommand,
+  PutObjectCommand,
+} from "@aws-sdk/client-s3";
 import { Readable } from "stream";
 import * as dotenv from "dotenv";
 
 dotenv.config();
 
 const SUPABASE_S3_CONFIG = {
-  region: "us-east-1", // Update if different
+  region: "us-east-1",
   endpoint: "https://[PROJECT-ID].supabase.co/storage/v1/s3",
   credentials: {
     accessKeyId: "[SUPABASE-ACCESS-KEY]",
@@ -31,8 +36,10 @@ async function syncStorage() {
   console.log("🚀 Starting Storage Sync...");
 
   try {
-    const listObjects = await supabaseS3.send(new ListObjectsV2Command({ Bucket: SOURCE_BUCKET }));
-    
+    const listObjects = await supabaseS3.send(
+      new ListObjectsV2Command({ Bucket: SOURCE_BUCKET }),
+    );
+
     if (!listObjects.Contents) {
       console.log("Empty bucket.");
       return;
@@ -43,19 +50,23 @@ async function syncStorage() {
 
       console.log(`📦 Copying ${obj.Key}...`);
 
-      const getObj = await supabaseS3.send(new GetObjectCommand({
-        Bucket: SOURCE_BUCKET,
-        Key: obj.Key
-      }));
+      const getObj = await supabaseS3.send(
+        new GetObjectCommand({
+          Bucket: SOURCE_BUCKET,
+          Key: obj.Key,
+        }),
+      );
 
       const body = getObj.Body as Readable;
 
-      await awsS3.send(new PutObjectCommand({
-        Bucket: TARGET_BUCKET,
-        Key: obj.Key,
-        Body: await streamToBuffer(body),
-        ContentType: getObj.ContentType
-      }));
+      await awsS3.send(
+        new PutObjectCommand({
+          Bucket: TARGET_BUCKET,
+          Key: obj.Key,
+          Body: await streamToBuffer(body),
+          ContentType: getObj.ContentType,
+        }),
+      );
     }
 
     console.log("✅ Storage Sync Complete!");

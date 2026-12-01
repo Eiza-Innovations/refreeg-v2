@@ -64,7 +64,6 @@ export function DiscoverGrid({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEmpty]);
 
-  // Refetch from scratch whenever the active filter set changes.
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;

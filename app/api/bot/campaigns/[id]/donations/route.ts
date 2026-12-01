@@ -10,8 +10,9 @@ import {
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } },
+  { params: routeParams }: { params: Promise<{ id: string }> },
 ) {
+  const params = await routeParams;
   const startedAt = Date.now();
   const limitRes = rateLimit(request);
   if (limitRes?.errorResponse) {

@@ -56,7 +56,7 @@ const Paystack = {
   }),
 
   initializeTransaction: async function (data: TransactionData) {
-    checkCircuit("paystack"); // 👈 Throws if circuit is open
+    checkCircuit("paystack");
     try {
       if (!data.amount) {
         throw new Error(
@@ -69,9 +69,7 @@ const Paystack = {
         data.serviceFee +
         (data.providerFee || 0) +
         (data.tipAmount || 0);
-      // With bearer: "account", Paystack deducts its processing fee from the main
-      // account's `transaction_charge` share. Include `providerFee` so the campaign
-      // subaccount receives exactly `data.amount` and RefreeG retains `serviceFee + tipAmount`.
+
       const mainAccountCharge =
         data.serviceFee + (data.providerFee || 0) + (data.tipAmount || 0);
       const primarySubaccount = data.subaccounts?.find(
@@ -84,8 +82,6 @@ const Paystack = {
         amount: Math.round(totalCharge * 100),
         callback_url:
           data.callbackUrl ||
-          // Non-cause charges (wishlist items) must pass an explicit
-          // callbackUrl; no cause-verify URL exists for them.
           (data.causeId
             ? `${baseUrl}/causes/${data.causeId}/payment/verify`
             : undefined),
@@ -127,14 +123,14 @@ const Paystack = {
         requestData,
       );
 
-      recordSuccess("paystack"); // 👈 Reset circuit on success
+      recordSuccess("paystack");
       return response.data.data as {
         authorization_url: string;
         reference: string;
         access_code: string;
       };
     } catch (error: any) {
-      recordFailure("paystack"); // 👈 Record failure
+      recordFailure("paystack");
       console.error("Paystack initialization error:", {
         message: error.message,
         response: error.response?.data,

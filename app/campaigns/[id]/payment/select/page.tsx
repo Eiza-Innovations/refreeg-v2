@@ -29,8 +29,6 @@ export default function PaymentProviderSelectPage() {
     );
   }
 
-  // Both providers are always shown. Paystack is only disabled after the
-  // server reports it unavailable (kill switch or open circuit breaker).
   const providers: { id: PaymentProviderType; name: string; logo: string }[] = [
     { id: "paystack", name: "Paystack", logo: "/paystack.png" },
     { id: "flutterwave", name: "Flutterwave", logo: "/flutterwave.png" },

@@ -291,7 +291,6 @@ describe("reconcileBreetTrades", () => {
 
     const report = await reconcileBreetTrades(deps, { maxPages: 5 });
 
-    // Page 2 is fetched to discover it is empty, then the loop stops.
     expect(fetchPages).toEqual([1, 2]);
     expect(report.pagesFetched).toBe(2);
     expect(report.created).toBe(1);

@@ -219,8 +219,6 @@ export function useAdmin(
     },
   });
 
-  // Header and nav menus call useAdmin only for the role flags. The moderation
-  // queues are loaded only by callers that ask for a status.
   const loadAdminQueues =
     (isAdminUser || isManagerUser) && status !== undefined;
 

@@ -5,7 +5,6 @@ async function main() {
   try {
     console.log("--- User Password and Email Sync Migration ---");
 
-    // Check initial counts
     const totalAuthUsers: any[] = await prisma.$queryRawUnsafe(
       "SELECT count(*) FROM auth.users;",
     );
@@ -18,7 +17,6 @@ async function main() {
     `);
     console.log(`- Profiles with NULL password: ${profilesToUpdate[0].count}`);
 
-    // Execute bulk update
     console.log("- Running bulk update...");
     const result = await prisma.$executeRawUnsafe(`
       UPDATE public.profiles p
@@ -31,7 +29,6 @@ async function main() {
 
     console.log(`- Successfully updated ${result} profiles.`);
 
-    // Final check
     const finalizedProfiles: any[] = await prisma.$queryRawUnsafe(`
       SELECT count(*) FROM public.profiles 
       WHERE password IS NOT NULL;

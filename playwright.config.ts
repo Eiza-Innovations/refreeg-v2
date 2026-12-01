@@ -22,7 +22,7 @@ export default defineConfig({
   fullyParallel: !isRemoteTarget,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  // Desktop + mobile share one test account / KYC — keep sequential
+
   workers: 1,
   reporter: [
     ["list"],
@@ -44,7 +44,6 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
-      // Full suite on Pixel 5 — catches off-screen CTAs / layout issues
       name: "mobile-chrome",
       use: { ...devices["Pixel 5"] },
     },

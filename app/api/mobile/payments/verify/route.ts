@@ -58,7 +58,6 @@ async function handleVerification(reference: string | null) {
     });
   }
 
-  // Process the charge to create/update the donation record, sync milestones, record rewards
   const processResult = await processSuccessfulCharge(trimmedReference);
   if (!processResult.ok) {
     return apiError(
@@ -67,7 +66,6 @@ async function handleVerification(reference: string | null) {
     );
   }
 
-  // Retrieve the full donation details for the mobile receipt (never expose donor email publicly)
   const donation = await prisma.donation.findFirst({
     where: { paystack_reference: trimmedReference },
     include: {

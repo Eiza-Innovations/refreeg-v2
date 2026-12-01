@@ -98,8 +98,7 @@ export function WishlistReceived({
       }
       const loadedGift = outcome.gift ?? (await loadGift(finalReference));
       setGift(loadedGift);
-      // No success message without the gift: the ledger row must exist
-      // before the giver sees a green screen.
+
       setStatus(loadedGift ? "success" : "confirming");
       try {
         localStorage.removeItem("payment_amount");
@@ -115,9 +114,6 @@ export function WishlistReceived({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cancelled, provider, reference, transactionId, txRef]);
 
-  // Manual re-check from the confirming screen: the webhook may land a beat
-  // after the first verify, so let the giver nudge it instead of staring at a
-  // spinner.
   const recheck = async () => {
     if (!finalReference) return;
     setRechecking(true);

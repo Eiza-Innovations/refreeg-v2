@@ -21,8 +21,6 @@ jest.mock("@/lib/auth/auth", () => ({
   auth: jest.fn(),
 }));
 
-// The actions module imports the mail service at the top level; mock it so
-// the aws-sdk ESM chain it drags in never loads in this sandbox.
 jest.mock("@/services/mail", () => ({
   sendWishlistContributionEmail: jest.fn().mockResolvedValue(undefined),
   sendWishlistGiftReceiptEmail: jest.fn().mockResolvedValue(undefined),
@@ -133,7 +131,7 @@ describe("recordWishlistContribution (giver receipt)", () => {
         isAnonymous: false,
       }),
     );
-    // The owner alert still fires alongside it.
+
     expect(sendWishlistContributionEmail).toHaveBeenCalledTimes(1);
   });
 

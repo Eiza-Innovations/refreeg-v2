@@ -119,10 +119,9 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
       });
 
       render(<WishlistReceived {...baseProps} />);
-      // Eight 400ms retries exhaust before the card stops polling.
+
       await runTimers(3500);
 
-      // No green screen without the gift (the ₦8,380 incident contract).
       expect(screen.getByText("Confirming your gift")).toBeInTheDocument();
       expect(
         screen.getByText(/We have the payment\. The wishlist is catching up\./),
@@ -161,7 +160,7 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
     expect(
       screen.getByRole("button", { name: "Check again" }),
     ).toBeInTheDocument();
-    // A pending recording is not a decline.
+
     expect(screen.queryByText("Your payment didn't go through")).toBeNull();
   });
 
@@ -175,15 +174,13 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
         pending: false,
       });
 
-      // No provider param, exactly like a redirect URL that omits it: the
-      // stored provider from initialization decides the declined copy.
       render(<WishlistReceived {...baseProps} provider={undefined} />);
       await runTimers(400);
 
       expect(
         screen.getByText("Your payment didn't go through"),
       ).toBeInTheDocument();
-      // The provider name in the copy follows the stored provider.
+
       expect(
         screen.getByText(/Flutterwave didn't confirm this payment/),
       ).toBeInTheDocument();
@@ -208,7 +205,6 @@ describe("WishlistReceived (post-checkout confirmation)", () => {
       await runTimers(200);
       expect(screen.getByText("Confirming your gift")).toBeInTheDocument();
 
-      // The 400ms retry finds the row the webhook just wrote.
       await runTimers(400);
       expect(screen.getByText("Your gift went through")).toBeInTheDocument();
       expect(getWishlistGiftByReference).toHaveBeenCalledTimes(2);

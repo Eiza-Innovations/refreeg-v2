@@ -50,8 +50,6 @@ const Flutterwave = {
         currency: "NGN",
         redirect_url:
           data.callbackUrl ||
-          // Non-cause charges (wishlist items) must pass an explicit
-          // callbackUrl; no cause-verify URL exists for them.
           (data.causeId
             ? `${baseUrl}/causes/${data.causeId}/payment/verify`
             : undefined),
@@ -89,7 +87,6 @@ const Flutterwave = {
         },
       };
 
-      // Flutterwave split payments use subaccounts array
       if (primarySubaccount) {
         requestData.subaccounts = [
           {
@@ -471,7 +468,7 @@ const Flutterwave = {
         );
         const subaccounts: any[] = response.data.data || [];
 
-        if (subaccounts.length === 0) break; // No more pages
+        if (subaccounts.length === 0) break;
 
         const wanted = normalizeAccountNumber(accountNumber);
         const match = wanted
@@ -485,7 +482,6 @@ const Flutterwave = {
           return String(match.subaccount_id || match.id);
         }
 
-        // If fewer results than the limit, we're on the last page
         if (subaccounts.length < limit) break;
 
         page++;
@@ -509,7 +505,7 @@ const Flutterwave = {
 
       return {
         account_name: response.data.data.account_name,
-        bank_id: 0, // Flutterwave doesn't return bank_id in resolve
+        bank_id: 0,
       };
     } catch (error: any) {
       console.error(

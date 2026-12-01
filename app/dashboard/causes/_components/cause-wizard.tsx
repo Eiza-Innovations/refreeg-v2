@@ -29,7 +29,7 @@ type Props = {
   submitLabel: string;
   busyLabel: string;
   busy: boolean;
-  submitError?: string | null; // Added: Pass error from parent
+  submitError?: string | null;
   onSaveAndExit?: () => void;
   draftHasFiles?: boolean;
   /** Callout title shown on the last step above the submit button. */
@@ -46,8 +46,8 @@ export function CauseWizard({
   title,
   description,
   stepMeta,
-  stepperLabels = causeSteps, // Default to cause steps
-  headerBadge = "Milestone protected", // Default to cause badge
+  stepperLabels = causeSteps,
+  headerBadge = "Milestone protected",
   currentStep,
   onStepSelect,
   onBack,
@@ -69,7 +69,7 @@ export function CauseWizard({
 
   const activeStep = stepMeta[currentStep - 1];
   const nextStepLabel = stepperLabels[currentStep] || `Step ${currentStep + 1}`;
-  const isReview = currentStep === stepMeta.length; // Dynamic last step check
+  const isReview = currentStep === stepMeta.length;
 
   useEffect(() => {
     if (previousStepRef.current === currentStep) return;
@@ -86,7 +86,7 @@ export function CauseWizard({
   return (
     <div className="w-full bg-cream px-4 py-6 text-ink sm:px-6 lg:px-8 lg:py-9">
       <div className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-8">
-        {/* Left Rail */}
+        {}
         <nav aria-label={title} className="space-y-3 lg:self-start lg:pt-1">
           <Eyebrow className="lg:px-3">{eyebrow}</Eyebrow>
           <Stepper
@@ -126,7 +126,7 @@ export function CauseWizard({
           )}
         </nav>
 
-        {/* Main Content */}
+        {}
         <div ref={flowTopRef} className="min-w-0 scroll-mt-28 space-y-5">
           <header ref={stepHeadingRef} tabIndex={-1} className="space-y-2">
             <Heading
@@ -156,7 +156,7 @@ export function CauseWizard({
             >
               {children}
 
-              {/* Submit Action for Last Step */}
+              {}
               {isReview && (
                 <>
                   <FieldError message={submitError ?? undefined} />
@@ -184,7 +184,7 @@ export function CauseWizard({
               )}
             </Card>
 
-            {/* Navigation Buttons */}
+            {}
             <div className="flex flex-wrap items-center gap-2.5">
               {!isReview && (
                 <Button

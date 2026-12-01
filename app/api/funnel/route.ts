@@ -30,7 +30,6 @@ export async function POST(request: NextRequest) {
       userAgent: request.headers.get("user-agent"),
     });
   } catch (error) {
-    // A missing cause or a DB hiccup must never break giving.
     console.error("Funnel event not recorded:", error);
   }
   return new NextResponse(null, { status: 204 });

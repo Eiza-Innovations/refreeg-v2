@@ -85,7 +85,6 @@ export async function unapproveKycIfNeeded(page: Page) {
   }
 
   if (!needsReject) {
-    // Fallback: if we can't read status clearly but Reject is available, reject anyway
     console.log(
       `KYC status "${statusText || "unknown"}" — rejecting to reset.`,
     );
@@ -117,7 +116,6 @@ export async function submitKycSetupForm(page: Page) {
     timeout: 60_000,
   });
 
-  // Extract user ID from the DOM so we can mock the webhook
   const container = page.getByTestId("kyc-setup-container");
   await expect(container).toBeVisible({ timeout: 15_000 });
 
@@ -128,7 +126,6 @@ export async function submitKycSetupForm(page: Page) {
     );
   }
 
-  // Intercept the /api/kyc/didit/session API call so Didit SDK thinks a session was created successfully
   const dummySessionId = "e2e-session-" + Date.now();
   await page.route("/api/kyc/didit/session", async (route) => {
     await route.fulfill({
@@ -140,14 +137,11 @@ export async function submitKycSetupForm(page: Page) {
     });
   });
 
-  // Click the start verification button
   await page
     .getByRole("button", { name: /Start (Secure|RefreeG) Verification/i })
     .click();
   console.log("KYC session created.");
 
-  // Simulate the Didit Webhook hitting our API
-  // We send status: "Review" so it goes to "pending" for the Admin to test rejecting/approving
   console.log(`Sending mock Didit webhook for user ${userId}...`);
   const response = await page.request.post("/api/webhooks/didit", {
     data: {
@@ -163,10 +157,8 @@ export async function submitKycSetupForm(page: Page) {
     throw new Error(`Mock Didit webhook failed: ${await response.text()}`);
   }
 
-  // Reload the page to let KycSetupClient poll or see the new status
   await page.reload({ waitUntil: "domcontentloaded" });
 
-  // Success UI (We check for Under Review since we sent 'Review' status)
   const success = page.getByText(/Under Review|Pending/i);
   const error = page.getByText(/failed|error/i);
 

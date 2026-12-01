@@ -22,8 +22,7 @@ jest.mock("@/lib/prisma", () => {
     },
     $transaction: jest.fn(),
   };
-  // createDonation runs donation.create and cause.update inside one
-  // transaction; the mock passes the same mock object through as tx.
+
   prismaMock.$transaction = jest.fn((callback: any) => callback(prismaMock));
   return { prisma: prismaMock };
 });

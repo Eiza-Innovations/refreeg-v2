@@ -42,7 +42,7 @@ describe("GivingSearch (in-place commit)", () => {
 
     expect(events).toHaveLength(1);
     expect(events[0].detail).toEqual({ q: "school" });
-    // Existing params (filter=delivered) survive; no router.replace.
+
     expect(replaceState).toHaveBeenCalledWith(
       null,
       "",
@@ -75,13 +75,11 @@ describe("GivingSearch (in-place commit)", () => {
   });
 
   it("prefills from the URL and never re-commits the initial value", async () => {
-    // useSearchParams is mocked with q=food — the input starts filled.
     render(<GivingSearch />);
 
     const box = input() as HTMLInputElement;
     expect(box.value).toBe("food");
 
-    // Blur/refocus or a no-op render must not push anything.
     await act(async () => {
       jest.advanceTimersByTime(1000);
     });

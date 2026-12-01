@@ -93,7 +93,6 @@ export async function POST(request: NextRequest) {
       return apiError("This cause is not accepting donations currently", 403);
     }
 
-    // Set callback URL for mobile deep link if not provided
     const rawCallbackUrl =
       typeof data.callback_url === "string" && data.callback_url.trim()
         ? data.callback_url.trim()
@@ -114,7 +113,6 @@ export async function POST(request: NextRequest) {
     const callbackUrl = parsedCallbackUrl.toString();
     const normalizedEmail = String(data.email).trim().toLowerCase();
 
-    // Recalculate fees on the server to prevent spoofing
     const serviceFee = calculateServiceFee(numAmount, "paystack");
     const providerFee = calculateProviderFee(numAmount, "paystack", tipAmount);
 
@@ -166,9 +164,6 @@ export async function POST(request: NextRequest) {
     } else if (data.channel === "ussd") {
       channels = ["ussd"];
     } else if (data.channel === "opay") {
-      // Paystack has no standalone "opay" channel: OPay is a sub-option of the
-      // "bank" channel. "mobile_money" is intentionally excluded because it adds
-      // unrelated options (e.g. Zap) to the hosted checkout page.
       channels = ["bank"];
     }
 

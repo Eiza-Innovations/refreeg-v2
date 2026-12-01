@@ -24,7 +24,6 @@ export async function POST(req: NextRequest) {
   const denied = assertCronAuthorized(req);
   if (denied) return denied;
 
-  // Optional backfill: ?from=YYYY-MM-DD&to=YYYY-MM-DD re-rolls a range.
   const from = req.nextUrl.searchParams.get("from");
   const to = req.nextUrl.searchParams.get("to");
 

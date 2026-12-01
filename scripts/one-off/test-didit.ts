@@ -3,10 +3,6 @@ import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
-// Simulates a signed Didit webhook. The webhook rejects unsigned payloads, so
-// this signs the raw body with DIDIT_WEBHOOK_SECRET exactly like Didit does
-// (HMAC-SHA256 in the x-didit-signature header). Run against a staging or
-// local environment with synthetic data only.
 async function runTest() {
   const secret = process.env.DIDIT_WEBHOOK_SECRET;
   if (!secret) {
@@ -16,7 +12,6 @@ async function runTest() {
     return;
   }
 
-  // Get a user to test with
   const user = await prisma.user.findFirst();
   if (!user) {
     console.error("No users found in the database. Cannot run test.");
@@ -25,7 +20,6 @@ async function runTest() {
 
   console.log(`Using user ID for test: ${user.id}`);
 
-  // Simulated Didit Payload
   const payload = {
     session_id: "test-didit-session-123",
     status: "Approved",

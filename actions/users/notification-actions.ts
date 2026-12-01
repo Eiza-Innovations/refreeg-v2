@@ -112,8 +112,7 @@ export async function getNotifications(): Promise<{
       1,
       Math.ceil((end.getTime() - now.getTime()) / DAY_MS),
     );
-    // It became news when it entered the closing window (or when it was
-    // saved, if that was later).
+
     const windowStart = new Date(end.getTime() - CLOSING_SOON_DAYS * DAY_MS);
     const saved = savedAt.get(cause.id);
     const at = saved && saved > windowStart ? saved : windowStart;

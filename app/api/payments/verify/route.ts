@@ -53,9 +53,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Fast path: if the provider's webhook already verified and recorded this
-    // charge in our database, skip redundant external provider HTTP calls and
-    // return the gift summary immediately.
     const [completedGift, completedDonation] = await Promise.all([
       prisma.wishlist_contributions.findFirst({
         where: { paystack_reference: reference, status: "completed" },
@@ -114,9 +111,6 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: true, verified: false });
       }
 
-      // verified:true must mean "verified AND recorded" — the giver's
-      // confirmation screen depends on it. A charge the provider took but we
-      // could not record is reported as pending, never as verified.
       try {
         const result = await processFlutterwaveCharge({
           txRef: reference,
@@ -162,9 +156,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, verified: false });
     }
 
-    // Same contract as the Flutterwave path: money left the giver's account,
-    // so a recording failure is "pending", not "declined" and never
-    // "verified" without a ledger row.
     try {
       const result = await processSuccessfulCharge(reference, transaction);
       if (!result.ok) {

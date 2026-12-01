@@ -34,7 +34,6 @@ export function FaqList({ categories, searching }: FaqListProps) {
           </h2>
 
           <Accordion
-            // Remount when search toggles so matches open and the defaults return after.
             key={searching ? "search" : "browse"}
             type="multiple"
             defaultValue={

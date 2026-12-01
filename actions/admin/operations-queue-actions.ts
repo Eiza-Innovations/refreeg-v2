@@ -140,7 +140,7 @@ export async function medianDecisionHours(
       },
       select: { created_at: true, updated_at: true },
     });
-    // Older KYC rows were decided without touching updated_at; leave them out of wait times.
+
     const hours = rows.flatMap((r) =>
       r.updated_at && r.created_at && r.updated_at > r.created_at
         ? [hoursBetween(r.created_at, r.updated_at)]

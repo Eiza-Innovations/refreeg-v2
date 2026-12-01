@@ -138,7 +138,7 @@ describe("usePayment", () => {
         capacity: 5000,
       },
     });
-    // No redirect happened: the giver has not confirmed the split yet.
+
     expect(mockToast).not.toHaveBeenCalled();
   });
 

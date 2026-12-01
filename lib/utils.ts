@@ -62,7 +62,6 @@ function grossUpProviderFeeForTarget(
     return Math.ceil(netTarget / 0.986 - netTarget);
   }
 
-  // Paystack charges 1.5% under ₦2,500, and 1.5% + ₦100 at/above ₦2,500, capped at ₦2,000.
   const totalWithoutFlat = Math.ceil(netTarget / (1 - 0.015));
 
   if (totalWithoutFlat < 2500) {
@@ -88,8 +87,6 @@ export const calculateLegacyProviderFee = (
     const totalNeeded = donationAmount / 0.986;
     const fee = Math.ceil(totalNeeded - donationAmount);
 
-    // The giver's combined fee (service + provider) must stay within
-    // TOTAL_FEE_CAP_NAIRA, so the provider share alone can never exceed it.
     return Math.min(fee, TOTAL_FEE_CAP_NAIRA);
   }
 

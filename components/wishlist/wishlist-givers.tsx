@@ -39,8 +39,6 @@ export function WishlistGivers({
       if (desktop.matches || contributors.length <= VISIBLE_BEFORE_SCROLL) {
         setMobileMaxHeight(null);
       } else {
-        // Cap the list at the bottom of the 8th giver. Measuring (instead of
-        // a fixed height) stays exact when givers leave long messages.
         const eighth = list.children[VISIBLE_BEFORE_SCROLL - 1] as
           HTMLElement | undefined;
         if (eighth) setMobileMaxHeight(eighth.offsetTop + eighth.offsetHeight);
@@ -109,11 +107,7 @@ export function WishlistGivers({
         ))}
       </ul>
 
-      {/* {overflowing && (
-        <p className="mt-3 shrink-0 text-[12px] text-ink/45">
-          {contributors.length} givers. Scroll to see everyone.
-        </p>
-      )} */}
+      {}
     </div>
   );
 }

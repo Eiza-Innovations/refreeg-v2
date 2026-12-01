@@ -26,7 +26,4 @@ export const notDeleted = (): { deleted_at: null } => ({ deleted_at: null });
 export const includeDeleted = (): Record<string, never> => ({});
 
 /** Type helper: a where clause that may carry our soft-delete filter. */
-export type SoftDeleteWhere = Prisma.Args<
-  typeof import("@/lib/prisma").prisma,
-  "petition"
->["findFirst"]["where"];
+export type SoftDeleteWhere = Prisma.petitionsWhereInput;

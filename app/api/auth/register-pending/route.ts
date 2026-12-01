@@ -100,9 +100,6 @@ export async function POST(req: Request) {
       },
     });
 
-    // The OTP is persisted above, so respond immediately and deliver the
-    // email after the response is flushed. Awaiting SMTP inline kept new
-    // users on the signup screen for the entire mail round-trip.
     after(async () => {
       const emailResult = await sendOtpEmailWithRetry({
         email,

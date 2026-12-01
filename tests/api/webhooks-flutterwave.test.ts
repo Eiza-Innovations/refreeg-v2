@@ -248,7 +248,7 @@ describe("Flutterwave Webhook", () => {
       status: "successful",
       tx_ref: "flw_tamper",
       currency: "NGN",
-      amount: 100, // tampered / mismatched
+      amount: 100,
       meta: {
         cause_id: "c1",
         amount: "5000",
@@ -316,7 +316,6 @@ describe("Flutterwave Webhook", () => {
       data: { tx_ref: "flw_boom" },
     });
 
-    // Transient outage: the verification call itself fails mid-processing.
     (Flutterwave.verifyByReferenceFull as jest.Mock).mockRejectedValueOnce(
       new Error("connect ECONNRESET"),
     );

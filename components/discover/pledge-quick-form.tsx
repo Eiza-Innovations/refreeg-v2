@@ -56,7 +56,7 @@ export function PledgeQuickForm({
         month: "long",
       })
     : "your chosen date";
-  // Signed-in donors already have both; only ask when something is missing.
+
   const askContact = !defaultName.trim() || !defaultEmail.trim();
 
   const label =

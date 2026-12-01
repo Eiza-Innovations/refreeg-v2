@@ -59,11 +59,6 @@ function parseBooleanMeta(value: unknown): boolean {
   return value === true || String(value).trim().toLowerCase() === "true";
 }
 
-// Cross-check the amount Flutterwave actually charged against the total implied
-// by the metadata (donation + server-side fees + tip, in naira) within 1 kobo
-// rounding tolerance (SAW-013). The provider arguments must match the ones
-// used at initialization, or the recomputed fee drifts and legitimate charges
-// fail the cross-check.
 function hasExpectedFlutterwaveTotal(
   chargedAmount: number,
   baseAmount: number,

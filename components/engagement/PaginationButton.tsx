@@ -60,7 +60,7 @@ export function PaginationButton({
 
   return (
     <nav aria-label="Pagination" className="flex items-center gap-1">
-      {/* Previous */}
+      {}
       <Button
         variant="ghost"
         size="sm"
@@ -72,7 +72,7 @@ export function PaginationButton({
         <span className="hidden sm:inline">Previous</span>
       </Button>
 
-      {/* Page numbers */}
+      {}
       <div className="flex items-center gap-1">
         {pages.map((page, index) => {
           if (page === "ellipsis") {
@@ -106,7 +106,7 @@ export function PaginationButton({
         })}
       </div>
 
-      {/* Next */}
+      {}
       <Button
         variant="ghost"
         size="sm"

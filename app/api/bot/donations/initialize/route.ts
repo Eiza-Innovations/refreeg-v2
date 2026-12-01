@@ -153,7 +153,6 @@ export async function POST(req: NextRequest) {
       return response;
     }
 
-    // ── TEST MODE: Simulate donation without real payment ──
     if (auth.mode === "test") {
       const testReference = `test_ref_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
 
@@ -196,7 +195,6 @@ export async function POST(req: NextRequest) {
         return response;
       }
 
-      // Update campaign raised_amount
       try {
         const newRaised = Number(campaign.raised_amount || 0) + data.amount;
         await prisma.api_campaigns.update({
@@ -207,7 +205,6 @@ export async function POST(req: NextRequest) {
         console.error("Failed to update campaign total", err);
       }
 
-      // Dispatch webhook for test donation
       const { dispatchWebhook } = await import("@/utils/api-bot/webhook-utils");
       dispatchWebhook(auth.userId!, "donation.success", {
         id: testDonation.id,
@@ -243,7 +240,6 @@ export async function POST(req: NextRequest) {
       return response;
     }
 
-    // ── LIVE MODE: Real Paystack transaction ──
     if (!campaign.sub_account_code) {
       const response = errorResponse(
         "Campaign has no sub-account for payouts",
@@ -262,7 +258,6 @@ export async function POST(req: NextRequest) {
       return response;
     }
 
-    // Platform fee exactly 2% of the amount
     const serviceFee = data.amount * 0.02;
 
     const transactionData: TransactionData = {

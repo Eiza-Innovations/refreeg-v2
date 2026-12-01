@@ -50,8 +50,8 @@ export function GiftsPanel({
           q: nextQ,
           limit: nextLimit,
         });
-        if (seq !== requestSeq.current) return; // a newer request won
-        if (!overview) return; // session expired; redirects are server-side
+        if (seq !== requestSeq.current) return;
+        if (!overview) return;
         setGifts(overview.gifts);
         setHasMore(overview.hasMoreGifts);
       } finally {
@@ -65,7 +65,7 @@ export function GiftsPanel({
     const handler = (event: Event) => {
       const nextQ = (event as CustomEvent<GivingSearchDetail>).detail.q;
       setQ(nextQ);
-      setLimit(initialLimit); // a new search restarts paging
+      setLimit(initialLimit);
       void load(nextQ, initialLimit);
     };
     window.addEventListener(GIVING_SEARCH_EVENT, handler);

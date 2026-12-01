@@ -1,6 +1,5 @@
 import type { S3EntityType } from "@/lib/s3/s3-utils";
 
-// Keys issued by /api/s3/presign start with uploads/{entityType}/{userId}/[entityId/]<filename>.
 export function isOwnUploadKey(
   key: unknown,
   entityType: S3EntityType,

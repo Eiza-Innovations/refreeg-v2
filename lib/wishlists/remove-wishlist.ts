@@ -48,7 +48,6 @@ export async function removeWishlist(
       );
     }
 
-    // Scrub item text/media (keep rows so historical FKs stay valid).
     await tx.wishlist_items.updateMany({
       where: { wishlist_id: wishlistId },
       data: {
@@ -58,7 +57,6 @@ export async function removeWishlist(
       },
     });
 
-    // Tombstone the wishlist and scrub its own PII/media.
     await tx.wishlists.update({
       where: { id: wishlistId },
       data: {

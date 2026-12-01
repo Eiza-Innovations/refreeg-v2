@@ -39,7 +39,6 @@ export async function POST(request: NextRequest) {
       return apiError("Account number and bank code are required", 400);
     }
 
-    // Attempt Paystack verification first
     try {
       const verification = await Paystack.verifyAccountNumber(
         accountNumber,
@@ -59,7 +58,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Fallback to generalized payment-provider verify
     const verification = await verifyAccountNumber(accountNumber, bankCode);
     return apiSuccess(verification);
   } catch (error: any) {

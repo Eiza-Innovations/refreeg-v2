@@ -28,8 +28,6 @@ import { uploadFileWithPresign } from "@/lib/s3/upload-client";
 import { toast } from "@/hooks/use-toast";
 import { CreateWishlistForm } from "@/components/wishlist/create-wishlist-form";
 
-// jsdom has no scrollIntoView; the wizard scrolls to the flow top on step
-// changes.
 Element.prototype.scrollIntoView = jest.fn();
 
 const createdWishlist = {

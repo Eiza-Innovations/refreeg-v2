@@ -107,7 +107,6 @@ export function DiscoverFilterRail({
     setLocationInput(filters.location || "");
   }, [filters.location]);
 
-  // Debounced so dragging the slider doesn't refetch on every step.
   const [pendingAmountRange, setPendingAmountRange] = useState<
     [number, number]
   >([filters.minAmountNeeded ?? 0, filters.maxAmountNeeded ?? amountCeiling]);

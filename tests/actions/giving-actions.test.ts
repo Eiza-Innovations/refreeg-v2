@@ -172,8 +172,6 @@ describe("getGivingOverview", () => {
 
     const overview = await getGivingOverview();
 
-    // Both years count toward the headline; the default list shows the
-    // donation first, then the two wishlist gifts newest first.
     expect(overview?.periodTotals).toEqual({
       year: 75000,
       "last-year": 5000,
@@ -196,7 +194,7 @@ describe("getGivingOverview", () => {
       owner: "Nomso's Wishlist",
       href: "/amara/w/nomsos-wishlist",
     });
-    // Wishlist gifts stay out of the cause-specific filters.
+
     const delivered = await getGivingOverview({ filter: "delivered" });
     expect(delivered?.gifts.map((g) => g.id)).toEqual([]);
   });

@@ -5,8 +5,6 @@ import { wishlistGiftDonorFilter } from "@/lib/wishlist/giving";
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// The dashboard renders several of these actions together; caching the shared
-// reads per request keeps them to one query each.
 const loadUserCauses = cache((userId: string) =>
   prisma.cause.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }),
 );

@@ -98,7 +98,7 @@ export function CreateWishlistForm({
     <CauseWizard
       eyebrow="Wishlist builder"
       title="Create your wishlist"
-      // description="Name it, list the gifts, and share one link."
+
       stepMeta={WISHLIST_STEPS}
       stepperLabels={["Name it", "Add gifts"]}
       headerBadge="Bank payout protected"

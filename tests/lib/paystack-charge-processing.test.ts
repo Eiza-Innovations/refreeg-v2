@@ -33,8 +33,6 @@ import {
   calculateServiceFee,
 } from "@/lib/utils";
 
-// The processor cross-checks the charged kobo against the total implied by
-// the metadata; both success fixtures must report a consistent amount.
 function expectedKoboFor(donationNaira: number, tipNaira = 0): number {
   return Math.round(
     (donationNaira +
@@ -123,7 +121,7 @@ describe("Paystack Charge Processing - Referral Attribution", () => {
   it("refuses to record a donation when the charged amount differs from metadata", async () => {
     mockVerifyTransactionFull.mockResolvedValue({
       status: "success",
-      amount: expectedKoboFor(5000) + 500_00, // attacker-topped-up charge
+      amount: expectedKoboFor(5000) + 500_00,
       metadata: {
         cause_id: "cause-paystack-123",
         amount: 5000,

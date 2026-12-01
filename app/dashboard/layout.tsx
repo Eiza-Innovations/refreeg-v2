@@ -31,7 +31,6 @@ export default async function DashboardLayout({
     );
   }
 
-  // Ensure users with incomplete onboarding are routed to the profile flow
   const completedOnboarding = (session.user as any).onboardingCompleted;
 
   if (!completedOnboarding) {

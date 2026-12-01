@@ -33,14 +33,11 @@ export async function POST(request: Request) {
         const sid = parts[0];
         const sessionUrl = parts[1];
 
-        // Return the saved session URL directly
         return NextResponse.json({
           session_id: sid,
           url: sessionUrl,
         });
       } else {
-        // This is a legacy session that doesn't have a UUID saved. We can't sync it.
-        // Delete it so we can generate a fresh, properly tracked session.
         console.log(
           `[Didit] Deleting legacy unsyncable session for user ${user.id}`,
         );
@@ -50,7 +47,6 @@ export async function POST(request: Request) {
       }
     }
 
-    // 2. Call Didit API to create a new session
     const response = await fetch("https://verification.didit.me/v3/session/", {
       method: "POST",
       headers: {
@@ -60,7 +56,7 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         workflow_id: process.env.DIDIT_WORKFLOW_ID || "",
         callback: `${origin}/dashboard/settings/kyc-setup`,
-        vendor_data: user.id, // Pass user id to didit
+        vendor_data: user.id,
       }),
     });
 

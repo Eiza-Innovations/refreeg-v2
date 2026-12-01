@@ -110,7 +110,7 @@ describe("Cause User Login Flow", () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         id: "user-1",
         email: "creator@example.com",
-        password: null, // No password set
+        password: null,
         firstName: "John",
         lastName: "Creator",
         onboarding_completed: true,
@@ -277,7 +277,6 @@ describe("Cause User Login Flow", () => {
 
       const result = await requestPasswordResetAction("nobody@example.com");
 
-      // Same answer as a real account, so the form cannot reveal who is registered.
       expect(result.success).toBe(true);
       expect(sendPasswordResetEmail).not.toHaveBeenCalled();
     });

@@ -160,9 +160,6 @@ export async function deleteWishlist(
       };
     }
 
-    // Soft-delete + scrub instead of hard-deleting (Ticket 14): the wishlist
-    // row is tombstoned and its items scrubbed so gift history and FKs stay
-    // valid. Bookmarks (user saves) are still removed.
     await prisma.bookmark.deleteMany({
       where: { target_type: "wishlist", target_id: wishlistId },
     });

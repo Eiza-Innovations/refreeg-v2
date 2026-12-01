@@ -44,7 +44,6 @@ export async function POST(req: Request) {
 
     const normalizedEmail = email.toLowerCase();
 
-    // 1. Fetch pending registration
     const pending = await prisma.pendingRegistration.findUnique({
       where: { email: normalizedEmail },
     });
@@ -56,7 +55,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // 2. Check if locked out (too many failed attempts)
     if (pending.failedAttempts >= 5) {
       await prisma.pendingRegistration.delete({
         where: { email: normalizedEmail },
@@ -67,7 +65,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Check expiration
     if (new Date() > pending.expiresAt) {
       await prisma.pendingRegistration.delete({
         where: { email: normalizedEmail },
@@ -78,7 +75,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // 4. Validate OTP (constant-time comparison against the stored HMAC)
     if (!otpMatches(otpCode, pending.otpCode)) {
       const newAttempts = pending.failedAttempts + 1;
       if (newAttempts >= 5) {
@@ -94,14 +90,13 @@ export async function POST(req: Request) {
         where: { email: normalizedEmail },
         data: { failedAttempts: newAttempts },
       });
-      // Deliberately does not reveal how many attempts remain.
+
       return NextResponse.json(
         { error: "Invalid verification code." },
         { status: 400 },
       );
     }
 
-    // 5. Create the user/workspace and delete pending registration atomically.
     const newProfile = await prisma.$transaction(async (tx) => {
       const effectiveFullName =
         pending.fullName?.trim() || deriveFullNameFromEmail(pending.email);
@@ -154,9 +149,7 @@ export async function POST(req: Request) {
         });
       }
 
-      // --- Referral Integration ---
       if (pending.referralCode) {
-        // createReferralRecord is non-throwing and idempotent
         await createReferralRecord({
           referralCode: pending.referralCode,
           newUserId: profile.id,
@@ -170,7 +163,6 @@ export async function POST(req: Request) {
           },
         });
       }
-      // ----------------------------
 
       await tx.pendingRegistration.delete({
         where: { email: normalizedEmail },

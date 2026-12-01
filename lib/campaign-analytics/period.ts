@@ -3,7 +3,6 @@ import type {
   ReportingWindow,
 } from "@/types/campaign-analytics-types";
 
-// Reporting windows follow Lagos wall-clock time (WAT, UTC+1, no DST).
 const LAGOS_OFFSET_MS = 60 * 60 * 1000;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 

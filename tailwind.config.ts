@@ -31,8 +31,7 @@ const config: Config = {
           "Arial",
           "sans-serif",
         ],
-        // Editorial display serif for page/section titles in the fintech
-        // surface system (docs/DESIGN_GUIDE.md). Body and UI stay Montserrat.
+
         fraunces: ["var(--font-fraunces)", "Georgia", "Cambria", "serif"],
       },
       colors: {
@@ -179,7 +178,7 @@ const config: Config = {
           DEFAULT: "hsl(var(--brand))",
           foreground: "hsl(var(--brand-foreground))",
         },
-        // Fintech surface system — additive tokens, see docs/DESIGN_GUIDE.md
+
         ink: {
           DEFAULT: "hsl(var(--ink))",
           foreground: "hsl(var(--ink-foreground))",
@@ -282,7 +281,7 @@ const config: Config = {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
-        // 👇 Loader animations
+
         ball624: {
           "0%": { transform: "translate(0, 0)" },
           "5%": { transform: "translate(8px, -14px)" },
@@ -331,7 +330,7 @@ const config: Config = {
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
-        // 👇 Loader animations
+
         ball624: "ball624 4s infinite",
         barUp1: "barUp1 4s infinite",
         barUp2: "barUp2 4s infinite",

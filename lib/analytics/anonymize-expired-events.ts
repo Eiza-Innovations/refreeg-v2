@@ -72,7 +72,7 @@ function subtractMonths(from: Date, months: number): Date {
   const day = d.getUTCDate();
   d.setUTCDate(1);
   d.setUTCMonth(d.getUTCMonth() - months);
-  // Clamp to the last day of the target month (e.g. Mar 31 - 1 month -> Feb 28/29).
+
   const lastDay = new Date(
     Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0),
   ).getUTCDate();

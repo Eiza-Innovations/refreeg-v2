@@ -32,8 +32,9 @@ const UpdateWebhookSchema = z.object({
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } },
+  { params: routeParams }: { params: Promise<{ id: string }> },
 ) {
+  const params = await routeParams;
   const startedAt = Date.now();
   const limitRes = rateLimit(req);
   if (limitRes?.errorResponse) {
@@ -105,8 +106,9 @@ export async function DELETE(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } },
+  { params: routeParams }: { params: Promise<{ id: string }> },
 ) {
+  const params = await routeParams;
   const startedAt = Date.now();
   const limitRes = rateLimit(req);
   if (limitRes?.errorResponse) {

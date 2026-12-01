@@ -44,7 +44,6 @@ jest.mock("@/actions/admin/role-actions", () => ({
   isAdminOrManager: jest.fn(),
 }));
 
-// after() needs a live request; run the callback inline instead.
 jest.mock("next/server", () => ({
   ...jest.requireActual("next/server"),
   after: (fn: () => unknown) => fn(),
@@ -346,7 +345,6 @@ describe("cause-actions", () => {
 
   describe("updateCause", () => {
     beforeEach(() => {
-      // updateCause enforces session + ownership before creating an edit.
       (auth as jest.Mock).mockResolvedValue({ user: { id: "owner-1" } });
       mockPrisma.cause.findUnique.mockResolvedValue({
         id: VALID_UUID,
@@ -604,7 +602,10 @@ describe("cause-actions", () => {
     it("lets the owner delete a cause", async () => {
       await deleteCause(VALID_UUID);
 
-      expect(removeCause).toHaveBeenCalledWith(VALID_UUID);
+      expect(removeCause).toHaveBeenCalledWith(VALID_UUID, {
+        deletedBy: "owner",
+        deletedReason: "owner deleted campaign",
+      });
       expect(revalidatePath).toHaveBeenCalledWith("/dashboard/causes");
     });
 

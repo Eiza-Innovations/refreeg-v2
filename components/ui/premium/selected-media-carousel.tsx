@@ -104,7 +104,7 @@ export function SelectedMediaCarousel({
 
   return (
     <div className={cn("w-full", className)}>
-      {/* Mobile Carousel View */}
+      {}
       <div className="md:hidden">
         <Carousel className="w-full">
           <CarouselContent>
@@ -172,7 +172,7 @@ export function SelectedMediaCarousel({
         </Carousel>
       </div>
 
-      {/* Desktop Grid View */}
+      {}
       <div className="hidden md:grid grid-cols-2 lg:grid-cols-3 gap-6">
         <AnimatePresence mode="popLayout">
           {previews.map((item, index) => (

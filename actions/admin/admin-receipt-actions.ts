@@ -244,7 +244,6 @@ export async function verifyReceipt(
     );
     if (creator?.email) audience.delete(creator.email);
 
-    // Fire and forget so the reviewer isn't kept waiting on every donor email.
     for (const email of audience) {
       sendProofUpdatePublishedEmail({
         to: email,

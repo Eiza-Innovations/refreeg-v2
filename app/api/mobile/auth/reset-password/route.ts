@@ -45,7 +45,6 @@ export async function POST(request: NextRequest) {
       return apiError("Password must be at least 8 characters long", 400);
     }
 
-    // Verify resetSessionToken HMAC
     const parts = resetSessionToken.split(":");
     if (parts.length !== 3) {
       return apiError("Invalid reset session token", 401);

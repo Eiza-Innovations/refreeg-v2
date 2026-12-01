@@ -73,7 +73,7 @@ export default function AdminCachePage() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        {/* Global Cache Clear Card */}
+        {}
         <div className="rounded-xl border bg-card text-card-foreground shadow">
           <div className="p-6 space-y-4">
             <div className="flex items-center gap-2">
@@ -105,7 +105,7 @@ export default function AdminCachePage() {
           </div>
         </div>
 
-        {/* Specific Path Clear Card */}
+        {}
         <div className="rounded-xl border bg-card text-card-foreground shadow">
           <div className="p-6 space-y-4">
             <div className="flex items-center gap-2">

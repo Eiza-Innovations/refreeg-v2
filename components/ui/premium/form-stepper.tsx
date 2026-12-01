@@ -117,7 +117,7 @@ export function FormStepper({
 
   return (
     <div className="mx-auto mb-6 w-full max-w-4xl px-0 sm:mb-8 md:mb-12 md:px-4">
-      {/* Mobile Step Indicator (Simplified) */}
+      {}
       <div className="mb-5 flex items-start justify-between gap-3 md:hidden">
         <div className="flex flex-col">
           <span className="text-xs font-bold uppercase tracking-wider text-brand">
@@ -144,7 +144,7 @@ export function FormStepper({
         </div>
       </div>
 
-      {/* Desktop/Tablet Step Indicator (Full) */}
+      {}
       <div className="hidden md:flex items-center justify-between">
         {steps.map((step, index) => {
           const stepNumber = index + 1;
@@ -156,7 +156,7 @@ export function FormStepper({
               key={step}
               className="flex flex-col items-center relative flex-1"
             >
-              {/* Line between steps */}
+              {}
               {index > 0 && (
                 <div className="absolute top-5 -left-1/2 w-full h-[2px] bg-gray-100 -z-10">
                   <motion.div

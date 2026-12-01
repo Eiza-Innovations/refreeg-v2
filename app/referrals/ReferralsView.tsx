@@ -46,7 +46,7 @@ export function ReferralsView({
 
   const switchTab = (next: Tab) => {
     setTab(next);
-    // Keep ?tab=leaderboard shareable without a router round trip.
+
     window.history.replaceState(
       null,
       "",

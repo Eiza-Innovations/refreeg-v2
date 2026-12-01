@@ -64,10 +64,6 @@ describe("useAuth", () => {
 
     const { result } = renderHook(() => useAuth());
 
-    // The post-login redirect is a hard `window.location.href` navigation
-    // (not a router.push), which jsdom's spec-mandated Unforgeable Location
-    // properties make impossible to intercept/assert on in tests — so we
-    // only verify the parts of signIn that are observable here.
     await act(async () => {
       await result.current.signIn("Test@Example.com", "password123");
     });

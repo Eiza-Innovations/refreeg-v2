@@ -53,7 +53,6 @@ export function ShareModal({
   const [activeTab, setActiveTab] = useState<Tab>("share");
   const qrRef = useRef<HTMLDivElement>(null);
 
-  // Prefer the neat campaign URL (slug-based) for sharing; QR donate links off of it.
   const qrUrl =
     entityType === "cause"
       ? baseUrlWithRef.includes("/donate")

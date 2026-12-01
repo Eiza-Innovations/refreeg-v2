@@ -681,7 +681,6 @@ async function resolvePartnerForUser(userId: string, email?: string | null) {
 
   if (!partner) return null;
 
-  // Never allow an unlinked/invited partner account to be claimed by an unverified email.
   if (!partner.userId) {
     const dbUser = await prisma.user.findUnique({
       where: { id: userId },
@@ -864,7 +863,6 @@ export async function allocatePartnerCreditsAction(
 
   try {
     await prisma.$transaction(async (tx) => {
-      // Lock the partner row so concurrent requests serialize per-campaign cap and balance checks.
       const lockedRows = await tx.$queryRaw<LockedPartnerRow[]>`
         SELECT "id", "name", "contact_email", "user_id", "status", "eligible_categories", "max_per_campaign"
         FROM "public"."partner_accounts"

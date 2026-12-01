@@ -14,8 +14,6 @@ jest.mock("@/lib/auth/auth", () => ({
   auth: jest.fn(),
 }));
 
-// The actions module imports the mail service at the top level; mock it so
-// the aws-sdk ESM chain it drags in never loads in this sandbox.
 jest.mock("@/services/mail", () => ({
   sendWishlistContributionEmail: jest.fn(),
   sendWishlistItemFundedEmail: jest.fn(),
@@ -100,7 +98,7 @@ describe("createWishlist (payout gate and duplicate names)", () => {
     expect(result.error).toBe(
       "You already have a wishlist with this name. Pick a different name.",
     );
-    // The lookup ran against this owner's slugs only.
+
     expect(prisma.wishlists.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { user_id: "owner-1", slug: "christmas" },

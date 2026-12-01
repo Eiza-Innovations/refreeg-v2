@@ -1,4 +1,3 @@
-// run with: npx ts-node scripts/backfill-flutterwave-subaccounts.ts
 import { PrismaClient } from "@prisma/client";
 import Flutterwave from "../../services/flutterwave";
 
@@ -7,14 +6,13 @@ const prisma = new PrismaClient();
 async function main() {
   console.log("Starting Flutterwave subaccount backfill...");
 
-  // Get all users who have Paystack bank details but no Flutterwave subaccount
   const usersToBackfill = await prisma.user.findMany({
     where: {
       accountNumber: { not: null },
       bankName: { not: null },
       accountName: { not: null },
-      subAccountCode: { not: null }, // Has Paystack subaccount
-      flutterwaveSubAccountId: null, // But no Flutterwave subaccount
+      subAccountCode: { not: null },
+      flutterwaveSubAccountId: null,
     },
     select: {
       id: true,
@@ -33,7 +31,6 @@ async function main() {
     return;
   }
 
-  // Fetch Flutterwave banks to map names to codes
   const flutterwaveBanks = await Flutterwave.listBanks();
 
   let successCount = 0;
@@ -45,9 +42,6 @@ async function main() {
     try {
       console.log(`Processing user ${user.id} (${user.email})...`);
 
-      // Try to find the bank code by matching the name
-      // Note: bank names might differ slightly between Paystack and Flutterwave,
-      // so we use a loose string inclusion match as a fallback.
       let bankCode = flutterwaveBanks.find(
         (b) => b.name.toLowerCase() === user.bankName?.toLowerCase(),
       )?.code;
@@ -94,7 +88,6 @@ async function main() {
       failCount++;
     }
 
-    // Rate limit delay to avoid hitting Flutterwave API limits
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 

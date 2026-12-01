@@ -38,8 +38,6 @@ export async function POST(request: NextRequest) {
     const entityId = body.entityId;
     const fileSize = Number(body.fileSize ?? 0);
 
-    // fileSize is validated against the policy and signed into the URL, so S3
-    // rejects an upload whose actual Content-Length differs.
     const invalid = validateUpload({
       entityType,
       mediaType,

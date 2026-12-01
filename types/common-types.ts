@@ -48,8 +48,6 @@ export interface BankDetailsFormData {
   flutterwave_sub_account_id?: string;
 }
 
-// FormData removed - moved to specialized type files
-
 export interface DonationFormData {
   amount: string | number;
   name: string;
@@ -109,8 +107,6 @@ export interface ICreateSubaccount {
   business_email?: string;
   business_mobile?: string;
 }
-
-// CauseFilterOptions removed - moved to cause-types.ts
 
 export interface Comment {
   id: string;

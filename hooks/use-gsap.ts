@@ -8,8 +8,6 @@ type ScrollTriggerPlugin =
 
 let pageHeightObserver: ResizeObserver | undefined;
 
-// ScrollTrigger only re-measures on window resize, so content that loads or
-// streams in after mount leaves trigger positions stale (and from() targets hidden).
 function watchPageHeight(ScrollTrigger: ScrollTriggerPlugin) {
   if (pageHeightObserver || typeof ResizeObserver === "undefined") return;
   let lastHeight = document.body.scrollHeight;

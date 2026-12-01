@@ -128,7 +128,6 @@ export async function POST(request: NextRequest) {
 
     const data = await request.json();
 
-    // Validate Bearer token whenever Authorization is supplied
     let authUser:
       { id: string; email: string; fullName: string | null } | undefined;
     if (request.headers.get("authorization")) {
@@ -137,7 +136,6 @@ export async function POST(request: NextRequest) {
       authUser = authResult.user;
     }
 
-    // 1. Handle PIN / OTP / Phone submissions for ongoing charge
     if (data.action === "submit_pin") {
       return handleChallengeSubmit(
         request,
@@ -171,7 +169,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 2. Initiate fresh direct charge (Bank Transfer, USSD, Card, OPay, or ₦50 Card Setup)
     if (!data.amount || !data.email || !data.causeId) {
       return apiError("Missing required fields (amount, email, causeId)", 400);
     }
@@ -380,7 +377,6 @@ export async function POST(request: NextRequest) {
     } catch (chargeErr: any) {
       console.warn("Paystack live charge call error:", chargeErr.message);
 
-      // Only allow non-production local development fallback when NODE_ENV !== "production"
       if (process.env.NODE_ENV !== "production") {
         const mockRef = `ref_rg_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
 

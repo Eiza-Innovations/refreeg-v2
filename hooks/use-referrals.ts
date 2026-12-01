@@ -11,7 +11,6 @@ import { leaderboardPageSize } from "@/lib/options/referral.options";
 
 const LEADERBOARD_REFRESH_MS = 30_000;
 
-// Rankings move as donations verify, so refresh while the leaderboard is open.
 export function useLeaderboard(initial: LeaderboardResult, live: boolean) {
   const query = useInfiniteQuery({
     queryKey: ["referral-leaderboard"],

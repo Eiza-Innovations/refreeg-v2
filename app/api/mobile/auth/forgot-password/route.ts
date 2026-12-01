@@ -36,7 +36,6 @@ export async function POST(request: NextRequest) {
       return apiError("No account found with this email address.", 404);
     }
 
-    // Generate 6-digit CSPRNG OTP code expiring in 15 minutes; store only its HMAC hash.
     const otpCode = generateOtpCode();
     const otpHash = hashOtpCode(otpCode);
     const expires = new Date(Date.now() + 15 * 60 * 1000);

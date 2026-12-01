@@ -21,7 +21,6 @@ import {
 } from "@/actions/users/interest-actions";
 import type { StepInterestsProps } from "@/types/onboarding-types";
 
-// Shown while the campaign counts load, so the choices appear at once.
 const optionsWithoutCounts = interestOptions.map((option) => ({
   id: option.id,
   label: option.label,

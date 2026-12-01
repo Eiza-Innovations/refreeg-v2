@@ -81,7 +81,6 @@ export async function POST(request: NextRequest) {
       adminEmail?.trim() || user!.email
     ).toLowerCase();
 
-    // Check if membership already exists
     const membership = await prisma.organizationMember.findFirst({
       where: { userId: user!.id },
       include: { organization: true },
@@ -174,7 +173,6 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Ensure user record is tagged as organization
     await prisma.user.update({
       where: { id: user!.id },
       data: {

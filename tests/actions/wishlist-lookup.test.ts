@@ -92,10 +92,10 @@ describe("getWishlistByUsernameAndSlug (public share lookup)", () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toBe("Wishlist not found");
-    // Scoped to the resolved owner, so another user's slug cannot leak in.
+
     expect(prisma.wishlists.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { user_id: "owner-1", slug: "christmas" },
+        where: { user_id: "owner-1", slug: "christmas", deleted_at: null },
       }),
     );
   });
@@ -110,7 +110,7 @@ describe("getWishlistByUsernameAndSlug (public share lookup)", () => {
     expect(result.success).toBe(true);
     expect(result.data!.ownerUsername).toBe("nomso");
     expect(result.data!.viewerIsOwner).toBe(false);
-    // Payout readiness is a state flag only, never the details themselves.
+
     expect(result.data!.ownerPayoutReady).toBe(true);
     expect(result.data!.ownerPayoutState).toBe("ready");
     expect(result.data!.wishlist.items[0].price).toBe(80000);

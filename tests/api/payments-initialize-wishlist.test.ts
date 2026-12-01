@@ -125,7 +125,6 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
   });
 
   it("charges the full amount when the item needs less and sibling items can absorb the overflow", async () => {
-    // The item needs ₦2,000; the gift is ₦5,000; a sibling can take ₦3,000.
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
       itemRow({ price: 30000, contributed: 28000 }),
     );
@@ -156,7 +155,7 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
       itemRow({ price: 30000, contributed: 28000 }),
     );
-    // No other open items: the wishlist can only take ₦2,000 more.
+
     (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
       {
         id: "item-9",
@@ -206,7 +205,7 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
       itemRow(),
     );
-    // No open siblings: the wishlist's total room equals the item's own.
+
     (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
       {
         id: "item-9",
@@ -244,7 +243,7 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
 
     const res = await post({
       ...basePayload,
-      // Spoofed numbers from a tampered client must be replaced.
+
       serviceFee: 99999,
       providerFee: 1,
     });
@@ -282,7 +281,6 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
   });
 
   it("splits to an existing Flutterwave subaccount without re-creating one", async () => {
-    // Flutterwave is fallback-only: these cases run with Paystack down.
     process.env.PAYSTACK_DISABLED = "true";
     process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
     try {

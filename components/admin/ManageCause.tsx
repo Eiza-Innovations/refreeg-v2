@@ -480,7 +480,7 @@ export default function ManageCauses() {
                   </div>
                 </div>
 
-                {/* Trust & Quality Metrics (Integrated into Preview) */}
+                {}
                 <div className="p-4 border border-brand/20 bg-brand/5 rounded-xl space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">

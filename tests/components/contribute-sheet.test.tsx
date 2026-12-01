@@ -92,7 +92,6 @@ describe("ContributeSheet", () => {
       target: { value: "50" },
     });
 
-    // Below the ₦100 floor the review step cannot start at all.
     expect(screen.getByRole("button", { name: "Review gift" })).toBeDisabled();
   });
 
@@ -101,11 +100,9 @@ describe("ContributeSheet", () => {
       viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
     });
 
-    // Giving is account-bound: guests meet the sign-in gate instead.
     expect(screen.queryByLabelText("Your name")).toBeNull();
     expect(screen.queryByLabelText("Email for your receipt")).toBeNull();
 
-    // The anonymous switch only governs public display of the account name.
     fireEvent.click(screen.getByRole("switch", { name: "Give anonymously" }));
     expect(
       screen.getByRole("switch", { name: "Give anonymously" }),
@@ -117,8 +114,6 @@ describe("ContributeSheet", () => {
       viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
     });
 
-    // Preset ₦2,500 is selected by default; the total restates the real
-    // server-side fee formulas, not a hardcoded markup.
     fireEvent.click(screen.getByRole("button", { name: "Review gift" }));
 
     expect(screen.getAllByText("Confirm your gift").length).toBeGreaterThan(0);
@@ -149,7 +144,7 @@ describe("ContributeSheet", () => {
         wishlistItemId: "item-9",
         email: "adaeze@example.com",
         isAnonymous: false,
-        // Paystack is the default; Flutterwave is only a fallback.
+
         paymentProvider: "paystack",
         callbackUrl: expect.stringContaining(
           "/nomso/w/nomsos-wishlist/received",
@@ -163,7 +158,6 @@ describe("ContributeSheet", () => {
       viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
     });
 
-    // Exactly the ₦100 minimum passes review.
     fireEvent.click(screen.getByRole("radio", { name: "Other" }));
     fireEvent.change(screen.getByLabelText("Amount in naira"), {
       target: { value: "100" },
@@ -176,7 +170,6 @@ describe("ContributeSheet", () => {
   });
 
   it("disables presets above the item's remaining balance", () => {
-    // 30000 price − 28000 contributed = ₦2,000 left.
     renderSheet({
       item: { ...item, price: 30_000, contributed: 28_000 },
       viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
@@ -202,7 +195,6 @@ describe("ContributeSheet", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Review gift" }));
 
-    // The server proposes how the gift is shared; nothing is charged yet.
     initializePaymentMock.mockResolvedValueOnce({
       code: "overflow_split",
       quote: {
@@ -269,7 +261,6 @@ describe("ContributeSheet", () => {
   });
 
   it("surfaces the guard's refusal message when nothing can absorb the overflow", async () => {
-    // The mock hook rejects the way the real one does for business errors.
     initializePaymentMock.mockRejectedValueOnce(
       Object.assign(
         new Error(
@@ -293,8 +284,6 @@ describe("ContributeSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Review gift" }));
     fireEvent.click(screen.getByRole("button", { name: /Give ₦5,000/ }));
 
-    // The sheet stays on the confirm step; the toast carries the guard's
-    // own words (asserted against the mocked hook surface).
     await waitFor(() => expect(initializePaymentMock).toHaveBeenCalledTimes(1));
     expect(
       screen.queryByRole("button", { name: "Confirm split & pay" }),
@@ -326,9 +315,8 @@ describe("ContributeSheet", () => {
       viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
     });
 
-    // ₦50 left is smaller than the ₦100 floor: the sheet says so outright.
     expect(screen.getByText(/can't take another gift/)).toBeInTheDocument();
-    // Overshooting is allowed when sibling items have room — the overflow spills over.
+
     fireEvent.click(screen.getByRole("button", { name: "Review gift" }));
     expect(
       screen.getByRole("button", { name: /Give ₦2,500/ }),
@@ -343,7 +331,6 @@ describe("ContributeSheet", () => {
     const group = screen.getByRole("radiogroup", { name: "Choose an amount" });
     expect(group).toBeInTheDocument();
 
-    // The ₦2,500 preset starts selected; picking another moves the state.
     const defaultPreset = screen.getByRole("radio", { name: "₦2.5k" });
     expect(defaultPreset).toHaveAttribute("aria-checked", "true");
 
@@ -375,9 +362,6 @@ describe("ContributeSheet", () => {
       fireEvent.click(screen.getByRole("button", { name: "Review gift" }));
       expect(screen.getByRole("button", { name: /Give ₦2,500/ })).toBeEnabled();
 
-      // The provider handoff flips the hook's loading flag; the confirm
-      // button goes inert ("Opening payment…") and announces it to
-      // assistive tech via aria-busy.
       __setLoading(true);
       view.rerender(<ContributeSheet {...props} />);
       const give = screen.getByRole("button", { name: /Opening payment/ });
@@ -436,7 +420,6 @@ describe("ContributeSheet", () => {
       viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
     });
 
-    // Walk to the confirm step and hand off — the failure surfaces there.
     fireEvent.click(screen.getByRole("button", { name: "Review gift" }));
     fireEvent.click(screen.getByRole("button", { name: "Give ₦2,500" }));
 
@@ -456,7 +439,6 @@ describe("ContributeSheet", () => {
   it("asks signed-out visitors to sign in instead of taking a gift form", () => {
     renderSheet({ viewer: null });
 
-    // No giving UI leaks: no amount presets, no message box, no review.
     expect(screen.queryByLabelText("Amount in naira")).toBeNull();
     expect(screen.queryByRole("button", { name: "Review gift" })).toBeNull();
 
@@ -465,7 +447,7 @@ describe("ContributeSheet", () => {
       "href",
       expect.stringContaining("/auth/signin?redirect="),
     );
-    // The redirect carries the item back so sign-in returns to this gift.
+
     expect(link.getAttribute("href")).toContain(
       encodeURIComponent("/nomso/w/nomsos-wishlist?item=item-9"),
     );
@@ -477,7 +459,6 @@ describe("ContributeSheet", () => {
       initialAmount: 3000,
     });
 
-    // ₦3,000 is not a preset, so it lands in the Other box preselected.
     expect(screen.getByLabelText("Amount in naira")).toHaveValue(3000);
     expect(screen.getByRole("radio", { name: "Other" })).toHaveAttribute(
       "aria-checked",
@@ -486,8 +467,6 @@ describe("ContributeSheet", () => {
   });
 
   it("does not offer Flutterwave when the server rejects the gift for business reasons", async () => {
-    // A 403 from the guards (funded item, overshoot, auth) arrives without a
-    // provider code: the hook toasts it and no fallback card may appear.
     (usePayment().initializePayment as jest.Mock).mockRejectedValue(
       new Error("This item is already fully funded."),
     );

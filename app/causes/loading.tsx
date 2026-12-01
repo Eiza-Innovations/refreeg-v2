@@ -17,7 +17,7 @@ export default function CausesLoading() {
     >
       <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[188px_minmax(0,1fr)] xl:gap-14">
-          {/* Filter rail (matches DiscoverFilterRail position) */}
+          {}
           <aside className="hidden lg:block">
             <div className="sticky top-6 space-y-3 pt-2">
               <div className="h-3.5 w-20 animate-pulse rounded-full bg-cream-muted" />
@@ -32,13 +32,13 @@ export default function CausesLoading() {
           </aside>
 
           <div className="min-w-0">
-            {/* Heading block */}
+            {}
             <div className="space-y-2">
               <div className="h-10 w-72 max-w-full animate-pulse rounded-lg bg-cream-muted sm:h-10" />
               <div className="h-4 w-80 max-w-full animate-pulse rounded-full bg-cream-muted" />
             </div>
 
-            {/* Controls row (mobile filters, sort, view toggle) */}
+            {}
             <div className="mt-6 flex items-center justify-between gap-2">
               <div className="h-8 w-36 animate-pulse rounded-full bg-cream-muted" />
               <div className="flex shrink-0 items-center gap-2">
@@ -47,7 +47,7 @@ export default function CausesLoading() {
               </div>
             </div>
 
-            {/* Tabs row */}
+            {}
             <div className="mt-4 flex gap-2">
               {Array.from({ length: 3 }).map((_, i) => (
                 <div
@@ -58,7 +58,7 @@ export default function CausesLoading() {
               ))}
             </div>
 
-            {/* Card grid (same columns and gap as DiscoverGrid) */}
+            {}
             <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <DiscoverCardSkeleton

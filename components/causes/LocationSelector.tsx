@@ -40,7 +40,6 @@ export function LocationSelector({
   const isNew = tone === "new";
   const [isOpen, setIsOpen] = React.useState(false);
 
-  // Use getCountries from countryUtils which handles API and fallback automatically
   const fetchCountries = () => getCountries();
   const fetchStates = (countryName: string | null): Promise<string[]> => {
     if (!countryName) return Promise.resolve([]);
@@ -64,8 +63,8 @@ export function LocationSelector({
     queryFn: fetchCountries,
     enabled: mode === "country",
     staleTime: Infinity,
-    retry: false, // Don't retry, just use fallback
-    // Use initial data as fallback
+    retry: false,
+
     initialData: ALL_COUNTRIES,
   });
 
@@ -94,7 +93,6 @@ export function LocationSelector({
   const getOptions = () => {
     switch (mode) {
       case "country":
-        // Ensure we always return countries, fall back to static list if needed
         return countries.length > 0 ? countries : ALL_COUNTRIES;
       case "state":
         return states;

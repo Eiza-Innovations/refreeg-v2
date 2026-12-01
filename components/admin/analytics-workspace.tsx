@@ -24,8 +24,7 @@ export function AnalyticsWorkspace({ data }: { data: WorkspaceData }) {
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const [compare, setCompare] = useState(true);
-  // One shareable param: a view name, or "campaign:<id>" for the open campaign
-  // dialog (only reachable from the analytics view, so the two never overlap).
+
   const [panel, setPanel] = useQueryState(
     "view",
     parseAsString.withDefault("analytics"),

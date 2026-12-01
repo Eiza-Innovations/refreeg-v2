@@ -71,7 +71,6 @@ async function runPledgeReminders() {
     }
   }
 
-  // Handle expiring campaigns
   const expiringCampaigns = await prisma.cause.findMany({
     where: { status: "verified" },
     select: {

@@ -32,7 +32,6 @@ async function openSettingsProfile(page: Page) {
     timeout: 60_000,
   });
 
-  // App shell sidebar (desktop) or sheet — Settings should land on profile
   const settingsNav = page
     .locator('a[href="/dashboard/settings/profile"]')
     .filter({ hasText: /^Settings$/i })
@@ -41,7 +40,6 @@ async function openSettingsProfile(page: Page) {
   if (await settingsNav.isVisible({ timeout: 5_000 }).catch(() => false)) {
     await settingsNav.click();
   } else {
-    // Mobile: open menu then Settings
     const menu = page
       .getByRole("button", { name: /open.*(nav|menu)|menu|toggle/i })
       .first();
@@ -56,7 +54,6 @@ async function openSettingsProfile(page: Page) {
     if (await mobileSettings.isVisible({ timeout: 3_000 }).catch(() => false)) {
       await mobileSettings.click();
     } else {
-      // Fallback: go direct — nav chrome varies by viewport
       await page.goto("/dashboard/settings/profile", {
         waitUntil: "domcontentloaded",
         timeout: 60_000,
@@ -102,9 +99,7 @@ test.describe("Settings profile redesign", () => {
   test.afterAll(async () => {
     try {
       await page?.close();
-    } catch {
-      // ignore
-    }
+    } catch {}
     try {
       if (original?.id) {
         await prisma.user.update({
@@ -157,7 +152,6 @@ test.describe("Settings profile redesign", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: /^Change$/i })).toBeVisible();
 
-    // Desktop sub-nav (hidden on narrow viewports)
     const profileSubNav = page
       .getByRole("navigation", { name: /Settings/i })
       .getByRole("link", { name: /^Profile$/i });
@@ -184,7 +178,6 @@ test.describe("Settings profile redesign", () => {
       page.getByRole("heading", { name: /^Settings$/i }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // Full name
     let row = await editRow(page, "Full name");
     await row.locator("input#full_name").fill(fullName);
     await clickRowAction(page, "Full name", /^Save$/);
@@ -192,7 +185,6 @@ test.describe("Settings profile redesign", () => {
       timeout: 30_000,
     });
 
-    // Display name
     row = await editRow(page, "Display name");
     await row.locator("input#display_name").fill(displayName);
     await clickRowAction(page, "Display name", /^Save$/);
@@ -200,7 +192,6 @@ test.describe("Settings profile redesign", () => {
       timeout: 30_000,
     });
 
-    // Phone
     row = await editRow(page, "Phone");
     await row.locator("input#phone").fill(PHONE);
     await clickRowAction(page, "Phone", /^Save$/);
@@ -208,7 +199,6 @@ test.describe("Settings profile redesign", () => {
       timeout: 30_000,
     });
 
-    // State
     row = await editRow(page, "State");
     await row.locator("input#location").fill(location);
     await clickRowAction(page, "State", /^Save$/);
@@ -216,7 +206,6 @@ test.describe("Settings profile redesign", () => {
       timeout: 30_000,
     });
 
-    // Skills — toggle Education on
     row = await editRow(page, "Skills for bounties");
     const educationChip = row.getByRole("button", { name: /^Education$/i });
     await expect(educationChip).toBeVisible();
@@ -232,7 +221,6 @@ test.describe("Settings profile redesign", () => {
       timeout: 30_000,
     });
 
-    // Appearance → Anonymous (applies on flip)
     await page
       .getByRole("button", { name: /Anonymous/i })
       .filter({ hasText: /NGO still gets a receipt/i })
@@ -241,7 +229,6 @@ test.describe("Settings profile redesign", () => {
       timeout: 30_000,
     });
 
-    // Reload UI persistence
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(
       page.getByRole("heading", { name: /^Settings$/i }),
@@ -252,14 +239,12 @@ test.describe("Settings profile redesign", () => {
     await expect(page.getByText(location).first()).toBeVisible();
     await expect(page.getByText("Education").first()).toBeVisible();
 
-    // Anonymous option should remain selected (azure border / check)
     const anonymousOption = page
       .getByRole("button", { name: /Anonymous/i })
       .filter({ hasText: /NGO still gets a receipt/i });
     await expect(anonymousOption).toBeVisible();
     await expect(anonymousOption.locator("svg").first()).toBeVisible();
 
-    // DB persistence
     const saved = await prisma.user.findUnique({
       where: { email: TEST_EMAIL },
       select: {
@@ -307,7 +292,6 @@ test.describe("Settings profile redesign", () => {
       page.getByRole("heading", { name: /^Settings$/i }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // Desktop: settings sub-nav. Mobile: SettingsItem cards (desktop nav is lg:hidden).
     const profileLink = page
       .locator('a[href="/dashboard/settings/profile"]')
       .filter({ hasText: /Profile/i })
@@ -332,7 +316,6 @@ test.describe("Settings profile redesign", () => {
       page.getByRole("heading", { name: /^Settings$/i }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // First option is the named preview button — applies on flip
     const namedOption = page
       .locator("button")
       .filter({ hasText: /Display name and state/i })

@@ -239,7 +239,7 @@ export async function POST(request: NextRequest) {
 
       const savedCard = txOutcome.card;
 
-      const CARD_SETUP_KOBO = 5000; // ₦50.00 in Paystack kobo units (100 kobo = ₦1)
+      const CARD_SETUP_KOBO = 5000;
       const isSetupTx =
         (tx.metadata?.cause_id === "card_setup" ||
           tx.metadata?.purpose === "card_setup") &&

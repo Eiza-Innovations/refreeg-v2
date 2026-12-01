@@ -54,7 +54,6 @@ export function GivingSearch() {
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
-          // Enter commits immediately instead of waiting out the debounce.
           if (e.key === "Enter") commit(value);
         }}
         placeholder="Search your giving"

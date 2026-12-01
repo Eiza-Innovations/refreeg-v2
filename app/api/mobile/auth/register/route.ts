@@ -37,7 +37,6 @@ export async function POST(request: NextRequest) {
       return apiError("Password must be at least 8 characters long", 400);
     }
 
-    // Check if account already exists
     const existingUser = await prisma.user.findUnique({
       where: { email: normalizedEmail },
     });
@@ -55,11 +54,10 @@ export async function POST(request: NextRequest) {
         : normalizedEmail.split("@")[0];
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    // Store only the HMAC hash; plaintext is sent in email only. Preserve failedAttempts
-    // on re-submission so requesting a new code never resets brute-force lockout.
+
     const otpCode = generateOtpCode();
     const otpHash = hashOtpCode(otpCode);
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await prisma.pendingRegistration.upsert({
       where: { email: normalizedEmail },
@@ -84,8 +82,6 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // In isolated load-test sandbox mode (non-production), skip external SMTP dispatch
-    // so 1,000-user registration bursts test bcrypt + DB capacity without spamming SMTP.
     const isLoadTestSandbox =
       process.env.NODE_ENV !== "production" &&
       request.headers.get("x-load-test-sandbox") === "true";

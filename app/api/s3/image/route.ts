@@ -78,9 +78,6 @@ export async function GET(req: Request) {
       }
     }
 
-    // Cause covers, wishlist covers and wishlist item photos all use the
-    // clean-v3 presentation: rendered once with sharp, cached on disk, and
-    // streamed as bytes the Next.js optimizer can resize.
     if (
       searchParams.get("presentation") === CLEAN_PRESENTATION &&
       isProcessedImageKey(key)

@@ -12,11 +12,9 @@ import path from "node:path";
 const rootDir = process.cwd();
 
 const createJestConfig = nextJest({
-  // Provide the path to your Next.js app to load next.config.js and .env files in your test environment
   dir: "./",
 });
 
-// Add any custom config to be passed to Jest
 const config: Config = {
   clearMocks: true,
   collectCoverage: true,
@@ -36,11 +34,7 @@ const config: Config = {
       lines: 100,
       statements: 100,
     },
-    // These two files' only uncovered "statements" are their route-segment
-    // config exports (`export const dynamic`, `export const runtime`) —
-    // declarations read by Next's build system, not logic a test executes.
-    // Every branch/line/function in the actual GET handlers is still 100%
-    // covered (see tests/api/health/**). 83% is the honest ceiling here.
+
     "app/api/health/route.ts": {
       statements: 83,
     },
@@ -71,10 +65,6 @@ const config: Config = {
   },
 };
 
-// TanStack Table v9 ships ES modules only, and next/jest leaves node_modules
-// untransformed, so tests that render a DataTable failed to parse it. next/jest
-// lets a config append to transformIgnorePatterns but not change its defaults,
-// so the resolved config is adjusted here.
 const esmPackages = [
   "@tanstack/react-table",
   "@tanstack/table-core",
@@ -85,7 +75,6 @@ const esmPackages = [
 
 const jestConfig = createJestConfig(config);
 
-// createJestConfig is exported this way to ensure that next/jest can load the Next.js config which is async
 export default async () => {
   const resolved = await jestConfig();
   resolved.transformIgnorePatterns = [

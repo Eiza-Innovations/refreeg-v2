@@ -100,7 +100,6 @@ async function loadOverview(
     getFraudRiskData(),
   ]);
 
-  // Success rate: ended in current vs previous window.
   let curEnded = 0;
   let curHit = 0;
   let prevEnded = 0;
@@ -117,7 +116,6 @@ async function loadOverview(
     }
   }
 
-  // Velocity per day across causes with gifts in each window.
   const curByCause = new Map<string, number>();
   const prevByCause = new Map<string, number>();
   const giftsByCause = new Map<string, typeof gifts>();
@@ -134,7 +132,6 @@ async function loadOverview(
   const velCur = median([...curByCause.values()].filter((v) => v > 0));
   const velPrev = median([...prevByCause.values()].filter((v) => v > 0));
 
-  // Days to goal for causes launched in the last year + 30-day curve.
   const daysCur: number[] = [];
   const daysPrev: number[] = [];
   const curveBuckets = Array.from({ length: CURVE_DAYS }, () => ({

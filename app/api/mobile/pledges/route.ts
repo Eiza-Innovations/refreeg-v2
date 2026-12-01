@@ -83,11 +83,10 @@ export async function POST(request: NextRequest) {
       return apiError(result.error || "Failed to create pledge", 400);
     }
 
-    // If donor chose automatic fulfillment on reminder date, initialize ₦50 Paystack authorization
     if (body.autoCharge === true) {
       try {
         const initResponse = await Paystack.initializeTransaction({
-          amount: PLEDGE_VERIFICATION_AMOUNT_NGN, // ₦50
+          amount: PLEDGE_VERIFICATION_AMOUNT_NGN,
           email: pledgeData.email,
           causeId: body.causeId,
           full_name: effectiveName,

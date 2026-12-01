@@ -42,10 +42,6 @@ describe("leaderboard-actions", () => {
 
   describe("getLeaderboard", () => {
     it("returns ranked leaderboard entries sorted by total amount donated with tie breaking", async () => {
-      // Mock grouped aggregation:
-      // User 1 has ₦100,000 across 5 donations
-      // User 2 has ₦50,000 across 2 donations (earlier date)
-      // User 3 has ₦50,000 across 3 donations (later date)
       mockDonationGroupBy
         .mockResolvedValueOnce([
           {
@@ -102,7 +98,6 @@ describe("leaderboard-actions", () => {
       expect(result.totalCount).toBe(3);
       expect(result.entries).toHaveLength(3);
 
-      // Rank 1: Alice (₦100,000)
       expect(result.entries[0]).toEqual({
         rank: 1,
         id: "user-1",
@@ -115,13 +110,11 @@ describe("leaderboard-actions", () => {
         firstReferralAt: "2026-01-01T10:00:00.000Z",
       });
 
-      // Rank 2: Bob (₦50,000, earlier first referral)
       expect(result.entries[1].rank).toBe(2);
       expect(result.entries[1].fullName).toBe("Bob Second");
       expect(result.entries[1].totalAmountDonated).toBe(50000);
       expect(result.entries[1].successfulReferrals).toBe(2);
 
-      // Rank 3: Charlie (₦50,000, later first referral)
       expect(result.entries[2].rank).toBe(3);
       expect(result.entries[2].fullName).toBe("Charlie Third");
       expect(result.entries[2].totalAmountDonated).toBe(50000);
@@ -138,7 +131,6 @@ describe("leaderboard-actions", () => {
     });
 
     it("respects pagination offset and rank computation", async () => {
-      // Page 2 with pageSize 2 (offset 2)
       mockDonationGroupBy
         .mockResolvedValueOnce([
           {
@@ -271,13 +263,11 @@ describe("leaderboard-actions", () => {
       expect(result?.referrer.totalReferrals).toBe(2);
       expect(result?.donations).toHaveLength(2);
 
-      // Public donor
       expect(result?.donations[0].donorName).toBe("John Public");
       expect(result?.donations[0].amount).toBe(50000);
       expect(result?.donations[0].isAnonymous).toBe(false);
       expect(result?.donations[0].cause.title).toBe("Clean Water Project");
 
-      // Anonymous donor is masked
       expect(result?.donations[1].donorName).toBe("Anonymous Donor");
       expect(result?.donations[1].amount).toBe(25000);
       expect(result?.donations[1].isAnonymous).toBe(true);

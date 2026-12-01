@@ -11,7 +11,7 @@ import { hardNavigate } from "@/lib/hard-navigate";
 
 const push = jest.fn();
 const update = jest.fn();
-// jest maps both next/navigation and nextjs-toploader/app to one mock file.
+
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
   useSearchParams: () => new URLSearchParams("redirect=%2Fdashboard%2Fcauses"),

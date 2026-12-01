@@ -93,7 +93,6 @@ export async function executeUserAccountDeletion(
   try {
     const outcome: TxPrepOutcome = await prisma.$transaction(
       async (tx) => {
-        // Lock the user row first so concurrent deletions or status changes serialize.
         await tx.$queryRaw`SELECT id FROM profiles WHERE id = ${userId}::uuid FOR UPDATE`;
 
         const user = await tx.user.findUnique({
@@ -117,7 +116,6 @@ export async function executeUserAccountDeletion(
           };
         }
 
-        // 1. Check for active campaigns that currently have raised funds
         const activeFundedCause = await tx.cause.findFirst({
           where: {
             userId,
@@ -143,7 +141,6 @@ export async function executeUserAccountDeletion(
           };
         }
 
-        // 2. Gather KYC records, causes, petitions, wishlists, organization, webhooks, and API campaigns
         const [
           kycRecords,
           userCauses,
@@ -341,7 +338,6 @@ export async function executeUserAccountDeletion(
         const anonymizedName =
           DATA_RETENTION_POLICY.DELETED_ACCOUNT_DISPLAY_NAME;
 
-        // 3a. Anonymize financial records (retained for audit/tax compliance without PII)
         await tx.donation.updateMany({
           where: {
             OR: [
@@ -404,7 +400,6 @@ export async function executeUserAccountDeletion(
           },
         });
 
-        // 3b. Delete personal records, developer keys/webhooks, organizations, & tokens
         await tx.kyc_verifications.deleteMany({ where: { user_id: userId } });
         await tx.device_tokens.deleteMany({ where: { user_id: userId } });
         await tx.user_saved_cards.deleteMany({ where: { user_id: userId } });
@@ -430,13 +425,12 @@ export async function executeUserAccountDeletion(
             ],
           },
         });
-        // Keep the share rows for analytics; just break the user link (Ticket 14).
+
         await tx.cause_shares.updateMany({
           where: { user_id: userId },
           data: { user_id: null },
         });
-        // Break the user link on their behavioural funnel events too (Ticket 14/15).
-        // Rows are kept for aggregate drop-off analytics; only the identifier drops.
+
         await tx.campaign_funnel_events.updateMany({
           where: { user_id: userId },
           data: { user_id: null },
@@ -530,9 +524,6 @@ export async function executeUserAccountDeletion(
         await tx.organizationMember.deleteMany({ where: { userId } });
         await tx.organization.deleteMany({ where: { ownerId: userId } });
 
-        // 3c. Delete comments authored by the user. Petition signatures are KEPT
-        //     and anonymized the way donations are (Ticket 13), so historical
-        //     signature counts (including paid signatures) stay stable.
         await tx.comments.deleteMany({ where: { user_id: userId } });
         await tx.petition_comments.deleteMany({ where: { user_id: userId } });
         await tx.signatures.updateMany({
@@ -547,7 +538,6 @@ export async function executeUserAccountDeletion(
           },
         });
 
-        // 3d. Delete cause/petition edit drafts created by the user
         const userCauseEdits = await tx.cause_edits.findMany({
           where: {
             OR: [
@@ -590,10 +580,6 @@ export async function executeUserAccountDeletion(
           });
         }
 
-        // 3e. Soft-delete the user's petitions and anonymize their signatures
-        //     (Ticket 13). Petition rows are tombstoned + scrubbed, not hard-
-        //     deleted, and signature rows are kept and anonymized so historical
-        //     counts stay stable. Comments/sections are still dropped (author PII).
         if (petitionIds.length > 0) {
           await tx.petition_comments.deleteMany({
             where: { petition_id: { in: petitionIds } },
@@ -627,12 +613,6 @@ export async function executeUserAccountDeletion(
           });
         }
 
-        // 3f. Soft-delete unfunded causes and scrub their PII/media (Ticket 14).
-        //     cause_shares and campaign_funnel_events are intentionally NOT
-        //     deleted — they feed historical share / drop-off analytics and the
-        //     funnel relation no longer cascades. The cause row is tombstoned so
-        //     every remaining FK stays valid. Comments/follows/sections/proof
-        //     (author PII / drafts) are still dropped.
         if (deletableCauseIds.length > 0) {
           await tx.comments.deleteMany({
             where: { cause_id: { in: deletableCauseIds } },
@@ -664,9 +644,9 @@ export async function executeUserAccountDeletion(
               location: null,
               faqs: [],
               image: null,
-              multimedia: null,
+              multimedia: Prisma.DbNull,
               videoLinks: [],
-              trust_score: null,
+              trust_score: Prisma.DbNull,
               deleted_at: new Date(),
               deleted_by: "account-deletion",
               deleted_reason: "account erasure",
@@ -684,10 +664,7 @@ export async function executeUserAccountDeletion(
             is_anonymous: true,
           },
         });
-        // Soft-delete no-gift wishlists and scrub their PII/media (Ticket 14).
-        // wishlist_contributions were anonymized above and are kept; wishlist
-        // rows are tombstoned + scrubbed (and their items scrubbed) so gift
-        // history and FKs stay valid.
+
         if (deletableWishlistIds.length > 0) {
           await tx.wishlist_items.updateMany({
             where: { wishlist_id: { in: deletableWishlistIds } },
@@ -708,12 +685,10 @@ export async function executeUserAccountDeletion(
           });
         }
 
-        // 3h. Delete OAuth accounts, sessions, and roles
         await tx.session.deleteMany({ where: { userId } });
         await tx.account.deleteMany({ where: { userId } });
         await tx.role.deleteMany({ where: { user_id: userId } });
 
-        // 3i. Tombstone if historical funded causes remain; hard-delete otherwise.
         if (historicalFundedCauseIds.length > 0) {
           await tx.user.update({
             where: { id: userId },
@@ -773,7 +748,6 @@ export async function executeUserAccountDeletion(
       return outcome.result;
     }
 
-    // 4. Commit succeeded: purge external KYC sessions and personal S3 files (best-effort)
     await Promise.allSettled([
       deleteDiditSessions(outcome.diditSessionIds),
       deleteUserPersonalS3Files(userId, outcome.extraS3Keys),

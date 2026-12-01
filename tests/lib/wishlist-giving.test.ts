@@ -100,7 +100,6 @@ describe("assertWishlistAcceptingGifts (checkout guards)", () => {
   });
 
   it("hard-refuses a gift that would overshoot the item's goal when no other items have room", async () => {
-    // 80000 - 52400 = 27600 remaining; 30000 overshoots.
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
       itemRow(),
     );
@@ -151,7 +150,7 @@ describe("assertWishlistAcceptingGifts (checkout guards)", () => {
     expect(result.owner.subAccountCode).toBe("ACCT_paystack_1");
     expect(result.remaining).toBe(27600);
     expect(result.otherRemaining).toBe(0);
-    // A verified owner never needs the unverified-collection aggregate.
+
     expect(prisma.wishlist_contributions.aggregate).not.toHaveBeenCalled();
   });
 
@@ -163,7 +162,6 @@ describe("assertWishlistAcceptingGifts (checkout guards)", () => {
       _sum: { amount: UNVERIFIED_WISHLIST_CAP - 2000 },
     });
 
-    // 498,000 collected + 3,000 gift crosses the ₦500k ceiling.
     await expect(assertWishlistAcceptingGifts("item-9", 3000)).rejects.toThrow(
       "₦500,000 collection cap",
     );

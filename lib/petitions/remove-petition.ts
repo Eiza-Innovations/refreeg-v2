@@ -42,7 +42,6 @@ export async function removePetition(
   const now = new Date();
 
   await prisma.$transaction([
-    // 1. Anonymize every signature on this petition (keep the rows).
     prisma.signatures.updateMany({
       where: { petition_id: petitionId },
       data: {
@@ -54,7 +53,7 @@ export async function removePetition(
         is_anonymous: true,
       },
     }),
-    // 2. Scrub the petition's own PII/media and tombstone it.
+
     prisma.petitions.update({
       where: { id: petitionId },
       data: {
@@ -68,8 +67,7 @@ export async function removePetition(
         deleted_reason: options.deletedReason ?? null,
       },
     }),
-    // 3. Drop comments / sections / edit drafts (author PII + drafts, not
-    //    analytics metrics). Signatures are intentionally NOT deleted.
+
     prisma.petition_comments.deleteMany({ where: { petition_id: petitionId } }),
     prisma.petition_sections.deleteMany({ where: { petition_id: petitionId } }),
     prisma.petition_edit_sections.deleteMany({

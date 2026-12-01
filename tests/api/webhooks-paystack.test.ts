@@ -80,7 +80,7 @@ describe("Paystack webhook (awaited recording)", () => {
       message: "Charge recorded",
       reason: "donation_created",
     });
-    // Awaited: the recording completed before the response was produced.
+
     expect(processSuccessfulCharge).toHaveBeenCalledWith("ref_1");
   });
 

@@ -78,8 +78,6 @@ export async function signUpAction(
       accountType,
     });
 
-    // You can handle initial wallets/rewards here using prisma later.
-
     return { success: true };
   } catch (error) {
     console.error("Error creating user from session:", error);
@@ -91,15 +89,12 @@ export async function signUpAction(
  * Track user login and update streaks
  */
 export async function trackLogin(userId: string) {
-  // Exported server action: derive the actor from the session instead of the
-  // argument, or any client could mint login rewards for an arbitrary user.
   const session = await auth();
   const sessionUserId = session?.user?.id;
   if (!sessionUserId || sessionUserId !== userId) {
     return;
   }
   try {
-    // Record login event for rewards
     await recordEvent({
       type: "login",
       userId,
@@ -108,11 +103,9 @@ export async function trackLogin(userId: string) {
       },
     });
 
-    // Update user streaks
     await updateUserStreaks(userId);
   } catch (error) {
     console.error("Error tracking login:", error);
-    // Don't throw - login tracking shouldn't break authentication
   }
 }
 /**
@@ -129,11 +122,9 @@ export async function initializeUserWallet(
     });
 
     if (existingWallet) {
-      // Wallet already exists, don't initialize again
       return existingWallet;
     }
 
-    // Create wallet (signup bonus handled separately)
     const newWallet = await prisma.userWallet.create({
       data: {
         userId,
@@ -141,7 +132,6 @@ export async function initializeUserWallet(
       },
     });
 
-    // Initialize user streaks
     await prisma.userStreak.create({
       data: {
         userId,
@@ -154,7 +144,6 @@ export async function initializeUserWallet(
     return newWallet;
   } catch (error) {
     console.error("Error in initializeUserWallet:", error);
-    // Don't throw - wallet initialization shouldn't break signup
   }
 }
 
@@ -181,7 +170,6 @@ export async function recordSignupReward(userId: string, amount: number = 1) {
       },
     });
 
-    // Update user's wallet balance
     const wallet = await prisma.userWallet.findUnique({
       where: { userId },
       select: { balance: true },
@@ -217,8 +205,6 @@ export async function requestPasswordResetAction(rawEmail: string) {
     const baseUrl =
       process.env.AUTH_URL?.replace("/api/auth", "") || "http://localhost:3000";
 
-    // Cause owners (direct or via recovered_owner_email) without a finished
-    // profile get a quick profile created and a link into the profile flow.
     const causeCheck = await checkCauseUserLoginAction(email);
     if (causeCheck.isCauseUserWithoutProfile && causeCheck.token) {
       await sendResetEmail({
@@ -230,8 +216,6 @@ export async function requestPasswordResetAction(rawEmail: string) {
 
     const user = await prisma.user.findUnique({ where: { email } });
 
-    // Answer the same way whether or not the address has an account, so this
-    // form cannot be used to find out who is registered. Nothing is sent.
     if (!user) return { success: true };
 
     const token = crypto.randomBytes(32).toString("hex");
@@ -257,7 +241,6 @@ export async function requestPasswordResetAction(rawEmail: string) {
 
 export async function resetPasswordAction(token: string, password: string) {
   try {
-    // Same policy as sign-up: the form check is only a convenience.
     const [passwordError] = getPasswordErrors(password);
     if (passwordError) {
       return { success: false, error: passwordError };
@@ -278,8 +261,7 @@ export async function resetPasswordAction(token: string, password: string) {
         where: { email: resetToken.email },
         data: {
           password: hashedPassword,
-          // Whoever held the old password (or an old session) is signed out,
-          // and a failed-login lockout no longer applies to the new one.
+
           sessions_invalidated_after: new Date(),
           failed_login_attempts: 0,
           locked_until: null,
@@ -330,7 +312,6 @@ export async function checkCauseUserLoginAction(email: string) {
       return { isCauseUserWithoutProfile: false };
     }
 
-    // Incomplete profiles with a password are sent to /onboarding by middleware after sign-in.
     if (user?.password) {
       if (recoveredCause && recoveredCause.userId !== user.id) {
         await prisma.cause.update({
@@ -354,7 +335,6 @@ export async function checkCauseUserLoginAction(email: string) {
       });
     }
 
-    // Link recovered cause to user if needed
     if (
       recoveredCause &&
       targetUser.id &&
@@ -366,9 +346,8 @@ export async function checkCauseUserLoginAction(email: string) {
       });
     }
 
-    // Generate secure setup token
     const token = crypto.randomBytes(32).toString("hex");
-    const expires = new Date(Date.now() + 1000 * 60 * 60); // 1 hour
+    const expires = new Date(Date.now() + 1000 * 60 * 60);
 
     await prisma.passwordResetToken.upsert({
       where: { email: normalizedEmail },
@@ -551,7 +530,7 @@ export async function requestEmailChangeAction(
   }
 
   const token = crypto.randomBytes(32).toString("hex");
-  const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+  const expires = new Date(Date.now() + 60 * 60 * 1000);
   const identifier = `email-change:${userId}:${newEmail}`;
 
   await prisma.verificationToken.deleteMany({

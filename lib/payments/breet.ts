@@ -14,10 +14,6 @@ const BREET_BASE_URL = process.env.BREET_BASE_URL || "https://api.breet.io/v1";
 const BANK_LIST_TTL_MS = 60 * 60 * 1000;
 
 export function getBreetEnv(): string {
-  // "production" or "sandbox" (sandbox enables Breet's mock-trade endpoint).
-  // NEXT_PUBLIC_BREET_ENV is accepted as a fallback for deployments that only
-  // set that name; the value is not sensitive, so reading it server-side is
-  // safe. The webhook secret must NOT get this fallback treatment by default.
   return (
     process.env.BREET_ENV || process.env.NEXT_PUBLIC_BREET_ENV || "production"
   );
@@ -48,8 +44,6 @@ export function normalizeBankName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-// Acronyms Nigerian creators actually type that substring matching can't
-// resolve ("GTBank" vs Breet's "Guaranty Trust Bank").
 const BANK_ALIASES: Record<string, string> = {
   gtbank: "guarantytrustbank",
   gtb: "guarantytrustbank",

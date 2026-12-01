@@ -77,8 +77,6 @@ const mockPrisma = prisma as unknown as {
   $transaction: jest.Mock;
 };
 
-// The decision email is fire-and-forget, so tests flush pending microtasks
-// before asserting on it.
 const flushEmail = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const personalData = {

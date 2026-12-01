@@ -22,8 +22,6 @@ async function rankPetitions(category: string) {
 
       const percentRaised = goalPercent(totalAmount, petition.goal);
 
-      // These objects are handed to client components, so drop the owner's
-      // email rather than shipping it in the public page payload.
       const {
         user: _owner,
         profiles,
@@ -64,9 +62,6 @@ async function rankPetitions(category: string) {
     });
 }
 
-// Shared by the home carousel and /petitions so both do the same two queries
-// at most once a minute. Approving or rejecting a petition busts it via the
-// discover tag.
 export const getRankedPetitions = unstable_cache(
   rankPetitions,
   ["ranked-petitions"],

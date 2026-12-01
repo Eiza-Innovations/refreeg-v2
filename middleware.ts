@@ -13,7 +13,6 @@ const IMAGE_EXT = /\.(?:png|jpe?g|gif|webp|svg|ico|avif)$/i;
 
 const SOURCE_FILE_EXT = /\.(?:js|ts|map)$/i;
 
-// Icons served from app/ (favicon.ico, icon.*, apple-icon.*), which aren't in public/.
 const APP_ICON_PATH =
   /^\/(?:favicon\.ico|(?:apple-)?icon\d*\.(?:ico|png|jpe?g|svg))$/i;
 
@@ -97,8 +96,7 @@ const handleAuth = auth(async (req) => {
 
   if (pathname.startsWith("/dashboard/admin") && user) {
     const role = (user as { role?: string }).role;
-    // Only admin and manager JWTs pass; previously any role except the
-    // literal "user" (including an undefined one) got through.
+
     if (role !== "admin" && role !== "manager") {
       return NextResponse.redirect(absoluteUrl("/dashboard", req));
     }
@@ -135,14 +133,12 @@ const handleAuth = auth(async (req) => {
 export default function middleware(req: NextRequest, event: NextFetchEvent) {
   const { pathname } = req.nextUrl;
 
-  // Scanners probe for source files (e.g. /api/auth/pre-signin-cleanup.js); without this they reach Auth.js and log UnknownAction.
   if (pathname.startsWith("/api/") && SOURCE_FILE_EXT.test(pathname)) {
     return new NextResponse(null, { status: 404 });
   }
 
   if (IMAGE_EXT.test(pathname)) {
     if (!PUBLIC_FILES.has(pathname) && !APP_ICON_PATH.test(pathname)) {
-      // A raster placeholder, so /_next/image (which rejects SVG and text) still gets an image.
       const url = req.nextUrl.clone();
       url.pathname = "/placeholder.jpg";
       return NextResponse.rewrite(url);
@@ -151,8 +147,6 @@ export default function middleware(req: NextRequest, event: NextFetchEvent) {
   }
 
   if (needsSession(pathname)) {
-    // auth()'s return type is a union with the route-handler signature;
-    // called with (req, event) it runs as middleware.
     return (handleAuth as unknown as NextMiddleware)(req, event);
   }
 
@@ -168,8 +162,7 @@ export const config = {
     "/wishlist/new",
     "/auth",
     "/auth/:path*",
-    // Every API route except the public image proxy, whose cacheable
-    // responses must not pick up auth cookies.
+
     "/api/((?!s3/image).*)",
     "/:path*.:ext(png|jpg|jpeg|gif|webp|svg|ico|avif)",
     {

@@ -45,7 +45,9 @@ export default class RefreeG {
     this.fetch = options.fetch || globalThis.fetch;
 
     if (!this.fetch) {
-      throw new Error("Fetch is required. Pass a fetch implementation in non-browser environments.");
+      throw new Error(
+        "Fetch is required. Pass a fetch implementation in non-browser environments.",
+      );
     }
 
     this.campaigns = new RefreeGResource(this, "/campaigns");
@@ -108,7 +110,8 @@ export default class RefreeG {
 
     const json = await response.json();
     if (!response.ok) {
-      const message = json?.error?.message || json?.error || "RefreeG API request failed";
+      const message =
+        json?.error?.message || json?.error || "RefreeG API request failed";
       const error = new Error(message);
       error.status = response.status;
       error.details = json;

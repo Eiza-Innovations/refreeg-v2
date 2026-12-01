@@ -17,9 +17,6 @@ import { checkRateLimit } from "@/lib/api/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-// Breet's production note: test asset identifiers don't exist in production,
-// so the USDT-on-Solana deposit asset is resolved from GET /trades/assets at
-// request time. BREET_ASSET_ID overrides; the fallback is only a last resort.
 const FALLBACK_ASSET_ID = "USDT_SOL";
 const NARRATION = "Refreeg Solana Checkout";
 
@@ -39,8 +36,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid causeId" }, { status: 400 });
     }
 
-    // Donor identity comes from the session only; a caller-supplied donorId
-    // is never trusted. Signed-out checkouts are attributed to "guest".
     const session = await auth();
     const sessionUserId = session?.user?.id;
     if (donorId && donorId !== "guest" && donorId !== sessionUserId) {
@@ -100,9 +95,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Breet routes the payout by ITS bank id (GET /payments/banks), so the
-    // creator's saved bank name must resolve - guessing a code would send
-    // the settlement to the wrong bank.
     const banks = await fetchBreetBanks().catch((err: any) => {
       console.error("💥 Could not load Breet bank list:", err?.message);
       return [];
@@ -124,8 +116,6 @@ export async function POST(req: Request) {
     const trackingDonorId = verifiedDonorId;
     const label = `${trackingDonorId}_${causeId}`;
 
-    // Resolve the deposit asset per Breet's production guidance (real asset
-    // ids differ from sandbox ones like USDT_B7ZDHS8D_TOR7).
     let assetId = process.env.BREET_ASSET_ID || null;
     if (!assetId) {
       const assets = await fetchBreetDepositAssets().catch((err: any) => {
@@ -155,10 +145,6 @@ export async function POST(req: Request) {
         address: wallet.address,
       });
     } catch (genError: any) {
-      // Breet answers 400 when the label's wallet already exists (repeat
-      // checkouts for the same donor+cause). Re-point that wallet at the
-      // creator's CURRENT bank so an updated account takes effect, then
-      // return the address Breet has on file for the label.
       if (genError?.breetStatus === 400) {
         const existing = await findBreetWalletByLabel(label);
         if (existing) {

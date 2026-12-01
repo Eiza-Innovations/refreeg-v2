@@ -107,7 +107,7 @@ export async function rollupDailyPlatformMetrics(
     donation_amount: toDecimal(donationAgg._sum.amount),
     gift_count: giftAgg._count._all,
     gift_amount: toDecimal(giftAgg._sum.amount),
-    fee_amount: new Prisma.Decimal(0), // TODO: wire to fee ledger (see header).
+    fee_amount: new Prisma.Decimal(0),
     signatures,
     shares,
     follows,

@@ -19,8 +19,7 @@ jest.mock("@/lib/prisma", () => ({
       findMany: jest.fn(),
       aggregate: jest.fn(),
     },
-    // Saved-wishlist bookmarks are polymorphic rows with no FK; the delete
-    // action sweeps them so /saved never points at a deleted wishlist.
+
     bookmark: {
       deleteMany: jest.fn(),
     },
@@ -55,7 +54,6 @@ describe("deleteWishlist (owner-only, money-trail safe)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
-    // Support both $transaction([...]) and $transaction(async (tx) => ...).
     db.$transaction.mockImplementation(async (arg: unknown) => {
       if (typeof arg === "function") {
         return (arg as (tx: typeof db) => unknown)(db);
@@ -112,7 +110,7 @@ describe("deleteWishlist (owner-only, money-trail safe)", () => {
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 
-  it("deletes an untouched wishlist with its items in one transaction", async () => {
+  it("soft-deletes an untouched wishlist and scrubs its items", async () => {
     (auth as jest.Mock).mockResolvedValue({ user: { id: "owner-1" } });
     db.wishlists.findUnique.mockResolvedValue(ownedRow);
     db.wishlist_contributions.count.mockResolvedValue(0);
@@ -121,12 +119,24 @@ describe("deleteWishlist (owner-only, money-trail safe)", () => {
 
     expect(result).toEqual({ success: true });
     expect(db.$transaction).toHaveBeenCalledTimes(1);
-    expect(db.wishlist_items.deleteMany).toHaveBeenCalledWith({
+    expect(db.wishlist_items.updateMany).toHaveBeenCalledWith({
       where: { wishlist_id: "w-1" },
+      data: { name: "[Removed item]", note: null, image_url: null },
     });
+    expect(db.wishlist_items.deleteMany).not.toHaveBeenCalled();
     expect(db.bookmark.deleteMany).toHaveBeenCalledWith({
       where: { target_type: "wishlist", target_id: "w-1" },
     });
-    expect(db.wishlists.delete).toHaveBeenCalledWith({ where: { id: "w-1" } });
+    expect(db.wishlists.update).toHaveBeenCalledWith({
+      where: { id: "w-1" },
+      data: expect.objectContaining({
+        title: "[Removed wishlist]",
+        is_public: false,
+        deleted_at: expect.any(Date),
+        deleted_by: "owner",
+        deleted_reason: "owner deleted wishlist",
+      }),
+    });
+    expect(db.wishlists.delete).not.toHaveBeenCalled();
   });
 });

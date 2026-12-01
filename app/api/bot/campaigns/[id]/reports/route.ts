@@ -15,8 +15,9 @@ import {
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } },
+  { params: routeParams }: { params: Promise<{ id: string }> },
 ) {
+  const params = await routeParams;
   try {
     const limitRes = rateLimit(request, 30, 60000);
     if (limitRes?.errorResponse) return limitRes.errorResponse;
@@ -77,8 +78,9 @@ export async function GET(
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } },
+  { params: routeParams }: { params: Promise<{ id: string }> },
 ) {
+  const params = await routeParams;
   try {
     const limitRes = rateLimit(request, 10, 60000);
     if (limitRes?.errorResponse) return limitRes.errorResponse;

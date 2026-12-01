@@ -149,7 +149,6 @@ export async function POST(
       },
     });
 
-    // Check if there is an active milestone requirement to mark as submitted
     const requirement = await prisma.campaign_proof_requirements.findFirst({
       where: {
         cause_id: id,

@@ -169,7 +169,7 @@ export default function Step3({
 
           <div>
             <div className="flex items-start gap-2.5">
-              {/* Native input: Radix Checkbox loops on its ref under React 19 here. */}
+              {}
               <input
                 id="consent"
                 type="checkbox"
@@ -190,8 +190,7 @@ export default function Step3({
         </Card>
       </motion.div>
 
-      {/* CTA row sits after the form card so Continue is the last thing on
-          screen on phones; on desktop it spans beneath both columns. */}
+      {}
       <div className="border-t border-hairline pt-6 lg:col-span-2">
         <Button
           type="button"

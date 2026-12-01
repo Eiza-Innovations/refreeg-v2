@@ -23,7 +23,7 @@ concurrency:
 
 env:
   # Same NODE_VERSION as deploy.yml
-  NODE_VERSION: '22'
+  NODE_VERSION: "22"
 
 jobs:
   # ── Same gate as the push-to-main pipeline ───────────────────────────────
@@ -44,7 +44,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -77,7 +77,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Cache Next.js build cache
         uses: actions/cache@v4
@@ -95,12 +95,12 @@ jobs:
           NEXT_PUBLIC_BASE_URL: http://localhost:3000
           NEXT_PUBLIC_APP_URL: http://localhost:3000
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
-          NEXT_PUBLIC_REFREEG_SERVICE_FEE: '0'
+          NEXT_PUBLIC_REFREEG_SERVICE_FEE: "0"
           NEXT_PUBLIC_BREET_ENV: sandbox
           NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY: pk_test_placeholder
-          NEXT_PUBLIC_S3_DIRECT_UPLOAD: 'false'
+          NEXT_PUBLIC_S3_DIRECT_UPLOAD: "false"
           NEXT_PUBLIC_SENTRY_ENVIRONMENT: ci
-          SENTRY_TELEMETRY_DISABLED: '1'
+          SENTRY_TELEMETRY_DISABLED: "1"
         run: pnpm run build
 
   # ── Formatting on the files this PR touches ──────────────────────────────
@@ -125,7 +125,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -186,7 +186,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -226,7 +226,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

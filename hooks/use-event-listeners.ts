@@ -23,7 +23,6 @@ export function useEventListeners(options: ListenerOptions) {
   const eventSourceRef = useRef<EventSource | null>(null);
 
   const setupListeners = useCallback(() => {
-    
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
     }
@@ -39,9 +38,8 @@ export function useEventListeners(options: ListenerOptions) {
     eventSource.onmessage = (event) => {
       try {
         const payload = JSON.parse(event.data);
-        
-        
-        if (payload.type === 'ping') return;
+
+        if (payload.type === "ping") return;
 
         switch (payload.type) {
           case "comment":
@@ -67,7 +65,6 @@ export function useEventListeners(options: ListenerOptions) {
 
     eventSource.onerror = (error) => {
       console.error("SSE Connection Error:", error);
-      
     };
   }, [
     options.userId,

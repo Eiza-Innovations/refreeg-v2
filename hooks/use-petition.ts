@@ -13,7 +13,6 @@ import type { PetitionFormData } from "@/types";
 import { toast } from "@/hooks/use-toast";
 import { useRouter } from "nextjs-toploader/app";
 
-// Files go browser → S3 first so only keys travel through the server action.
 async function withUploadedMedia<T extends Partial<PetitionFormData>>(
   data: T,
 ): Promise<T> {

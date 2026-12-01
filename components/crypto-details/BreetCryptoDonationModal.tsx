@@ -194,8 +194,7 @@ export function BreetCryptoDonationModal({
         ) : paymentData ? (
           <div className="flex flex-col items-center space-y-5 pt-2">
             <div className="relative p-4 border border-slate-100 bg-white rounded-2xl shadow-inner max-w-[200px] aspect-square flex items-center justify-center">
-              {/* QR is generated locally so the deposit address never leaves
-                  our domain to a third-party image service. */}
+              {}
               <QRCode
                 value={paymentData.address}
                 size={168}
@@ -204,7 +203,7 @@ export function BreetCryptoDonationModal({
             </div>
 
             <div className="w-full text-center space-y-3">
-              {/* 🟢 PRODUCTION CLEANUP: Removed the legacy click-simulation cursor wrappers */}
+              {}
               <div className="inline-flex items-center gap-2 rounded-full bg-[#14F195]/10 border border-[#14F195]/20 px-3 py-1 text-xs font-bold text-[#14F195] bg-slate-900 select-none">
                 <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
                   <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.62 6.77h3.46v2.18h-3.46v1.4c1.19.11 2.29.38 3.19.78l-.63 1.95c-.96-.4-2.12-.66-3.32-.73v4.88h-1.74v-4.87c-1.2.06-2.35.31-3.32.72l-.63-1.95c.9-.4 2-.67 3.19-.78v-1.4H6.92V8.77h3.46V5.45h1.62v3.32z" />

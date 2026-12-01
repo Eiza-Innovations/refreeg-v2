@@ -15,8 +15,7 @@ export function normalizeOptionalUrl(value: string | undefined, label: string) {
 
   try {
     const url = new URL(candidate);
-    // Browsers percent-encode spaces in a host instead of rejecting it, so
-    // check the shape of the hostname ourselves to behave the same everywhere.
+
     if (!DOMAIN_HOSTNAME.test(url.hostname)) throw new Error();
     if (!["http:", "https:"].includes(url.protocol)) throw new Error();
     return url.toString();

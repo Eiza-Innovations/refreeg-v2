@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 /** Thrown when a campaign cannot be removed, with a message fit to show. */
@@ -48,7 +49,6 @@ export async function removeCause(
       );
     }
 
-    // Drop author-PII / draft rows attached to the cause.
     await tx.comments.deleteMany({ where: { cause_id: causeId } });
     await tx.campaign_follows.deleteMany({ where: { cause_id: causeId } });
     await tx.cause_sections.deleteMany({ where: { cause_id: causeId } });
@@ -57,7 +57,6 @@ export async function removeCause(
     });
     await tx.cause_edits.deleteMany({ where: { original_cause_id: causeId } });
 
-    // Scrub the cause's own PII/media and tombstone it (keep the row).
     await tx.cause.update({
       where: { id: causeId },
       data: {
@@ -67,16 +66,13 @@ export async function removeCause(
         location: null,
         faqs: [],
         image: null,
-        multimedia: null,
+        multimedia: Prisma.DbNull,
         videoLinks: [],
-        trust_score: null,
+        trust_score: Prisma.DbNull,
         deleted_at: now,
         deleted_by: deletedBy,
         deleted_reason: options.deletedReason ?? null,
       },
     });
-
-    // NOTE: cause_shares and campaign_funnel_events are intentionally left in
-    // place — they are the historical analytics we are preserving (Ticket 14).
   });
 }
