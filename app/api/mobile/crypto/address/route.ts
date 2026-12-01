@@ -1,33 +1,36 @@
-import crypto from "crypto";
 import { NextRequest } from "next/server";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
+import { parseCryptoAmount } from "@/lib/payments/breet-estimate";
+import { getBreetQuote } from "@/lib/payments/breet-quote";
 import {
+  breetAccountFingerprint,
+  newBreetCheckoutLabel,
+  signBreetCheckout,
+} from "@/lib/payments/breet-checkout";
+import {
+  enableBreetWalletAutoSettlement,
   fetchBreetBanks,
   fetchBreetDepositAssets,
   findBreetWalletByLabel,
   generateBreetWalletAddress,
+  getBreetEnv,
   getBreetHeaders,
   resolveBreetBankId,
   resolveBreetDepositAssetId,
   updateBreetWalletBank,
+  validateBreetBankAccount,
 } from "@/lib/payments/breet";
 
 export async function OPTIONS() {
   return handleCorsPreflight();
 }
 
-const FALLBACK_ASSET_ID = "USDT_SOL";
 const NARRATION = "Refreeg Solana Checkout";
 
-/**
- * POST /api/mobile/crypto/address
- * Resolves/generates a Breet deposit address and QR code for USDT on Solana donations,
- * and records the pending donation in the database once a valid address is returned.
- */
 export async function POST(request: NextRequest) {
   try {
     let authUser:
@@ -48,34 +51,24 @@ export async function POST(request: NextRequest) {
     if (rateLimited) return rateLimited;
 
     const body = await request.json();
-    const {
-      causeId,
-      donorName,
-      donorEmail,
-      message,
-      isAnonymous,
-      amountCrypto,
-    } = body;
+    const { causeId } = body;
+    const rawAmount = body.amount ?? body.amountCrypto;
+    const expectedAmount = parseCryptoAmount(rawAmount);
+    if (expectedAmount === null) {
+      return apiError("Enter at least 15 USDT.", 400);
+    }
+
+    const signingSecret = process.env.AUTH_SECRET;
+    if (!signingSecret) {
+      return apiError("Crypto checkout is temporarily unavailable", 503);
+    }
 
     if (!causeId) {
       return apiError("Missing causeId parameter", 400);
     }
 
-    if (!isUuid(causeId)) {
+    if (typeof causeId !== "string" || !isUuid(causeId)) {
       return apiError("Invalid causeId format", 400);
-    }
-
-    let approxNaira = 0;
-    if (
-      amountCrypto !== undefined &&
-      amountCrypto !== null &&
-      amountCrypto !== ""
-    ) {
-      const parsedCrypto = Number(amountCrypto);
-      if (!Number.isFinite(parsedCrypto) || parsedCrypto <= 0) {
-        return apiError("Invalid crypto amount", 400);
-      }
-      approxNaira = parsedCrypto * 1500;
     }
 
     const cause = await prisma.cause.findUnique({
@@ -91,21 +84,25 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    if (!cause || !cause.user) {
-      return apiError("Target campaign records not found", 404);
-    }
-
     if (
+      !cause ||
+      !cause.user ||
+      cause.deleted_at ||
       cause.status !== "approved" ||
       cause.paused ||
       cause.compliance_paused
     ) {
-      return apiError("This cause is not accepting donations currently", 403);
+      return apiError("Target campaign records not found", 404);
     }
 
-    const bankAccountNumber = cause.user.accountNumber;
-    const bankName = cause.user.bankName;
-    if (!bankAccountNumber || !bankName) {
+    const creator = cause.user;
+    const bankAccountNumber = creator.accountNumber;
+    const bankName = creator.bankName;
+    if (
+      !bankAccountNumber ||
+      !/^\d{10}$/.test(bankAccountNumber) ||
+      !bankName
+    ) {
       return apiError(
         "This campaign creator has not configured their bank profile settlement details yet.",
         422,
@@ -118,27 +115,22 @@ export async function POST(request: NextRequest) {
       return apiError("Crypto checkout is not configured", 503);
     }
 
-    const configuredAssetId = process.env.BREET_ASSET_ID || null;
-    const [banks, assets] = await Promise.all([
-      fetchBreetBanks().catch((err: any) => {
-        console.error("💥 Could not load Breet bank list:", err?.message);
-        return [];
-      }),
-      configuredAssetId
-        ? Promise.resolve([])
-        : fetchBreetDepositAssets().catch((err: any) => {
-            console.error(
-              "💥 Could not load Breet deposit assets:",
-              err?.message,
-            );
-            return [];
-          }),
-    ]);
+    let banks: Awaited<ReturnType<typeof fetchBreetBanks>>;
+    try {
+      banks = await fetchBreetBanks();
+      if (!banks.length) throw new Error("Empty settlement bank list");
+    } catch (err: any) {
+      console.error("[Breet] Settlement bank list unavailable:", err?.message);
+      return apiError(
+        "Crypto settlement services are temporarily unavailable.",
+        503,
+      );
+    }
 
     const bankId = resolveBreetBankId(bankName, banks);
     if (!bankId) {
       console.error(
-        `💥 No Breet bank match for "${bankName}" (creator ${cause.user.id})`,
+        `💥 No Breet bank match for "${bankName}" (creator ${creator.id})`,
       );
       return apiError(
         "This campaign's settlement bank is not supported yet. Please ask the organizer to update their bank details.",
@@ -146,92 +138,159 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const assetId =
-      configuredAssetId ||
-      resolveBreetDepositAssetId(assets, "USDT", "Solana") ||
-      FALLBACK_ASSET_ID;
+    const environment = getBreetEnv();
+    if (
+      !["production", "sandbox"].includes(environment) ||
+      (environment === "sandbox" && process.env.BREET_ALLOW_SANDBOX !== "true")
+    ) {
+      return apiError("Crypto environment is not configured", 503);
+    }
 
-    const compoundLabel = `${verifiedDonorId}_${causeId}`;
-    let walletAddress: string | null = null;
+    const validation = await validateBreetBankAccount(
+      bankId,
+      bankAccountNumber,
+    );
+    if (validation.status !== "valid") {
+      return apiError(
+        "Unable to verify the organizer's settlement account.",
+        validation.status === "invalid" ? 422 : 503,
+      );
+    }
+    const returnedBankId = resolveBreetBankId(validation.bankName || "", banks);
+    if (returnedBankId !== bankId) {
+      return apiError("Unable to verify the organizer's settlement bank.", 422);
+    }
+
+    let assetId: string | null;
+    let assetIdentifier = "";
+    try {
+      const assets = await fetchBreetDepositAssets();
+      assetId = resolveBreetDepositAssetId(assets, "USDT", "Solana");
+      assetIdentifier =
+        assets.find((asset) => asset.id === assetId)?.identifier || "";
+    } catch (err: any) {
+      console.error("[Breet] Deposit assets unavailable:", err?.message);
+      return apiError("Crypto checkout is temporarily unavailable.", 503);
+    }
+    if (!assetId || !assetIdentifier) {
+      return apiError("USDT on Solana is temporarily unavailable.", 503);
+    }
+
+    let quote: Awaited<ReturnType<typeof getBreetQuote>>;
+    try {
+      quote = await getBreetQuote(expectedAmount);
+    } catch {
+      return apiError("Conversion estimate temporarily unavailable.", 503);
+    }
+
+    const label = newBreetCheckoutLabel(verifiedDonorId, causeId);
+    const startedAt = Date.now();
+
+    const intent = await prisma.cryptoPaymentIntent.create({
+      data: {
+        environment,
+        causeId,
+        donorId: authUser?.id || null,
+        beneficiaryId: creator.id,
+        bankId,
+        accountLast4: bankAccountNumber.slice(-4),
+        accountFingerprint: breetAccountFingerprint(
+          environment,
+          bankId,
+          bankAccountNumber,
+          signingSecret,
+        ),
+        assetId,
+        assetIdentifier,
+        expectedCryptoAmount: quote.total,
+        requestedDonationAmount: expectedAmount,
+        quotedRate: quote.rate,
+        quotedAt: new Date(quote.quotedAt),
+        label,
+        expiresAt: new Date(startedAt + 24 * 60 * 60 * 1000),
+      },
+    });
+
+    const buildSuccessResponse = async (wallet: {
+      id: string;
+      address: string;
+    }) => {
+      if (!wallet.id || !wallet.address) {
+        throw new Error("Incomplete Breet wallet response");
+      }
+      await enableBreetWalletAutoSettlement(wallet.id);
+      await prisma.cryptoPaymentIntent.update({
+        where: { id: intent.id },
+        data: {
+          walletId: wallet.id,
+          address: wallet.address,
+        },
+      });
+      await prisma.cryptoPaymentIntent.updateMany({
+        where: { id: intent.id, status: "preparing" },
+        data: { status: "awaiting_payment" },
+      });
+
+      const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(wallet.address)}`;
+
+      return apiSuccess({
+        source:
+          environment === "sandbox"
+            ? "SANDBOX_BREET_GATEWAY"
+            : "LIVE_BREET_GATEWAY",
+        asset: "USDT",
+        network: "Solana (SPL)",
+        address: wallet.address,
+        qrCodeUrl,
+        campaignTitle: cause.title,
+        intentId: intent.id,
+        quote,
+        checkoutToken: signBreetCheckout(
+          {
+            causeId,
+            donorId: authUser?.id || null,
+            address: wallet.address,
+            startedAt,
+            intentId: intent.id,
+            environment,
+          },
+          signingSecret,
+        ),
+      });
+    };
 
     try {
       const wallet = await generateBreetWalletAddress({
         assetId,
-        label: compoundLabel,
+        label,
         bankId,
         accountNumber: bankAccountNumber,
         narration: NARRATION,
       });
-      walletAddress = wallet.address;
+      return await buildSuccessResponse(wallet);
     } catch (genError: any) {
       if (genError?.breetStatus === 400) {
-        const existing = await findBreetWalletByLabel(compoundLabel).catch(
-          () => null,
-        );
-        if (existing?.address) {
+        const existing = await findBreetWalletByLabel(label);
+        if (existing) {
           try {
             await updateBreetWalletBank(existing.id, bankId, bankAccountNumber);
-          } catch (bankErr: any) {
-            console.warn(
-              "⚠️ Could not refresh linked bank on existing wallet:",
-              bankErr?.message,
+          } catch {
+            console.error("[Breet] Existing wallet settlement update failed");
+            return apiError(
+              "Crypto settlement services are temporarily unavailable.",
+              503,
             );
           }
-          walletAddress = existing.address;
+          return await buildSuccessResponse(existing);
         }
       }
 
-      if (!walletAddress) {
-        console.error("💥 Breet address generation failed:", genError?.message);
-        return apiError(
-          "Crypto checkout could not be prepared. Please try again shortly.",
-          502,
-        );
-      }
+      console.error("💥 Breet address generation failed:", genError?.message);
+      return apiError(
+        "Crypto checkout could not be prepared. Please try again shortly.",
+        502,
+      );
     }
-
-    const emailToUse =
-      (typeof donorEmail === "string" ? donorEmail.trim() : "") ||
-      authUser?.email ||
-      "crypto-donor@refreeg.com";
-    const nameToUse = isAnonymous
-      ? "Anonymous"
-      : (typeof donorName === "string" ? donorName.trim() : "") ||
-        authUser?.fullName ||
-        "Anonymous Supporter";
-    const cryptoRef = `breet_${Date.now()}_${crypto.randomBytes(6).toString("hex")}`;
-
-    let pendingDonation = null;
-    try {
-      pendingDonation = await prisma.donation.create({
-        data: {
-          causeId,
-          ...(authUser ? { userId: authUser.id } : {}),
-          amount: approxNaira,
-          name: nameToUse,
-          email: emailToUse,
-          message: typeof message === "string" ? message.trim() || null : null,
-          is_anonymous: Boolean(isAnonymous),
-          status: "pending",
-          payment_provider: "breet",
-          paystack_reference: cryptoRef,
-        },
-      });
-    } catch (dbErr) {
-      console.warn("Could not pre-record crypto donation record:", dbErr);
-    }
-
-    const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(walletAddress)}`;
-
-    return apiSuccess({
-      asset: "USDT",
-      network: "Solana (SPL)",
-      address: walletAddress,
-      qrCodeUrl,
-      campaignTitle: cause.title,
-      reference: pendingDonation?.paystack_reference || cryptoRef,
-      donationId: pendingDonation?.id,
-    });
   } catch (error: any) {
     console.error("Mobile Crypto Address Error:", error);
     return apiError("Failed to generate crypto address", 500);
