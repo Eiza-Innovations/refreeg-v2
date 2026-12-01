@@ -10,6 +10,7 @@ model CryptoPaymentIntent {
   assetId            String
   assetIdentifier    String
   expectedCryptoAmount Decimal? @db.Decimal
+  requestedDonationAmount Decimal? @db.Decimal
   quotedRate Decimal? @db.Decimal
   quotedAt DateTime? @db.Timestamptz(6)
   label              String

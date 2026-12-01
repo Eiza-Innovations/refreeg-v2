@@ -9,6 +9,7 @@ import {
 } from "@/lib/payments/breet";
 import { createCryptoDonation } from "@/actions/donations/crypto-actions";
 import { isUuid } from "@/lib/uuid";
+import { creditedDonationNgn } from "@/lib/payments/breet-estimate";
 import { breetAccountFingerprint } from "@/lib/payments/breet-checkout";
 
 export function breetEnvironment() {
@@ -195,9 +196,10 @@ export async function processBreetTrade(
     rate: trade.rate,
     feeUsd:
       numberOrNull(completedEvent?.feeAmountInUsd ?? raw.feeAmountInUsd) ??
-      undefined,
-    flagFeeUsd:
-      numberOrNull(completedEvent?.flagFeeUSD ?? raw.flagFeeUSD) ?? undefined,
+      (numberOrNull(raw.feeAmount) === null
+        ? undefined
+        : Number(raw.feeAmount) / trade.rate),
+    flagFeeUsd: numberOrNull(completedEvent?.flagFeeUSD) ?? undefined,
     markupPercent:
       numberOrNull(completedEvent?.markupPercent ?? raw.markupPercent) ??
       undefined,
@@ -237,7 +239,15 @@ export async function processBreetTrade(
     {
       cause_id: causeId,
       user_id: donorId,
-      amount_in_naira: Math.round(trade.amountUsd * trade.rate),
+      amount_in_naira: creditedDonationNgn(
+        trade.amountUsd * trade.rate,
+        intent?.requestedDonationAmount == null
+          ? null
+          : Number(intent.requestedDonationAmount),
+        intent?.expectedCryptoAmount == null
+          ? null
+          : Number(intent.expectedCryptoAmount),
+      ),
       amount_in_crypto: trade.cryptoAmount,
       status: "completed",
       tx_hash: id,
@@ -250,6 +260,22 @@ export async function processBreetTrade(
     metadata,
   );
   return { status: "completed", donationId: donation.id };
+}
+
+// A linked withdrawal can be valid even when the provider's autoSettlement
+// metadata is false. The recipient fingerprint is checked separately below.
+export function assertBreetWithdrawalIdentity(
+  withdrawal: Record<string, any>,
+  withdrawalId: string,
+  tradeId: string,
+) {
+  if (
+    withdrawal.id !== withdrawalId ||
+    withdrawal.trade !== tradeId ||
+    String(withdrawal.currency).toLowerCase() !== "ngn"
+  ) {
+    throw new Error("Withdrawal verification mismatch");
+  }
 }
 
 export async function processBreetSettlement(event: Record<string, any>) {
@@ -284,13 +310,7 @@ export async function processBreetSettlement(event: Record<string, any>) {
   const withdrawal = await providerGet(
     `/payments/withdrawal/${encodeURIComponent(event.id)}`,
   );
-  if (
-    withdrawal.id !== event.id ||
-    withdrawal.trade !== event.trade ||
-    String(withdrawal.currency).toLowerCase() !== "ngn" ||
-    withdrawal.meta?.autoSettlement !== true
-  )
-    throw new Error("Withdrawal verification mismatch");
+  assertBreetWithdrawalIdentity(withdrawal, event.id, event.trade);
   const status = String(withdrawal.status);
   if (
     !["pending", "processing", "completed", "reversed", "rejected"].includes(
@@ -298,18 +318,40 @@ export async function processBreetSettlement(event: Record<string, any>) {
     )
   )
     throw new Error("Unknown withdrawal status");
-  const result = await processBreetTrade(event.trade);
+  // Recover authenticated completed-event metadata during settlement retries.
+  const completed = await prisma.breetWebhookEvent.findFirst({
+    where: {
+      environment,
+      processedAt: { not: null },
+      AND: [
+        { payload: { path: ["id"], equals: event.trade } },
+        { payload: { path: ["event"], equals: "trade.completed" } },
+      ],
+    },
+    orderBy: { receivedAt: "desc" },
+  });
+  const result = await processBreetTrade(
+    event.trade,
+    completed?.payload as Record<string, any> | undefined,
+  );
   if (result.status !== "completed")
     throw new Error("Withdrawal precedes completed trade");
   const deposit = await prisma.breetDeposit.findUnique({
     where: { environment_tradeId: { environment, tradeId: event.trade } },
   });
-  if (deposit?.intentId) {
+  if (!deposit?.intentId)
+    throw new Error(
+      "Settlement beneficiary unavailable; manual review required",
+    );
+  {
     const intent = await prisma.cryptoPaymentIntent.findUnique({
       where: { id: deposit.intentId },
     });
     if (
       !intent ||
+      intent.environment !== environment ||
+      !process.env.AUTH_SECRET ||
+      !/^\d{10}$/.test(String(withdrawal.meta?.accountNumber || "")) ||
       String(withdrawal.meta?.bankId) !== intent.bankId ||
       breetAccountFingerprint(
         environment,

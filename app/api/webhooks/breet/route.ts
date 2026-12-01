@@ -78,9 +78,6 @@ export async function GET(req: Request) {
           cryptoAmount: true,
           amountUsd: true,
           rate: true,
-          feeUsd: true,
-          flagFeeUsd: true,
-          markupPercent: true,
         },
         orderBy: { updatedAt: "desc" },
       });
@@ -90,9 +87,6 @@ export async function GET(req: Request) {
             amount: String(recorded.cryptoAmount),
             amountUsd: String(recorded.amountUsd),
             rate: String(recorded.rate),
-            feeUsd: recorded.feeUsd?.toString() ?? null,
-            flagFeeUsd: recorded.flagFeeUsd?.toString() ?? null,
-            markupPercent: recorded.markupPercent?.toString() ?? null,
             amountMatch: compareCryptoAmount(
               intent.expectedCryptoAmount == null
                 ? null

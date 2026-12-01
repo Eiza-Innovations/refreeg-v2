@@ -21,7 +21,7 @@ const processingFees = [
   {
     provider: "Breet (USDT on Solana)",
     detail:
-      "0.5% crypto transaction fee. A separate 5% RefreeG settlement markup applies, together with any applicable withdrawal or resolution charges.",
+      "Crypto conversion and settlement charges are estimated at checkout and included in the total amount the giver is asked to send.",
   },
 ];
 
@@ -51,9 +51,9 @@ const rows: { title: string; body: string[] }[] = [
     title: "Cryptocurrency donations (USDT)",
     body: [
       "RefreeG accepts USDT on the Solana network through Breet. RefreeG requires a minimum donation of 15 USDT to account for crypto processing and settlement costs.",
-      "RefreeG applies a 5% platform markup to auto-settled crypto payouts. Breet charges a 0.5% crypto transaction fee. These are separate charges; the 2% Naira service fee and its ₦10,000 cap do not apply to crypto donations.",
-      "Breet converts eligible deposits to Naira at its applicable rate when processing the transaction. Rates may change before processing. Your sending wallet or exchange may charge additional network or withdrawal fees. Breet’s withdrawal fee is borne by the payout recipient under our current settings, so applicable settlement charges reduce the amount received.",
-      "The gross donation value shown on a campaign can differ from the net amount settled to the organizer’s bank account. The net amount reflects the conversion rate and applicable transaction fees, markup and settlement charges. Deposits that require resolution may incur additional fees.",
+      "Crypto donations use a separate pricing model. The giver sees their selected donation amount, estimated charges (including the platform charge and applicable provider charges), and total USDT to send before making payment. The 2% Naira service fee and its ₦10,000 cap do not apply to crypto donations.",
+      "Breet converts eligible deposits to Naira at its applicable rate when processing the transaction. Rates may change before processing. Your sending wallet or exchange may charge additional network or withdrawal fees. Applicable withdrawal charges are included in the checkout estimate when deducted from the payout.",
+      "Estimated charges are added to the amount requested from the giver to help preserve the organizer’s proceeds. The final bank payment can differ due to conversion rates, rounding, provider charges or additional resolution costs. A received donation is not a guarantee of a completed bank payout.",
       "Send only USDT on the Solana network to the displayed address. Blockchain transfers are generally irreversible. Sending an unsupported asset, using the wrong network or sending below the minimum may delay processing or result in loss of funds.",
     ],
   },

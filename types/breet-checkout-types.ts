@@ -23,6 +23,7 @@ export type BreetQuote = ReturnType<
   typeof import("@/lib/payments/breet-estimate").estimateCryptoDonation
 > & {
   quotedAt: string;
+  environment: string;
 };
 
 export type BreetReceipt = {
@@ -30,9 +31,6 @@ export type BreetReceipt = {
   amount: string;
   amountUsd: string;
   rate: string;
-  feeUsd: string | null;
-  flagFeeUsd: string | null;
-  markupPercent: string | null;
   amountMatch: ReturnType<
     typeof import("@/lib/payments/breet-estimate").compareCryptoAmount
   >;

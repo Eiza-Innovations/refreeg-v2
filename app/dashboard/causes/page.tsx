@@ -33,7 +33,7 @@ export default async function MyCausesPage({
         className="text-sm text-blue-accent underline"
         href="/dashboard/causes/crypto"
       >
-        View crypto settlements
+        View crypto donations
       </Link>
       <MyCausesList status={status} userId={user.id} />
     </MyItemsPage>

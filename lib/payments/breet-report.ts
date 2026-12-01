@@ -30,6 +30,16 @@ async function readRows(beneficiaryId?: string, page = 1) {
     }),
     prisma.breetDeposit.count({ where }),
   ]);
+  const donations = await prisma.crypto_donations.findMany({
+    where: {
+      id: {
+        in: deposits.flatMap((deposit) =>
+          deposit.donationId ? [deposit.donationId] : [],
+        ),
+      },
+    },
+    select: { id: true, amount_in_naira: true },
+  });
   const payouts = await prisma.breetSettlement.findMany({
     where: { environment, tradeId: { in: deposits.map((d) => d.tradeId) } },
     select: {
@@ -73,6 +83,10 @@ async function readRows(beneficiaryId?: string, page = 1) {
           causes.find((c) => c.id === intent?.causeId)?.title ??
           "Unlinked / historical",
         received: d.cryptoAmount.toString(),
+        donationValue:
+          donations
+            .find((record) => record.id === d.donationId)
+            ?.amount_in_naira?.toString() ?? null,
         gross: d.amountUsd.mul(d.rate).toFixed(2),
         feeUsd: d.feeUsd?.toString() ?? null,
         flagFeeUsd: d.flagFeeUsd?.toString() ?? null,
@@ -90,7 +104,13 @@ async function readRows(beneficiaryId?: string, page = 1) {
 export async function organizerBreetReport(page: number) {
   const session = await auth();
   if (!session?.user?.id) throw new Error("Authentication required");
-  return readRows(session.user.id, page);
+  const report = await readRows(session.user.id, page);
+  return {
+    ...report,
+    rows: report.rows.map(
+      ({ feeUsd, flagFeeUsd, markupPercent, payoutFee, gross, ...row }) => row,
+    ),
+  };
 }
 
 export async function breetHealth() {

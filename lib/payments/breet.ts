@@ -251,6 +251,33 @@ export async function updateBreetWalletBank(
   }
 }
 
+/** Explicitly enable per-address payout routing before returning a checkout. */
+export async function enableBreetWalletAutoSettlement(
+  walletId: string,
+): Promise<void> {
+  const headers = getBreetHeaders();
+  if (!headers || !walletId)
+    throw new Error("Breet wallet configuration missing");
+  const res = await safeFetch(
+    `${BREET_BASE_URL}/trades/wallets/${encodeURIComponent(walletId)}/auto-settlement`,
+    {
+      method: "PUT",
+      headers,
+      timeoutMs: 8000,
+      body: JSON.stringify({ autoSettlement: true }),
+    },
+  );
+  const payload = await res.json().catch(() => null);
+  if (
+    !res.ok ||
+    payload?.success !== true ||
+    payload?.data?.walletId !== walletId ||
+    payload?.data?.autoSettlement !== true
+  ) {
+    throw new Error("Breet per-address auto-settlement could not be enabled");
+  }
+}
+
 export async function generateBreetWalletAddress(params: {
   assetId: string;
   label: string;

@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   parseCryptoAmount,
   CRYPTO_MINIMUM_USDT,
-  CRYPTO_MARKUP_PERCENT,
-  CRYPTO_PROVIDER_PERCENT,
 } from "@/lib/payments/breet-estimate";
 import { Input } from "@/components/ui/input";
 import type { BreetQuote, BreetReceipt } from "@/types/breet-checkout-types";
@@ -288,33 +286,14 @@ export function BreetCryptoDonationModal({
               aria-hidden="true"
             />
             <P className="text-sm text-ink/70">
-              Your crypto donation has been recorded. Bank settlement is handled
-              separately by our payment provider.
+              Your donation has been recorded. Thank you for giving.
             </P>
             {receipt && (
               <div className="w-full space-y-2 rounded-xl border border-hairline p-4 text-left text-sm">
                 <P>Received: {receipt.amount} USDT</P>
                 <P>
-                  Gross converted value:{" "}
+                  Approximate payment value:{" "}
                   {naira(Number(receipt.amountUsd) * Number(receipt.rate))}
-                </P>
-                <P>
-                  Breet fee:{" "}
-                  {receipt.feeUsd === null
-                    ? "Not yet reported"
-                    : `$${receipt.feeUsd}`}
-                </P>
-                <P>
-                  Resolution fee:{" "}
-                  {receipt.flagFeeUsd === null
-                    ? "Not reported"
-                    : `$${receipt.flagFeeUsd}`}
-                </P>
-                <P>
-                  Reported markup:{" "}
-                  {receipt.markupPercent === null
-                    ? "Not yet reported"
-                    : `${receipt.markupPercent}%`}
                 </P>
                 <P className="break-all text-xs">
                   Trade reference: {receipt.reference}
@@ -323,9 +302,9 @@ export function BreetCryptoDonationModal({
                   receipt.amountMatch === "underpaid" ||
                   receipt.amountMatch === "overpaid") && (
                   <P className="text-rust">
-                    The received amount differs from the requested amount or
-                    minimum. The actual verified deposit has been recorded.
-                    Contact support before sending more funds.
+                    The received amount differs from the total requested or is
+                    below the minimum. The actual verified deposit has been
+                    recorded. Contact support before sending more funds.
                   </P>
                 )}
               </div>
@@ -344,17 +323,26 @@ export function BreetCryptoDonationModal({
                   title="USDT Solana deposit address"
                 />
               </div>
-              <Badge variant="blue">USDT · Solana (SPL)</Badge>
+              <Badge variant="blue">
+                USDT ·{" "}
+                {quote?.environment === "sandbox"
+                  ? "Solana Testnet"
+                  : "Solana (SPL)"}
+              </Badge>
             </div>
             {quote && (
-              <P className="text-sm text-ink/70">
-                Requested amount: {quote.amount} USDT. Estimated organizer
-                proceeds: {naira(quote.net)} before additional charges.
-              </P>
+              <div className="space-y-1 rounded-xl border border-hairline p-3 text-sm">
+                <P>Donation: {quote.amount} USDT</P>
+                <P>Estimated charges: {quote.charges.toFixed(6)} USDT</P>
+                <P className="font-semibold">
+                  Send exactly {quote.total.toFixed(6)} USDT
+                </P>
+              </div>
             )}
             <P className="text-sm leading-relaxed text-ink/70">
-              Send only USDT on Solana to this address. Breet converts eligible
-              donations to naira for settlement to the organizer’s bank account.
+              {quote?.environment === "sandbox"
+                ? "Sandbox only. Do not send real cryptocurrency to this address."
+                : "Send only USDT on Solana to this address. Your sending wallet may charge a separate network fee."}
             </P>
             <div className="space-y-1.5">
               <P className="text-sm font-medium">Deposit address</P>
@@ -449,24 +437,17 @@ export function BreetCryptoDonationModal({
               </div>
             ) : quote ? (
               <div className="space-y-2 rounded-xl border border-hairline p-4 text-sm">
-                <P>Indicative rate: {naira(quote.rate)} / USDT</P>
-                <P>Gross value: {naira(quote.gross)}</P>
                 <P>
-                  RefreeG markup ({CRYPTO_MARKUP_PERCENT}%):{" "}
-                  {naira(quote.markup)}
+                  Donation: {quote.amount} USDT ({naira(quote.gross)})
                 </P>
-                <P>
-                  Breet fee ({CRYPTO_PROVIDER_PERCENT}%):{" "}
-                  {naira(quote.providerFee)}
-                </P>
+                <P>Estimated charges: {quote.charges.toFixed(6)} USDT</P>
                 <P className="font-semibold">
-                  Estimated proceeds: {naira(quote.net)}
+                  Total to send: {quote.total.toFixed(6)} USDT
                 </P>
                 <P className="text-xs text-ink/70">
-                  Estimate only. Assumes both fees apply to the gross value.
-                  Actual rate, deduction order and additional wallet or
-                  settlement fees may differ. The estimate is refreshed when
-                  preparing the address.
+                  Charges are added to your payment to help protect the
+                  organizer’s proceeds. Rates and final bank payouts may vary.
+                  Your sending wallet may charge separately.
                 </P>
               </div>
             ) : (

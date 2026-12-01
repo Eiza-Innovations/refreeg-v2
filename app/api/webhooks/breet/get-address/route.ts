@@ -19,6 +19,7 @@ import {
   resolveBreetBankId,
   resolveBreetDepositAssetId,
   updateBreetWalletBank,
+  enableBreetWalletAutoSettlement,
 } from "@/lib/payments/breet";
 
 import { getClientIp } from "@/lib/api/client-ip";
@@ -33,10 +34,8 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { causeId, donorId } = body;
-    // Older clients may omit amount; new web checkout always sends it.
-    const expectedAmount =
-      body.amount === undefined ? null : parseCryptoAmount(body.amount);
-    if (body.amount !== undefined && expectedAmount === null)
+    const expectedAmount = parseCryptoAmount(body.amount);
+    if (expectedAmount === null)
       return NextResponse.json(
         { error: "Enter at least 15 USDT." },
         { status: 400 },
@@ -94,7 +93,6 @@ export async function POST(req: Request) {
             id: true,
             accountNumber: true,
             bankName: true,
-            accountName: true,
           },
         },
       },
@@ -192,21 +190,16 @@ export async function POST(req: Request) {
         { status: validation.status === "invalid" ? 422 : 503 },
       );
     }
-    const normalizeName = (name: string) =>
-      name.toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (
-      !creator.accountName ||
-      normalizeName(creator.accountName) !==
-        normalizeName(validation.accountName) ||
-      resolveBreetBankId(validation.bankName, banks) !== bankId
-    ) {
+    // The organizer's saved bank ID and account number are the settlement destination.
+    // A display-name difference is not grounds to reject a valid bank account.
+    const returnedBankId = resolveBreetBankId(validation.bankName || "", banks);
+    if (returnedBankId !== bankId) {
       return NextResponse.json(
-        {
-          error: "The organizer must verify their settlement account details.",
-        },
+        { error: "Unable to verify the organizer's settlement bank." },
         { status: 422 },
       );
     }
+
     const label = newBreetCheckoutLabel(verifiedDonorId, causeId);
     const startedAt = Date.now();
     let assetId: string | null;
@@ -259,7 +252,8 @@ export async function POST(req: Request) {
         ),
         assetId,
         assetIdentifier,
-        expectedCryptoAmount: expectedAmount,
+        expectedCryptoAmount: quote?.total ?? null,
+        requestedDonationAmount: expectedAmount,
         quotedRate: quote?.rate,
         quotedAt: quote ? new Date(quote.quotedAt) : undefined,
         label,
@@ -272,6 +266,7 @@ export async function POST(req: Request) {
     }) => {
       if (!wallet.id || !wallet.address)
         throw new Error("Incomplete Breet wallet response");
+      await enableBreetWalletAutoSettlement(wallet.id);
       await prisma.cryptoPaymentIntent.update({
         where: { id: intent.id },
         data: {

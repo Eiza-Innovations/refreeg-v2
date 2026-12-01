@@ -15,6 +15,7 @@ import {
   numberOrNull,
   breetEnvironment,
   processBreetTrade,
+  assertBreetWithdrawalIdentity,
 } from "@/lib/payments/breet-processing";
 import { getBreetEnv, getBreetHeaders } from "@/lib/payments/breet";
 import { safeFetch } from "@/lib/api/http-client";
@@ -31,6 +32,27 @@ const trade = {
   status: "completed",
 };
 describe("Breet verification", () => {
+  it("accepts a linked NGN withdrawal when auto settlement is false", () => {
+    const withdrawal = {
+      id: "withdrawal1",
+      trade: "trade1",
+      currency: "ngn",
+      meta: { autoSettlement: false },
+    };
+    expect(() =>
+      assertBreetWithdrawalIdentity(withdrawal, "withdrawal1", "trade1"),
+    ).not.toThrow();
+    expect(() =>
+      assertBreetWithdrawalIdentity(withdrawal, "withdrawal1", "other"),
+    ).toThrow();
+    expect(() =>
+      assertBreetWithdrawalIdentity(
+        { ...withdrawal, currency: "usd" },
+        "withdrawal1",
+        "trade1",
+      ),
+    ).toThrow();
+  });
   it("normalizes provider lookup fields", () => {
     expect(normalizeVerifiedTrade(trade)).toMatchObject({
       id: "trade1",

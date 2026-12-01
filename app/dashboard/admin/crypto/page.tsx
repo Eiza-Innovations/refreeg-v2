@@ -50,7 +50,7 @@ export default async function AdminCryptoPage({
           </div>
         ))}
       </div>
-      <BreetReportTable report={report} path="/dashboard/admin/crypto" />
+      <BreetReportTable admin report={report} path="/dashboard/admin/crypto" />
     </div>
   );
 }
