@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { DISCOVER_CACHE_TAG } from "@/lib/causes/discover-constants";
@@ -94,7 +95,7 @@ async function uploadFileToS3(
   type: "cover" | "additional",
 ): Promise<string> {
   const ext = file.name.split(".").pop() || "file";
-  const uniqueId = Math.random().toString(36).substring(2, 15);
+  const uniqueId = randomUUID();
   const isVideo = file.type.startsWith("video/");
 
   try {

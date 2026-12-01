@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { after } from "next/server";
@@ -214,7 +215,7 @@ async function uploadFileToS3(
   }
 
   const ext = file.name.split(".").pop() || "file";
-  const uniqueId = Math.random().toString(36).substring(2, 15);
+  const uniqueId = randomUUID();
 
   try {
     const { uploadToS3, generateS3Key } = await import("@/lib/s3/s3-utils");

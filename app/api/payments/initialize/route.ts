@@ -7,6 +7,7 @@ import {
   WishlistOwnerSnapshot,
 } from "@/lib/wishlist/giving";
 import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import { enforceRateLimit } from "@/lib/api/rate-limit";
 import {
   isFlutterwaveConfigured,
   isPaystackAvailable,
@@ -30,6 +31,13 @@ const PAYSTACK_UNAVAILABLE_RESPONSE = (fallbackAvailable: boolean) =>
 
 export async function POST(request: NextRequest) {
   try {
+    const rateLimited = enforceRateLimit(request, {
+      namespace: "payments-initialize",
+      limit: 20,
+      windowMs: 60_000,
+    });
+    if (rateLimited) return rateLimited;
+
     const data: TransactionData = await request.json();
 
     const provider =

@@ -272,21 +272,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         try {
           const reqHeaders = await headers();
           const userAgent = reqHeaders.get("user-agent");
-          const protocol =
-            process.env.NODE_ENV === "production" ? "https" : "http";
-          const host = reqHeaders.get("host") || "localhost:3000";
+          const { notifyNewDeviceLogin } =
+            await import("@/lib/auth/login-notify");
 
-          fetch(`${protocol}://${host}/api/auth/login-notify`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              email: user.email,
-              userName: user.name,
-              loginTime: new Date().toLocaleString(),
-              device: getDeviceLabel(userAgent),
-              userAgent: userAgent,
-            }),
-          }).catch((e) => console.error("Login notification API error:", e));
+          notifyNewDeviceLogin({
+            email: user.email,
+            userName: user.name || deriveFullNameFromEmail(user.email),
+            loginTime: new Date().toLocaleString(),
+            device: getDeviceLabel(userAgent),
+            userAgent,
+          }).catch((e) => console.error("Login notification error:", e));
 
           const refV1Cookie = reqHeaders
             .get("cookie")

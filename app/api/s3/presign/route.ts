@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/auth";
 import {
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: invalid }, { status: 400 });
     }
 
-    const uniqueId = Math.random().toString(36).substring(2, 15);
+    const uniqueId = randomUUID();
     const safeName = `${uniqueId}_${filename}`;
 
     const key = generateS3Key({

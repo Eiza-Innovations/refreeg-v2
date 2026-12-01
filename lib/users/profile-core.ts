@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
@@ -295,7 +296,7 @@ export async function createOnboardingProfileCore(
     }
 
     const ext = profileData.profilePhoto.name.split(".").pop() || "jpg";
-    const uniqueId = Math.random().toString(36).substring(2, 15);
+    const uniqueId = randomUUID();
     try {
       const { uploadToS3, generateS3Key } = await import("@/lib/s3/s3-utils");
       const s3Key = generateS3Key({

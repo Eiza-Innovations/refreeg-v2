@@ -173,4 +173,21 @@ describe("POST /api/payments/initialize", () => {
     expect(Flutterwave.createSubaccount).not.toHaveBeenCalled();
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
+
+  it("rate limits excessive initialize requests from the same IP", async () => {
+    const headers = new Headers({ "x-forwarded-for": "198.51.100.77" });
+    for (let i = 0; i < 20; i++) {
+      const res = await POST({
+        headers,
+        json: jest.fn().mockResolvedValue({}),
+      } as any);
+      expect(res.status).toBe(400);
+    }
+
+    const blocked = await POST({
+      headers,
+      json: jest.fn().mockResolvedValue({}),
+    } as any);
+    expect(blocked.status).toBe(429);
+  });
 });
