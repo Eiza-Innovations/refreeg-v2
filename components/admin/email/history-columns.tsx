@@ -8,7 +8,7 @@ import {
   type DataTableFeatures,
 } from "@/components/ui/data-table-features";
 import { formatDateTime } from "@/lib/format-date";
-import { emailAudienceOptions } from "@/lib/options/email-audience.options";
+import { audienceLabel, customizationCount } from "@/lib/email/audience-spec";
 import type {
   AnnouncementItem,
   AnnouncementRowActions,
@@ -42,9 +42,8 @@ export const announcementColumns = ({
       header: "Audience",
       cell: ({ row }) => (
         <Span className="text-sm text-ink/70">
-          {emailAudienceOptions.find((o) => o.value === row.original.audience)
-            ?.label ?? row.original.audience}
-          {row.original.customAudience && " · custom"}
+          {audienceLabel(row.original.audience)}
+          {customizationCount(row.original.audienceSpec) > 0 && " · custom"}
         </Span>
       ),
     }),

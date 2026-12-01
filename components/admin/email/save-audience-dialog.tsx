@@ -18,7 +18,8 @@ import { Label } from "@/components/ui/label";
 import { fieldClass } from "@/components/ui/field-styles";
 import { useToast } from "@/hooks/use-toast";
 import { SAVED_AUDIENCES_KEY } from "@/hooks/use-saved-audiences";
-import { describeAudience } from "@/lib/email/audience-label";
+import { useValidator } from "@/hooks/use-validator";
+import { describeAudience } from "@/lib/email/audience-spec";
 import {
   SEGMENT_NAME_MAX,
   savedAudienceSchema,
@@ -30,34 +31,39 @@ export function SaveAudienceDialog({
   spec,
   onClose,
 }: SaveAudienceDialogProps) {
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState({ name: "" });
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const { errors, validate, clearError } = useValidator({
+    store: { ...form, spec },
+    schema: savedAudienceSchema,
+  });
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const setFormFields = (key: keyof typeof form, value: string) => {
+    setForm((current) => ({ ...current, [key]: value }));
+    clearError(key);
+  };
+
   const save = useMutation({
-    mutationFn: () => saveAudience({ name, spec }),
-    onSuccess: (result) => {
-      if (!result.success) {
-        setError(result.error ?? null);
+    mutationFn: () => saveAudience({ ...form, spec }),
+    onSuccess: ({ success, error }) => {
+      if (!success) {
+        setSubmitError(error ?? null);
         return;
       }
       queryClient.invalidateQueries({ queryKey: SAVED_AUDIENCES_KEY });
-      toast({ title: `Saved “${name.trim()}”` });
-      setName("");
+      toast({ title: `Saved “${form.name.trim()}”` });
+      setForm({ name: "" });
       onClose();
     },
-    onError: (failure) => setError(failure.message),
+    onError: (failure) => setSubmitError(failure.message),
   });
 
   const handleSave = () => {
-    setError(null);
-    const parsed = savedAudienceSchema.safeParse({ name, spec });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0].message);
-      return;
-    }
-    if (!save.isPending) save.mutate();
+    setSubmitError(null);
+    if (!validate() || save.isPending) return;
+    save.mutate();
   };
 
   return (
@@ -72,12 +78,14 @@ export function SaveAudienceDialog({
           <Input
             id="saved-audience-name"
             className={fieldClass}
-            value={name}
+            value={form.name}
             maxLength={SEGMENT_NAME_MAX}
             placeholder="Lagos donors"
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => setFormFields("name", event.target.value)}
           />
-          <FieldError message={error ?? undefined} />
+          <FieldError
+            message={errors.name ?? errors.spec ?? submitError ?? undefined}
+          />
         </div>
         <DialogFooter>
           <Button variant="surface" onClick={onClose} disabled={save.isPending}>

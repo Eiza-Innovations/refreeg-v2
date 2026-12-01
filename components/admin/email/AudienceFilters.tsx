@@ -1,62 +1,22 @@
 "use client";
 
-import { FieldError } from "@/components/ui/field-error";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { AudienceChoiceField } from "@/components/admin/email/AudienceChoiceField";
+import { AudienceInputField } from "@/components/admin/email/AudienceInputField";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  fromYesNoValue,
+  numberOrUndefined,
+  yesNoValue,
+} from "@/lib/email/audience-filter-input";
 import {
-  fieldClass,
-  selectContentClass,
-  selectItemClass,
-  selectTriggerClass,
-} from "@/components/ui/field-styles";
-import {
-  booleanFilterFields,
+  booleanFilterOptions,
   kycFilterOptions,
   yesNoAnyOptions,
 } from "@/lib/options/email-audience-filter.options";
 import { LOCATION_MAX } from "@/lib/schemas/email-audience.schema";
 import type {
-  AudienceChoiceProps,
   AudienceFilters as Filters,
   AudiencePanelProps,
 } from "@/types/email-audience-types";
-
-function Choice({ id, label, value, options, onChange }: AudienceChoiceProps) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className={selectTriggerClass}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent className={selectContentClass}>
-          {options.map((option) => (
-            <SelectItem
-              key={option.value}
-              value={option.value}
-              className={selectItemClass}
-            >
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
-const yesNoValue = (value: boolean | undefined) =>
-  value === undefined ? "any" : value ? "yes" : "no";
-
-const numberOrUndefined = (text: string) =>
-  text === "" || Number.isNaN(Number(text)) ? undefined : Number(text);
 
 export function AudienceFilters({
   spec,
@@ -64,6 +24,7 @@ export function AudienceFilters({
   onChange,
 }: AudiencePanelProps) {
   const { filters } = spec;
+  const error = (field: keyof Filters) => errors[`audience.filters.${field}`];
 
   const setFilter = <K extends keyof Filters>(key: K, value?: Filters[K]) => {
     const next = { ...filters };
@@ -74,19 +35,16 @@ export function AudienceFilters({
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <div className="space-y-1.5">
-        <Label htmlFor="audience-location">Location contains</Label>
-        <Input
-          id="audience-location"
-          className={fieldClass}
-          value={filters.location ?? ""}
-          maxLength={LOCATION_MAX}
-          placeholder="Lagos"
-          onChange={(event) => setFilter("location", event.target.value)}
-        />
-        <FieldError message={errors["audience.filters.location"]} />
-      </div>
-      <Choice
+      <AudienceInputField
+        id="audience-location"
+        label="Location contains"
+        value={filters.location ?? ""}
+        maxLength={LOCATION_MAX}
+        placeholder="Lagos"
+        error={error("location")}
+        onChange={(event) => setFilter("location", event.target.value)}
+      />
+      <AudienceChoiceField
         id="audience-kyc"
         label="Identity check"
         value={filters.kyc ?? "any"}
@@ -99,87 +57,68 @@ export function AudienceFilters({
         }
       />
 
-      <div className="space-y-1.5">
-        <Label htmlFor="audience-joined-from">Joined on or after</Label>
-        <Input
-          id="audience-joined-from"
-          type="date"
-          className={fieldClass}
-          value={filters.joinedFrom ?? ""}
-          onChange={(event) => setFilter("joinedFrom", event.target.value)}
-        />
-        <FieldError message={errors["audience.filters.joinedFrom"]} />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="audience-joined-to">Joined on or before</Label>
-        <Input
-          id="audience-joined-to"
-          type="date"
-          className={fieldClass}
-          value={filters.joinedTo ?? ""}
-          onChange={(event) => setFilter("joinedTo", event.target.value)}
-        />
-        <FieldError message={errors["audience.filters.joinedTo"]} />
-      </div>
+      <AudienceInputField
+        id="audience-joined-from"
+        label="Joined on or after"
+        type="date"
+        value={filters.joinedFrom ?? ""}
+        error={error("joinedFrom")}
+        onChange={(event) => setFilter("joinedFrom", event.target.value)}
+      />
+      <AudienceInputField
+        id="audience-joined-to"
+        label="Joined on or before"
+        type="date"
+        value={filters.joinedTo ?? ""}
+        error={error("joinedTo")}
+        onChange={(event) => setFilter("joinedTo", event.target.value)}
+      />
 
-      <div className="space-y-1.5">
-        <Label htmlFor="audience-last-donated">Gave in the last (days)</Label>
-        <Input
-          id="audience-last-donated"
-          type="number"
-          min={1}
-          className={fieldClass}
-          value={filters.lastDonatedWithinDays ?? ""}
-          onChange={(event) =>
-            setFilter(
-              "lastDonatedWithinDays",
-              numberOrUndefined(event.target.value),
-            )
-          }
-        />
-        <FieldError
-          message={errors["audience.filters.lastDonatedWithinDays"]}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="audience-min-total">Gave at least (₦)</Label>
-        <Input
-          id="audience-min-total"
-          type="number"
-          min={0}
-          className={fieldClass}
-          value={filters.minTotalDonated ?? ""}
-          onChange={(event) =>
-            setFilter("minTotalDonated", numberOrUndefined(event.target.value))
-          }
-        />
-        <FieldError message={errors["audience.filters.minTotalDonated"]} />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="audience-min-count">Number of donations at least</Label>
-        <Input
-          id="audience-min-count"
-          type="number"
-          min={0}
-          className={fieldClass}
-          value={filters.minDonationCount ?? ""}
-          onChange={(event) =>
-            setFilter("minDonationCount", numberOrUndefined(event.target.value))
-          }
-        />
-        <FieldError message={errors["audience.filters.minDonationCount"]} />
-      </div>
+      <AudienceInputField
+        id="audience-last-donated"
+        label="Gave in the last (days)"
+        type="number"
+        min={1}
+        value={filters.lastDonatedWithinDays ?? ""}
+        error={error("lastDonatedWithinDays")}
+        onChange={(event) =>
+          setFilter(
+            "lastDonatedWithinDays",
+            numberOrUndefined(event.target.value),
+          )
+        }
+      />
+      <AudienceInputField
+        id="audience-min-total"
+        label="Gave at least (₦)"
+        type="number"
+        min={0}
+        value={filters.minTotalDonated ?? ""}
+        error={error("minTotalDonated")}
+        onChange={(event) =>
+          setFilter("minTotalDonated", numberOrUndefined(event.target.value))
+        }
+      />
+      <AudienceInputField
+        id="audience-min-count"
+        label="Number of donations at least"
+        type="number"
+        min={0}
+        value={filters.minDonationCount ?? ""}
+        error={error("minDonationCount")}
+        onChange={(event) =>
+          setFilter("minDonationCount", numberOrUndefined(event.target.value))
+        }
+      />
 
-      {booleanFilterFields.map(({ key, label }) => (
-        <Choice
+      {booleanFilterOptions.map(({ label, value: key }) => (
+        <AudienceChoiceField
           key={key}
           id={`audience-${key}`}
           label={label}
           value={yesNoValue(filters[key])}
           options={yesNoAnyOptions}
-          onChange={(value) =>
-            setFilter(key, value === "any" ? undefined : value === "yes")
-          }
+          onChange={(choice) => setFilter(key, fromYesNoValue(choice))}
         />
       ))}
     </div>

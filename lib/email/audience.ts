@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audienceWhere } from "@/lib/email/audience-sql";
+import { UNMATCHED_SHOWN } from "@/lib/schemas/email-audience.schema";
 import type {
   AudienceRecipient,
   AudienceSpec,
@@ -31,4 +32,22 @@ export function getRecipientBatch(
     ORDER BY p.id
     LIMIT ${take}::int
   `);
+}
+
+/**
+ * Addresses in a "specific people" list that will not receive the email:
+ * not a RefreeG account, unsubscribed, blocked, or ruled out by a filter.
+ * One scan of profiles, whatever the list size.
+ */
+export async function unmatchedAddresses(spec: AudienceSpec) {
+  if (spec.base !== "specific_people" || spec.includeEmails.length === 0) {
+    return [];
+  }
+  const emails = spec.includeEmails.map((email) => email.toLowerCase());
+  const rows = await prisma.$queryRaw<{ email: string }[]>(Prisma.sql`
+    SELECT e AS email FROM unnest(${emails}::text[]) AS e
+    WHERE e NOT IN (SELECT lower(p.email) FROM profiles p WHERE ${audienceWhere(spec)})
+    LIMIT ${UNMATCHED_SHOWN}::int
+  `);
+  return rows.map((row) => row.email);
 }

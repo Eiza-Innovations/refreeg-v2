@@ -21,23 +21,25 @@ import {
 } from "@/components/ui/field-styles";
 import { AudienceExclusions } from "@/components/admin/email/AudienceExclusions";
 import { AudienceFilters } from "@/components/admin/email/AudienceFilters";
+import { AudienceRecipients } from "@/components/admin/email/AudienceRecipients";
 import { SaveAudienceDialog } from "@/components/admin/email/save-audience-dialog";
 import { SavedAudienceMenu } from "@/components/admin/email/SavedAudienceMenu";
 import {
   customizationCount,
   describeAudience,
-} from "@/lib/email/audience-label";
+} from "@/lib/email/audience-spec";
 import { peopleLabel } from "@/lib/email/people-label";
-import {
-  emailAudienceOptions,
-  type EmailAudience,
-} from "@/lib/options/email-audience.options";
-import type { AudienceFieldProps } from "@/types/email-audience-types";
+import { emailAudienceOptions } from "@/lib/options/email-audience.options";
+import type {
+  AudienceFieldProps,
+  EmailAudience,
+} from "@/types/email-audience-types";
 import { P, Small } from "@/components/marketing/Typography";
 
 export function AudienceField({
   spec,
   reach,
+  unmatched,
   error,
   errors,
   onChange,
@@ -98,6 +100,15 @@ export function AudienceField({
           </P>
         </div>
       </div>
+
+      {spec.base === "specific_people" && (
+        <AudienceRecipients
+          spec={spec}
+          unmatched={unmatched}
+          errors={errors}
+          onChange={onChange}
+        />
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <Button

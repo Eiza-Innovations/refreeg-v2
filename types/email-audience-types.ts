@@ -1,4 +1,22 @@
-import type { EmailAudience } from "@/lib/options/email-audience.options";
+import type { InputHTMLAttributes } from "react";
+import type { booleanFilterOptions } from "@/lib/options/email-audience-filter.options";
+import type { emailAudienceOptions } from "@/lib/options/email-audience.options";
+import type { Option } from "@/types/options";
+
+export type EmailAudience = (typeof emailAudienceOptions)[number]["value"];
+
+/** Yes/no audience filters; the key is the field name on `AudienceFilters`. */
+export type BooleanFilterKey = (typeof booleanFilterOptions)[number]["value"];
+
+/** Tables the audience SQL looks people up in; fixed, so it is safe to splice. */
+export type AudienceTable =
+  | "causes"
+  | "donations"
+  | "kyc_verifications"
+  | "petitions"
+  | "signatures"
+  | "wishlists"
+  | "wishlist_contributions";
 
 /** Narrowing rules on top of a base audience. Every field is optional. */
 export type AudienceFilters = {
@@ -23,6 +41,8 @@ export type AudienceFilters = {
 /** Who an announcement goes to: a base group, narrowed, minus exclusions. */
 export type AudienceSpec = {
   base: EmailAudience;
+  /** Used when `base` is "specific_people": exactly these addresses. */
+  includeEmails: string[];
   filters: AudienceFilters;
   /** People in any of these groups are left out. */
   excludeGroups: EmailAudience[];
@@ -49,6 +69,8 @@ export type AudienceRecipient = {
 export type AudienceFieldProps = {
   spec: AudienceSpec;
   reach: number | null;
+  /** Addresses in a "specific people" list that will not receive it. */
+  unmatched: string[];
   error?: string;
   errors: Partial<Record<string, string>>;
   onChange: (spec: AudienceSpec) => void;
@@ -78,6 +100,30 @@ export type AudienceChoiceProps = {
   id: string;
   label: string;
   value: string;
-  options: readonly { label: string; value: string }[];
+  options: readonly Option[];
   onChange: (value: string) => void;
 };
+
+export type AudienceInputFieldProps = Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  "id"
+> & {
+  id: string;
+  label: string;
+  error?: string;
+};
+
+export type AudienceEmailListProps = {
+  id: string;
+  label: string;
+  emails: string[];
+  rows?: number;
+  hint?: string;
+  error?: string;
+  onChange: (emails: string[]) => void;
+};
+
+export type AudienceRecipientsProps = Pick<
+  AudienceFieldProps,
+  "spec" | "unmatched" | "errors" | "onChange"
+>;

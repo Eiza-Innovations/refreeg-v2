@@ -1,3 +1,4 @@
+import type { emailMergeTagOptions } from "@/lib/options/email-merge-tag.options";
 import type { AudienceSpec } from "@/types/email-audience-types";
 
 export type EmailTriggerItem = {
@@ -14,9 +15,9 @@ export type AnnouncementStatus =
 export type AnnouncementItem = {
   id: string;
   title: string;
-  /** Base group; see `customAudience` for whether it was narrowed. */
+  /** Base group; `audienceSpec` holds any filters and exclusions on top. */
   audience: string;
-  customAudience: boolean;
+  audienceSpec: AudienceSpec;
   status: AnnouncementStatus;
   scheduledAt: string;
   completedAt: string | null;
@@ -26,7 +27,12 @@ export type AnnouncementItem = {
   failureReason: string | null;
 };
 
-export type AudienceReach = { count: number; max: number };
+export type AudienceReach = {
+  count: number;
+  max: number;
+  /** Addresses in a "specific people" list that will not receive it. */
+  unmatched: string[];
+};
 
 type HeadingBlock = { id: string; type: "heading"; text: string };
 type ParagraphBlock = { id: string; type: "paragraph"; text: string };
@@ -48,17 +54,10 @@ export type EmailBlock =
   HeadingBlock | ParagraphBlock | ImageBlock | ButtonBlock;
 export type EmailBlockType = EmailBlock["type"];
 
+export type EmailMergeTag = (typeof emailMergeTagOptions)[number]["value"];
+
 /** Per-recipient values for merge tags, keyed by tag name. */
 export type MergeTagValues = Record<string, string>;
-
-export type MergeTagRecipient = {
-  id: string;
-  email: string | null;
-  firstName: string | null;
-  lastName: string | null;
-  displayName: string | null;
-  fullName: string | null;
-};
 
 export type TemplateBlock =
   | { heading: string }

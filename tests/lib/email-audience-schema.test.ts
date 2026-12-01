@@ -3,7 +3,6 @@
  */
 import {
   audienceSpecSchema,
-  MAX_EXCLUDED_EMAILS,
   savedAudienceSchema,
 } from "@/lib/schemas/email-audience.schema";
 import { spec } from "../helpers/audience";
@@ -99,13 +98,58 @@ describe("audienceSpecSchema", () => {
     expect(
       errors(spec({ excludeEmails: ["not-an-email"] }))["excludeEmails.0"],
     ).toBe("Enter valid email addresses");
-    const many = Array.from(
-      { length: MAX_EXCLUDED_EMAILS + 1 },
-      (_, i) => `u${i}@x.com`,
-    );
+    const many = Array.from({ length: 501 }, (_, i) => `u${i}@x.com`);
     expect(errors(spec({ excludeEmails: many }))["excludeEmails"]).toMatch(
       /at most/,
     );
+  });
+});
+
+describe("specific people", () => {
+  const people = (over: Parameters<typeof spec>[0] = {}) =>
+    spec({ base: "specific_people", includeEmails: ["a@b.com"], ...over });
+
+  it("accepts one address or many, lowercased", () => {
+    expect(audienceSpecSchema.safeParse(people()).success).toBe(true);
+    const many = Array.from({ length: 10 }, (_, i) => `U${i}@X.com`);
+    expect(
+      audienceSpecSchema.parse(people({ includeEmails: many })).includeEmails,
+    ).toEqual(many.map((email) => email.toLowerCase()));
+  });
+
+  it("needs at least one address", () => {
+    expect(errors(people({ includeEmails: [] }))["includeEmails"]).toBe(
+      "Add at least one email address",
+    );
+  });
+
+  it("does not need addresses for any other group", () => {
+    expect(audienceSpecSchema.safeParse(spec({ base: "donors" })).success).toBe(
+      true,
+    );
+  });
+
+  it("points at the bad address and caps the list", () => {
+    expect(
+      errors(people({ includeEmails: ["a@b.com", "nope"] }))["includeEmails.1"],
+    ).toBe("Enter valid email addresses");
+    const tooMany = Array.from({ length: 501 }, (_, i) => `u${i}@x.com`);
+    expect(errors(people({ includeEmails: tooMany }))["includeEmails"]).toMatch(
+      /at most 500/,
+    );
+  });
+
+  it("cannot be left out as a group", () => {
+    expect(
+      errors(spec({ base: "donors", excludeGroups: ["specific_people"] }))[
+        "excludeGroups"
+      ],
+    ).toMatch(/list of addresses/);
+  });
+
+  it("still parses an audience saved before this field existed", () => {
+    const { includeEmails: _omit, ...older } = spec({ base: "donors" });
+    expect(audienceSpecSchema.parse(older).includeEmails).toEqual([]);
   });
 });
 

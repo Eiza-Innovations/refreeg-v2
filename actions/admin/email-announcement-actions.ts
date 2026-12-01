@@ -3,56 +3,19 @@
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin, requireAdminOrManager } from "@/lib/auth/admin-auth";
+import { requireAdmin } from "@/lib/auth/admin-auth";
 import { actionErrorMessage } from "@/lib/api/action-error";
 import { countAudience } from "@/lib/email/audience";
 import { EMAIL_ADMIN_PATH } from "@/lib/email/admin-path";
 import { toPlainText } from "@/lib/email/announcement-content";
-import {
-  announcementAudience,
-  announcementBlocks,
-  maxRecipients,
-  overCapMessage,
-} from "@/lib/email/announcement-mail";
-import { customizationCount } from "@/lib/email/audience-label";
-import { audienceSpecSchema } from "@/lib/schemas/email-audience.schema";
+import { maxRecipients, overCapMessage } from "@/lib/email/announcement-rows";
 import { processDueAnnouncements } from "@/lib/email/announcement-sender";
 import {
   announcementSchema,
   type AnnouncementInput,
 } from "@/lib/schemas/email-announcement.schema";
+import { UNKNOWN_ANNOUNCEMENT } from "@/lib/email/announcement-errors";
 import { isUuid } from "@/lib/uuid";
-import type {
-  AnnouncementDetail,
-  AnnouncementItem,
-  AnnouncementStatus,
-  AudienceReach,
-} from "@/types/email-types";
-import type { AudienceSpec } from "@/types/email-audience-types";
-
-const HISTORY_LIMIT = 50;
-const UNKNOWN_ANNOUNCEMENT = {
-  success: false,
-  error: "Unknown announcement",
-} as const;
-
-export async function getAudienceReach(
-  input: AudienceSpec,
-): Promise<
-  { success: true; data: AudienceReach } | { success: false; error: string }
-> {
-  try {
-    await requireAdminOrManager();
-    const parsed = audienceSpecSchema.safeParse(input);
-    if (!parsed.success) {
-      return { success: false, error: parsed.error.issues[0].message };
-    }
-    const count = await countAudience(parsed.data);
-    return { success: true, data: { count, max: maxRecipients() } };
-  } catch (error) {
-    return { success: false, error: actionErrorMessage(error) };
-  }
-}
 
 /** Validates the form and checks the audience fits the per-send limit. */
 async function parseAnnouncement(input: AnnouncementInput) {
@@ -147,90 +110,6 @@ export async function cancelAnnouncement(id: string) {
     });
     revalidatePath(EMAIL_ADMIN_PATH);
     return { success: true };
-  } catch (error) {
-    return { success: false, error: actionErrorMessage(error) };
-  }
-}
-
-export async function getAnnouncement(
-  id: string,
-): Promise<
-  | { success: true; data: AnnouncementDetail }
-  | { success: false; error: string }
-> {
-  try {
-    await requireAdminOrManager();
-    if (!isUuid(id)) return UNKNOWN_ANNOUNCEMENT;
-    const row = await prisma.emailAnnouncement.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        audience: true,
-        audience_spec: true,
-        title: true,
-        message: true,
-        link_path: true,
-        blocks: true,
-        status: true,
-        scheduled_at: true,
-      },
-    });
-    if (!row) return { success: false, error: "Announcement not found" };
-    return {
-      success: true,
-      data: {
-        id: row.id,
-        audience: announcementAudience(row),
-        title: row.title,
-        blocks: announcementBlocks(row),
-        status: row.status as AnnouncementStatus,
-        scheduledAt: row.scheduled_at.toISOString(),
-      },
-    };
-  } catch (error) {
-    return { success: false, error: actionErrorMessage(error) };
-  }
-}
-
-export async function getAnnouncements(): Promise<
-  | { success: true; data: AnnouncementItem[] }
-  | { success: false; error: string }
-> {
-  try {
-    await requireAdminOrManager();
-    const rows = await prisma.emailAnnouncement.findMany({
-      orderBy: { created_at: "desc" },
-      take: HISTORY_LIMIT,
-      select: {
-        id: true,
-        title: true,
-        audience: true,
-        audience_spec: true,
-        status: true,
-        scheduled_at: true,
-        completed_at: true,
-        recipient_count: true,
-        sent_count: true,
-        failed_count: true,
-        failure_reason: true,
-      },
-    });
-    return {
-      success: true,
-      data: rows.map((row) => ({
-        id: row.id,
-        title: row.title,
-        audience: row.audience,
-        customAudience: customizationCount(announcementAudience(row)) > 0,
-        status: row.status as AnnouncementStatus,
-        scheduledAt: row.scheduled_at.toISOString(),
-        completedAt: row.completed_at?.toISOString() ?? null,
-        recipientCount: row.recipient_count,
-        sentCount: row.sent_count,
-        failedCount: row.failed_count,
-        failureReason: row.failure_reason,
-      })),
-    };
   } catch (error) {
     return { success: false, error: actionErrorMessage(error) };
   }

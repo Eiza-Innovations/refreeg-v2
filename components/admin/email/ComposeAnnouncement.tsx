@@ -14,27 +14,12 @@ import { ConfirmSendDialog } from "@/components/admin/email/confirm-send-dialog"
 import { useAnnouncementForm } from "@/hooks/use-announcement-form";
 import { useAnnouncements, useAudienceReach } from "@/hooks/use-email-admin";
 import { usedMergeTags } from "@/lib/email/announcement-content";
+import { mismatchedTags } from "@/lib/email/merge-tag-warnings";
 import { formatDateTime } from "@/lib/format-date";
-import { describeAudience } from "@/lib/email/audience-label";
-import {
-  emailMergeTagOptions,
-  mergeTagAudiences,
-  type EmailMergeTag,
-} from "@/lib/options/email-merge-tag.options";
+import { describeAudience } from "@/lib/email/audience-spec";
 import { TITLE_MAX } from "@/lib/schemas/email-announcement.schema";
 import type { ComposeAnnouncementProps } from "@/types/email-types";
 import { Heading } from "@/components/marketing/Typography";
-
-/** Labels of used tags that are mostly empty for the chosen audience. */
-const mismatchedTags = (tags: Set<string>, audience: string) =>
-  emailMergeTagOptions
-    .filter((option) => {
-      const audiences = mergeTagAudiences[option.value as EmailMergeTag];
-      return (
-        tags.has(option.value) && audiences && !audiences.includes(audience)
-      );
-    })
-    .map((option) => option.label);
 
 export function ComposeAnnouncement({
   editingId,
@@ -57,6 +42,7 @@ export function ComposeAnnouncement({
   const {
     count: reach,
     max,
+    unmatched,
     error: reachError,
   } = useAudienceReach(form.audience);
   const { announcements } = useAnnouncements();
@@ -98,6 +84,7 @@ export function ComposeAnnouncement({
           <AudienceField
             spec={form.audience}
             reach={reach}
+            unmatched={unmatched}
             error={reachError}
             errors={errors}
             onChange={setAudience}

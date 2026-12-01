@@ -1,14 +1,15 @@
 import { Prisma } from "@prisma/client";
-import type { EmailAudience } from "@/lib/options/email-audience.options";
 import type {
   AudienceFilters,
   AudienceSpec,
+  AudienceTable,
+  EmailAudience,
 } from "@/types/email-audience-types";
 
 const { sql } = Prisma;
 
 /** Everything is evaluated against `profiles p`; joins are EXISTS subqueries. */
-const exists = (table: string, where?: Prisma.Sql) =>
+const exists = (table: AudienceTable, where?: Prisma.Sql) =>
   sql`EXISTS (SELECT 1 FROM ${Prisma.raw(table)} t WHERE t.user_id = p.id${where ? sql` AND ${where}` : Prisma.empty})`;
 
 const KYC_IN_REVIEW = ["pending", "submitted", "resubmitted"];
@@ -32,7 +33,10 @@ const all = (parts: Prisma.Sql[]) =>
 const reachable = sql`p.email IS NOT NULL AND p.marketing_emails AND p.is_blocked IS NOT TRUE`;
 
 /** Who is in a preset group, ignoring whether they can be emailed. */
-function membership(audience: EmailAudience): Prisma.Sql {
+function membership(
+  audience: EmailAudience,
+  { includeEmails }: AudienceSpec,
+): Prisma.Sql {
   const campaignOwner = exists("causes", sql`t.status = 'approved'`);
   switch (audience) {
     case "all_users":
@@ -47,6 +51,8 @@ function membership(audience: EmailAudience): Prisma.Sql {
       return kycApproved;
     case "organisations":
       return sql`p.account_type = 'organization'`;
+    case "specific_people":
+      return sql`lower(p.email) = ANY(${includeEmails.map((email) => email.toLowerCase())}::text[])`;
   }
 }
 
@@ -145,9 +151,9 @@ function filterConditions(filters: AudienceFilters) {
 export function audienceWhere(spec: AudienceSpec) {
   const parts = [
     reachable,
-    membership(spec.base),
+    membership(spec.base, spec),
     ...filterConditions(spec.filters),
-    ...spec.excludeGroups.map((group) => sql`NOT (${membership(group)})`),
+    ...spec.excludeGroups.map((group) => sql`NOT (${membership(group, spec)})`),
   ];
   if (spec.excludeEmails.length) {
     parts.push(

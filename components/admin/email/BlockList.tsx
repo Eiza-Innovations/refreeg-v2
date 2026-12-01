@@ -13,7 +13,11 @@ import { FieldError } from "@/components/ui/field-error";
 import { ButtonBlockField } from "@/components/admin/email/ButtonBlockField";
 import { ImageBlockField } from "@/components/admin/email/ImageBlockField";
 import { TaggedTextField } from "@/components/admin/email/TaggedTextField";
-import { blockErrorKey, blockFieldId } from "@/lib/email/block-field";
+import {
+  blockErrorKey,
+  blockFieldId,
+  blockLabel,
+} from "@/lib/email/block-field";
 import { emailBlockOptions } from "@/lib/options/email-block.options";
 import {
   BLOCKS_MAX,
@@ -21,9 +25,6 @@ import {
   PARAGRAPH_MAX,
 } from "@/lib/schemas/email-announcement.schema";
 import type { BlockListProps, EmailBlock } from "@/types/email-types";
-
-const blockLabel = (type: EmailBlock["type"]) =>
-  emailBlockOptions.find((option) => option.value === type)?.label ?? type;
 
 export function BlockList({
   blocks,

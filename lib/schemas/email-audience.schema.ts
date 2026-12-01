@@ -2,7 +2,10 @@ import { z } from "zod";
 import { emailAudienceValues } from "@/lib/options/email-audience.options";
 
 export const LOCATION_MAX = 80;
-export const MAX_EXCLUDED_EMAILS = 500;
+const MAX_EXCLUDED_EMAILS = 500;
+export const MAX_INCLUDED_EMAILS = 500;
+/** How many addresses that will not receive an email are listed back to the admin. */
+export const UNMATCHED_SHOWN = 50;
 export const SEGMENT_NAME_MAX = 60;
 
 const day = z
@@ -13,6 +16,11 @@ const day = z
 const audience = z.enum(emailAudienceValues, {
   errorMap: () => ({ message: "Choose who gets this" }),
 });
+
+const emailList = (max: number, tooMany: string) =>
+  z
+    .array(z.string().trim().toLowerCase().email("Enter valid email addresses"))
+    .max(max, tooMany);
 
 const filtersSchema = z
   .object({
@@ -45,16 +53,31 @@ export const audienceSpecSchema = z
     base: audience,
     filters: filtersSchema,
     excludeGroups: z.array(audience).max(emailAudienceValues.length),
-    excludeEmails: z
-      .array(
-        z.string().trim().toLowerCase().email("Enter valid email addresses"),
-      )
-      .max(
-        MAX_EXCLUDED_EMAILS,
-        `Leave out at most ${MAX_EXCLUDED_EMAILS} addresses`,
-      ),
+    excludeEmails: emailList(
+      MAX_EXCLUDED_EMAILS,
+      `Leave out at most ${MAX_EXCLUDED_EMAILS} addresses`,
+    ),
+    // Defaults to none so audiences saved before this existed still parse.
+    includeEmails: emailList(
+      MAX_INCLUDED_EMAILS,
+      `Send to at most ${MAX_INCLUDED_EMAILS} addresses`,
+    ).default([]),
   })
-  .superRefine(({ base, excludeGroups }, ctx) => {
+  .superRefine(({ base, excludeGroups, includeEmails }, ctx) => {
+    if (base === "specific_people" && includeEmails.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["includeEmails"],
+        message: "Add at least one email address",
+      });
+    }
+    if (excludeGroups.includes("specific_people")) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["excludeGroups"],
+        message: "Use the list of addresses to leave specific people out",
+      });
+    }
     if (excludeGroups.includes("all_users")) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

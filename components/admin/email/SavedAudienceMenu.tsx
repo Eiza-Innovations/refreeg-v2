@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { DeleteSavedAudienceDialog } from "@/components/admin/email/delete-saved-audience-dialog";
 import { useSavedAudiences } from "@/hooks/use-saved-audiences";
-import { describeAudience } from "@/lib/email/audience-label";
+import { describeAudience } from "@/lib/email/audience-spec";
 import type {
   SavedAudience,
   SavedAudienceMenuProps,
@@ -56,10 +56,11 @@ export function SavedAudienceMenu({ onPick }: SavedAudienceMenuProps) {
                     {describeAudience(audience.spec)}
                   </span>
                 </span>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 shrink-0 text-ink/50 hover:bg-rust/10 hover:text-rust"
                   aria-label={`Delete ${audience.name}`}
-                  className="rounded p-1 text-ink/50 hover:bg-rust/10 hover:text-rust"
                   onClick={(event) => {
                     event.stopPropagation();
                     setDeleting(audience);
@@ -67,7 +68,7 @@ export function SavedAudienceMenu({ onPick }: SavedAudienceMenuProps) {
                   onKeyDown={(event) => event.stopPropagation()}
                 >
                   <Trash2 className="h-4 w-4" />
-                </button>
+                </Button>
               </DropdownMenuItem>
             ))
           )}

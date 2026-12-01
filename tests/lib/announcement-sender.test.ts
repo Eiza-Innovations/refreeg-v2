@@ -6,10 +6,8 @@ import { spec } from "../helpers/audience";
 import { sendMail } from "@/services/mail";
 import { countAudience, getRecipientBatch } from "@/lib/email/audience";
 import { loadMergeTagValues } from "@/lib/email/merge-tag-data";
-import {
-  announcementBlocks,
-  announcementContext,
-} from "@/lib/email/announcement-mail";
+import { announcementContext } from "@/lib/email/announcement-mail";
+import { announcementBlocks } from "@/lib/email/announcement-rows";
 import {
   processDueAnnouncements,
   sendAnnouncement,
@@ -271,6 +269,20 @@ describe("sendAnnouncement", () => {
     await sendAnnouncement("a1");
     expect(mockCount).toHaveBeenCalledWith(audience);
     expect(mockBatch).toHaveBeenCalledWith(audience, null, 100);
+  });
+
+  it("fills in fields an older stored audience lacks", async () => {
+    const { includeEmails: _omit, ...older } = spec({ base: "donors" });
+    announcements.findUnique.mockResolvedValue(
+      row({ audience: "donors", audience_spec: older }),
+    );
+    mockBatch.mockResolvedValue([]);
+    await sendAnnouncement("a1");
+    expect(mockBatch).toHaveBeenCalledWith(
+      spec({ base: "donors", includeEmails: [] }),
+      null,
+      100,
+    );
   });
 
   it("recounts the audience when a run starts", async () => {

@@ -32,16 +32,19 @@ function Harness({
   initial = spec(),
   onChange = jest.fn(),
   errors = {},
+  unmatched = [],
 }: {
   initial?: AudienceSpec;
   onChange?: (next: AudienceSpec) => void;
   errors?: Partial<Record<string, string>>;
+  unmatched?: string[];
 }) {
   const [current, setCurrent] = useState(initial);
   return (
     <AudienceField
       spec={current}
       reach={12}
+      unmatched={unmatched}
       errors={errors}
       onChange={(next) => {
         setCurrent(next);
@@ -86,6 +89,58 @@ describe("AudienceField", () => {
     expect(trigger.className).toContain("rounded-xl");
     expect(trigger.className).toContain("border-hairline");
     expect(trigger.className).not.toContain("bg-background");
+  });
+
+  it("shows an address box only for the specific-people audience", () => {
+    const view = renderField();
+    expect(screen.queryByLabelText("Email addresses")).not.toBeInTheDocument();
+    view.unmount();
+    renderField({ initial: spec({ base: "specific_people" }) });
+    expect(screen.getByLabelText("Email addresses")).toBeInTheDocument();
+  });
+
+  it("reads one or ten pasted addresses, lets you keep typing, and offers no group to leave out for it", () => {
+    const onChange = jest.fn();
+    renderField({ initial: spec({ base: "specific_people" }), onChange });
+    const box = screen.getByLabelText("Email addresses");
+    fireEvent.change(box, { target: { value: "One@x.com" } });
+    expect(onChange).toHaveBeenLastCalledWith(
+      spec({ base: "specific_people", includeEmails: ["one@x.com"] }),
+    );
+    const ten = Array.from({ length: 10 }, (_, i) => `u${i}@x.com`);
+    fireEvent.change(box, { target: { value: ten.join(",\n") } });
+    expect(onChange).toHaveBeenLastCalledWith(
+      spec({ base: "specific_people", includeEmails: ten }),
+    );
+    fireEvent.change(box, { target: { value: "a@b.com, " } });
+    expect(box).toHaveValue("a@b.com, ");
+    fireEvent.click(screen.getByRole("button", { name: /Narrow audience/ }));
+    expect(
+      screen.queryByRole("checkbox", { name: "Specific people" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("tells you which addresses will not receive it, and why", () => {
+    renderField({
+      initial: spec({
+        base: "specific_people",
+        includeEmails: ["amaka@x.com", "ghost@x.com"],
+      }),
+      unmatched: ["ghost@x.com"],
+    });
+    expect(screen.getByText("1 of these won't receive it")).toBeInTheDocument();
+    expect(screen.getByText(/ghost@x\.com\./)).toBeInTheDocument();
+    expect(screen.getByText(/not a RefreeG account/)).toBeInTheDocument();
+  });
+
+  it("shows the server's problem with the list under the box", () => {
+    renderField({
+      initial: spec({ base: "specific_people" }),
+      errors: { "audience.includeEmails": "Add at least one email address" },
+    });
+    expect(
+      screen.getByText("Add at least one email address"),
+    ).toBeInTheDocument();
   });
 
   it("keeps the narrowing panel closed until asked, and then shows every filter", () => {
@@ -133,6 +188,7 @@ describe("AudienceField", () => {
         <AudienceField
           spec={lagosDonors}
           reach={3}
+          unmatched={[]}
           errors={{}}
           onChange={jest.fn()}
         />

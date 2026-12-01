@@ -10,7 +10,9 @@ import { sendTestAnnouncement } from "@/actions/admin/email-announcement-preview
 import { ANNOUNCEMENTS_KEY, useAnnouncement } from "@/hooks/use-email-admin";
 import { useToast } from "@/hooks/use-toast";
 import { useValidator } from "@/hooks/use-validator";
-import { defaultAudienceSpec } from "@/lib/email/audience-label";
+import { defaultAudienceSpec } from "@/lib/email/audience-spec";
+import { newBlock } from "@/lib/email/block-field";
+import { toDateTimeLocalValue } from "@/lib/format-date";
 import {
   announcementErrors,
   announcementSchema,
@@ -21,21 +23,6 @@ import type {
   EmailBlock,
   EmailBlockType,
 } from "@/types/email-types";
-
-const newBlock = (
-  type: EmailBlockType,
-  id = crypto.randomUUID(),
-): EmailBlock => {
-  switch (type) {
-    case "heading":
-    case "paragraph":
-      return { id, type, text: "" };
-    case "image":
-      return { id, type, key: "", alt: "", href: "" };
-    case "button":
-      return { id, type, label: "", url: "" };
-  }
-};
 
 const emptyForm = () => ({
   audience: defaultAudienceSpec(),
@@ -49,14 +36,6 @@ const emptyForm = () => ({
   sendLater: false,
   sendAt: "",
 });
-
-/** ISO time as the value a datetime-local input expects, in local time. */
-const toLocalInput = (iso: string) => {
-  const date = new Date(iso);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
-};
 
 /** Form state, block editing and submits for composing or editing an announcement. */
 export function useAnnouncementForm({
@@ -84,7 +63,7 @@ export function useAnnouncementForm({
       title: announcement.title,
       blocks: announcement.blocks,
       sendLater: true,
-      sendAt: toLocalInput(announcement.scheduledAt),
+      sendAt: toDateTimeLocalValue(announcement.scheduledAt),
     });
   }, [editingId, announcement, setErrors]);
 

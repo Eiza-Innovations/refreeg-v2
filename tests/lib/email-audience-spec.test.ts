@@ -5,13 +5,30 @@ import {
   customizationCount,
   defaultAudienceSpec,
   describeAudience,
-} from "@/lib/email/audience-label";
+} from "@/lib/email/audience-spec";
 import { spec } from "../helpers/audience";
 
 describe("describeAudience", () => {
   it("names a plain audience by its label", () => {
     expect(describeAudience(spec({ base: "donors" }))).toBe("Donors");
     expect(describeAudience(defaultAudienceSpec())).toBe("All users");
+  });
+
+  it("describes a hand-picked list by its addresses, singular or plural", () => {
+    expect(
+      describeAudience(
+        spec({ base: "specific_people", includeEmails: ["a@b.com"] }),
+      ),
+    ).toBe("a list of 1 address");
+    expect(
+      describeAudience(
+        spec({
+          base: "specific_people",
+          includeEmails: Array.from({ length: 10 }, (_, i) => `u${i}@x.com`),
+          filters: { location: "Lagos" },
+        }),
+      ),
+    ).toBe("a list of 10 addresses in Lagos");
   });
 
   it("adds each filter in reading order", () => {

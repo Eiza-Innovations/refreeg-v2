@@ -1,14 +1,11 @@
 /**
  * @jest-environment node
  */
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireAdminOrManager } from "@/lib/auth/admin-auth";
 import { sendMail } from "@/services/mail";
 import { countAudience } from "@/lib/email/audience";
 import { spec } from "../helpers/audience";
-import { processDueAnnouncements } from "@/lib/email/announcement-sender";
-import { after } from "next/server";
 import { loadMergeTagValues } from "@/lib/email/merge-tag-data";
 import {
   previewAnnouncement,
@@ -51,12 +48,10 @@ const db = prisma as unknown as {
   user: { findUnique: jest.Mock };
   logs: { create: jest.Mock };
 };
-const ID = "6f1c2a7e-1b2c-4d3e-8f9a-0b1c2d3e4f5a";
 const mockAdmin = requireAdmin as jest.Mock;
 const mockManager = requireAdminOrManager as jest.Mock;
 const mockSendMail = sendMail as jest.Mock;
 const mockCount = countAudience as jest.Mock;
-const mockAfter = after as jest.Mock;
 
 const admin = { id: "admin-1", email: "admin@refreeg.com", name: "Kemi" };
 

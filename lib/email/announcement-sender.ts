@@ -1,13 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { countAudience, getRecipientBatch } from "@/lib/email/audience";
 import { usedMergeTags } from "@/lib/email/announcement-content";
+import { sendAnnouncementMail } from "@/lib/email/announcement-mail";
 import {
   announcementAudience,
   announcementBlocks,
   maxRecipients,
   overCapMessage,
-  sendAnnouncementMail,
-} from "@/lib/email/announcement-mail";
+} from "@/lib/email/announcement-rows";
 import { loadMergeTagValues } from "@/lib/email/merge-tag-data";
 import type { AnnouncementContent } from "@/types/email-types";
 

@@ -18,7 +18,8 @@ model EmailAnnouncement {
   title           String
   /// Plain-text version of the email, sent as the text/plain part.
   message         String
-  /// Base audience (a preset from lib/options/email-audience.options.ts).
+  /// Base audience: one of the values in lib/options/email-audience.options.ts
+  /// (CHECK constraint; add new groups there and to the constraint together).
   audience        String
   /// Full audience: base plus filters and exclusions (types/email-audience-types.ts).
   /// Null on rows made before filters existed, which use `audience` alone.
@@ -53,9 +54,12 @@ model EmailAudienceSegment {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name       String   @unique
   spec       Json
-  created_by String   @db.Uuid
+  /// Kept (as null) if the admin who saved it is deleted.
+  created_by String?  @db.Uuid
   created_at DateTime @default(now()) @db.Timestamptz(6)
   updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  creator    User?    @relation(fields: [created_by], references: [id], onDelete: SetNull)
 
   @@index([created_at], map: "idx_email_audience_segments_created_at")
+  @@index([created_by], map: "idx_email_audience_segments_created_by")
 }

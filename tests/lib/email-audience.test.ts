@@ -2,7 +2,11 @@
  * @jest-environment node
  */
 import { prisma } from "@/lib/prisma";
-import { countAudience, getRecipientBatch } from "@/lib/email/audience";
+import {
+  countAudience,
+  getRecipientBatch,
+  unmatchedAddresses,
+} from "@/lib/email/audience";
 import { audienceWhere } from "@/lib/email/audience-sql";
 import { spec } from "../helpers/audience";
 
@@ -102,6 +106,45 @@ describe("audienceWhere", () => {
     expect(squash(clause.sql)).toContain("NOT (EXISTS (SELECT 1 FROM causes t");
     expect(squash(clause.sql)).toContain("lower(p.email) <> ALL(");
     expect(clause.values).toContainEqual(["john@example.com"]);
+  });
+});
+
+describe("specific people", () => {
+  const people = (emails: string[]) =>
+    spec({ base: "specific_people", includeEmails: emails });
+
+  it("matches only the given addresses, case-insensitively", () => {
+    const clause = audienceWhere(people(["Amaka@X.com", "john@x.com"]));
+    expect(squash(clause.sql)).toContain("lower(p.email) = ANY(");
+    expect(clause.values).toContainEqual(["amaka@x.com", "john@x.com"]);
+  });
+
+  it("still keeps out anyone who cannot be emailed", () => {
+    expect(squash(audienceWhere(people(["a@b.com"])).sql)).toContain(
+      "p.marketing_emails AND p.is_blocked IS NOT TRUE",
+    );
+  });
+
+  it("reports nothing without a list, and never queries for other groups", async () => {
+    queryRaw.mockReset();
+    expect(await unmatchedAddresses(spec({ base: "donors" }))).toEqual([]);
+    expect(await unmatchedAddresses(people([]))).toEqual([]);
+    expect(queryRaw).not.toHaveBeenCalled();
+  });
+
+  it("lists addresses that will not receive it, in one query", async () => {
+    queryRaw.mockReset();
+    queryRaw.mockResolvedValue([{ email: "ghost@x.com" }]);
+    expect(
+      await unmatchedAddresses(people(["Amaka@x.com", "ghost@x.com"])),
+    ).toEqual(["ghost@x.com"]);
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    const query = queryRaw.mock.calls[0][0];
+    expect(squash(query.sql)).toContain("unnest(?::text[])");
+    expect(squash(query.sql)).toContain(
+      "NOT IN (SELECT lower(p.email) FROM profiles p",
+    );
+    expect(query.values[0]).toEqual(["amaka@x.com", "ghost@x.com"]);
   });
 });
 

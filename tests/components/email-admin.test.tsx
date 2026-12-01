@@ -17,11 +17,13 @@ import {
 import {
   cancelAnnouncement,
   createAnnouncement,
+  updateAnnouncement,
+} from "@/actions/admin/email-announcement-actions";
+import {
   getAnnouncement,
   getAnnouncements,
   getAudienceReach,
-  updateAnnouncement,
-} from "@/actions/admin/email-announcement-actions";
+} from "@/actions/admin/email-announcement-read-actions";
 import {
   previewAnnouncement,
   sendTestAnnouncement,
@@ -40,10 +42,12 @@ jest.mock("@/actions/admin/email-actions", () => ({
 jest.mock("@/actions/admin/email-announcement-actions", () => ({
   cancelAnnouncement: jest.fn(),
   createAnnouncement: jest.fn(),
+  updateAnnouncement: jest.fn(),
+}));
+jest.mock("@/actions/admin/email-announcement-read-actions", () => ({
   getAnnouncement: jest.fn(),
   getAnnouncements: jest.fn(),
   getAudienceReach: jest.fn(),
-  updateAnnouncement: jest.fn(),
 }));
 jest.mock("@/actions/admin/email-announcement-preview-actions", () => ({
   previewAnnouncement: jest.fn(),
@@ -84,7 +88,7 @@ const announcement = (overrides = {}) => ({
   id: "a1",
   title: "Give to all 13 launch",
   audience: "all_users",
-  customAudience: false,
+  audienceSpec: spec(),
   status: "sent",
   scheduledAt: "2026-11-14T09:00:00.000Z",
   completedAt: "2026-11-14T09:05:00.000Z",
@@ -98,7 +102,7 @@ const announcement = (overrides = {}) => ({
 beforeEach(() => {
   mocks.reach.mockResolvedValue({
     success: true,
-    data: { count: 3412, max: 10_000 },
+    data: { count: 3412, max: 10_000, unmatched: [] },
   });
   mocks.preview.mockResolvedValue({
     success: true,
@@ -156,7 +160,7 @@ describe("ComposeAnnouncement", () => {
   it("says '1 person', not '1 people', for a single recipient", async () => {
     mocks.reach.mockResolvedValue({
       success: true,
-      data: { count: 1, max: 10_000 },
+      data: { count: 1, max: 10_000, unmatched: [] },
     });
     compose();
     expect(await screen.findByText("1 person")).toBeInTheDocument();
@@ -286,7 +290,7 @@ describe("ComposeAnnouncement", () => {
   it("blocks sending when the audience is over the limit", async () => {
     mocks.reach.mockResolvedValue({
       success: true,
-      data: { count: 12_000, max: 10_000 },
+      data: { count: 12_000, max: 10_000, unmatched: [] },
     });
     compose();
     expect(
@@ -540,7 +544,7 @@ describe("AnnouncementHistory", () => {
     id: "a2",
     title: "Scheduled maintenance",
     audience: "donors",
-    customAudience: true,
+    audienceSpec: spec({ base: "donors", filters: { location: "Lagos" } }),
     status: "scheduled",
     completedAt: null,
     recipientCount: 500,

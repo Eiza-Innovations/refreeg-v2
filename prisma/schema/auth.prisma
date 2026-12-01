@@ -84,6 +84,7 @@ model User {
   saved_searches              saved_searches[]
   sessions                    Session[]
   wishlists                   wishlists[]
+  emailAudienceSegments       EmailAudienceSegment[]
   wishlist_contributions      wishlist_contributions[]
   ownedOrganization           Organization?            @relation("OrganizationOwner")
   organizationMemberships     OrganizationMember[]
