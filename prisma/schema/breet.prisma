@@ -80,3 +80,12 @@ model BreetWebhookEvent {
   @@index([environment, processedAt, nextAttemptAt])
   @@map("breet_webhook_events")
 }
+
+model BreetReconcileRun {
+  environment String @id
+  startedAt DateTime @db.Timestamptz(6)
+  finishedAt DateTime? @db.Timestamptz(6)
+  status String
+  errorCount Int @default(0)
+  @@map("breet_reconcile_runs")
+}

@@ -68,7 +68,15 @@ export async function POST(request: NextRequest) {
   const denied = assertCronAuthorized(request);
   if (denied) return denied;
 
+  let environment: string | undefined;
+  const startedAt = new Date();
   try {
+    environment = breetEnvironment();
+    await prisma.breetReconcileRun.upsert({
+      where: { environment },
+      create: { environment, startedAt, status: "running" },
+      update: { startedAt, finishedAt: null, status: "running", errorCount: 0 },
+    });
     const pagesParam = Number(
       new URL(request.url).searchParams.get("pages") || "0",
     );
@@ -85,8 +93,24 @@ export async function POST(request: NextRequest) {
     if (report.errors.length > 0) {
       console.error("breet-reconcile errors:", report.errors);
     }
+    const errorCount = report.errors.length + inbox.attempted - inbox.processed;
+    await prisma.breetReconcileRun.updateMany({
+      where: { environment, startedAt },
+      data: {
+        finishedAt: new Date(),
+        status: errorCount || report.deferred ? "degraded" : "success",
+        errorCount,
+      },
+    });
     return NextResponse.json(report);
   } catch (e) {
+    if (environment)
+      await prisma.breetReconcileRun
+        .updateMany({
+          where: { environment, startedAt },
+          data: { finishedAt: new Date(), status: "failed", errorCount: 1 },
+        })
+        .catch(() => undefined);
     console.error("breet-reconcile cron error:", e);
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Internal error" },
