@@ -173,3 +173,6 @@ export type TriggerColumnsOptions = {
   pendingKey: string | null;
   onToggle: (key: string, enabled: boolean) => void;
 };
+
+/** What a mail send reports back; `error` is only set on failure. */
+export type SendResult = { success: boolean; error?: unknown };

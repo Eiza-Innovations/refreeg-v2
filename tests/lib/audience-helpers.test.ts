@@ -9,6 +9,8 @@ import {
 import { mismatchedTags } from "@/lib/email/merge-tag-warnings";
 import { blockLabel, newBlock } from "@/lib/email/block-field";
 import { errorUnder } from "@/lib/email/form-errors";
+import { emptyAnnouncementForm } from "@/lib/email/announcement-form";
+import { parseEmails } from "@/lib/email/parse-emails";
 import { toDateTimeLocalValue } from "@/lib/format-date";
 import { audienceLabel } from "@/lib/email/audience-spec";
 
@@ -105,5 +107,46 @@ describe("audienceLabel", () => {
     expect(audienceLabel("campaign_owners")).toBe("Campaign owners");
     expect(audienceLabel("specific_people")).toBe("Specific people");
     expect(audienceLabel("retired_group")).toBe("retired_group");
+  });
+});
+
+describe("parseEmails", () => {
+  it("splits on commas, semicolons, spaces and new lines, lowercased", () => {
+    expect(parseEmails("A@b.com, c@d.com;\ne@f.com  g@h.com")).toEqual([
+      "a@b.com",
+      "c@d.com",
+      "e@f.com",
+      "g@h.com",
+    ]);
+  });
+
+  it("ignores empty pieces from trailing separators", () => {
+    expect(parseEmails("a@b.com, ")).toEqual(["a@b.com"]);
+    expect(parseEmails("")).toEqual([]);
+  });
+});
+
+describe("emptyAnnouncementForm", () => {
+  it("starts with a heading and a greeting, and an everyone audience", () => {
+    const form = emptyAnnouncementForm();
+    expect(form.blocks.map((block) => block.type)).toEqual([
+      "heading",
+      "paragraph",
+    ]);
+    expect(form.blocks[1]).toMatchObject({ text: "Hi {first_name}," });
+    expect(form.audience.base).toBe("all_users");
+    expect(form.sendLater).toBe(false);
+  });
+
+  it("uses the same block ids every time, so server and browser agree on hydration", () => {
+    expect(emptyAnnouncementForm().blocks.map((b) => b.id)).toEqual(
+      emptyAnnouncementForm().blocks.map((b) => b.id),
+    );
+  });
+
+  it("gives each form its own audience, not a shared object", () => {
+    expect(emptyAnnouncementForm().audience).not.toBe(
+      emptyAnnouncementForm().audience,
+    );
   });
 });
