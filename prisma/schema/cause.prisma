@@ -377,7 +377,7 @@ model campaign_funnel_events {
   /// No onDelete: Cascade — funnel events must survive cause soft delete so
   /// historical drop-off analytics stay stable. The cause row is tombstoned,
   /// never hard-deleted, so the FK stays valid. (Ticket 14.)
-  cause      Cause    @relation(fields: [cause_id], references: [id])
+  cause      Cause    @relation(fields: [cause_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([session_id, cause_id, step])
   @@index([cause_id])
