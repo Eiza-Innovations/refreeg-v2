@@ -138,6 +138,13 @@ async function getCauseUncached(
 
   const isAdmin = user?.id ? await isAdminOrManager(user.id) : false;
 
+  // Soft-deleted campaigns are hidden from public and owner views; only
+  // analytics (unfiltered) and admins see them (Ticket 14).
+  if (data.deleted_at && !isAdmin) {
+    redirect("/");
+    return null;
+  }
+
   if (
     (data.status === "pending" ||
       data.status === "rejected" ||
@@ -569,6 +576,9 @@ export async function updateCause(
  */
 async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
   let whereClause: any = {};
+  // Exclude soft-deleted campaigns from public/owner listings (Ticket 14).
+  // Analytics queries read everything via a separate unfiltered path.
+  whereClause.deleted_at = null;
 
   // Category filter
   if (options.categories && options.categories.length > 0) {
@@ -742,6 +752,8 @@ export const listCauses = cache(async (options: CauseFilterOptions = {}) => {
  */
 async function buildCauseCountWhere(options: CauseFilterOptions) {
   let whereClause: any = {};
+  // Counts mirror the listings: exclude soft-deleted campaigns (Ticket 14).
+  whereClause.deleted_at = null;
 
   if (!options.userId) {
     whereClause.OR = [{ end_date: null }, { end_date: { gt: new Date() } }];
@@ -1093,7 +1105,8 @@ export async function getCauseEdits(): Promise<any[]> {
 export async function getUserCauses(userId: string): Promise<Cause[]> {
   try {
     const data = await prisma.cause.findMany({
-      where: { userId: userId },
+      // Owner's own list excludes their soft-deleted campaigns (Ticket 14).
+      where: { userId: userId, deleted_at: null },
       orderBy: { createdAt: "desc" },
     });
     return data.map((d: any) => mapPrismaToCause(d));
@@ -1109,15 +1122,21 @@ export async function deleteCause(causeId: string): Promise<void> {
 
   const cause = await prisma.cause.findUnique({
     where: { id: causeId },
-    select: { userId: true },
+    select: { userId: true, deleted_at: true },
   });
   if (!cause) throw new Error("Cause not found");
-  if (cause.userId !== user.id && !(await isAdminOrManager(user.id))) {
+  if (cause.deleted_at) throw new Error("Campaign already removed");
+  const isOwner = cause.userId === user.id;
+  const isAdmin = !isOwner && (await isAdminOrManager(user.id));
+  if (!isOwner && !isAdmin) {
     throw new Error("You can only delete your own campaigns");
   }
 
   try {
-    await removeCause(causeId);
+    await removeCause(causeId, {
+      deletedBy: isOwner ? "owner" : "admin",
+      deletedReason: isOwner ? "owner deleted campaign" : "admin removal",
+    });
   } catch (error) {
     if (error instanceof CauseDeleteBlockedError) throw error;
     console.error("Error deleting cause:", error);

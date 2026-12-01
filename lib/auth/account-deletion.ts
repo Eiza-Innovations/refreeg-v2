@@ -430,7 +430,17 @@ export async function executeUserAccountDeletion(
             ],
           },
         });
-        await tx.cause_shares.deleteMany({ where: { user_id: userId } });
+        // Keep the share rows for analytics; just break the user link (Ticket 14).
+        await tx.cause_shares.updateMany({
+          where: { user_id: userId },
+          data: { user_id: null },
+        });
+        // Break the user link on their behavioural funnel events too (Ticket 14/15).
+        // Rows are kept for aggregate drop-off analytics; only the identifier drops.
+        await tx.campaign_funnel_events.updateMany({
+          where: { user_id: userId },
+          data: { user_id: null },
+        });
         await tx.userStreak.deleteMany({ where: { userId } });
         await tx.userWallet.deleteMany({ where: { userId } });
         await tx.rewardTransaction.deleteMany({ where: { userId } });
@@ -498,6 +508,7 @@ export async function executeUserAccountDeletion(
                 name: anonymizedName,
                 email: anonymizedEmail,
                 message: null,
+                receipt_url: null,
                 is_anonymous: true,
               },
             }),
@@ -519,10 +530,22 @@ export async function executeUserAccountDeletion(
         await tx.organizationMember.deleteMany({ where: { userId } });
         await tx.organization.deleteMany({ where: { ownerId: userId } });
 
-        // 3c. Delete comments & petition signatures authored by the user
+        // 3c. Delete comments authored by the user. Petition signatures are KEPT
+        //     and anonymized the way donations are (Ticket 13), so historical
+        //     signature counts (including paid signatures) stay stable.
         await tx.comments.deleteMany({ where: { user_id: userId } });
         await tx.petition_comments.deleteMany({ where: { user_id: userId } });
-        await tx.signatures.deleteMany({ where: { user_id: userId } });
+        await tx.signatures.updateMany({
+          where: { user_id: userId },
+          data: {
+            user_id: null,
+            name: anonymizedName,
+            email: anonymizedEmail,
+            message: null,
+            receipt_url: null,
+            is_anonymous: true,
+          },
+        });
 
         // 3d. Delete cause/petition edit drafts created by the user
         const userCauseEdits = await tx.cause_edits.findMany({
@@ -567,7 +590,10 @@ export async function executeUserAccountDeletion(
           });
         }
 
-        // 3e. Delete user's petitions and their child records
+        // 3e. Soft-delete the user's petitions and anonymize their signatures
+        //     (Ticket 13). Petition rows are tombstoned + scrubbed, not hard-
+        //     deleted, and signature rows are kept and anonymized so historical
+        //     counts stay stable. Comments/sections are still dropped (author PII).
         if (petitionIds.length > 0) {
           await tx.petition_comments.deleteMany({
             where: { petition_id: { in: petitionIds } },
@@ -575,15 +601,38 @@ export async function executeUserAccountDeletion(
           await tx.petition_sections.deleteMany({
             where: { petition_id: { in: petitionIds } },
           });
-          await tx.signatures.deleteMany({
+          await tx.signatures.updateMany({
             where: { petition_id: { in: petitionIds } },
+            data: {
+              user_id: null,
+              name: anonymizedName,
+              email: anonymizedEmail,
+              message: null,
+              receipt_url: null,
+              is_anonymous: true,
+            },
           });
-          await tx.petitions.deleteMany({
+          await tx.petitions.updateMany({
             where: { id: { in: petitionIds } },
+            data: {
+              title: "[Removed petition]",
+              description: "This petition was removed.",
+              image: null,
+              multimedia: [],
+              video_links: [],
+              deleted_at: new Date(),
+              deleted_by: "account-deletion",
+              deleted_reason: "account erasure",
+            },
           });
         }
 
-        // 3f. Delete unfunded causes and their child records
+        // 3f. Soft-delete unfunded causes and scrub their PII/media (Ticket 14).
+        //     cause_shares and campaign_funnel_events are intentionally NOT
+        //     deleted — they feed historical share / drop-off analytics and the
+        //     funnel relation no longer cascades. The cause row is tombstoned so
+        //     every remaining FK stays valid. Comments/follows/sections/proof
+        //     (author PII / drafts) are still dropped.
         if (deletableCauseIds.length > 0) {
           await tx.comments.deleteMany({
             where: { cause_id: { in: deletableCauseIds } },
@@ -592,9 +641,6 @@ export async function executeUserAccountDeletion(
             where: { cause_id: { in: deletableCauseIds } },
           });
           await tx.campaign_follows.deleteMany({
-            where: { cause_id: { in: deletableCauseIds } },
-          });
-          await tx.cause_shares.deleteMany({
             where: { cause_id: { in: deletableCauseIds } },
           });
           await tx.bookmark.deleteMany({
@@ -609,8 +655,22 @@ export async function executeUserAccountDeletion(
           await tx.campaign_proof_requirements.deleteMany({
             where: { cause_id: { in: deletableCauseIds } },
           });
-          await tx.cause.deleteMany({
+          await tx.cause.updateMany({
             where: { id: { in: deletableCauseIds } },
+            data: {
+              title: "[Removed campaign]",
+              description: "This campaign was removed.",
+              summary: null,
+              location: null,
+              faqs: [],
+              image: null,
+              multimedia: null,
+              videoLinks: [],
+              trust_score: null,
+              deleted_at: new Date(),
+              deleted_by: "account-deletion",
+              deleted_reason: "account erasure",
+            },
           });
         }
 
@@ -624,9 +684,27 @@ export async function executeUserAccountDeletion(
             is_anonymous: true,
           },
         });
+        // Soft-delete no-gift wishlists and scrub their PII/media (Ticket 14).
+        // wishlist_contributions were anonymized above and are kept; wishlist
+        // rows are tombstoned + scrubbed (and their items scrubbed) so gift
+        // history and FKs stay valid.
         if (deletableWishlistIds.length > 0) {
-          await tx.wishlists.deleteMany({
+          await tx.wishlist_items.updateMany({
+            where: { wishlist_id: { in: deletableWishlistIds } },
+            data: { name: "[Removed item]", note: null, image_url: null },
+          });
+          await tx.wishlists.updateMany({
             where: { id: { in: deletableWishlistIds } },
+            data: {
+              title: "[Removed wishlist]",
+              message: null,
+              image_url: null,
+              admin_notes: null,
+              is_public: false,
+              deleted_at: new Date(),
+              deleted_by: "account-deletion",
+              deleted_reason: "account erasure",
+            },
           });
         }
 

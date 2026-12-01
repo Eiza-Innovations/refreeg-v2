@@ -23,6 +23,7 @@ import { sendPetitionSubmissionAdminNotification } from "@/services/mail";
 import { cache } from "react";
 import { isUuid } from "@/lib/uuid";
 import { removePetition } from "@/lib/petitions/remove-petition";
+import { notDeleted } from "@/lib/db/soft-delete";
 
 export async function getPetition(
   petitionId: string,
@@ -49,6 +50,16 @@ export async function getPetition(
   });
 
   if (!petition) return null;
+
+  // Soft-deleted petitions are hidden from public and owner views; only
+  // analytics (unfiltered) and admins see them (Ticket 13).
+  if (petition.deleted_at) {
+    const canView = user?.id ? await isAdminOrManager(user.id) : false;
+    if (!canView) {
+      redirect("/");
+      return null;
+    }
+  }
 
   if (
     (petition.status === "pending" || petition.status === "rejected") &&
@@ -340,6 +351,9 @@ export const listPetitions = cache(
   async (options: PetitionFilterOptions = {}): Promise<Petition[]> => {
     // Build where clause dynamically
     const where: any = {};
+    // Exclude soft-deleted petitions from public/owner listings (Ticket 13).
+    // Analytics queries read everything via a separate unfiltered path.
+    Object.assign(where, notDeleted());
 
     if (options.categories && options.categories.length > 0) {
       where.category = { in: options.categories };
@@ -429,6 +443,8 @@ export const listPetitions = cache(
 
 async function buildPetitionCountWhere(options: PetitionFilterOptions) {
   const where: any = {};
+  // Counts mirror the listings: exclude soft-deleted petitions (Ticket 13).
+  Object.assign(where, notDeleted());
 
   if (options.categories && options.categories.length > 0) {
     where.category = { in: options.categories };
@@ -669,7 +685,8 @@ export async function getPetitionEdits(): Promise<any[]> {
 
 export async function getUserPetitions(userId: string): Promise<Petition[]> {
   const petitions = await prisma.petitions.findMany({
-    where: { user_id: userId },
+    // Owner's own list excludes their soft-deleted petitions (Ticket 13).
+    where: { user_id: userId, deleted_at: null },
     orderBy: { created_at: "desc" },
   });
 
@@ -703,15 +720,21 @@ export async function deletePetition(petitionId: string): Promise<void> {
 
   const petition = await prisma.petitions.findUnique({
     where: { id: petitionId },
-    select: { user_id: true },
+    select: { user_id: true, deleted_at: true },
   });
   if (!petition) throw new Error("Petition not found");
-  if (petition.user_id !== user.id && !(await isAdminOrManager(user.id))) {
+  if (petition.deleted_at) throw new Error("Petition already removed");
+  const isOwner = petition.user_id === user.id;
+  const isAdmin = !isOwner && (await isAdminOrManager(user.id));
+  if (!isOwner && !isAdmin) {
     throw new Error("You can only delete your own petitions");
   }
 
   try {
-    await removePetition(petitionId);
+    await removePetition(petitionId, {
+      deletedBy: isOwner ? "owner" : "admin",
+      deletedReason: isOwner ? "owner deleted petition" : "admin removal",
+    });
   } catch (error) {
     console.error("Error deleting petition:", error);
     throw new Error("Could not delete this petition. Please try again.");

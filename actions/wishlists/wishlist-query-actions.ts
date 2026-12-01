@@ -40,7 +40,8 @@ export async function getWishlistByUsernameAndSlug(
     if (!user) return { success: false, error: "Wishlist not found" };
 
     const wishlist = await prisma.wishlists.findFirst({
-      where: { user_id: user.id, slug },
+      // Hide soft-deleted wishlists from public/owner views (Ticket 14).
+      where: { user_id: user.id, slug, deleted_at: null },
       include: {
         items: { orderBy: { sort_order: "asc" } },
       },
@@ -126,7 +127,8 @@ export async function listUserWishlists(): Promise<{
         select: { username: true },
       }),
       prisma.wishlists.findMany({
-        where: { user_id: session.user.id },
+        // Owner's own list excludes soft-deleted wishlists (Ticket 14).
+        where: { user_id: session.user.id, deleted_at: null },
         include: {
           items: { orderBy: { sort_order: "asc" } },
         },
@@ -170,6 +172,7 @@ export async function listPublicWishlistsByUsername(username: string): Promise<{
       where: {
         user_id: owner.id,
         status: "active",
+        deleted_at: null,
         ...(viewerIsOwner ? {} : { is_public: true }),
       },
       include: {
@@ -198,6 +201,7 @@ export async function listDiscoverableWishlists(limit = 12): Promise<{
       where: {
         status: "active",
         is_public: true,
+        deleted_at: null,
         items: { some: {} },
         user: { username: { not: null } },
       },
