@@ -32,12 +32,12 @@ only. Creating an announcement writes one `EmailAnnouncement` row.
 | `ANNOUNCEMENT_MAX_RECIPIENTS` | No (default 10000) | Largest audience one announcement may reach. Checked in the editor, on save, and again when a send starts.                                                                                          |
 | `CRON_SECRET`                 | Yes in production  | Lets the poller call `/api/cron/send-announcements`.                                                                                                                                                |
 
-Deploys write these from GitHub (`deploy.yml` writes `secrets.env`;
-`deploy-scaled.yml` writes SSM parameters), so set them there rather than editing
-`secrets.env` on a server, which the next deploy replaces. `UNSUBSCRIBE_SECRET`
-and `CRON_SECRET` are repository **secrets**. `ANNOUNCEMENT_MAX_RECIPIENTS` is not
-sensitive, so it is a repository **variable** (Settings, Secrets and variables,
-Actions, Variables); change it there and redeploy.
+Deploys write these from GitHub Secrets (`deploy.yml` writes `secrets.env`;
+`deploy-scaled.yml` writes SSM parameters), so set all three as repository
+secrets (Settings, Secrets and variables, Actions) rather than editing
+`secrets.env` on a server, which the next deploy replaces. To change
+`ANNOUNCEMENT_MAX_RECIPIENTS`, set the secret again and redeploy. If it is
+missing, the workflows fall back to 10000.
 
 Audiences are defined in `lib/options/email-audience.options.ts` and resolved in
 `lib/email/audience.ts`. Blocked users and users without an email are never
