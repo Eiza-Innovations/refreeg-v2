@@ -62,6 +62,7 @@ jest.mock("@/lib/s3/s3-utils", () => ({
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { removePetition } from "@/lib/petitions/remove-petition";
+import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/actions/users/auth-actions";
 import { isAdminOrManager } from "@/actions/admin/role-actions";
@@ -73,6 +74,7 @@ import {
   getPetition,
   listPetitions,
   countPetitions,
+  updatePetition,
   updatePetitionStatus,
   getPetitionEdits,
   getUserPetitions,
@@ -285,7 +287,18 @@ describe("petition-actions", () => {
   });
 
   describe("getPetitionEdits", () => {
+    it("throws when caller is not an admin or manager", async () => {
+      mockGetCurrentUser.mockResolvedValueOnce(null);
+      await expect(getPetitionEdits()).rejects.toThrow("Not authenticated");
+
+      mockGetCurrentUser.mockResolvedValueOnce({ id: "user-1" });
+      mockIsAdminOrManager.mockResolvedValueOnce(false);
+      await expect(getPetitionEdits()).rejects.toThrow("Unauthorized");
+    });
+
     it("returns pending edits with mapped fields", async () => {
+      mockGetCurrentUser.mockResolvedValue({ id: "admin-1" });
+      mockIsAdminOrManager.mockResolvedValue(true);
       const createdAt = new Date("2024-01-01T00:00:00.000Z");
       const updatedAt = new Date("2024-01-02T00:00:00.000Z");
       mockPrisma.petition_edits.findMany.mockResolvedValue([
@@ -421,7 +434,49 @@ describe("petition-actions", () => {
     });
   });
 
-  describe("createPetition", () => {
+  describe("createPetition & updatePetition", () => {
+    beforeEach(() => {
+      (auth as jest.Mock).mockResolvedValue({ user: { id: "owner-1" } });
+    });
+
+    it("rejects unauthenticated createPetition callers", async () => {
+      (auth as jest.Mock).mockResolvedValueOnce(null);
+
+      await expect(
+        createPetition("owner-1", {
+          title: "New Petition",
+          description: "",
+          coverImage: null,
+          category: "environment",
+          goal: 500,
+          sections: [],
+        }),
+      ).rejects.toThrow(/signed in/i);
+    });
+
+    it("rejects updatePetition callers who do not own the petition or pass foreign media", async () => {
+      mockPrisma.petitions.findUnique.mockResolvedValueOnce({
+        user_id: "someone-else",
+        image: null,
+        multimedia: [],
+      });
+      await expect(
+        updatePetition("petition-1", "owner-1", { title: "Hijack" }),
+      ).rejects.toThrow("petitions you own");
+
+      mockPrisma.petitions.findUnique.mockResolvedValueOnce({
+        user_id: "owner-1",
+        image: null,
+        multimedia: [],
+      });
+      await expect(
+        updatePetition("petition-1", "owner-1", {
+          title: "Edited",
+          image: "uploads/petitions/other-user/images/hack.jpg",
+        }),
+      ).rejects.toThrow("Invalid petition upload.");
+    });
+
     it("creates a petition without media uploads", async () => {
       const createdAt = new Date("2024-01-01T00:00:00.000Z");
       const updatedAt = new Date("2024-01-02T00:00:00.000Z");

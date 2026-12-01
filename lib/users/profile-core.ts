@@ -185,7 +185,21 @@ export async function updateProfileCore(
       updateData.accountType = profileData.account_type;
     }
     if (profileData.profile_photo !== undefined) {
-      updateData.profilePhoto = profileData.profile_photo;
+      if (!profileData.profile_photo) {
+        updateData.profilePhoto = null;
+      } else {
+        const normalizedPhoto = resolveAllowedAvatarRef(
+          profileData.profile_photo,
+          userId,
+        );
+        if (!normalizedPhoto) {
+          throw new OnboardingValidationError(
+            "Invalid profile photo upload key",
+            400,
+          );
+        }
+        updateData.profilePhoto = normalizedPhoto;
+      }
     }
     if (profileData.twitter_url !== undefined) {
       updateData.twitter_url = profileData.twitter_url || null;

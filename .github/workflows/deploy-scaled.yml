@@ -113,6 +113,7 @@ jobs:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
         run: pnpm run build
 
       # ── 3. Package the minimal artifact ────────────────────────────────────
@@ -167,6 +168,7 @@ jobs:
           AUTH_TRUST_HOST: ${{ secrets.AUTH_TRUST_HOST }}
           AUTH_URL: ${{ secrets.AUTH_URL }}
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
           SESSIONS_INVALIDATED_AFTER: ${{ secrets.SESSIONS_INVALIDATED_AFTER }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
@@ -215,6 +217,7 @@ jobs:
             [AUTH_TRUST_HOST]="$AUTH_TRUST_HOST"
             [AUTH_URL]="$AUTH_URL"
             [AUTH_SECRET]="$AUTH_SECRET"
+            [NEXT_SERVER_ACTIONS_ENCRYPTION_KEY]="$NEXT_SERVER_ACTIONS_ENCRYPTION_KEY"
             [SESSIONS_INVALIDATED_AFTER]="$SESSIONS_INVALIDATED_AFTER"
             [DATABASE_URL]="$DATABASE_URL"
             [DEEPSEEK_API_KEY]="$DEEPSEEK_API_KEY"
@@ -251,6 +254,9 @@ jobs:
           )
 
           for key in "${!SECRETS[@]}"; do
+            if [[ -z "${SECRETS[$key]}" ]]; then
+              continue
+            fi
             aws ssm put-parameter \
               --name "${SSM_PARAM_PATH}/${key}" \
               --value "${SECRETS[$key]}" \

@@ -18,6 +18,7 @@ import type {
 } from "@/types";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/auth";
+import { isOwnUploadKey } from "@/lib/s3/owned-key";
 import { getCurrentUser } from "../users/auth-actions";
 import { isAdminOrManager } from "../admin/role-actions";
 import {
@@ -237,6 +238,21 @@ async function uploadFileToS3(
   }
 }
 
+function resolveCauseMediaString(
+  value: string,
+  userId: string,
+  allowedExisting: ReadonlySet<string> = new Set(),
+): string {
+  const trimmed = value.trim();
+  if (
+    allowedExisting.has(trimmed) ||
+    isOwnUploadKey(trimmed, "causes", userId)
+  ) {
+    return trimmed;
+  }
+  throw new Error("Invalid campaign media upload key.");
+}
+
 /**
  * Create a new cause
  */
@@ -244,6 +260,12 @@ export async function createCause(
   userId: string,
   causeData: CauseFormData,
 ): Promise<Cause> {
+  const session = await auth();
+  const sessionUserId = session?.user?.id;
+  if (!sessionUserId || sessionUserId !== userId) {
+    throw new Error("You need to be signed in to create a campaign.");
+  }
+
   const location = causeData.location?.trim();
   if (!location) throw new Error("Campaign location is required");
   if (location.length > 100) {
@@ -253,11 +275,14 @@ export async function createCause(
   let coverImageUrl: string | null = null;
   if (causeData.coverImage) {
     if (typeof causeData.coverImage === "string") {
-      coverImageUrl = causeData.coverImage;
+      coverImageUrl = resolveCauseMediaString(
+        causeData.coverImage,
+        sessionUserId,
+      );
     } else {
       coverImageUrl = await uploadFileToS3(
         causeData.coverImage,
-        userId,
+        sessionUserId,
         causeId,
         "cover",
       );
@@ -293,8 +318,15 @@ export async function createCause(
     try {
       multimediaUrls = await Promise.all(
         causeData.multimedia.map(async (file) => {
-          if (typeof file === "string") return file;
-          return await uploadFileToS3(file, userId, causeId, "additional");
+          if (typeof file === "string") {
+            return resolveCauseMediaString(file, sessionUserId);
+          }
+          return await uploadFileToS3(
+            file,
+            sessionUserId,
+            causeId,
+            "additional",
+          );
         }),
       );
     } catch (error) {
@@ -399,7 +431,7 @@ export async function updateCause(
   }
   const causeOwnership = await prisma.cause.findUnique({
     where: { id: causeId },
-    select: { userId: true },
+    select: { userId: true, image: true, multimedia: true },
   });
   if (!causeOwnership) {
     throw new Error("Campaign not found.");
@@ -407,6 +439,15 @@ export async function updateCause(
   if (causeOwnership.userId !== sessionUserId) {
     throw new Error("You can only request edits for campaigns you own.");
   }
+
+  const existingMediaKeys = new Set(
+    [
+      causeOwnership.image,
+      ...(Array.isArray(causeOwnership.multimedia)
+        ? causeOwnership.multimedia
+        : []),
+    ].filter((key): key is string => typeof key === "string" && key.length > 0),
+  );
 
   const location = await resolveCampaignLocation(causeData.location);
 
@@ -424,17 +465,25 @@ export async function updateCause(
   let coverImageUrl: string | null = null;
   if (causeData.coverImage) {
     if (typeof causeData.coverImage === "string") {
-      coverImageUrl = causeData.coverImage;
+      coverImageUrl = resolveCauseMediaString(
+        causeData.coverImage,
+        sessionUserId,
+        existingMediaKeys,
+      );
     } else {
       coverImageUrl = await uploadFileToS3(
         causeData.coverImage as File,
-        userId,
+        sessionUserId,
         causeId,
         "cover",
       );
     }
-  } else {
-    coverImageUrl = causeData.image || null;
+  } else if (causeData.image) {
+    coverImageUrl = resolveCauseMediaString(
+      causeData.image,
+      sessionUserId,
+      existingMediaKeys,
+    );
   }
 
   let daysActive = null;
@@ -466,10 +515,16 @@ export async function updateCause(
     try {
       multimediaUrls = await Promise.all(
         causeData.multimedia.map(async (item) => {
-          if (typeof item === "string") return item;
+          if (typeof item === "string") {
+            return resolveCauseMediaString(
+              item,
+              sessionUserId,
+              existingMediaKeys,
+            );
+          }
           return await uploadFileToS3(
             item as File,
-            userId,
+            sessionUserId,
             causeId,
             "additional",
           );
@@ -1034,6 +1089,15 @@ export async function unpauseCause(causeId: string): Promise<void> {
  */
 export async function getCauseEdits(): Promise<any[]> {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      throw new Error("Not authenticated");
+    }
+    const authorized = await isAdminOrManager(user.id);
+    if (!authorized) {
+      throw new Error("Unauthorized: Admin or manager access required");
+    }
+
     const data = await prisma.cause_edits.findMany({
       where: { status: "pending" },
       include: {

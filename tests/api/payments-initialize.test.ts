@@ -44,6 +44,17 @@ jest.mock("@/services/payment-provider", () => ({
     .mockResolvedValue({ status: "success", data: "provider-test" }),
 }));
 
+jest.mock("@/lib/auth/session-user", () => ({
+  getSessionUser: jest.fn().mockResolvedValue({
+    id: "session-user-1",
+    email: "session@example.com",
+    name: "Session User",
+  }),
+}));
+
+import { initializeTransaction } from "@/services/payment-provider";
+import { getSessionUser } from "@/lib/auth/session-user";
+
 describe("POST /api/payments/initialize", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -56,6 +67,8 @@ describe("POST /api/payments/initialize", () => {
     (prisma.cause.findUnique as jest.Mock).mockResolvedValue({
       userId: "user-123",
       compliance_paused: false,
+      status: "approved",
+      deleted_at: null,
     });
 
     (prisma.user.findUnique as jest.Mock).mockResolvedValue({
@@ -115,40 +128,59 @@ describe("POST /api/payments/initialize", () => {
     delete process.env.FLUTTERWAVE_SECRET_KEY;
   });
 
-  it("should NOT perform JIT creation if subaccount already provided", async () => {
+  it("ignores attacker-supplied subaccounts, _flutterwaveSubAccountId, and id on cause donations", async () => {
     process.env.PAYSTACK_DISABLED = "true";
     process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
 
     (prisma.cause.findUnique as jest.Mock).mockResolvedValue({
+      userId: "user-123",
       compliance_paused: false,
+      status: "approved",
+      deleted_at: null,
+    });
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: "user-123",
+      accountNumber: "1234567890",
+      bankName: "Access Bank",
+      fullName: "Test User",
+      subAccountCode: "ACCT_real_owner",
+      flutterwaveSubAccountId: "RS_real_owner",
     });
 
-    const payload = {
-      amount: 5000,
-      email: "test@example.com",
-      causeId: "cause-123",
-      paymentProvider: "flutterwave",
-      subaccounts: [{ subaccount: "RS_existing123", share: 500000 }],
-    };
-
     const req = {
-      json: jest.fn().mockResolvedValue(payload),
+      json: jest.fn().mockResolvedValue({
+        amount: 5000,
+        email: "test@example.com",
+        causeId: "cause-123",
+        id: "attacker-spoofed-user",
+        paymentProvider: "flutterwave",
+        subaccounts: [{ subaccount: "RS_attacker", share: 500000 }],
+        _flutterwaveSubAccountId: "RS_attacker_override",
+      }),
     } as any;
 
-    await POST(req);
-
-    expect(prisma.cause.findUnique).toHaveBeenCalledTimes(1);
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(Flutterwave.createSubaccount).not.toHaveBeenCalled();
+    expect(initializeTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "session-user-1",
+        subaccounts: [{ subaccount: "RS_real_owner", share: 500000 }],
+      }),
+      "flutterwave",
+    );
 
     delete process.env.PAYSTACK_DISABLED;
     delete process.env.FLUTTERWAVE_SECRET_KEY;
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
-    expect(Flutterwave.createSubaccount).not.toHaveBeenCalled();
   });
 
   it("skips Flutterwave subaccount creation when the user already has an id", async () => {
+    process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
     (prisma.cause.findUnique as jest.Mock).mockResolvedValue({
       userId: "user-123",
       compliance_paused: false,
+      status: "approved",
+      deleted_at: null,
     });
     (prisma.user.findUnique as jest.Mock).mockResolvedValue({
       accountNumber: "1234567890",
@@ -168,10 +200,37 @@ describe("POST /api/payments/initialize", () => {
       }),
     } as any;
 
-    await POST(req);
+    const res = await POST(req);
 
+    expect(res.status).toBe(200);
     expect(Flutterwave.createSubaccount).not.toHaveBeenCalled();
     expect(prisma.user.update).not.toHaveBeenCalled();
+    delete process.env.FLUTTERWAVE_SECRET_KEY;
+  });
+
+  it("rejects external callbackUrl and unrecognized subscription plans with 400", async () => {
+    (getSessionUser as jest.Mock).mockResolvedValueOnce(null);
+    const badCallbackRes = await POST({
+      headers: new Headers({ "x-forwarded-for": "198.51.100.78" }),
+      json: jest.fn().mockResolvedValue({
+        amount: 5000,
+        email: "test@example.com",
+        causeId: "cause-123",
+        callbackUrl: "https://evil.example.com/steal",
+      }),
+    } as any);
+    expect(badCallbackRes.status).toBe(400);
+
+    const badPlanRes = await POST({
+      headers: new Headers({ "x-forwarded-for": "198.51.100.79" }),
+      json: jest.fn().mockResolvedValue({
+        amount: 5000,
+        email: "test@example.com",
+        causeId: "cause-123",
+        plan: "PLN_untrusted",
+      }),
+    } as any);
+    expect(badPlanRes.status).toBe(400);
   });
 
   it("rate limits excessive initialize requests from the same IP", async () => {
