@@ -24,6 +24,21 @@ only. Creating an announcement writes one `EmailAnnouncement` row.
   minutes, are picked up. A conditional update claims a row, so two callers
   cannot send the same announcement.
 
+## Environment variables
+
+| Variable                      | Needed             | What it does                                                                                                                                                                                        |
+| ----------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UNSUBSCRIBE_SECRET`          | Yes                | Signs the unsubscribe link in every announcement. Its own secret, so rotating `AUTH_SECRET` never breaks links in emails already sent. Without it, sends fail with "UNSUBSCRIBE_SECRET is not set". |
+| `ANNOUNCEMENT_MAX_RECIPIENTS` | No (default 10000) | Largest audience one announcement may reach. Checked in the editor, on save, and again when a send starts.                                                                                          |
+| `CRON_SECRET`                 | Yes in production  | Lets the poller call `/api/cron/send-announcements`.                                                                                                                                                |
+
+Deploys write these from GitHub Secrets (`deploy.yml` writes `secrets.env`;
+`deploy-scaled.yml` writes SSM parameters), so set all three as repository
+secrets (Settings, Secrets and variables, Actions) rather than editing
+`secrets.env` on a server, which the next deploy replaces. To change
+`ANNOUNCEMENT_MAX_RECIPIENTS`, set the secret again and redeploy. If it is
+missing, the workflows fall back to 10000.
+
 Audiences are defined in `lib/options/email-audience.options.ts` and resolved in
 `lib/email/audience.ts`. Blocked users and users without an email are never
 included. "Identity verified" means an approved KYC record.

@@ -2,24 +2,26 @@
  * @jest-environment node
  */
 import {
+  announcementErrors,
   announcementSchema,
-  MESSAGE_MAX,
+  BLOCKS_MAX,
   TITLE_MAX,
 } from "@/lib/schemas/email-announcement.schema";
+
+const paragraph = { id: "p1", type: "paragraph", text: "Hi {first_name}," };
 
 const valid = {
   audience: "all_users",
   title: "Hello",
-  message: "A message",
-  linkPath: "none",
+  blocks: [paragraph],
   sendAt: "",
   sendLater: false,
 };
 
-const firstError = (input: object, path: string) =>
-  announcementSchema
-    .safeParse(input)
-    .error?.issues.find((issue) => issue.path[0] === path)?.message;
+const errorsOf = (input: object) => {
+  const result = announcementSchema.safeParse(input);
+  return result.success ? {} : announcementErrors(result.error.issues);
+};
 
 const inHours = (hours: number) =>
   new Date(Date.now() + hours * 3_600_000).toISOString();
@@ -27,6 +29,32 @@ const inHours = (hours: number) =>
 describe("announcementSchema", () => {
   it("accepts a plain send-now announcement", () => {
     expect(announcementSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it("accepts every block type together", () => {
+    expect(
+      announcementSchema.safeParse({
+        ...valid,
+        blocks: [
+          { id: "h", type: "heading", text: "News for {full_name}" },
+          paragraph,
+          {
+            id: "i",
+            type: "image",
+            key: "uploads/emails/u1/images/a.png",
+            alt: "A photo",
+            href: "/causes",
+          },
+          { id: "b1", type: "button", label: "Give", url: "/causes" },
+          {
+            id: "b2",
+            type: "button",
+            label: "Read more",
+            url: "https://blog.refreeg.com/post",
+          },
+        ],
+      }).success,
+    ).toBe(true);
   });
 
   it("accepts a future schedule", () => {
@@ -40,53 +68,100 @@ describe("announcementSchema", () => {
   });
 
   it("rejects an unknown audience", () => {
-    expect(firstError({ ...valid, audience: "everyone" }, "audience")).toBe(
+    expect(errorsOf({ ...valid, audience: "everyone" }).audience).toBe(
       "Choose who gets this",
     );
   });
 
-  it("requires a title and a message, ignoring surrounding spaces", () => {
-    expect(firstError({ ...valid, title: "   " }, "title")).toBe("Add a title");
-    expect(firstError({ ...valid, message: "" }, "message")).toBe(
-      "Write a message",
+  it("requires a subject and caps its length", () => {
+    expect(errorsOf({ ...valid, title: "   " }).title).toBe("Add a subject");
+    expect(
+      errorsOf({ ...valid, title: "x".repeat(TITLE_MAX + 1) }).title,
+    ).toMatch(/under 120/);
+  });
+
+  it("needs at least one heading or paragraph", () => {
+    expect(
+      errorsOf({
+        ...valid,
+        blocks: [{ id: "b", type: "button", label: "Go", url: "/causes" }],
+      }).blocks,
+    ).toBe("Add some text");
+  });
+
+  it("caps the number of blocks", () => {
+    const blocks = Array.from({ length: BLOCKS_MAX + 1 }, (_, i) => ({
+      ...paragraph,
+      id: `p${i}`,
+    }));
+    expect(errorsOf({ ...valid, blocks }).blocks).toMatch(/at most/);
+  });
+
+  it("keys block errors by their full path", () => {
+    expect(
+      errorsOf({
+        ...valid,
+        blocks: [paragraph, { id: "b", type: "button", label: "", url: "/x" }],
+      })["blocks.1.label"],
+    ).toBe("Add button text");
+  });
+
+  it("refuses unknown merge tags so typos never reach users", () => {
+    expect(
+      errorsOf({
+        ...valid,
+        blocks: [{ ...paragraph, text: "Hi {frist_name}" }],
+      })["blocks.0.text"],
+    ).toBe("Unknown tag {frist_name}");
+    expect(errorsOf({ ...valid, title: "For {nope}" }).title).toBe(
+      "Unknown tag {nope}",
     );
   });
 
-  it("caps title and message length", () => {
-    expect(
-      firstError({ ...valid, title: "x".repeat(TITLE_MAX + 1) }, "title"),
-    ).toMatch(/under 120/);
-    expect(
-      firstError({ ...valid, message: "x".repeat(MESSAGE_MAX + 1) }, "message"),
-    ).toMatch(/under 2000/);
-    expect(
-      announcementSchema.safeParse({ ...valid, title: "x".repeat(TITLE_MAX) })
-        .success,
-    ).toBe(true);
+  it("only takes https links or RefreeG paths for buttons", () => {
+    const withUrl = (url: string) =>
+      errorsOf({
+        ...valid,
+        blocks: [paragraph, { id: "b", type: "button", label: "Go", url }],
+      })["blocks.1.url"];
+    expect(withUrl("javascript:alert(1)")).toBeDefined();
+    expect(withUrl("http://example.com")).toBeDefined();
+    expect(withUrl("//evil.example")).toBeDefined();
+    expect(withUrl("https://example.com/a")).toBeUndefined();
+    expect(withUrl("/dashboard")).toBeUndefined();
   });
 
-  it("only allows the listed pages, so an admin cannot send people elsewhere", () => {
+  it("only takes images uploaded for email", () => {
     expect(
-      firstError({ ...valid, linkPath: "https://evil.example" }, "linkPath"),
-    ).toBe("Choose a page");
-    expect(
-      announcementSchema.safeParse({ ...valid, linkPath: "/wallet" }).success,
-    ).toBe(true);
+      errorsOf({
+        ...valid,
+        blocks: [
+          paragraph,
+          {
+            id: "i",
+            type: "image",
+            key: "uploads/kyc/u/a.png",
+            alt: "x",
+            href: "",
+          },
+        ],
+      })["blocks.1.key"],
+    ).toBe("Upload an image");
   });
 
   it("asks for a time when Schedule is chosen without one", () => {
-    expect(
-      firstError({ ...valid, sendLater: true, sendAt: "" }, "sendAt"),
-    ).toBe("Pick a time to send");
+    expect(errorsOf({ ...valid, sendLater: true, sendAt: "" }).sendAt).toBe(
+      "Pick a time to send",
+    );
   });
 
   it("rejects a past or unreadable time", () => {
     expect(
-      firstError({ ...valid, sendLater: true, sendAt: inHours(-1) }, "sendAt"),
+      errorsOf({ ...valid, sendLater: true, sendAt: inHours(-1) }).sendAt,
     ).toBe("Pick a time in the future");
-    expect(
-      firstError({ ...valid, sendLater: true, sendAt: "soon" }, "sendAt"),
-    ).toBe("Pick a time in the future");
+    expect(errorsOf({ ...valid, sendLater: true, sendAt: "soon" }).sendAt).toBe(
+      "Pick a time in the future",
+    );
   });
 
   it("treats a missing sendLater as send now", () => {

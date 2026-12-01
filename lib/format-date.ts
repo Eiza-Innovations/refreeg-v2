@@ -12,6 +12,18 @@ export const formatDate = (value: string | Date | null | undefined) => {
   return dateFormatter.format(date);
 };
 
+const dateTimeFormatter = new Intl.DateTimeFormat("en-NG", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/** Date with time for schedules and history: `12 Jan 2026, 10:00`. */
+export const formatDateTime = (value: string | Date) =>
+  dateTimeFormatter.format(new Date(value));
+
 const pluralize = (count: number, unit: string) =>
   `${count} ${unit}${count === 1 ? "" : "s"}`;
 
