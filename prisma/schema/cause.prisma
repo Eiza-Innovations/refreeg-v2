@@ -1,4 +1,3 @@
-
 model Cause {
   id                     String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId                 String                        @map("user_id") @db.Uuid
@@ -44,7 +43,7 @@ model Cause {
   /// Set once the "your campaign was recovered" notice (services/mail.ts
   /// sendCauseRecoveredEmail, via scripts/send-recovery-emails.mjs) has gone
   /// out for recovered_owner_email  prevents re-sending on a re-run.
-  recovery_email_sent_at DateTime?                    @db.Timestamptz(6)
+  recovery_email_sent_at DateTime?                     @db.Timestamptz(6)
   /// Soft-delete tombstone. Null = live. Set by removeCause / account
   /// deletion for unfunded causes instead of hard-deleting the row, so funnel
   /// events and share data survive and historical analytics stay stable.
@@ -54,17 +53,17 @@ model Cause {
   deleted_by             String?                       @db.VarChar(40)
   /// Free-text or enum reason for the deletion (moderation, takedown, erasure, etc.).
   deleted_reason         String?                       @db.VarChar(255)
-  follows              campaign_follows[]
-  edits                cause_edits[]
-  sections             cause_sections[]
-  shares               cause_shares[]
-  user                 User                          @relation(fields: [userId], references: [id])
-  comments             comments[]
-  crypto_donations     crypto_donations[]
-  donations            Donation[]
-  proof_requirements   campaign_proof_requirements[]
-  proof_updates        campaign_proof_updates[]
-  funnel_events        campaign_funnel_events[]
+  follows                campaign_follows[]
+  edits                  cause_edits[]
+  sections               cause_sections[]
+  shares                 cause_shares[]
+  user                   User                          @relation(fields: [userId], references: [id])
+  comments               comments[]
+  crypto_donations       crypto_donations[]
+  donations              Donation[]
+  proof_requirements     campaign_proof_requirements[]
+  proof_updates          campaign_proof_updates[]
+  funnel_events          campaign_funnel_events[]
 
   @@index([daysActive], map: "idx_causes_days_active")
   @@index([image], map: "idx_causes_image")

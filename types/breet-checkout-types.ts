@@ -3,6 +3,8 @@ export type BreetCheckout = {
   donorId: string | null;
   address: string;
   startedAt: number;
+  intentId?: string;
+  environment?: string;
 };
 
 export type BreetCheckoutPayment = {

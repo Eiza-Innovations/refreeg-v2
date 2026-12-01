@@ -1,4 +1,5 @@
-"use server";
+import "server-only";
+import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -19,9 +20,58 @@ interface CreateCryptoDonationParams {
   currency: string;
 }
 
-export async function createCryptoDonation(data: CreateCryptoDonationParams) {
+export async function createCryptoDonation(
+  data: CreateCryptoDonationParams,
+  breet?: Prisma.BreetDepositUncheckedCreateInput,
+) {
   try {
+    let created = false;
     const result = await prisma.$transaction(async (tx) => {
+      if (breet) {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`breet:${breet.environment}:${breet.tradeId}`}, 0))::text`;
+        const existing = await tx.crypto_donations.findFirst({
+          where: {
+            OR: [
+              { tx_hash: breet.tradeId },
+              {
+                tx_signature: data.tx_signature,
+                recipient_address: data.recipient_address,
+                OR: [{ tx_hash: null }, { tx_hash: data.tx_signature }],
+              },
+            ],
+          },
+        });
+        if (existing) {
+          if (
+            existing.status !== "completed" ||
+            Number(existing.amount_in_naira) !== data.amount_in_naira ||
+            Number(existing.amount_in_crypto) !== data.amount_in_crypto ||
+            existing.tx_signature !== data.tx_signature ||
+            existing.currency !== data.currency ||
+            existing.network !== data.network ||
+            existing.cause_id !== data.cause_id ||
+            existing.user_id !== (data.user_id || null) ||
+            existing.recipient_address !== data.recipient_address
+          )
+            throw new Error("Existing crypto donation attribution mismatch");
+          await tx.breetDeposit.upsert({
+            where: {
+              environment_tradeId: {
+                environment: breet.environment,
+                tradeId: breet.tradeId,
+              },
+            },
+            create: { ...breet, donationId: existing.id },
+            update: { ...breet, donationId: existing.id },
+          });
+          if (breet.intentId)
+            await tx.cryptoPaymentIntent.update({
+              where: { id: breet.intentId },
+              data: { status: "received" },
+            });
+          return existing;
+        }
+      }
       const donation = await tx.crypto_donations.create({
         data: {
           cause_id:
@@ -60,8 +110,28 @@ export async function createCryptoDonation(data: CreateCryptoDonationParams) {
         data: { raised: { increment: data.amount_in_naira } },
       });
 
+      if (breet) {
+        await tx.breetDeposit.upsert({
+          where: {
+            environment_tradeId: {
+              environment: breet.environment,
+              tradeId: breet.tradeId,
+            },
+          },
+          create: { ...breet, donationId: donation.id },
+          update: { ...breet, donationId: donation.id },
+        });
+        if (breet.intentId)
+          await tx.cryptoPaymentIntent.update({
+            where: { id: breet.intentId },
+            data: { status: "received" },
+          });
+      }
+      created = true;
       return donation;
     });
+
+    if (!created) return result;
 
     try {
       await syncMilestoneRequirements(data.cause_id);

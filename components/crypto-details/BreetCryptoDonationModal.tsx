@@ -38,6 +38,7 @@ export function BreetCryptoDonationModal({
   const [isConfirmed, setIsConfirmed] = useState(false);
   const [error, setError] = useState("");
   const [pollError, setPollError] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState("awaiting_payment");
   const requestRef = useRef<AbortController | null>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { toast } = useToast();
@@ -58,6 +59,7 @@ export function BreetCryptoDonationModal({
     setLoading(true);
     setError("");
     setPollError("");
+    setPaymentStatus("awaiting_payment");
     setPaymentData(null);
     setIsConfirmed(false);
     try {
@@ -124,6 +126,8 @@ export function BreetCryptoDonationModal({
         const result = await response.json();
         if (controller.signal.aborted) return;
         setPollError("");
+        if (typeof result.paymentStatus === "string")
+          setPaymentStatus(result.paymentStatus);
         if (result.hasNewDonation === true) {
           setIsConfirmed(true);
           localStorage.removeItem("donationAttempt");
@@ -155,6 +159,7 @@ export function BreetCryptoDonationModal({
     setCopied(false);
     setError("");
     setPollError("");
+    setPaymentStatus("awaiting_payment");
   }
 
   async function copyAddressToClipboard() {
@@ -286,8 +291,24 @@ export function BreetCryptoDonationModal({
             />
             <CalloutBanner
               variant="gold"
-              title="Awaiting payment"
-              description="Once you send USDT, we will check for your transaction automatically."
+              title={
+                paymentStatus === "pending"
+                  ? "Confirming payment"
+                  : paymentStatus === "flagged"
+                    ? "Payment under review"
+                    : paymentStatus === "deleted"
+                      ? "Payment unsuccessful"
+                      : "Awaiting payment"
+              }
+              description={
+                paymentStatus === "pending"
+                  ? "Your transfer has been detected. We are waiting for confirmation."
+                  : paymentStatus === "flagged"
+                    ? "The payment provider is reviewing this deposit. Contact support before sending more funds."
+                    : paymentStatus === "deleted"
+                      ? "The payment was not completed. Contact support if your wallet was debited."
+                      : "Once you send USDT, we will check for your transaction automatically."
+              }
               icon={
                 <Loader2
                   className="mt-0.5 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"

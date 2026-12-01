@@ -1,0 +1,79 @@
+model CryptoPaymentIntent {
+  id                 String   @id @default(uuid()) @db.Uuid
+  environment        String
+  causeId            String   @db.Uuid
+  donorId            String?  @db.Uuid
+  beneficiaryId      String   @db.Uuid
+  bankId             String
+  accountLast4       String
+  accountFingerprint String
+  assetId            String
+  assetIdentifier    String
+  label              String
+  walletId           String?
+  address            String?
+  status             String   @default("preparing")
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  expiresAt          DateTime @db.Timestamptz(6)
+
+  @@unique([environment, label])
+  @@unique([environment, address])
+  @@unique([environment, walletId])
+  @@index([causeId, createdAt])
+  @@map("crypto_payment_intents")
+}
+
+model BreetDeposit {
+  environment        String
+  tradeId            String
+  intentId           String?   @db.Uuid
+  donationId         String?   @db.Uuid
+  status             String
+  txHash             String
+  address            String
+  cryptoAmount       Decimal   @db.Decimal
+  amountUsd          Decimal   @db.Decimal
+  rate               Decimal   @db.Decimal
+  feeUsd             Decimal?  @db.Decimal
+  flagFeeUsd         Decimal?  @db.Decimal
+  markupPercent      Decimal?  @db.Decimal
+  markupAmount       Decimal?  @db.Decimal
+  amountSettled      Decimal?  @db.Decimal
+  settlementFailedAt DateTime? @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@id([environment, tradeId])
+  @@unique([donationId])
+  @@index([intentId])
+  @@map("breet_deposits")
+}
+
+model BreetSettlement {
+  environment  String
+  withdrawalId String
+  tradeId      String
+  status       String
+  currency     String
+  payoutAmount Decimal? @db.Decimal
+  fee          Decimal? @db.Decimal
+  eventTime    DateTime @db.Timestamptz(6)
+
+  @@id([environment, withdrawalId])
+  @@index([environment, tradeId])
+  @@map("breet_settlements")
+}
+
+model BreetWebhookEvent {
+  environment   String
+  eventId       String
+  payload       Json
+  attempts      Int       @default(0)
+  receivedAt    DateTime  @default(now()) @db.Timestamptz(6)
+  nextAttemptAt DateTime  @default(now()) @db.Timestamptz(6)
+  processedAt   DateTime? @db.Timestamptz(6)
+  lastError     String?
+
+  @@id([environment, eventId])
+  @@index([environment, processedAt, nextAttemptAt])
+  @@map("breet_webhook_events")
+}

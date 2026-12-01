@@ -124,3 +124,51 @@ describe("crypto-actions", () => {
     });
   });
 });
+
+describe("Breet donation replay", () => {
+  it("does not increment a campaign or emit rewards for an already verified trade", async () => {
+    jest.clearAllMocks();
+    const data = {
+      cause_id: "cause",
+      user_id: null,
+      amount_in_naira: 21000,
+      amount_in_crypto: 15,
+      status: "completed",
+      tx_hash: "breet-trade",
+      tx_signature: "tx",
+      recipient_address: "wallet",
+      network: "Solana Mainnet",
+      currency: "USDT",
+    };
+    const existing = { id: "existing", ...data };
+    const tx = {
+      $queryRaw: jest.fn(),
+      crypto_donations: {
+        findFirst: jest.fn().mockResolvedValue(existing),
+        create: jest.fn(),
+      },
+      cause: { update: jest.fn() },
+      breetDeposit: { upsert: jest.fn() },
+      cryptoPaymentIntent: { update: jest.fn() },
+    };
+    mockPrisma.$transaction.mockImplementation(async (callback) =>
+      callback(tx),
+    );
+    const result = await createCryptoDonation(data, {
+      environment: "sandbox",
+      tradeId: "breet-trade",
+      status: "completed",
+      txHash: "tx",
+      address: "wallet",
+      cryptoAmount: 15,
+      amountUsd: 15,
+      rate: 1400,
+    });
+    expect(result).toEqual(existing);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.breetDeposit.upsert).toHaveBeenCalledTimes(1);
+    expect(tx.crypto_donations.create).not.toHaveBeenCalled();
+    expect(tx.cause.update).not.toHaveBeenCalled();
+    expect(recordEvent).not.toHaveBeenCalled();
+  });
+});

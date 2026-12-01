@@ -44,6 +44,17 @@ jest.mock("@/lib/causes/proof-milestones", () => ({
   syncMilestoneRequirements: jest.fn(),
 }));
 
+jest.mock("@/lib/payments/breet-inbox", () => ({
+  enqueueBreetEvent: jest.fn(),
+  attemptBreetEvent: jest.fn(),
+  isBreetTrackedEvent: jest.fn(),
+}));
+jest.mock("@/lib/payments/breet-processing", () => ({
+  breetEnvironment: () => "production",
+  processBreetTrade: jest.fn(),
+  processBreetSettlement: jest.fn(),
+}));
+
 jest.mock("@/lib/payments/breet", () => ({
   breetAssetNetwork: jest.fn(),
   fetchBreetTransaction: jest.fn(),
@@ -72,6 +83,7 @@ jest.mock("@/lib/prisma", () => ({
       updateMany: jest.fn(),
       create: jest.fn(),
     },
+    cryptoPaymentIntent: { findUnique: jest.fn().mockResolvedValue(null) },
     crypto_donations: {
       findFirst: jest.fn(),
     },
@@ -209,7 +221,10 @@ describe("QA Security & Performance Hardening", () => {
         url: `https://www.refreeg.com/api/webhooks/breet?checkStatus=true&causeId=${causeId}`,
         headers: new Headers({ "x-breet-checkout": token }),
       } as any);
-      expect(await res.json()).toEqual({ hasNewDonation: false });
+      expect(await res.json()).toEqual({
+        hasNewDonation: false,
+        paymentStatus: "awaiting_payment",
+      });
       expect(prisma.crypto_donations.findFirst).toHaveBeenCalledWith({
         where: {
           cause_id: causeId,

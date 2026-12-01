@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  breetAccountFingerprint,
   newBreetCheckoutLabel,
   signBreetCheckout,
 } from "@/lib/payments/breet-checkout";
@@ -11,6 +12,8 @@ import {
   findBreetWalletByLabel,
   generateBreetWalletAddress,
   getBreetHeaders,
+  getBreetEnv,
+  validateBreetBankAccount,
   resolveBreetBankId,
   resolveBreetDepositAssetId,
   updateBreetWalletBank,
@@ -75,10 +78,26 @@ export async function POST(req: Request) {
 
     const causeDetails = await prisma.cause.findUnique({
       where: { id: causeId },
-      include: { user: true },
+      include: {
+        user: {
+          select: {
+            id: true,
+            accountNumber: true,
+            bankName: true,
+            accountName: true,
+          },
+        },
+      },
     });
 
-    if (!causeDetails || !causeDetails.user || causeDetails.deleted_at) {
+    if (
+      !causeDetails ||
+      !causeDetails.user ||
+      causeDetails.deleted_at ||
+      causeDetails.status !== "approved" ||
+      causeDetails.paused ||
+      causeDetails.compliance_paused
+    ) {
       return NextResponse.json(
         { error: "Target campaign records not found" },
         { status: 404 },
@@ -89,7 +108,11 @@ export async function POST(req: Request) {
     const bankAccountNumber = creator.accountNumber;
     const bankName = creator.bankName;
 
-    if (!bankAccountNumber || !bankName) {
+    if (
+      !bankAccountNumber ||
+      !/^\d{10}$/.test(bankAccountNumber) ||
+      !bankName
+    ) {
       return NextResponse.json(
         {
           error:
@@ -139,12 +162,50 @@ export async function POST(req: Request) {
       );
     }
 
+    const environment = getBreetEnv();
+    if (
+      !["production", "sandbox"].includes(environment) ||
+      (environment === "sandbox" && process.env.BREET_ALLOW_SANDBOX !== "true")
+    ) {
+      return NextResponse.json(
+        { error: "Crypto environment is not configured" },
+        { status: 503 },
+      );
+    }
+    const validation = await validateBreetBankAccount(
+      bankId,
+      bankAccountNumber,
+    );
+    if (validation.status !== "valid") {
+      return NextResponse.json(
+        { error: "Unable to verify the organizer's settlement account." },
+        { status: validation.status === "invalid" ? 422 : 503 },
+      );
+    }
+    const normalizeName = (name: string) =>
+      name.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (
+      !creator.accountName ||
+      normalizeName(creator.accountName) !==
+        normalizeName(validation.accountName) ||
+      resolveBreetBankId(validation.bankName, banks) !== bankId
+    ) {
+      return NextResponse.json(
+        {
+          error: "The organizer must verify their settlement account details.",
+        },
+        { status: 422 },
+      );
+    }
     const label = newBreetCheckoutLabel(verifiedDonorId, causeId);
     const startedAt = Date.now();
     let assetId: string | null;
+    let assetIdentifier = "";
     try {
       const assets = await fetchBreetDepositAssets();
       assetId = resolveBreetDepositAssetId(assets, "USDT", "Solana");
+      assetIdentifier =
+        assets.find((asset) => asset.id === assetId)?.identifier || "";
     } catch (error) {
       console.error(
         "[Breet] Deposit assets unavailable",
@@ -155,25 +216,72 @@ export async function POST(req: Request) {
         { status: 503 },
       );
     }
-    if (!assetId) {
+    if (!assetId || !assetIdentifier) {
       return NextResponse.json(
         { error: "USDT on Solana is temporarily unavailable." },
         { status: 503 },
       );
     }
-    const checkoutResponse = (address: string) =>
-      NextResponse.json(
+    const intent = await prisma.cryptoPaymentIntent.create({
+      data: {
+        environment,
+        causeId,
+        donorId: sessionUserId || null,
+        beneficiaryId: creator.id,
+        bankId,
+        accountLast4: bankAccountNumber.slice(-4),
+        accountFingerprint: breetAccountFingerprint(
+          environment,
+          bankId,
+          bankAccountNumber,
+          signingSecret,
+        ),
+        assetId,
+        assetIdentifier,
+        label,
+        expiresAt: new Date(startedAt + 24 * 60 * 60 * 1000),
+      },
+    });
+    const checkoutResponse = async (wallet: {
+      id: string;
+      address: string;
+    }) => {
+      if (!wallet.id || !wallet.address)
+        throw new Error("Incomplete Breet wallet response");
+      await prisma.cryptoPaymentIntent.update({
+        where: { id: intent.id },
+        data: {
+          walletId: wallet.id,
+          address: wallet.address,
+        },
+      });
+      await prisma.cryptoPaymentIntent.updateMany({
+        where: { id: intent.id, status: "preparing" },
+        data: { status: "awaiting_payment" },
+      });
+      return NextResponse.json(
         {
           success: true,
-          source: "LIVE_BREET_GATEWAY",
-          address,
+          source:
+            environment === "sandbox"
+              ? "SANDBOX_BREET_GATEWAY"
+              : "LIVE_BREET_GATEWAY",
+          address: wallet.address,
           checkoutToken: signBreetCheckout(
-            { causeId, donorId: sessionUserId || null, address, startedAt },
+            {
+              causeId,
+              donorId: sessionUserId || null,
+              address: wallet.address,
+              startedAt,
+              intentId: intent.id,
+              environment,
+            },
             signingSecret,
           ),
         },
         { headers: { "Cache-Control": "no-store" } },
       );
+    };
 
     try {
       const wallet = await generateBreetWalletAddress({
@@ -183,7 +291,7 @@ export async function POST(req: Request) {
         accountNumber: bankAccountNumber,
         narration: NARRATION,
       });
-      return checkoutResponse(wallet.address);
+      return await checkoutResponse(wallet);
     } catch (genError: any) {
       // Recover only the exact checkout label and only after bank update succeeds.
       if (genError?.breetStatus === 400) {
@@ -201,7 +309,7 @@ export async function POST(req: Request) {
               { status: 503 },
             );
           }
-          return checkoutResponse(existing.address);
+          return await checkoutResponse(existing);
         }
       }
       console.error("💥 Breet address generation failed:", genError?.message);

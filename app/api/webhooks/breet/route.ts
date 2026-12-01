@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/prisma";
-import { createCryptoDonation } from "@/actions/donations/crypto-actions";
-import { syncMilestoneRequirements } from "@/lib/causes/proof-milestones";
+import { breetEnvironment } from "@/lib/payments/breet-processing";
 import {
-  breetAssetNetwork,
-  fetchBreetTransaction,
-  parseBreetLabel,
-} from "@/lib/payments/breet";
+  enqueueBreetEvent,
+  attemptBreetEvent,
+  isBreetTrackedEvent,
+} from "@/lib/payments/breet-inbox";
 import { getClientIp } from "@/lib/api/client-ip";
 import { isUuid } from "@/lib/uuid";
 import { verifyBreetCheckout } from "@/lib/payments/breet-checkout";
@@ -40,6 +39,49 @@ export async function GET(req: Request) {
         { status: 403 },
       );
     }
+    const environment = breetEnvironment();
+    if (checkout.environment && checkout.environment !== environment)
+      return NextResponse.json(
+        { error: "Invalid checkout environment" },
+        { status: 403 },
+      );
+    const intent = await prisma.cryptoPaymentIntent.findUnique({
+      where: {
+        environment_address: { environment, address: checkout.address },
+      },
+    });
+    if (checkout.intentId && intent?.id !== checkout.intentId)
+      return NextResponse.json(
+        { error: "Invalid checkout intent" },
+        { status: 403 },
+      );
+    if (
+      intent &&
+      (intent.causeId !== checkout.causeId ||
+        intent.donorId !== checkout.donorId)
+    )
+      return NextResponse.json({ error: "Invalid checkout" }, { status: 403 });
+    if (intent) {
+      const recorded = await prisma.breetDeposit.findFirst({
+        where: {
+          environment,
+          intentId: intent.id,
+          status: "completed",
+          donationId: { not: null },
+        },
+        select: { donationId: true },
+      });
+      return NextResponse.json(
+        {
+          hasNewDonation: Boolean(recorded),
+          paymentStatus: recorded ? "received" : intent.status,
+        },
+        {
+          headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" },
+        },
+      );
+    }
+    // Compatibility for in-flight checkouts issued before the migration.
     const recentRecord = await prisma.crypto_donations.findFirst({
       where: {
         cause_id: checkout.causeId,
@@ -53,10 +95,11 @@ export async function GET(req: Request) {
       select: { id: true },
     });
     return NextResponse.json(
-      { hasNewDonation: Boolean(recentRecord) },
       {
-        headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" },
+        hasNewDonation: Boolean(recentRecord),
+        paymentStatus: recentRecord ? "received" : "awaiting_payment",
       },
+      { headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" } },
     );
   } catch (err: any) {
     console.error("Breet webhook status check error:", err);
@@ -87,148 +130,46 @@ export async function POST(req: Request) {
     const incomingSecret = req.headers.get("x-webhook-secret") || "";
     const expectedSecret = process.env.BREET_WEBHOOK_SECRET || "";
 
-    if (expectedSecret) {
-      const providedBuf = Buffer.from(incomingSecret, "utf8");
-      const expectedBuf = Buffer.from(expectedSecret, "utf8");
-      if (
-        !incomingSecret ||
-        providedBuf.length !== expectedBuf.length ||
-        !timingSafeEqual(providedBuf, expectedBuf)
-      ) {
-        console.warn("❌ Webhook verification secret mismatch.");
-        return NextResponse.json(
-          { error: "Invalid signature key" },
-          { status: 401 },
-        );
-      }
-    } else if (process.env.NODE_ENV === "production") {
-      console.error(
-        "❌ BREET_WEBHOOK_SECRET is not configured; rejecting webhook",
-      );
+    if (!expectedSecret)
       return NextResponse.json(
         { error: "Webhook not configured" },
         { status: 503 },
       );
-    } else {
-      console.warn(
-        "⚠️ BREET_WEBHOOK_SECRET not set; accepting webhook outside production",
+    const providedBuf = Buffer.from(incomingSecret, "utf8");
+    const expectedBuf = Buffer.from(expectedSecret, "utf8");
+    if (
+      !incomingSecret ||
+      providedBuf.length !== expectedBuf.length ||
+      !timingSafeEqual(providedBuf, expectedBuf)
+    )
+      return NextResponse.json(
+        { error: "Invalid webhook secret" },
+        { status: 401 },
       );
-    }
+    breetEnvironment();
 
     const payload = await req.json();
 
-    if (!payload || !payload.event) {
+    if (!payload || typeof payload.event !== "string") {
       return NextResponse.json(
         { error: "Malformed payload container" },
         { status: 400 },
       );
     }
 
-    if (payload.event !== "trade.completed" || payload.status !== "completed") {
-      return NextResponse.json({
-        success: true,
-        message: "Acknowledged and ignoring non-terminal event sequence state",
-      });
-    }
-
-    const uniqueBreetEventId = payload.id ? String(payload.id) : null;
-
-    const existingTx = await prisma.crypto_donations.findFirst({
-      where: {
-        OR: [
-          { tx_signature: payload.txHash },
-          ...(uniqueBreetEventId ? [{ tx_hash: uniqueBreetEventId }] : []),
-        ],
-      },
-    });
-
-    if (existingTx) {
-      console.log(
-        `🛑 Event ${payload.txHash || uniqueBreetEventId} already accounted for. Exiting cleanly.`,
+    if (!isBreetTrackedEvent(payload.event))
+      return NextResponse.json({ success: true });
+    if (typeof payload.id !== "string" || !payload.id)
+      return NextResponse.json(
+        { error: "Missing provider ID" },
+        { status: 400 },
       );
-      return NextResponse.json({ success: true, message: "Already processed" });
-    }
-
-    const labelDescription: string = payload.destinationDescription || "";
-    const { donorId, causeId } = parseBreetLabel(labelDescription);
-
-    const finalAmountNaira = Math.round(
-      Number(payload.amountInUSD || 0) * Number(payload.rate || 0),
+    const eventId = await enqueueBreetEvent(payload);
+    const processed = await attemptBreetEvent(eventId);
+    return NextResponse.json(
+      { success: true, queued: !processed },
+      { status: processed ? 200 : 202 },
     );
-    const cryptoReceived = Number(payload.cryptoAmount || 0);
-    const verifiedNetwork = breetAssetNetwork(payload.asset);
-
-    if (causeId) {
-      const causeExists = await prisma.cause.findUnique({
-        where: { id: causeId },
-        select: { id: true },
-      });
-      if (!causeExists) {
-        console.error(
-          `💥 Label "${labelDescription}" resolved to unknown cause ${causeId}; skipping record`,
-        );
-        return NextResponse.json({
-          success: true,
-          message: "Unattributable trade acknowledged",
-        });
-      }
-    } else {
-      console.error(
-        `💥 Trade ${uniqueBreetEventId} has no parsable label ("${labelDescription}"); skipping record`,
-      );
-      return NextResponse.json({
-        success: true,
-        message: "Unattributable trade acknowledged",
-      });
-    }
-
-    const breetTrade = await fetchBreetTransaction(String(payload.id || ""));
-    if (breetTrade === "not-found") {
-      console.error(
-        `💥 Breet has no trade ${payload.id}; ignoring unverifiable webhook`,
-      );
-      return NextResponse.json({
-        success: true,
-        message: "Unverifiable trade acknowledged",
-      });
-    }
-    if (breetTrade === "unavailable") {
-      console.warn(
-        `⚠️ Could not verify trade ${payload.id} with Breet API; proceeding on verified IP+secret`,
-      );
-    }
-
-    const result = await createCryptoDonation({
-      cause_id: causeId,
-      user_id: donorId,
-      amount_in_naira: finalAmountNaira,
-      amount_in_crypto: cryptoReceived,
-      status: "completed",
-      tx_hash: uniqueBreetEventId || payload.txHash,
-      tx_signature: payload.txHash,
-
-      donor_wallet_address:
-        payload.senderAddress ||
-        payload.sourceAddress ||
-        "External Exchange Node",
-      recipient_address: payload.destinationAddress || "Breet Liquidity Node",
-      network: verifiedNetwork,
-      currency: "USDT",
-    });
-
-    Promise.resolve().then(async () => {
-      try {
-        await syncMilestoneRequirements(causeId);
-      } catch (bgError) {
-        console.error("[Webhook Background] Failed:", bgError);
-      }
-    });
-
-    return NextResponse.json({
-      success: true,
-      message: "Database tracking synchronized.",
-      donation_id: result.id,
-    });
   } catch (error: any) {
     console.error("💥 WEBHOOK PIPELINE CRASH:", error.message);
     return NextResponse.json(

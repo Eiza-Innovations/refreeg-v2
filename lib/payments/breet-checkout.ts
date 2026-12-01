@@ -40,6 +40,10 @@ export function verifyBreetCheckout(
       (value.donorId !== null && typeof value.donorId !== "string") ||
       typeof value.address !== "string" ||
       !value.address ||
+      (value.intentId !== undefined &&
+        (typeof value.intentId !== "string" || !value.intentId)) ||
+      (value.environment !== undefined &&
+        !["production", "sandbox"].includes(value.environment)) ||
       !Number.isSafeInteger(value.startedAt) ||
       value.startedAt > now ||
       now - value.startedAt > TTL_MS
@@ -49,4 +53,20 @@ export function verifyBreetCheckout(
   } catch {
     return null;
   }
+}
+
+// Store a keyed fingerprint rather than a second plaintext account number.
+export function breetAccountFingerprint(
+  environment: string,
+  bankId: string,
+  account: string,
+  secret: string,
+) {
+  if (!secret || !/^\d{10}$/.test(account))
+    throw new Error("Invalid settlement account fingerprint inputs");
+  return createHmac("sha256", secret)
+    .update(
+      JSON.stringify(["breet-beneficiary-v1", environment, bankId, account]),
+    )
+    .digest("hex");
 }
