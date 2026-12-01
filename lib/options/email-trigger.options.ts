@@ -1,12 +1,4 @@
-export type EmailTriggerEvent = {
-  key: string;
-  label: string;
-  audience: string;
-  /** Required events always send and cannot be switched off. */
-  required: boolean;
-  /** services/templates names this switch controls. Required events list none. */
-  templates: readonly string[];
-};
+import type { EmailTriggerEvent } from "@/types/email-types";
 
 /**
  * Events an admin can see on the Triggers tab. Events whose emails are not

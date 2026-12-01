@@ -158,3 +158,18 @@ export type ConfirmSendDialogProps = {
   onConfirm: () => void;
   onClose: () => void;
 };
+
+export type EmailTriggerEvent = {
+  key: string;
+  label: string;
+  audience: string;
+  /** Required events always send and cannot be switched off. */
+  required: boolean;
+  /** services/templates names this switch controls. Required events list none. */
+  templates: readonly string[];
+};
+
+export type TriggerColumnsOptions = {
+  pendingKey: string | null;
+  onToggle: (key: string, enabled: boolean) => void;
+};

@@ -1,13 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-/** Addresses may be separated by spaces, commas, semicolons or new lines. */
-const parseEmails = (text: string) =>
-  text
-    .split(/[\s,;]+/)
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean);
+import { parseEmails } from "@/lib/email/parse-emails";
 
 /**
  * A textarea backed by a list of addresses. Typing needs the raw text (a

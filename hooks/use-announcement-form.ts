@@ -10,7 +10,7 @@ import { sendTestAnnouncement } from "@/actions/admin/email-announcement-preview
 import { ANNOUNCEMENTS_KEY, useAnnouncement } from "@/hooks/use-email-admin";
 import { useToast } from "@/hooks/use-toast";
 import { useValidator } from "@/hooks/use-validator";
-import { defaultAudienceSpec } from "@/lib/email/audience-spec";
+import { emptyAnnouncementForm } from "@/lib/email/announcement-form";
 import { newBlock } from "@/lib/email/block-field";
 import { toDateTimeLocalValue } from "@/lib/format-date";
 import {
@@ -24,25 +24,12 @@ import type {
   EmailBlockType,
 } from "@/types/email-types";
 
-const emptyForm = () => ({
-  audience: defaultAudienceSpec(),
-  title: "",
-  // Fixed ids: this runs on the server too, and random ones would not match
-  // the browser's, breaking hydration of each field's label and id.
-  blocks: [
-    newBlock("heading", "start-heading"),
-    { ...newBlock("paragraph", "start-greeting"), text: "Hi {first_name}," },
-  ] as EmailBlock[],
-  sendLater: false,
-  sendAt: "",
-});
-
 /** Form state, block editing and submits for composing or editing an announcement. */
 export function useAnnouncementForm({
   editingId,
   onDone,
 }: AnnouncementFormOptions) {
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(emptyAnnouncementForm);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const { errors, validate, setErrors, clearError } = useValidator({
     store: form,
@@ -56,7 +43,7 @@ export function useAnnouncementForm({
   useEffect(() => {
     setErrors({});
     setSubmitError(null);
-    if (!editingId) return setForm(emptyForm());
+    if (!editingId) return setForm(emptyAnnouncementForm());
     if (!announcement) return;
     setForm({
       audience: announcement.audience,
@@ -131,7 +118,7 @@ export function useAnnouncementForm({
           : "Announcement is sending",
         description: "Follow its progress on the History tab.",
       });
-      setForm(emptyForm());
+      setForm(emptyAnnouncementForm());
       queryClient.invalidateQueries({ queryKey: ANNOUNCEMENTS_KEY });
       onDone();
     },

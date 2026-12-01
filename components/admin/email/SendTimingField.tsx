@@ -23,18 +23,18 @@ export function SendTimingField({
         onValueChange={(value) => onModeChange(value === "later")}
         className="flex flex-wrap items-center gap-4"
       >
-        <label className="flex items-center gap-2 text-sm text-ink">
+        <Label className="flex items-center gap-2 font-normal">
           <RadioGroupItem value="now" aria-label="Now" className={radioClass} />{" "}
           Now
-        </label>
-        <label className="flex items-center gap-2 text-sm text-ink">
+        </Label>
+        <Label className="flex items-center gap-2 font-normal">
           <RadioGroupItem
             value="later"
             aria-label="Schedule"
             className={radioClass}
           />{" "}
           Schedule
-        </label>
+        </Label>
         {sendLater && (
           <Input
             type="datetime-local"
