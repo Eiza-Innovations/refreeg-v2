@@ -116,7 +116,7 @@ describe("role-actions", () => {
 
       const result = await setUserRole("user-2", "manager");
 
-      expect(result).toBe(true);
+      expect(result).toEqual({ success: true, error: null });
       expect(mockPrisma.role.update).toHaveBeenCalledWith({
         where: { id: "role-1" },
         data: { role: "manager", updated_at: expect.any(Date) },
@@ -137,7 +137,7 @@ describe("role-actions", () => {
 
       const result = await setUserRole("user-2", "admin");
 
-      expect(result).toBe(true);
+      expect(result).toEqual({ success: true, error: null });
       expect(mockPrisma.role.create).toHaveBeenCalledWith({
         data: {
           user_id: "user-2",
@@ -148,10 +148,13 @@ describe("role-actions", () => {
       });
     });
 
-    it("returns false when caller is not admin", async () => {
+    it("returns an error when caller is not admin", async () => {
       mockGetUserRole.mockResolvedValue("manager");
 
-      expect(await setUserRole("user-2", "manager")).toBe(false);
+      expect(await setUserRole("user-2", "manager")).toEqual({
+        success: false,
+        error: "Only admins can change roles.",
+      });
       expect(mockPrisma.role.update).not.toHaveBeenCalled();
       expect(mockPrisma.role.create).not.toHaveBeenCalled();
     });
@@ -258,9 +261,13 @@ describe("role-actions", () => {
       await listUsersWithRolesPage({ search: "  Ada " });
 
       const expectedWhere = {
-        OR: [
-          { email: { contains: "Ada", mode: "insensitive" } },
-          { fullName: { contains: "Ada", mode: "insensitive" } },
+        AND: [
+          {
+            OR: [
+              { email: { contains: "Ada", mode: "insensitive" } },
+              { fullName: { contains: "Ada", mode: "insensitive" } },
+            ],
+          },
         ],
       };
       expect(mockPrisma.user.findMany.mock.calls[0][0].where).toEqual(
@@ -268,6 +275,67 @@ describe("role-actions", () => {
       );
       expect(mockPrisma.user.count).toHaveBeenCalledWith({
         where: expectedWhere,
+      });
+    });
+
+    it("filters by status, role and joined date alongside search", async () => {
+      mockPrisma.user.findMany.mockResolvedValue([]);
+      mockPrisma.user.count.mockResolvedValue(0);
+
+      await listUsersWithRolesPage({
+        search: "Ada",
+        filters: { status: "blocked", role: "user", joined: "7d" },
+      });
+
+      const [search, ...filters] =
+        mockPrisma.user.findMany.mock.calls[0][0].where.AND;
+      expect(search.OR).toHaveLength(2);
+      expect(filters).toEqual([
+        { isBlocked: true },
+        { roles: { none: { role: { in: ["admin", "manager"] } } } },
+        { createdAt: { gte: expect.any(Date) } },
+      ]);
+      expect(mockPrisma.kyc_verifications.findMany).not.toHaveBeenCalled();
+    });
+
+    it("counts accounts with no blocked flag as active", async () => {
+      mockPrisma.user.findMany.mockResolvedValue([]);
+      mockPrisma.user.count.mockResolvedValue(0);
+
+      await listUsersWithRolesPage({ filters: { status: "active" } });
+
+      expect(mockPrisma.user.findMany.mock.calls[0][0].where.AND[1]).toEqual({
+        OR: [{ isBlocked: false }, { isBlocked: null }],
+      });
+    });
+
+    it("filters KYC by each user's latest submission", async () => {
+      mockPrisma.user.findMany.mockResolvedValue([]);
+      mockPrisma.user.count.mockResolvedValue(0);
+      mockPrisma.kyc_verifications.findMany.mockResolvedValue([
+        { user_id: "u1", status: "approved" },
+        { user_id: "u2", status: "pending" },
+      ]);
+
+      await listUsersWithRolesPage({ filters: { kyc: "pending" } });
+      expect(mockPrisma.user.findMany.mock.calls[0][0].where.AND[1]).toEqual({
+        id: { in: ["u2"] },
+      });
+
+      await listUsersWithRolesPage({ filters: { kyc: "none" } });
+      expect(mockPrisma.user.findMany.mock.calls[1][0].where.AND[1]).toEqual({
+        id: { notIn: ["u1", "u2"] },
+      });
+    });
+
+    it("ignores unknown filter values", async () => {
+      mockPrisma.user.findMany.mockResolvedValue([]);
+      mockPrisma.user.count.mockResolvedValue(0);
+
+      await listUsersWithRolesPage({ filters: { status: "bogus", role: "x" } });
+
+      expect(mockPrisma.user.findMany.mock.calls[0][0].where).toEqual({
+        AND: [{}],
       });
     });
 

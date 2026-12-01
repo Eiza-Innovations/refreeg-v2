@@ -59,8 +59,10 @@ const createWrapper = () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return ({ children }: { children: React.ReactNode }) =>
+  const Wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client }, children);
+  Wrapper.displayName = "QueryWrapper";
+  return Wrapper;
 };
 
 describe("useAdmin", () => {
@@ -75,7 +77,7 @@ describe("useAdmin", () => {
     mockGetCauseEdits.mockResolvedValue([]);
     mockListAdminPetitions.mockResolvedValue([]);
     mockGetPetitionEdits.mockResolvedValue([]);
-    mockSetUserRole.mockResolvedValue(true);
+    mockSetUserRole.mockResolvedValue({ success: true, error: null });
   });
 
   it("exposes admin role flags and data helpers", async () => {

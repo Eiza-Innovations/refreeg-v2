@@ -11,7 +11,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-jest.mock("@/actions/admin/role-actions", () => ({
+jest.mock("@/lib/auth/admin-auth", () => ({
   getUserRole: jest.fn(),
 }));
 
@@ -26,7 +26,7 @@ jest.mock("@/lib/auth/account-deletion", () => ({
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
-import { getUserRole } from "@/actions/admin/role-actions";
+import { getUserRole } from "@/lib/auth/admin-auth";
 import { logAdminActivity } from "@/actions/admin/database-actions";
 import { executeUserAccountDeletion } from "@/lib/auth/account-deletion";
 import {
@@ -72,7 +72,7 @@ describe("user-actions", () => {
     it("blocks a user, invalidates active sessions, and logs action when caller is admin", async () => {
       const result = await blockUser("user-2");
 
-      expect(result).toBe(true);
+      expect(result).toEqual({ success: true, error: null });
       expect(mockPrisma.user.update).toHaveBeenCalledWith({
         where: { id: "user-2" },
         data: {
@@ -88,31 +88,43 @@ describe("user-actions", () => {
       expect(revalidatePath).toHaveBeenCalledWith("/dashboard/admin/users");
     });
 
-    it("returns false when session is missing", async () => {
+    it("returns an error when session is missing", async () => {
       mockAuth.mockResolvedValue(null);
 
-      expect(await blockUser("user-2")).toBe(false);
+      expect(await blockUser("user-2")).toEqual({
+        success: false,
+        error: "Sign in again to block users.",
+      });
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
 
-    it("returns false when caller attempts to block themselves", async () => {
-      expect(await blockUser("admin-1")).toBe(false);
+    it("returns an error when caller attempts to block themselves", async () => {
+      expect(await blockUser("admin-1")).toEqual({
+        success: false,
+        error: "You can't block your own account.",
+      });
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
 
-    it("returns false when manager attempts to block an admin", async () => {
+    it("returns an error when manager attempts to block an admin", async () => {
       mockGetUserRole.mockImplementation(async (id: string) =>
         id === "admin-1" ? "manager" : "admin",
       );
 
-      expect(await blockUser("other-admin")).toBe(false);
+      expect(await blockUser("other-admin")).toEqual({
+        success: false,
+        error: "Managers can't block admin accounts.",
+      });
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
 
-    it("returns false when caller lacks permission", async () => {
+    it("returns an error when caller lacks permission", async () => {
       mockGetUserRole.mockResolvedValue("user");
 
-      expect(await blockUser("user-2")).toBe(false);
+      expect(await blockUser("user-2")).toEqual({
+        success: false,
+        error: "Only admins and managers can block users.",
+      });
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
   });
@@ -123,7 +135,7 @@ describe("user-actions", () => {
 
       const result = await unblockUser("user-2");
 
-      expect(result).toBe(true);
+      expect(result).toEqual({ success: true, error: null });
       expect(mockPrisma.user.update).toHaveBeenCalledWith({
         where: { id: "user-2" },
         data: { isBlocked: false, updatedAt: expect.any(Date) },
@@ -171,7 +183,7 @@ describe("user-actions", () => {
       mockAuth.mockResolvedValue(null);
 
       expect(await deleteUserAccount("admin-1")).toEqual({
-        error: "Not authenticated",
+        error: "Sign in again to delete your account.",
       });
     });
 
@@ -218,7 +230,7 @@ describe("user-actions", () => {
     it("deletes a user when caller is admin", async () => {
       const result = await deleteUserAsAdmin("user-2");
 
-      expect(result).toEqual({ error: null });
+      expect(result).toEqual({ success: true, error: null });
       expect(mockLogAdminActivity).toHaveBeenCalledWith(
         "delete-user",
         "admin-1",
@@ -229,7 +241,7 @@ describe("user-actions", () => {
     it("returns error when caller attempts to delete themselves", async () => {
       const result = await deleteUserAsAdmin("admin-1");
 
-      expect(result.error).toContain("cannot delete your own account");
+      expect(result.error).toContain("can't delete your own account");
       expect(mockExecuteDeletion).not.toHaveBeenCalled();
     });
 
@@ -241,7 +253,8 @@ describe("user-actions", () => {
       const result = await deleteUserAsAdmin("other-admin");
 
       expect(result).toEqual({
-        error: "Unauthorized: Managers cannot delete admin accounts",
+        success: false,
+        error: "Managers can't delete admin accounts.",
       });
       expect(mockExecuteDeletion).not.toHaveBeenCalled();
     });
@@ -252,7 +265,8 @@ describe("user-actions", () => {
       const result = await deleteUserAsAdmin("user-2");
 
       expect(result).toEqual({
-        error: "Unauthorized: Only admins and managers can delete users",
+        success: false,
+        error: "Only admins and managers can delete users.",
       });
       expect(mockExecuteDeletion).not.toHaveBeenCalled();
     });

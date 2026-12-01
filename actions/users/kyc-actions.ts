@@ -512,7 +512,7 @@ export async function sendKycReminderToUnverifiedUsers(): Promise<{
       sent: 0,
       failed: 0,
       skipped: 0,
-      error: error instanceof Error ? error.message : "Something went wrong",
+      error: "Couldn't send KYC reminders. Try again.",
     };
   }
 }

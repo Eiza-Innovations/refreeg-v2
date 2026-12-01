@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/auth";
-import { getUserRole } from "@/actions/admin/role-actions";
+import { getUserRole } from "@/lib/auth/admin-auth";
 import { getAdminWishlistQueue } from "@/actions/admin/admin-wishlist-actions";
 import { WishlistQueueClient } from "./wishlist-queue-client";
 

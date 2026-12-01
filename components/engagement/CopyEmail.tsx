@@ -2,11 +2,8 @@
 
 import { useState } from "react";
 import { Copy, Check } from "lucide-react";
+import type { CopyEmailProps } from "@/types/role-types";
 import { toast } from "@/hooks/use-toast";
-
-interface CopyEmailProps {
-  email: string;
-}
 
 export function CopyEmail({ email }: CopyEmailProps) {
   const [copied, setCopied] = useState(false);
@@ -35,13 +32,13 @@ export function CopyEmail({ email }: CopyEmailProps) {
 
   return (
     <span
-      className="text-sm text-muted-foreground cursor-pointer  transition-colors flex items-center space-x-1"
+      className="flex cursor-pointer items-center space-x-1 text-sm text-ink/50 transition-colors hover:text-ink"
       onClick={copyToClipboard}
       title="Click to copy email"
     >
       <span>{email}</span>
       {copied ? (
-        <Check className="h-3 w-3 text-green-500" />
+        <Check className="h-3 w-3 text-forest" />
       ) : (
         <Copy className="h-3 w-3" />
       )}

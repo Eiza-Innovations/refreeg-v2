@@ -1,13 +1,21 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { DAY_MS } from "@/lib/campaign-analytics/period";
+import {
+  adminUserFiltersSchema,
+  type AdminUserFilters,
+} from "@/lib/schemas/admin-user-filters.schema";
 import { auth } from "@/lib/auth/auth";
 import { revalidatePath } from "next/cache";
 import { getUserRole } from "@/lib/auth/admin-auth";
-import { UserWithRole } from "@/types";
-export { getUserRole };
-
-export type UserRole = "admin" | "manager" | "user";
+import type { UserWithRole } from "@/types";
+import type {
+  AdminActionResult,
+  UserRole,
+  UsersWithRolesPage,
+} from "@/types/role-types";
 
 export async function getUserRoleInfo(userId: string): Promise<{
   isAdmin: boolean;
@@ -30,59 +38,54 @@ export async function isAdminOrManager(userId: string): Promise<boolean> {
 export async function setUserRole(
   userId: string,
   role: UserRole,
-): Promise<boolean> {
+): Promise<AdminActionResult> {
   const session = await auth();
-
   if (!session?.user?.id) {
-    console.error("No authenticated user");
-    return false;
+    return { success: false, error: "Sign in again to change roles." };
   }
 
   const currentUserRole = await getUserRole(session.user.id);
-
   if (currentUserRole !== "admin") {
-    console.error("Only admins can set roles");
-    return false;
+    return { success: false, error: "Only admins can change roles." };
   }
 
-  const existingRole = await prisma.role.findFirst({
-    where: { user_id: userId },
-  });
+  try {
+    const existingRole = await prisma.role.findFirst({
+      where: { user_id: userId },
+      select: { id: true },
+    });
+    const now = new Date();
 
-  if (existingRole) {
-    await prisma.role.update({
-      where: { id: existingRole.id },
+    if (existingRole) {
+      await prisma.role.update({
+        where: { id: existingRole.id },
+        data: { role, updated_at: now },
+      });
+    } else {
+      await prisma.role.create({
+        data: { user_id: userId, role, created_at: now, updated_at: now },
+      });
+    }
+
+    await prisma.logs.create({
       data: {
-        role,
-        updated_at: new Date(),
+        action:
+          role === "manager"
+            ? "appoint-manager"
+            : role === "admin"
+              ? "appoint-admin"
+              : "remove-manager",
+        admin_id: session.user.id,
+        created_at: now,
       },
     });
-  } else {
-    await prisma.role.create({
-      data: {
-        user_id: userId,
-        role,
-        created_at: new Date(),
-        updated_at: new Date(),
-      },
-    });
+  } catch (error) {
+    console.error("setUserRole failed:", error);
+    return { success: false, error: "Couldn't change this role. Try again." };
   }
-
-  await prisma.logs.create({
-    data: {
-      action:
-        role === "manager"
-          ? "appoint-manager"
-          : role === "admin"
-            ? "appoint-admin"
-            : "remove-manager",
-      admin_id: session.user.id,
-      created_at: new Date(),
-    },
-  });
 
   revalidatePath("/dashboard/admin/users");
-  return true;
+  return { success: true, error: null };
 }
 
 async function requireAdminOrManagerForUsers() {
@@ -109,6 +112,54 @@ function userSearchWhere(search?: string) {
       { fullName: { contains: query, mode: "insensitive" as const } },
     ],
   };
+}
+
+const JOINED_DAYS = { "7d": 7, "30d": 30, "90d": 90, "365d": 365 } as const;
+const STAFF_ROLES = ["admin", "manager"];
+
+async function userFilterWhere(
+  filters: AdminUserFilters,
+): Promise<Prisma.UserWhereInput[]> {
+  const where: Prisma.UserWhereInput[] = [];
+
+  if (filters.status === "blocked") where.push({ isBlocked: true });
+  // is_blocked is NULL for most accounts; NOT (is_blocked = true) would drop them.
+  if (filters.status === "active") {
+    where.push({ OR: [{ isBlocked: false }, { isBlocked: null }] });
+  }
+
+  if (filters.role === "user") {
+    where.push({ roles: { none: { role: { in: STAFF_ROLES } } } });
+  } else if (filters.role !== "all") {
+    where.push({ roles: { some: { role: filters.role } } });
+  }
+
+  if (filters.joined !== "all") {
+    const since = new Date(Date.now() - JOINED_DAYS[filters.joined] * DAY_MS);
+    where.push({ createdAt: { gte: since } });
+  }
+
+  if (filters.kyc !== "all") {
+    // Each user's most recent submission decides their KYC state.
+    const latest = await prisma.kyc_verifications.findMany({
+      distinct: ["user_id"],
+      orderBy: [{ user_id: "asc" }, { created_at: "desc" }],
+      select: { user_id: true, status: true },
+    });
+    if (filters.kyc === "none") {
+      where.push({ id: { notIn: latest.map((row) => row.user_id) } });
+    } else {
+      where.push({
+        id: {
+          in: latest
+            .filter((row) => row.status === filters.kyc)
+            .map((row) => row.user_id),
+        },
+      });
+    }
+  }
+
+  return where;
 }
 
 const USER_LIST_SELECT = {
@@ -176,28 +227,27 @@ async function attachRolesAndKyc(
   });
 }
 
-export interface UsersWithRolesPage {
-  users: UserWithRole[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
-}
-
 export async function listUsersWithRolesPage({
   page = 1,
   pageSize = 25,
   search,
+  filters,
 }: {
   page?: number;
   pageSize?: number;
   search?: string;
+  filters?: Partial<Record<keyof AdminUserFilters, string>>;
 } = {}): Promise<UsersWithRolesPage> {
   await requireAdminOrManagerForUsers();
 
   const safePageSize = Math.min(Math.max(Math.floor(pageSize) || 25, 1), 100);
   const safePage = Math.max(Math.floor(page) || 1, 1);
-  const where = userSearchWhere(search);
+  const where: Prisma.UserWhereInput = {
+    AND: [
+      userSearchWhere(search),
+      ...(await userFilterWhere(adminUserFiltersSchema.parse(filters ?? {}))),
+    ],
+  };
 
   const [rows, total] = await Promise.all([
     prisma.user.findMany({
