@@ -206,13 +206,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let causeSubAccountCode: string | null = null;
+
     if (!isCardSetup) {
       if (!isUuid(data.causeId)) {
         return apiError("Invalid causeId format", 400);
       }
       const cause = await prisma.cause.findUnique({
         where: { id: data.causeId },
-        select: { status: true, paused: true, compliance_paused: true },
+        select: {
+          status: true,
+          paused: true,
+          compliance_paused: true,
+          user: { select: { subAccountCode: true } },
+        },
       });
       if (!cause) {
         return apiError("Cause not found", 404);
@@ -226,6 +233,7 @@ export async function POST(request: NextRequest) {
       if (cause.status !== "approved" || cause.paused) {
         return apiError("This cause is not accepting donations currently", 403);
       }
+      causeSubAccountCode = cause.user?.subAccountCode?.trim() || null;
     }
 
     const tipAmount = isCardSetup ? 0 : Number(data.tipAmount ?? 0);
@@ -238,14 +246,15 @@ export async function POST(request: NextRequest) {
     }
     const isInternational =
       !isLocalOnlyPaystackChannel(channel) && Boolean(data.isInternational);
-    const totalAmount = isCardSetup
-      ? numAmount
+    const breakdown = isCardSetup
+      ? null
       : calculatePaymentBreakdown({
           amount: numAmount,
           provider: "paystack",
           tipAmount,
           isInternational,
-        }).totalCharge;
+        });
+    const totalAmount = isCardSetup ? numAmount : breakdown!.totalCharge;
     const totalKobo = Math.round(totalAmount * 100);
 
     const normalizedEmail = String(data.email).trim().toLowerCase();
@@ -336,6 +345,14 @@ export async function POST(request: NextRequest) {
       amount: totalKobo,
       metadata,
     };
+
+    if (!isCardSetup && causeSubAccountCode && breakdown) {
+      chargePayload.subaccount = causeSubAccountCode;
+      chargePayload.bearer = "account";
+      chargePayload.transaction_charge = Math.round(
+        breakdown.providerSplitCharge * 100,
+      );
+    }
 
     if (channel === "bank_transfer") {
       chargePayload.bank_transfer = {};
