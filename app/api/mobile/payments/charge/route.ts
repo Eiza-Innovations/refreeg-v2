@@ -302,6 +302,7 @@ export async function POST(request: NextRequest) {
     }
 
     const metadata = {
+      fee_policy: "independent-v1",
       amount: numAmount,
       tip_amount: tipAmount,
       customer_name: effectiveDonorName,

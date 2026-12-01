@@ -51,6 +51,38 @@ describe("Paystack Charge Processing - Wishlist Branch", () => {
     });
   });
 
+  it.each([
+    [1012000, "independent-v1", true],
+    [1010000, undefined, true],
+    [1010000, "independent-v1", false],
+  ])(
+    "verifies a large gift total %s under policy %s",
+    async (total, feePolicy, expected) => {
+      const original = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+      try {
+        mockVerifyTransactionFull.mockResolvedValue({
+          status: "success",
+          amount: Number(total) * 100,
+          metadata: {
+            wishlist_item_id: "item-123",
+            amount: 1_000_000,
+            fee_policy: feePolicy,
+          },
+        });
+        const result = await processSuccessfulCharge("large_gift_ref");
+        expect(result.ok).toBe(expected);
+        expect(mockRecordWishlistContribution).toHaveBeenCalledTimes(
+          expected ? 1 : 0,
+        );
+      } finally {
+        if (original === undefined)
+          delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+        else process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = original;
+      }
+    },
+  );
+
   it("records a wishlist contribution from wishlist metadata without any cause_id", async () => {
     mockVerifyTransactionFull.mockResolvedValue({
       status: "success",

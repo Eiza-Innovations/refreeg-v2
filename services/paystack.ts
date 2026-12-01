@@ -95,6 +95,7 @@ const Paystack = {
         ...(data.plan ? { plan: data.plan } : {}),
         ...(data.channels?.length ? { channels: data.channels } : {}),
         metadata: {
+          fee_policy: "independent-v1",
           amount: data.amount,
           tip_amount: data.tipAmount || 0,
           customer_name: data.full_name,

@@ -109,7 +109,7 @@ describe("ContributeSheet", () => {
     ).toHaveAttribute("aria-checked", "true");
   });
 
-  it("restates the exact amount, item and giver on the confirm step", () => {
+  it("restates the gift, giver, and fee breakdown on the confirm step", () => {
     renderSheet({
       viewer: { id: "u-1", name: "Adaeze", email: "adaeze@example.com" },
     });
@@ -119,6 +119,12 @@ describe("ContributeSheet", () => {
     expect(screen.getAllByText("Confirm your gift").length).toBeGreaterThan(0);
     expect(screen.getByText("A new study desk")).toBeInTheDocument();
     expect(screen.getByText(naira(2500))).toBeInTheDocument();
+    expect(
+      screen.getByText("RefreeG service fee").nextElementSibling,
+    ).toHaveTextContent(naira(calculateServiceFee(2500)));
+    expect(
+      screen.getByText("Paystack Processing Fee").nextElementSibling,
+    ).toHaveTextContent(naira(calculateProviderFee(2500, "paystack")));
     expect(
       screen.getByText(naira(totalFor(2500, "paystack"))),
     ).toBeInTheDocument();
@@ -396,6 +402,9 @@ describe("ContributeSheet", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: "Flutterwave" }));
     fireEvent.click(screen.getByRole("button", { name: "Review gift" }));
+    expect(
+      screen.getByText("Flutterwave Processing Fee").nextElementSibling,
+    ).toHaveTextContent(naira(calculateProviderFee(2500, "flutterwave")));
     fireEvent.click(screen.getByRole("button", { name: /Give ₦/ }));
 
     await waitFor(() =>
@@ -459,7 +468,7 @@ describe("ContributeSheet", () => {
       initialAmount: 3000,
     });
 
-    expect(screen.getByLabelText("Amount in naira")).toHaveValue(3000);
+    expect(screen.getByLabelText("Amount in naira")).toHaveValue("3,000");
     expect(screen.getByRole("radio", { name: "Other" })).toHaveAttribute(
       "aria-checked",
       "true",

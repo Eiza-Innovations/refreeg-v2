@@ -48,6 +48,36 @@ describe("Paystack Charge Processing - Referral Attribution", () => {
     jest.clearAllMocks();
   });
 
+  it.each([
+    [1012000, "independent-v1", true],
+    [1010000, undefined, true],
+    [1010000, "independent-v1", false],
+  ])(
+    "verifies a large gift total %s under policy %s",
+    async (total, feePolicy, expected) => {
+      const original = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+      try {
+        mockVerifyTransactionFull.mockResolvedValue({
+          status: "success",
+          amount: Number(total) * 100,
+          metadata: {
+            cause_id: "cause-paystack-123",
+            amount: 1_000_000,
+            fee_policy: feePolicy,
+          },
+        });
+        const result = await processSuccessfulCharge("large_gift_ref");
+        expect(result.ok).toBe(expected);
+        expect(mockCreateDonation).toHaveBeenCalledTimes(expected ? 1 : 0);
+      } finally {
+        if (original === undefined)
+          delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+        else process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = original;
+      }
+    },
+  );
+
   it("extracts ref_v1 from Paystack metadata and passes to createDonation", async () => {
     mockVerifyTransactionFull.mockResolvedValue({
       status: "success",

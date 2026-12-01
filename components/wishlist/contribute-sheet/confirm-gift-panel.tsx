@@ -16,7 +16,8 @@ import { PaystackFallbackCard } from "./paystack-fallback-card";
 export function ConfirmGiftPanel({
   itemName,
   amount,
-  fees,
+  serviceFee,
+  providerFee,
   giverName,
   form,
   overfund,
@@ -29,7 +30,8 @@ export function ConfirmGiftPanel({
 }: {
   itemName: string;
   amount: number;
-  fees: number;
+  serviceFee: number;
+  providerFee: number;
   giverName: string;
   form: ContributeFormState;
   overfund: OverfundState;
@@ -41,6 +43,8 @@ export function ConfirmGiftPanel({
   onFallbackRetry: () => void;
 }) {
   const message = form.message.trim();
+  const providerName =
+    form.provider === "paystack" ? "Paystack" : "Flutterwave";
   return (
     <div className="rounded-3xl bg-surface p-6 sm:p-7">
       <ContributeSheetHeader>
@@ -57,13 +61,17 @@ export function ConfirmGiftPanel({
           <dd className="font-semibold text-ink">{formatNaira(amount)}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4">
-          <dt className="text-ink/55">Fees</dt>
-          <dd className="text-ink">{formatNaira(fees)}</dd>
+          <dt className="text-ink/55">RefreeG service fee</dt>
+          <dd className="text-ink">{formatNaira(serviceFee)}</dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-4">
+          <dt className="text-ink/55">{providerName} Processing Fee</dt>
+          <dd className="text-ink">{formatNaira(providerFee)}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 border-t border-hairline pt-3">
           <dt className="text-ink/55">You pay</dt>
           <dd className="font-fraunces text-xl font-medium text-ink">
-            {formatNaira(amount + fees)}
+            {formatNaira(amount + serviceFee + providerFee)}
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-4">

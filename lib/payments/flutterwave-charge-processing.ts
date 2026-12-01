@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import Flutterwave from "@/services/flutterwave";
 import {
-  calculateLegacyProviderFee,
+  calculateLegacyCheckoutTotals,
   calculateProviderFee,
   calculateServiceFee,
 } from "@/lib/utils";
@@ -63,6 +63,7 @@ function hasExpectedFlutterwaveTotal(
   chargedAmount: number,
   baseAmount: number,
   tipAmount: number,
+  feePolicy: unknown,
 ): { ok: boolean; expectedTotal: number } {
   const serviceFee = calculateServiceFee(baseAmount, "flutterwave");
 
@@ -72,11 +73,11 @@ function hasExpectedFlutterwaveTotal(
     calculateProviderFee(baseAmount, "flutterwave", tipAmount) +
     tipAmount;
 
-  const legacyTotal =
-    baseAmount +
-    serviceFee +
-    calculateLegacyProviderFee(baseAmount, "flutterwave") +
-    tipAmount;
+  const legacyTotals = calculateLegacyCheckoutTotals(
+    baseAmount,
+    "flutterwave",
+    tipAmount,
+  );
 
   const chargedKobo = Math.round(chargedAmount * 100);
 
@@ -88,7 +89,10 @@ function hasExpectedFlutterwaveTotal(
       Number.isFinite(tipAmount) &&
       tipAmount >= 0 &&
       (Math.abs(chargedKobo - Math.round(expectedTotal * 100)) <= 1 ||
-        Math.abs(chargedKobo - Math.round(legacyTotal * 100)) <= 1),
+        (!feePolicy &&
+          legacyTotals.some(
+            (total) => Math.abs(chargedKobo - Math.round(total * 100)) <= 1,
+          ))),
     expectedTotal,
   };
 }
@@ -146,7 +150,12 @@ export async function processFlutterwaveCharge({
 
   if (meta.wishlist_item_id) {
     const baseAmount = Number(meta.amount);
-    const check = hasExpectedFlutterwaveTotal(chargedAmount, baseAmount, 0);
+    const check = hasExpectedFlutterwaveTotal(
+      chargedAmount,
+      baseAmount,
+      0,
+      meta.fee_policy,
+    );
 
     if (!check.ok) {
       console.error(
@@ -186,6 +195,7 @@ export async function processFlutterwaveCharge({
     chargedAmount,
     baseAmount,
     tipAmount,
+    meta.fee_policy,
   );
 
   if (!check.ok) {

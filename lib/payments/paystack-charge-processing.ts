@@ -1,7 +1,7 @@
 import { createDonation } from "@/actions/donations/donation-actions";
 import { verifyTransactionFull } from "@/services/payment-provider";
 import {
-  calculateLegacyProviderFee,
+  calculateLegacyCheckoutTotals,
   calculateProviderFee,
   calculateServiceFee,
 } from "@/lib/utils";
@@ -23,7 +23,7 @@ type VerifiedPaystackTx = {
 };
 
 function expectedKoboFor(
-  full: { amount?: number },
+  full: VerifiedPaystackTx,
   giftNaira: number,
   tipNaira: number,
 ): { ok: boolean; chargedKobo: number; expectedTotalNaira: number } {
@@ -35,13 +35,11 @@ function expectedKoboFor(
     tipNaira;
 
   const expectedTotalKobo = Math.round(expectedTotalNaira * 100);
-  const legacyTotalKobo = Math.round(
-    (giftNaira +
-      serviceFee +
-      calculateLegacyProviderFee(giftNaira, "paystack") +
-      tipNaira) *
-      100,
-  );
+  const legacyTotalsKobo = calculateLegacyCheckoutTotals(
+    giftNaira,
+    "paystack",
+    tipNaira,
+  ).map((total) => Math.round(total * 100));
 
   const chargedKobo = Number(full.amount);
 
@@ -52,7 +50,8 @@ function expectedKoboFor(
       giftNaira > 0 &&
       Number.isFinite(tipNaira) &&
       tipNaira >= 0 &&
-      (chargedKobo === expectedTotalKobo || chargedKobo === legacyTotalKobo),
+      (chargedKobo === expectedTotalKobo ||
+        (!full.metadata?.fee_policy && legacyTotalsKobo.includes(chargedKobo))),
     chargedKobo,
     expectedTotalNaira,
   };

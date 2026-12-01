@@ -64,6 +64,7 @@ const Flutterwave = {
             : `Donation to cause ${data.causeId}`,
         },
         meta: {
+          fee_policy: "independent-v1",
           amount: data.amount,
           tip_amount: data.tipAmount || 0,
           customer_name: data.full_name || "",

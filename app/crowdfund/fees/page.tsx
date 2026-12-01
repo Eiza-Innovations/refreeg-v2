@@ -32,7 +32,7 @@ const rows: { title: string; body: string[] }[] = [
     title: "Platform service fee",
     body: [
       "RefreeG charges a platform service fee of 2% of the donation. It is capped at ₦10,000 per donation.",
-      "The service fee and the processing fee together are capped at ₦10,000 per donation. When a large gift would go over that, the service fee is reduced so your total fees stay within ₦10,000. Flutterwave's processing fee is not capped, so on very large gifts (above about ₦705,000) it can exceed ₦10,000 on its own. In that case no service fee is charged.",
+      "The ₦10,000 cap applies only to the platform service fee. Payment processing fees are calculated separately, so combined fees may exceed ₦10,000.",
       "Any change to the service fee is published on this page before it takes effect and applies going forward, never retroactively.",
     ],
   },
@@ -43,7 +43,7 @@ const rows: { title: string; body: string[] }[] = [
   {
     title: "Wishlist gifts",
     body: [
-      "Gifts to wishlist items follow the same model: the giver pays the amount plus the platform service fee and the provider's processing fee, with the same combined ₦10,000 cap. Wishlist owners without verified payout details can collect up to ₦500,000 in total gifts; completing verification in settings lifts the cap automatically.",
+      "Gifts to wishlist items follow the same model: the giver pays the amount plus the platform service fee and the provider's processing fee, with the same ₦10,000 platform service fee cap and separate processing fees. Wishlist owners without verified payout details can collect up to ₦500,000 in total gifts; completing verification in settings lifts the cap automatically.",
     ],
   },
   {
@@ -78,7 +78,7 @@ export default function FeePolicyPage() {
         Fee Policy
       </h1>
       <p className="mt-3 text-sm text-ink/60">
-        Last updated 30 November 2026 · Eiza Innovations Limited (RC 8032815)
+        Last updated 1 December 2026 · Eiza Innovations Limited (RC 8032815)
       </p>
       <p className="mt-6 text-base leading-7 text-ink/70">
         Every fee on RefreeG, up front. No hidden charges, no fine print

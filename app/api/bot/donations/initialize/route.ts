@@ -1,3 +1,4 @@
+import { calculateServiceFee, calculateProviderFee } from "@/lib/utils";
 import { NextRequest, NextResponse } from "next/server";
 import {
   validateApiKey,
@@ -258,12 +259,18 @@ export async function POST(req: NextRequest) {
       return response;
     }
 
-    const serviceFee = data.amount * 0.02;
+    const serviceFee = calculateServiceFee(data.amount, "paystack");
+    const providerFee = calculateProviderFee(
+      data.amount,
+      "paystack",
+      data.tip_amount ?? 0,
+    );
 
     const transactionData: TransactionData = {
       id: auth.userId,
       amount: data.amount,
       serviceFee,
+      providerFee,
       tipAmount: data.tip_amount,
       causeId: data.campaign_id,
       email: data.email,

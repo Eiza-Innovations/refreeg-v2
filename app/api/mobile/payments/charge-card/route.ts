@@ -236,6 +236,7 @@ export async function POST(request: NextRequest) {
         subaccount,
         bearer: "account",
         metadata: {
+          fee_policy: "independent-v1",
           cause_id: causeId,
           user_id: user.id,
           amount: numAmount,

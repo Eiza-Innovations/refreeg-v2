@@ -35,7 +35,7 @@ describe("lib/utils", () => {
       expect(calculateServiceFee(1)).toBe(0);
       expect(calculateProviderFee(1000, "paystack", NaN)).toBe(16);
       expect(calculateProviderFee(1000, "paystack", -1)).toBe(16);
-      expect(calculateServiceFee(1_000_000, "flutterwave")).toBe(0);
+      expect(calculateServiceFee(1_000_000, "flutterwave")).toBe(10_000);
     } finally {
       if (original === undefined)
         delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
@@ -57,7 +57,7 @@ describe("lib/utils", () => {
 
     expect(calculateServiceFee(1000)).toBe(20);
 
-    expect(calculateServiceFee(1_000_000)).toBe(8_000);
+    expect(calculateServiceFee(1_000_000)).toBe(10_000);
 
     if (original === undefined) {
       delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
@@ -192,7 +192,7 @@ describe("lib/utils", () => {
     });
   });
 
-  describe("combined fee cap for Paystack", () => {
+  describe("independent fee caps", () => {
     const original = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
 
     beforeEach(() => {
@@ -208,22 +208,30 @@ describe("lib/utils", () => {
     });
 
     it.each([1000, 2500, 50_000, 690_000, 5_000_000])(
-      "keeps Paystack service + provider fees at or under ₦10,000 for ₦%s",
+      "caps each Paystack fee independently for ₦%s",
       (amount) => {
         const total =
           calculateServiceFee(amount, "paystack") +
           calculateProviderFee(amount, "paystack");
 
-        expect(total).toBeLessThanOrEqual(10_000);
+        expect(total).toBeLessThanOrEqual(12_000);
+        expect(calculateServiceFee(amount, "paystack")).toBe(
+          Math.min(Math.round(amount * 0.02), 10_000),
+        );
       },
     );
 
-    it("caps the ₦690,000 gift from the fee incident at ₦10,000", () => {
+    it("charges ₦12,000 total fees on a ₦690,000 Paystack gift", () => {
       const total =
         calculateServiceFee(690_000, "paystack") +
         calculateProviderFee(690_000, "paystack");
 
-      expect(total).toBe(10_000);
+      expect(total).toBe(12_000);
+    });
+
+    it("does not reduce the service fee for Flutterwave", () => {
+      expect(calculateServiceFee(1_000_000, "flutterwave")).toBe(10_000);
+      expect(calculateProviderFee(1_000_000, "flutterwave")).toBe(14_341);
     });
 
     it("charges provider fee only when no service fee percentage is configured", () => {
