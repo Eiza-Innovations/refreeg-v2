@@ -32,6 +32,8 @@ const statusHeaders = {
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
+    if (searchParams.size === 0) return NextResponse.json({ success: true });
+
     const causeId = searchParams.get("causeId");
     const token = req.headers?.get("x-breet-checkout") || "";
     if (!searchParams.get("checkStatus") || !causeId || !isUuid(causeId)) {
