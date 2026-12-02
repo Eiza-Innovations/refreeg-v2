@@ -18,27 +18,44 @@ const processingFees = [
     detail:
       "1.4% of the payment (the amount is adjusted so the net lands whole). This fee is not capped.",
   },
+  {
+    provider: "Breet (USDT on Solana)",
+    detail:
+      "Crypto conversion and settlement charges are estimated at checkout and included in the total amount the giver is asked to send.",
+  },
 ];
 
 const rows: { title: string; body: string[] }[] = [
   {
     title: "What giving costs",
     body: [
-      "You pay the amount you choose to give, plus a platform service fee and a payment processing fee charged by the payment provider (Paystack or Flutterwave). Both fees are calculated in Naira and shown, with your total, before you confirm. The total updates if you switch between Paystack and Flutterwave. Nothing is added silently.",
+      "For Naira donations, you pay the amount you choose to give, plus a platform service fee and a payment processing fee charged by the payment provider (Paystack or Flutterwave). Both fees are calculated in Naira and shown, with your total, before you confirm. The total updates if you switch between Paystack and Flutterwave. Crypto donations follow the separate fee model below.",
       "Guest giving works the same way: you do not need an account, and the receipt goes to the email you enter.",
     ],
   },
   {
     title: "Platform service fee",
     body: [
-      "RefreeG charges a platform service fee of 2% of the donation. It is capped at ₦10,000 per donation.",
+      "For Naira donations, RefreeG charges a platform service fee of 2% of the donation. It is capped at ₦10,000 per donation.",
       "The ₦10,000 cap applies only to the platform service fee. Payment processing fees are calculated separately, so combined fees may exceed ₦10,000.",
       "Any change to the service fee is published on this page before it takes effect and applies going forward, never retroactively.",
     ],
   },
   {
     title: "Payment processing fees (charged by providers)",
-    body: ["These are charged by our payment providers, not by RefreeG:"],
+    body: [
+      "The provider fee breakdown below lists the processing charges separately from RefreeG’s fees.",
+    ],
+  },
+  {
+    title: "Cryptocurrency donations (USDT)",
+    body: [
+      "RefreeG accepts USDT on the Solana network through Breet. RefreeG requires a minimum donation of 15 USDT to account for crypto processing and settlement costs.",
+      "Crypto donations use a separate pricing model. The giver sees their selected donation amount, estimated charges (including the platform charge and applicable provider charges), and total USDT to send before making payment. The 2% Naira service fee and its ₦10,000 cap do not apply to crypto donations.",
+      "Breet converts eligible deposits to Naira at its applicable rate when processing the transaction. Rates may change before processing. Your sending wallet or exchange may charge additional network or withdrawal fees. Applicable withdrawal charges are included in the checkout estimate when deducted from the payout.",
+      "Estimated charges are added to the amount requested from the giver to help preserve the organizer’s proceeds. The final bank payment can differ due to conversion rates, rounding, provider charges or additional resolution costs. A received donation is not a guarantee of a completed bank payout.",
+      "Send only USDT on the Solana network to the displayed address. Blockchain transfers are generally irreversible. Sending an unsupported asset, using the wrong network or sending below the minimum may delay processing or result in loss of funds.",
+    ],
   },
   {
     title: "Wishlist gifts",
@@ -49,21 +66,21 @@ const rows: { title: string; body: string[] }[] = [
   {
     title: "Payouts",
     body: [
-      "Funds raised go to the bank account or Paystack/Flutterwave sub-account registered on your profile, once identity verification is approved and the details match your name. Payouts are settled in Naira to Nigerian bank accounts.",
-      "We may hold a payout where verification is incomplete or mismatched, where a fraud report, chargeback or dispute is open, or where the law requires it. Wishlists with unverified owners are capped (see above) rather than blocked.",
+      "Fiat donations are settled through the registered Paystack or Flutterwave sub-account. Eligible crypto donations are converted and auto-settled by Breet to the organizer’s linked bank account. Payouts are in Naira to Nigerian bank accounts, subject to verification and provider requirements. A recorded crypto donation does not necessarily mean bank settlement has completed.",
+      "Payouts may be delayed or restricted where verification is incomplete or mismatched, where a fraud report, chargeback or dispute is open, or where the law requires it. Wishlists with unverified owners are capped (see above) rather than blocked.",
     ],
   },
   {
     title: "Failed and reversed payments",
     body: [
-      "Failed charges cost nothing: no fee is charged and nothing is recorded against the campaign or wishlist.",
-      "If a completed transaction is refunded or charged back, the processing fee is not returned by the provider, so refunds are net of the processing fee. Confirmed fraud is refunded from available funds and the responsible account is suspended.",
+      "Failed fiat charges cost nothing: no fee is charged and nothing is recorded against the campaign or wishlist.",
+      "If a completed fiat transaction is refunded or charged back, the processing fee is not returned by the provider, so refunds are net of the processing fee. Confirmed fraud is refunded from available funds and the responsible account is suspended.",
     ],
   },
   {
     title: "Receipts and records",
     body: [
-      "Every completed gift gets a receipt to the giver's email, and creators can download giving records from their dashboard. If a receipt is missing, contact support@refreeg.com with the payment reference.",
+      "We email receipts for completed donations when we have the giver’s email address. Creators can download fiat giving records from their dashboard. For crypto donation or settlement enquiries, contact support@refreeg.com with the transaction reference or blockchain transaction hash.",
     ],
   },
 ];

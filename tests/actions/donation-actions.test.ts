@@ -27,12 +27,19 @@ jest.mock("@/lib/prisma", () => {
   return { prisma: prismaMock };
 });
 
+jest.mock("@/lib/donations/crypto-donations", () => ({
+  listCryptoDonationsForCause: jest.fn().mockResolvedValue([]),
+  listCryptoDonationsForUser: jest.fn().mockResolvedValue([]),
+  cryptoGivingSummary: jest.fn().mockResolvedValue({ count: 0, amount: 0 }),
+}));
+
 jest.mock("@/lib/rewards/reward-core", () => ({
   recordEventCore: jest.fn(),
 }));
 
 jest.mock("@/services/mail", () => ({
   sendDonationReceivedEmail: jest.fn(),
+  sendCauseDonationReceiptEmail: jest.fn(),
 }));
 
 jest.mock("@/lib/event-bus", () => ({
@@ -52,6 +59,10 @@ import { prisma } from "@/lib/prisma";
 import { recordDonorReferralAttribution } from "@/actions/users/referral-attribution";
 import { recordEventCore as recordEvent } from "@/lib/rewards/reward-core";
 import { sendDonationReceivedEmail } from "@/services/mail";
+import {
+  cryptoGivingSummary,
+  listCryptoDonationsForUser,
+} from "@/lib/donations/crypto-donations";
 import {
   createDonation,
   listDonationsForCause,
@@ -335,19 +346,55 @@ describe("donation-actions", () => {
     });
 
     it("returns one page with totals that cover every donation", async () => {
+      const rows = Array.from({ length: 20 }, (_, index) => ({
+        ...row(`d${index + 1}`),
+        createdAt: new Date(Date.UTC(2026, 0, 20 - index)),
+      }));
+      mockPrisma.donation.findMany.mockResolvedValueOnce(rows);
+
       const result = await listUserDonationsPage("user-1", {
         page: 2,
         pageSize: 10,
       });
 
-      expect(result.donations).toHaveLength(2);
+      expect(result.donations.map(({ id }) => id)).toEqual(
+        rows.slice(10).map(({ id }) => id),
+      );
       expect(result.total).toBe(25);
       expect(result.totalAmount).toBe(4500);
       expect(result.totalPages).toBe(3);
       expect(result.page).toBe(2);
       expect(mockPrisma.donation.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ skip: 10, take: 10 }),
+        expect.objectContaining({ take: 20 }),
       );
+    });
+
+    it("merges crypto gifts into the page and the totals", async () => {
+      (listCryptoDonationsForUser as jest.Mock).mockResolvedValueOnce([
+        {
+          id: "c1",
+          cause_id: "cause-1",
+          amount_in_naira: 2000,
+          created_at: new Date("2026-02-01T00:00:00.000Z"),
+          user: null,
+          cause: {
+            title: "Help",
+            slug: null,
+            category: "education",
+            status: "approved",
+          },
+        },
+      ]);
+      (cryptoGivingSummary as jest.Mock).mockResolvedValueOnce({
+        count: 1,
+        amount: 2000,
+      });
+
+      const result = await listUserDonationsPage("user-1");
+
+      expect(result.donations[0].id).toBe("c1");
+      expect(result.total).toBe(26);
+      expect(result.totalAmount).toBe(6500);
     });
 
     it("applies the 30-day window to both the page and the totals", async () => {
@@ -376,7 +423,7 @@ describe("donation-actions", () => {
       expect(result.page).toBe(1);
       expect(result.pageSize).toBe(50);
       expect(mockPrisma.donation.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ skip: 0, take: 50 }),
+        expect.objectContaining({ take: 50 }),
       );
     });
 

@@ -1,79 +1,112 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { assertCronAuthorized } from "@/lib/api/cron-auth";
-import { createCryptoDonation } from "@/actions/donations/crypto-actions";
-import { syncMilestoneRequirements } from "@/lib/causes/proof-milestones";
-import { fetchBreetTradesPage } from "@/lib/payments/breet";
+import { prisma } from "@/lib/prisma";
+import { retryBreetEvents } from "@/lib/payments/breet-inbox";
 import {
-  donationFields,
-  reconcileBreetTrades,
-} from "@/lib/payments/breet-reconcile";
+  processBreetTrade,
+  breetEnvironment,
+  listCompletedBreetTrades,
+} from "@/lib/payments/breet-processing";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Reconciliation backfill: record trade.completed events from Breet that the
- * webhook missed (long outage, 4-hour auto-disable, deploy bug). Breet pays
- * the creator regardless, so this keeps crypto_donations and campaign totals
- * in step with reality. Uses the webhook's attribution + dedupe rules and
- * never moves money - Breet auto-settlement already paid the creator.
- */
-async function runReconcile(maxPages?: number) {
-  return reconcileBreetTrades(
-    {
-      fetchCompletedTrades: (page) => fetchBreetTradesPage(page),
-      getRecordedTradeIds: async (keys) => {
-        if (keys.length === 0) return new Set<string>();
-        const rows = await prisma.crypto_donations.findMany({
-          where: {
-            OR: [{ tx_hash: { in: keys } }, { tx_signature: { in: keys } }],
-          },
-          select: { tx_hash: true, tx_signature: true },
-        });
-        const recorded = new Set<string>();
-        rows.forEach((row) => {
-          if (row.tx_hash) recorded.add(row.tx_hash);
-          if (row.tx_signature) recorded.add(row.tx_signature);
-        });
-        return recorded;
+async function runReconcile(maxPages = 3, startPage = 1) {
+  const environment = breetEnvironment();
+  const report = {
+    pagesFetched: 0,
+    scanned: 0,
+    verified: 0,
+    alreadyRecorded: 0,
+    deferred: 0,
+    errors: [] as string[],
+  };
+  let attempts = 0;
+  for (
+    let page = startPage;
+    page < startPage + Math.min(10, Math.max(1, Math.floor(maxPages)));
+    page++
+  ) {
+    const ids = await listCompletedBreetTrades(page);
+    report.pagesFetched++;
+    if (!ids.length) break;
+    const recorded = await prisma.breetDeposit.findMany({
+      where: {
+        environment,
+        tradeId: { in: ids },
+        status: "completed",
+        donationId: { not: null },
       },
-      causeExists: async (causeId) =>
-        Boolean(
-          await prisma.cause.findUnique({
-            where: { id: causeId },
-            select: { id: true },
-          }),
-        ),
-      recordDonation: (trade, causeId, donorId, amountInNaira) =>
-        createCryptoDonation({
-          cause_id: causeId,
-          user_id: donorId,
-          ...donationFields(trade, amountInNaira),
-        }),
-      syncMilestones: (causeId) => syncMilestoneRequirements(causeId),
-    },
-    { maxPages },
-  );
+      select: { tradeId: true },
+    });
+    const known = new Set(recorded.map((row) => row.tradeId));
+    for (const id of ids) {
+      report.scanned++;
+      if (known.has(id)) {
+        report.alreadyRecorded++;
+        continue;
+      }
+      if (attempts >= 20) {
+        report.deferred++;
+        continue;
+      }
+      attempts++;
+      try {
+        await processBreetTrade(id);
+        report.verified++;
+      } catch (error) {
+        report.errors.push(
+          `Trade ${id}: ${error instanceof Error ? error.message.split("\n")[0].slice(0, 180) : "verification failed"}`,
+        );
+      }
+    }
+  }
+  return report;
 }
 
 export async function POST(request: NextRequest) {
   const denied = assertCronAuthorized(request);
   if (denied) return denied;
 
+  let environment: string | undefined;
+  const startedAt = new Date();
   try {
-    const pagesParam = Number(
-      new URL(request.url).searchParams.get("pages") || "0",
-    );
+    environment = breetEnvironment();
+    await prisma.breetReconcileRun.upsert({
+      where: { environment },
+      create: { environment, startedAt, status: "running" },
+      update: { startedAt, finishedAt: null, status: "running", errorCount: 0 },
+    });
+    const { searchParams } = new URL(request.url);
+    const pagesParam = Number(searchParams.get("pages") || "0");
     const maxPages =
       Number.isFinite(pagesParam) && pagesParam > 0 ? pagesParam : undefined;
 
-    const report = await runReconcile(maxPages);
+    const start = Number(searchParams.get("startPage") || "1");
+    const startPage = Number.isSafeInteger(start) && start > 0 ? start : 1;
+    const inbox = await retryBreetEvents();
+    const report = { ...(await runReconcile(maxPages, startPage)), inbox };
     console.log("breet-reconcile report:", JSON.stringify(report));
     if (report.errors.length > 0) {
       console.error("breet-reconcile errors:", report.errors);
     }
+    const errorCount = report.errors.length + inbox.attempted - inbox.processed;
+    await prisma.breetReconcileRun.updateMany({
+      where: { environment, startedAt },
+      data: {
+        finishedAt: new Date(),
+        status: errorCount || report.deferred ? "degraded" : "success",
+        errorCount,
+      },
+    });
     return NextResponse.json(report);
   } catch (e) {
+    if (environment)
+      await prisma.breetReconcileRun
+        .updateMany({
+          where: { environment, startedAt },
+          data: { finishedAt: new Date(), status: "failed", errorCount: 1 },
+        })
+        .catch(() => undefined);
     console.error("breet-reconcile cron error:", e);
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Internal error" },
@@ -82,7 +115,6 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** Vercel cron and most schedulers use GET; treat like POST. */
 export async function GET(request: NextRequest) {
   return POST(request);
 }

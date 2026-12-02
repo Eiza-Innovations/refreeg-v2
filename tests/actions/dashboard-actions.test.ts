@@ -1,3 +1,14 @@
+jest.mock("@/lib/donations/crypto-donations", () => ({
+  listCryptoDonationsForCause: () => Promise.resolve([]),
+  listCryptoDonationsForUser: () => Promise.resolve([]),
+  listCryptoAmounts: () => Promise.resolve([]),
+  cryptoRaisedByCause: () => Promise.resolve({}),
+  cryptoDonorIds: () => Promise.resolve([]),
+  cryptoGivingTotals: () => Promise.resolve({ amount: 0, causeIds: [] }),
+  cryptoPlatformTotals: () => Promise.resolve({ amount: 0, causeIds: [] }),
+  cryptoGivingSummary: () => Promise.resolve({ count: 0, amount: 0 }),
+}));
+
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     cause: {
@@ -425,7 +436,7 @@ describe("dashboard-actions", () => {
         _sum: { amount: 18400000 },
       });
       mockPrisma.donation.findMany.mockResolvedValue(
-        Array(62).fill({ causeId: "c" }),
+        Array.from({ length: 62 }, (_, index) => ({ causeId: `c${index}` })),
       );
 
       const stats = await getPlatformWeeklyDeliveredStats();

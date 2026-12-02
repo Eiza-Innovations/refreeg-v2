@@ -1,21 +1,14 @@
+"use client";
+
 import { motion } from "framer-motion";
 import { CalendarClock } from "lucide-react";
-import dynamic from "next/dynamic";
+import { CampaignShareModal as ShareModal } from "./campaign-share-modal";
 import { Badge } from "@/components/ui/badge";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Heading, Small, Span } from "@/components/marketing/Typography";
 import type { CauseDetail } from "@/types/campaign-view-types";
 import { fadeUp } from "@/lib/causes/campaign-constants";
-
-const ShareModal = dynamic(
-  () =>
-    import("@/components/engagement/ShareModal").then((mod) => mod.ShareModal),
-  {
-    loading: () => <Skeleton className="h-10 w-10 rounded-full" />,
-  },
-);
 
 export function ProgressCard({
   cause,

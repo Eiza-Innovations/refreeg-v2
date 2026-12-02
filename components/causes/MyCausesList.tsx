@@ -2,6 +2,7 @@ import { Megaphone } from "lucide-react";
 import { MyItemsEmptyState } from "@/components/dashboard/MyItemsEmptyState";
 import { MyCauseCard } from "@/components/causes/MyCauseCard";
 import { listUserCausesWithStatus } from "@/lib/causes/user-causes";
+import { causeIdsWithCryptoDonations } from "@/lib/payments/breet-organizer-report";
 import type { MyCausesListProps } from "@/types/cause-types";
 
 const emptyCopy: Record<string, string> = {
@@ -14,10 +15,13 @@ const emptyCopy: Record<string, string> = {
 };
 
 export async function MyCausesList({ status, userId }: MyCausesListProps) {
-  const causes = await listUserCausesWithStatus(
-    userId,
-    status === "suspended" ? "approved" : status,
-  );
+  const [causes, cryptoCauseIds] = await Promise.all([
+    listUserCausesWithStatus(
+      userId,
+      status === "suspended" ? "approved" : status,
+    ),
+    causeIdsWithCryptoDonations(userId),
+  ]);
   const shown =
     status === "all"
       ? causes
@@ -40,7 +44,11 @@ export async function MyCausesList({ status, userId }: MyCausesListProps) {
   return (
     <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
       {shown.map((cause) => (
-        <MyCauseCard key={cause.id} cause={cause} />
+        <MyCauseCard
+          key={cause.id}
+          cause={cause}
+          hasCryptoDonations={cryptoCauseIds.has(cause.id)}
+        />
       ))}
     </div>
   );

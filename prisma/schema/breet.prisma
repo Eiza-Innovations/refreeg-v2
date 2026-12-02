@@ -1,0 +1,101 @@
+model CryptoPaymentIntent {
+  id                 String   @id @default(uuid()) @db.Uuid
+  environment        String
+  causeId            String   @db.Uuid
+  donorId            String?  @db.Uuid
+  guestReceiptEmail  String?  @db.VarChar(254)
+  beneficiaryId      String   @db.Uuid
+  bankId             String
+  accountLast4       String
+  accountFingerprint String
+  assetId            String
+  assetIdentifier    String
+  expectedCryptoAmount Decimal? @db.Decimal
+  requestedDonationAmount Decimal? @db.Decimal
+  quotedRate Decimal? @db.Decimal
+  quotedAt DateTime? @db.Timestamptz(6)
+  label              String
+  walletId           String?
+  address            String?
+  status             String   @default("preparing")
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  expiresAt          DateTime @db.Timestamptz(6)
+
+  deposits BreetDeposit[]
+
+  @@unique([environment, label])
+  @@unique([environment, address])
+  @@unique([environment, walletId])
+  @@index([causeId, createdAt])
+  @@index([environment, beneficiaryId])
+  @@map("crypto_payment_intents")
+}
+
+model BreetDeposit {
+  environment        String
+  tradeId            String
+  intentId           String?   @db.Uuid
+  donationId         String?   @db.Uuid
+  status             String
+  txHash             String
+  address            String
+  cryptoAmount       Decimal   @db.Decimal
+  amountUsd          Decimal   @db.Decimal
+  rate               Decimal   @db.Decimal
+  feeUsd             Decimal?  @db.Decimal
+  flagFeeUsd         Decimal?  @db.Decimal
+  markupPercent      Decimal?  @db.Decimal
+  markupAmount       Decimal?  @db.Decimal
+  amountSettled      Decimal?  @db.Decimal
+  settlementFailedAt DateTime? @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
+
+  intent CryptoPaymentIntent? @relation(fields: [intentId], references: [id], onDelete: SetNull)
+
+  @@id([environment, tradeId])
+  @@unique([donationId])
+  @@index([intentId])
+  @@index([environment, updatedAt(sort: Desc), tradeId])
+  @@index([environment, status, updatedAt])
+  @@map("breet_deposits")
+}
+
+model BreetSettlement {
+  environment  String
+  withdrawalId String
+  tradeId      String
+  status       String
+  currency     String
+  payoutAmount Decimal? @db.Decimal
+  fee          Decimal? @db.Decimal
+  eventTime    DateTime @db.Timestamptz(6)
+
+  @@id([environment, withdrawalId])
+  @@index([environment, tradeId])
+  @@index([environment, status])
+  @@map("breet_settlements")
+}
+
+model BreetWebhookEvent {
+  environment   String
+  eventId       String
+  payload       Json
+  attempts      Int       @default(0)
+  receivedAt    DateTime  @default(now()) @db.Timestamptz(6)
+  nextAttemptAt DateTime  @default(now()) @db.Timestamptz(6)
+  processedAt   DateTime? @db.Timestamptz(6)
+  lastError     String?
+
+  @@id([environment, eventId])
+  @@index([environment, processedAt, nextAttemptAt])
+  @@map("breet_webhook_events")
+}
+
+model BreetReconcileRun {
+  environment String @id
+  startedAt DateTime @db.Timestamptz(6)
+  finishedAt DateTime? @db.Timestamptz(6)
+  status String
+  errorCount Int @default(0)
+  @@map("breet_reconcile_runs")
+}
