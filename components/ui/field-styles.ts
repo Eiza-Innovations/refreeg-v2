@@ -1,4 +1,4 @@
-/** Token-based form control styles for the petition forms. */
+/** Token-based control styles in the new design: fields, selects, menus, dialogs, checkboxes. */
 export const fieldClass =
   "rounded-xl border-hairline bg-surface text-ink shadow-none placeholder:text-ink/40 focus-visible:border-forest focus-visible:ring-forest/15 focus-visible:ring-offset-0";
 
@@ -10,6 +10,25 @@ export const selectContentClass =
 
 export const selectItemClass =
   "rounded-lg focus:bg-bone focus:text-ink data-[state=checked]:font-semibold";
+
+/** The ink checkbox used on the discover filters and anywhere a tick box appears. */
+export const checkboxClass =
+  "h-[18px] w-[18px] rounded-[5px] border-ink/25 data-[state=checked]:border-ink data-[state=checked]:bg-ink data-[state=checked]:text-ink-foreground";
+
+/** A dropdown menu's floating list; items reuse `selectItemClass`. */
+export const menuContentClass =
+  "rounded-xl border-hairline bg-surface text-ink shadow-elevated";
+
+/** Modal container for Dialog and AlertDialog. */
+export const dialogContentClass =
+  "rounded-3xl border-hairline bg-surface text-ink shadow-sheet";
+
+/** Buttons in an AlertDialog footer, which otherwise fall back to the old navy look. */
+export const dialogCancelClass =
+  "border-hairline bg-surface text-ink hover:bg-bone";
+export const dialogPrimaryClass = "bg-ink text-ink-foreground hover:bg-ink/90";
+export const dialogDestructiveClass =
+  "bg-rust text-rust-foreground hover:bg-rust/90";
 
 /** react-day-picker class overrides in the new design (forest selection, hairline nav). */
 export const calendarClassNames = {

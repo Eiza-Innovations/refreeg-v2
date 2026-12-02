@@ -1,3 +1,6 @@
+import type { emailMergeTagOptions } from "@/lib/options/email-merge-tag.options";
+import type { AudienceSpec } from "@/types/email-audience-types";
+
 export type EmailTriggerItem = {
   key: string;
   label: string;
@@ -12,7 +15,9 @@ export type AnnouncementStatus =
 export type AnnouncementItem = {
   id: string;
   title: string;
+  /** Base group; `audienceSpec` holds any filters and exclusions on top. */
   audience: string;
+  audienceSpec: AudienceSpec;
   status: AnnouncementStatus;
   scheduledAt: string;
   completedAt: string | null;
@@ -22,7 +27,12 @@ export type AnnouncementItem = {
   failureReason: string | null;
 };
 
-export type AudienceReach = { count: number; max: number };
+export type AudienceReach = {
+  count: number;
+  max: number;
+  /** Addresses in a "specific people" list that will not receive it. */
+  unmatched: string[];
+};
 
 type HeadingBlock = { id: string; type: "heading"; text: string };
 type ParagraphBlock = { id: string; type: "paragraph"; text: string };
@@ -44,17 +54,10 @@ export type EmailBlock =
   HeadingBlock | ParagraphBlock | ImageBlock | ButtonBlock;
 export type EmailBlockType = EmailBlock["type"];
 
+export type EmailMergeTag = (typeof emailMergeTagOptions)[number]["value"];
+
 /** Per-recipient values for merge tags, keyed by tag name. */
 export type MergeTagValues = Record<string, string>;
-
-export type MergeTagRecipient = {
-  id: string;
-  email: string | null;
-  firstName: string | null;
-  lastName: string | null;
-  displayName: string | null;
-  fullName: string | null;
-};
 
 export type TemplateBlock =
   | { heading: string }
@@ -64,7 +67,7 @@ export type TemplateBlock =
 
 export type AnnouncementDetail = {
   id: string;
-  audience: string;
+  audience: AudienceSpec;
   title: string;
   blocks: EmailBlock[];
   scheduledAt: string;
@@ -136,3 +139,40 @@ export type EmailTriggersResult =
   | { success: false; error: string };
 
 export type AnnouncementPreviewInput = { title: string; blocks: EmailBlock[] };
+
+export type SendTimingFieldProps = {
+  sendLater: boolean;
+  sendAt: string;
+  error?: string;
+  onModeChange: (sendLater: boolean) => void;
+  onTimeChange: (sendAt: string) => void;
+};
+
+export type ConfirmSendDialogProps = {
+  open: boolean;
+  reach: number | null;
+  audienceLabel: string;
+  /** Formatted time, or null to send right away. */
+  scheduledFor: string | null;
+  pending: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+};
+
+export type EmailTriggerEvent = {
+  key: string;
+  label: string;
+  audience: string;
+  /** Required events always send and cannot be switched off. */
+  required: boolean;
+  /** services/templates names this switch controls. Required events list none. */
+  templates: readonly string[];
+};
+
+export type TriggerColumnsOptions = {
+  pendingKey: string | null;
+  onToggle: (key: string, enabled: boolean) => void;
+};
+
+/** What a mail send reports back; `error` is only set on failure. */
+export type SendResult = { success: boolean; error?: unknown };

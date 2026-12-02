@@ -7,7 +7,10 @@ import {
   features,
   type DataTableFeatures,
 } from "@/components/ui/data-table-features";
-import type { EmailTriggerItem } from "@/types/email-types";
+import type {
+  EmailTriggerItem,
+  TriggerColumnsOptions,
+} from "@/types/email-types";
 import { Small, Span } from "@/components/marketing/Typography";
 
 const columnHelper = createColumnHelper<DataTableFeatures, EmailTriggerItem>();
@@ -15,10 +18,7 @@ const columnHelper = createColumnHelper<DataTableFeatures, EmailTriggerItem>();
 export const emailTriggerColumns = ({
   pendingKey,
   onToggle,
-}: {
-  pendingKey: string | null;
-  onToggle: (key: string, enabled: boolean) => void;
-}) =>
+}: TriggerColumnsOptions) =>
   columnHelper.columns([
     columnHelper.display({
       id: "event",

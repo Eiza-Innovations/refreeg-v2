@@ -1,4 +1,4 @@
-type SendResult = { success: boolean; error?: unknown };
+import type { SendResult } from "@/types/email-types";
 
 /**
  * Runs a mail send again when it reports failure (a timeout or a dropped

@@ -1,3 +1,4 @@
+import type { EmailAudience } from "@/types/email-audience-types";
 import type { Option } from "@/types/options";
 
 export const emailAudienceOptions = [
@@ -10,9 +11,9 @@ export const emailAudienceOptions = [
   { label: "Donors", value: "donors" },
   { label: "Identity verified users", value: "verified_users" },
   { label: "Organisations", value: "organisations" },
+  // Exactly the addresses pasted in; see AudienceSpec.includeEmails.
+  { label: "Specific people", value: "specific_people" },
 ] as const satisfies readonly Option[];
-
-export type EmailAudience = (typeof emailAudienceOptions)[number]["value"];
 
 export const emailAudienceValues = emailAudienceOptions.map(
   (option) => option.value,

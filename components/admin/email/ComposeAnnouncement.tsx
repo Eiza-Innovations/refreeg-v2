@@ -14,27 +14,12 @@ import { ConfirmSendDialog } from "@/components/admin/email/confirm-send-dialog"
 import { useAnnouncementForm } from "@/hooks/use-announcement-form";
 import { useAnnouncements, useAudienceReach } from "@/hooks/use-email-admin";
 import { usedMergeTags } from "@/lib/email/announcement-content";
+import { mismatchedTags } from "@/lib/email/merge-tag-warnings";
 import { formatDateTime } from "@/lib/format-date";
-import { emailAudienceOptions } from "@/lib/options/email-audience.options";
-import {
-  emailMergeTagOptions,
-  mergeTagAudiences,
-  type EmailMergeTag,
-} from "@/lib/options/email-merge-tag.options";
+import { describeAudience } from "@/lib/email/audience-spec";
 import { TITLE_MAX } from "@/lib/schemas/email-announcement.schema";
 import type { ComposeAnnouncementProps } from "@/types/email-types";
 import { Heading } from "@/components/marketing/Typography";
-
-/** Labels of used tags that are mostly empty for the chosen audience. */
-const mismatchedTags = (tags: Set<string>, audience: string) =>
-  emailMergeTagOptions
-    .filter((option) => {
-      const audiences = mergeTagAudiences[option.value as EmailMergeTag];
-      return (
-        tags.has(option.value) && audiences && !audiences.includes(audience)
-      );
-    })
-    .map((option) => option.label);
 
 export function ComposeAnnouncement({
   editingId,
@@ -48,22 +33,27 @@ export function ComposeAnnouncement({
     submitError,
     setForm,
     setFormFields,
+    setAudience,
     blockActions,
     check,
     sendMutation,
     testMutation,
   } = useAnnouncementForm({ editingId, onDone });
-  const { count: reach, max } = useAudienceReach(form.audience);
+  const {
+    count: reach,
+    max,
+    unmatched,
+    error: reachError,
+  } = useAudienceReach(form.audience);
   const { announcements } = useAnnouncements();
 
-  const audienceLabel =
-    emailAudienceOptions.find((o) => o.value === form.audience)?.label ?? "";
+  const audienceLabel = describeAudience(form.audience);
   const scheduledFor =
     form.sendLater && form.sendAt ? formatDateTime(form.sendAt) : null;
   const overCap = reach !== null && max !== null && reach > max;
   const warnings = mismatchedTags(
     usedMergeTags(form.title, form.blocks),
-    form.audience,
+    form.audience.base,
   );
 
   const handleSend = () => {
@@ -92,10 +82,12 @@ export function ComposeAnnouncement({
           </div>
 
           <AudienceField
-            value={form.audience}
+            spec={form.audience}
             reach={reach}
-            error={errors.audience}
-            onChange={(audience) => setFormFields("audience", audience)}
+            unmatched={unmatched}
+            error={reachError}
+            errors={errors}
+            onChange={setAudience}
           />
           {overCap && (
             <CalloutBanner
@@ -126,7 +118,7 @@ export function ComposeAnnouncement({
           {warnings.length > 0 && (
             <CalloutBanner
               variant="neutral"
-              title={`Most of ${audienceLabel.toLowerCase()} will see an empty value for: ${warnings.join(", ")}`}
+              title={`Most of this audience will see an empty value for: ${warnings.join(", ")}`}
               description="Those tags show ₦0, 0 or “not yet” for people without that activity."
             />
           )}

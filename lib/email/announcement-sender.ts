@@ -1,14 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { countAudience, getRecipientBatch } from "@/lib/email/audience";
 import { usedMergeTags } from "@/lib/email/announcement-content";
+import { sendAnnouncementMail } from "@/lib/email/announcement-mail";
 import {
+  announcementAudience,
   announcementBlocks,
   maxRecipients,
   overCapMessage,
-  sendAnnouncementMail,
-} from "@/lib/email/announcement-mail";
+} from "@/lib/email/announcement-rows";
 import { loadMergeTagValues } from "@/lib/email/merge-tag-data";
-import type { EmailAudience } from "@/lib/options/email-audience.options";
 import type { AnnouncementContent } from "@/types/email-types";
 
 const BATCH_SIZE = 100;
@@ -65,7 +65,7 @@ export async function sendAnnouncement(id: string) {
   });
   if (!announcement) return;
 
-  const audience = announcement.audience as EmailAudience;
+  const audience = announcementAudience(announcement);
   const content = {
     title: announcement.title,
     blocks: announcementBlocks(announcement),

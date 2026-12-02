@@ -6,6 +6,7 @@ import { FieldError } from "@/components/ui/field-error";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fieldClass } from "@/components/ui/field-styles";
 import { uploadFileWithPresign } from "@/lib/s3/upload-client";
 import { ALT_MAX, URL_MAX } from "@/lib/schemas/email-announcement.schema";
 import { blockErrorKey, blockFieldId } from "@/lib/email/block-field";
@@ -62,6 +63,7 @@ export function ImageBlockField({
             Image description
           </Label>
           <Input
+            className={fieldClass}
             id={blockFieldId(block.id, "alt")}
             value={block.alt}
             maxLength={ALT_MAX}
@@ -75,6 +77,7 @@ export function ImageBlockField({
             Opens when tapped (optional)
           </Label>
           <Input
+            className={fieldClass}
             id={blockFieldId(block.id, "href")}
             value={block.href}
             maxLength={URL_MAX}

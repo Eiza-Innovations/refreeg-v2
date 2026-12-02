@@ -1,3 +1,4 @@
+import type { EmailMergeTag } from "@/types/email-types";
 import type { Option } from "@/types/options";
 
 /**
@@ -15,8 +16,6 @@ export const emailMergeTagOptions = [
   { label: "Campaign raised", value: "campaign_raised" },
   { label: "Petitions signed", value: "petitions_signed" },
 ] as const satisfies readonly Option[];
-
-export type EmailMergeTag = (typeof emailMergeTagOptions)[number]["value"];
 
 export const emailMergeTagValues: readonly string[] = emailMergeTagOptions.map(
   (option) => option.value,
