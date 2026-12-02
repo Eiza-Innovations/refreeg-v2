@@ -29,6 +29,10 @@ jest.mock("@/services/payment-provider", () => ({
   initializeTransaction: jest.fn(),
 }));
 
+jest.mock("@/lib/auth/session-user", () => ({
+  getSessionUser: jest.fn().mockResolvedValue(null),
+}));
+
 import { POST } from "@/app/api/payments/initialize/route";
 import { initializeTransaction } from "@/services/payment-provider";
 import {

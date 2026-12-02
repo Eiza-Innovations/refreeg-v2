@@ -27,6 +27,7 @@ import { prisma } from "@/lib/prisma";
 import { uploadToS3 } from "@/lib/s3/s3-utils";
 import {
   createOnboardingProfileCore,
+  updateProfileCore,
   OnboardingValidationError,
 } from "@/lib/users/profile-core";
 
@@ -422,5 +423,36 @@ describe("createOnboardingProfileCore", () => {
       name: "OnboardingValidationError",
       statusCode: 409,
     });
+  });
+
+  it("validates profile_photo in updateProfileCore using resolveAllowedAvatarRef", async () => {
+    await expect(
+      updateProfileCore("user-1", {
+        profile_photo: "https://evil.example.com/phish.jpg",
+      } as any),
+    ).rejects.toThrow("Invalid profile photo upload key");
+
+    await expect(
+      updateProfileCore("user-1", {
+        profile_photo: "uploads/profiles/other-user/images/avatar.jpg",
+      } as any),
+    ).rejects.toThrow("Invalid profile photo upload key");
+
+    mockPrisma.user.update.mockResolvedValueOnce({
+      id: "user-1",
+      createdAt: new Date("2026-01-01"),
+      profilePhoto: "uploads/profiles/user-1/images/avatar.jpg",
+    });
+
+    await updateProfileCore("user-1", {
+      profile_photo: "uploads/profiles/user-1/images/avatar.jpg",
+    } as any);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          profilePhoto: "uploads/profiles/user-1/images/avatar.jpg",
+        }),
+      }),
+    );
   });
 });

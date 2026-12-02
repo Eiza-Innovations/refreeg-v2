@@ -102,7 +102,6 @@ jobs:
           NEXT_PUBLIC_BASE_URL: ${{ secrets.NEXT_PUBLIC_BASE_URL }}
           NEXT_PUBLIC_REFREEG_SERVICE_FEE: ${{ secrets.NEXT_PUBLIC_REFREEG_SERVICE_FEE }}
           NEXT_PUBLIC_BREET_ENV: ${{ secrets.NEXT_PUBLIC_BREET_ENV }}
-          NEXT_PUBLIC_BREET_WEBHOOK_SECRET: ${{ secrets.NEXT_PUBLIC_BREET_WEBHOOK_SECRET }}
           NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY }}
           NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL }}
           NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
@@ -114,6 +113,7 @@ jobs:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
         run: pnpm run build
 
       # ── 3. Package the minimal artifact ────────────────────────────────────
@@ -161,13 +161,14 @@ jobs:
           DIDIT_CLIENT_SECRET: ${{ secrets.DIDIT_CLIENT_SECRET }}
           DIDIT_CLIENT_ID: ${{ secrets.DIDIT_CLIENT_ID }}
           NEXT_PUBLIC_BREET_ENV: ${{ secrets.NEXT_PUBLIC_BREET_ENV }}
-          NEXT_PUBLIC_BREET_WEBHOOK_SECRET: ${{ secrets.NEXT_PUBLIC_BREET_WEBHOOK_SECRET }}
+          BREET_WEBHOOK_SECRET: ${{ secrets.BREET_WEBHOOK_SECRET }}
           BREET_APP_SECRET: ${{ secrets.BREET_APP_SECRET }}
           BREET_APP_ID: ${{ secrets.BREET_APP_ID }}
           AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
           AUTH_TRUST_HOST: ${{ secrets.AUTH_TRUST_HOST }}
           AUTH_URL: ${{ secrets.AUTH_URL }}
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
           SESSIONS_INVALIDATED_AFTER: ${{ secrets.SESSIONS_INVALIDATED_AFTER }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
@@ -209,13 +210,14 @@ jobs:
             [DIDIT_CLIENT_SECRET]="$DIDIT_CLIENT_SECRET"
             [DIDIT_CLIENT_ID]="$DIDIT_CLIENT_ID"
             [NEXT_PUBLIC_BREET_ENV]="$NEXT_PUBLIC_BREET_ENV"
-            [NEXT_PUBLIC_BREET_WEBHOOK_SECRET]="$NEXT_PUBLIC_BREET_WEBHOOK_SECRET"
+            [BREET_WEBHOOK_SECRET]="$BREET_WEBHOOK_SECRET"
             [BREET_APP_SECRET]="$BREET_APP_SECRET"
             [BREET_APP_ID]="$BREET_APP_ID"
             [AWS_S3_BUCKET]="$AWS_S3_BUCKET"
             [AUTH_TRUST_HOST]="$AUTH_TRUST_HOST"
             [AUTH_URL]="$AUTH_URL"
             [AUTH_SECRET]="$AUTH_SECRET"
+            [NEXT_SERVER_ACTIONS_ENCRYPTION_KEY]="$NEXT_SERVER_ACTIONS_ENCRYPTION_KEY"
             [SESSIONS_INVALIDATED_AFTER]="$SESSIONS_INVALIDATED_AFTER"
             [DATABASE_URL]="$DATABASE_URL"
             [DEEPSEEK_API_KEY]="$DEEPSEEK_API_KEY"
@@ -252,6 +254,9 @@ jobs:
           )
 
           for key in "${!SECRETS[@]}"; do
+            if [[ -z "${SECRETS[$key]}" ]]; then
+              continue
+            fi
             aws ssm put-parameter \
               --name "${SSM_PARAM_PATH}/${key}" \
               --value "${SECRETS[$key]}" \

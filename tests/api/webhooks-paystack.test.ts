@@ -54,14 +54,27 @@ describe("Paystack webhook (awaited recording)", () => {
     process.env = originalEnv;
   });
 
-  it("rejects an invalid signature", async () => {
-    const res = await POST(
-      signedRequest(
-        { event: "charge.success", data: { reference: "ref_1" } },
-        "bad-signature",
-      ),
+  it("rejects missing signature (400), invalid signatures (400), and missing secret (500)", async () => {
+    const payload = { event: "charge.success", data: { reference: "ref_1" } };
+
+    const missingSigRes = await POST({
+      text: jest.fn().mockResolvedValue(JSON.stringify(payload)),
+      headers: { get: () => null },
+    } as any);
+    expect(missingSigRes.status).toBe(400);
+
+    const shortRes = await POST(signedRequest(payload, "bad-signature"));
+    expect(shortRes.status).toBe(400);
+
+    const sameLengthBadSig = "0".repeat(128);
+    const mismatchRes = await POST(signedRequest(payload, sameLengthBadSig));
+    expect(mismatchRes.status).toBe(400);
+
+    delete process.env.PAYSTACK_SECRET_KEY;
+    const missingSecretRes = await POST(
+      signedRequest(payload, sameLengthBadSig),
     );
-    expect(res.status).toBe(400);
+    expect(missingSecretRes.status).toBe(500);
     expect(processSuccessfulCharge).not.toHaveBeenCalled();
   });
 
