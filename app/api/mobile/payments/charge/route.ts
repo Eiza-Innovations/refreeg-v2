@@ -363,9 +363,9 @@ export async function POST(request: NextRequest) {
 
     if (!isCardSetup && causeSubAccountCode && breakdown) {
       chargePayload.subaccount = causeSubAccountCode;
-      chargePayload.bearer = "account";
+      chargePayload.bearer = "subaccount";
       chargePayload.transaction_charge = Math.round(
-        breakdown.providerSplitCharge * 100,
+        breakdown.platformNetShare * 100,
       );
     }
 

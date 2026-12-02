@@ -6,29 +6,17 @@ import { Icons } from "@/components/layout/Icons";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { Eyebrow } from "@/components/ui/eyebrow";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import {
-  Heading,
-  P,
-  Small,
-  Span,
-  Strong,
-} from "@/components/marketing/Typography";
+import { Heading, P, Strong } from "@/components/marketing/Typography";
 import Image from "next/image";
 import { SERVICE_FEE_CAP_NAIRA } from "@/lib/payments/fee-breakdown";
+import { paymentProviderOptions } from "@/lib/options/payment.options";
 import { formatCurrency } from "@/lib/utils";
-import type { PaymentProviderOption } from "@/types/payment-types";
 
 export default function PaymentProviderSelectPage() {
   const router = useRouter();
   const {
     txData,
     total,
-    paystackTotal,
-    flutterwaveTotal,
-    isInternational,
-    setIsInternational,
     selectedProvider,
     isLoading,
     paystackUnavailable,
@@ -43,21 +31,9 @@ export default function PaymentProviderSelectPage() {
     );
   }
 
-  const providers: PaymentProviderOption[] = [
-    {
-      id: "paystack",
-      name: "Paystack",
-      logo: "/paystack.png",
-      providerTotal: paystackTotal,
-    },
-    {
-      id: "flutterwave",
-      name: "Flutterwave",
-      logo: "/flutterwave.png",
-      providerTotal: flutterwaveTotal,
-    },
-  ];
-  const pendingName = providers.find((p) => p.id === selectedProvider)?.name;
+  const pendingName = paymentProviderOptions.find(
+    (p) => p.id === selectedProvider,
+  )?.name;
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-cream px-4 py-10">
@@ -75,29 +51,8 @@ export default function PaymentProviderSelectPage() {
             : "Pick how you'd like to complete this donation."}
         </P>
 
-        <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-hairline bg-surface px-4 py-3 text-left shadow-subtle">
-          <div className="space-y-0.5">
-            <Label
-              htmlFor="international-card-toggle"
-              className="text-sm font-medium text-ink"
-            >
-              Paying with an international card or Apple Pay
-            </Label>
-            <Small className="block text-ink/60">
-              Covers international card & Apple Pay gateway fees so the campaign
-              still receives your full gift.
-            </Small>
-          </div>
-          <Switch
-            id="international-card-toggle"
-            checked={isInternational}
-            onCheckedChange={setIsInternational}
-            disabled={isLoading}
-          />
-        </div>
-
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {providers.map((provider) => (
+          {paymentProviderOptions.map((provider) => (
             <Button
               key={provider.id}
               type="button"
@@ -113,21 +68,13 @@ export default function PaymentProviderSelectPage() {
               {selectedProvider === provider.id && isLoading ? (
                 <Icons.spinner className="h-8 w-8 animate-spin text-forest" />
               ) : (
-                <>
-                  <Image
-                    src={provider.logo}
-                    alt={provider.name}
-                    width={160}
-                    height={60}
-                    className="h-20 w-full object-contain p-2 transition-transform group-hover:scale-105"
-                  />
-                  <Span className="text-sm font-medium text-ink/80">
-                    Total:{" "}
-                    {formatCurrency(provider.providerTotal, "NGN", {
-                      maximumFractionDigits: 0,
-                    })}
-                  </Span>
-                </>
+                <Image
+                  src={provider.logo}
+                  alt={provider.name}
+                  width={160}
+                  height={60}
+                  className="h-20 w-full object-contain p-2 transition-transform group-hover:scale-105"
+                />
               )}
             </Button>
           ))}

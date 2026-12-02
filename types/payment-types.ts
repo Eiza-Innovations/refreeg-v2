@@ -133,6 +133,7 @@ export interface ProviderChargeSplitInput {
 
 export interface ProviderChargeSplitResult {
   totalCharge: number;
+  platformNetShare: number;
   providerSplitCharge: number;
   serviceFee: number;
   providerFee: number;
@@ -145,10 +146,22 @@ export interface PaymentProviderOption {
   id: PaymentProviderType;
   name: string;
   logo: string;
-  providerTotal: number;
 }
 
 export interface GeoRegionResponse {
   country: string | null;
   isInternational: boolean | null;
+}
+
+export interface PaystackChargeAuthorizationInput {
+  authorizationCode: string;
+  email: string;
+  amountNgn: number;
+  serviceFeeNgn: number;
+  transactionChargeNgn?: number;
+  reference: string;
+  causeId: string;
+  subaccount?: string;
+  bearer?: "account" | "subaccount";
+  metadata: Record<string, string | number | boolean | undefined>;
 }
