@@ -14,6 +14,7 @@ const donorSelect = {
 
 export async function listCryptoDonationsForCause(
   causeId: string,
+  take?: number,
 ): Promise<Donation[]> {
   const rows = await prisma.crypto_donations.findMany({
     where: { cause_id: causeId, ...completed },
@@ -26,6 +27,7 @@ export async function listCryptoDonationsForCause(
       user: { select: donorSelect },
     },
     orderBy: { created_at: "desc" },
+    take,
   });
   return rows.map((row) => {
     const anonymous = !row.user || row.user.donationPreference === "anonymous";

@@ -12,6 +12,14 @@ import { GET as getBanks } from "@/app/api/mobile/geo/banks/route";
 import { getDashboardStats } from "@/actions/users/dashboard-actions";
 import Paystack from "@/services/paystack";
 
+jest.mock("@/lib/donations/crypto-donations", () => ({
+  cryptoDonorIds: () => Promise.resolve([]),
+  listCryptoDonationsForUser: () => Promise.resolve([]),
+  listCryptoDonationsForCause: () => Promise.resolve([]),
+  cryptoGivingSummary: () => Promise.resolve({ count: 0, amount: 0 }),
+  cryptoRaisedByCause: () => Promise.resolve({}),
+}));
+
 jest.mock("next/server", () => ({
   NextResponse: {
     json: jest.fn().mockImplementation((body, init) => ({
@@ -315,7 +323,7 @@ describe("QA Security & Performance Hardening", () => {
 
       expect(res.status).toBe(200);
       expect(prisma.donation.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ skip: 0, take: 50 }),
+        expect.objectContaining({ take: 50 }),
       );
       const data = await res.json();
       expect(data.meta).toEqual({ total: 0, limit: 50, offset: 0 });

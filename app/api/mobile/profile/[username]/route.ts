@@ -3,6 +3,10 @@ import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { wishlistGiftDonorFilter } from "@/lib/wishlist/giving";
 import { prisma } from "@/lib/prisma";
+import {
+  cryptoGivingSummary,
+  cryptoRaisedByCause,
+} from "@/lib/donations/crypto-donations";
 
 export async function OPTIONS() {
   return handleCorsPreflight();
@@ -79,20 +83,26 @@ export async function GET(
       0,
     );
 
-    const donorsCount =
+    const [fiatDonors, cryptoByCause] = await Promise.all([
       causeIds.length > 0
-        ? await prisma.donation.count({
+        ? prisma.donation.count({
             where: {
               causeId: { in: causeIds },
               status: { in: ["completed", "successful"] },
             },
           })
-        : 0;
+        : 0,
+      cryptoRaisedByCause(causeIds),
+    ]);
+    const donorsCount =
+      fiatDonors +
+      Object.values(cryptoByCause).reduce((sum, c) => sum + c.count, 0);
 
-    const [donationsMade, wishlistGifts] = await Promise.all([
+    const [fiatMade, cryptoMade, wishlistGifts] = await Promise.all([
       prisma.donation.count({
         where: { userId: profile.id, status: "completed" },
       }),
+      cryptoGivingSummary(profile.id),
       prisma.wishlist_contributions.count({
         where: wishlistGiftDonorFilter(profile.id, profile.email),
       }),
@@ -108,6 +118,8 @@ export async function GET(
       });
       isFollowing = !!follow;
     }
+
+    const donationsMade = fiatMade + cryptoMade.count;
 
     return apiSuccess({
       profile: {
