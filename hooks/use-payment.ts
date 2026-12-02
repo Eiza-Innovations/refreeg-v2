@@ -171,8 +171,9 @@ export function useVerifyDonationPayment({
 }
 
 export function usePaymentProviderSelect() {
-  const router = useRouter();
+  const { replace } = useRouter();
   const searchParams = useSearchParams();
+  const causeId = searchParams.get("causeId");
   const { initializePayment, isLoading } = usePayment();
   const [selectedProvider, setSelectedProvider] =
     useState<PaymentProviderType | null>(null);
@@ -200,24 +201,33 @@ export function usePaymentProviderSelect() {
   }, []);
 
   useEffect(() => {
-    const stored = sessionStorage.getItem("pending_payment_data");
-    if (!stored) {
-      const causeId = searchParams.get("causeId");
-      router.replace(causeId ? `/campaigns/${causeId}` : "/causes");
-      return;
-    }
+    const fallbackPath = causeId ? `/campaigns/${causeId}` : "/causes";
     try {
+      const stored = sessionStorage.getItem("pending_payment_data");
+      if (!stored) {
+        replace(fallbackPath);
+        return;
+      }
       const parsed = JSON.parse(stored) as TransactionData;
+      if (
+        !parsed ||
+        typeof parsed !== "object" ||
+        !Number.isFinite(Number(parsed.amount)) ||
+        Number(parsed.amount) <= 0
+      ) {
+        throw new Error("Invalid pending payment data");
+      }
       setTxData(parsed);
       if (typeof parsed.isInternational === "boolean") {
         setInternationalOverride(parsed.isInternational);
       }
     } catch {
-      sessionStorage.removeItem("pending_payment_data");
-      const causeId = searchParams.get("causeId");
-      router.replace(causeId ? `/campaigns/${causeId}` : "/causes");
+      try {
+        sessionStorage.removeItem("pending_payment_data");
+      } catch {}
+      replace(fallbackPath);
     }
-  }, [router, searchParams]);
+  }, [replace, causeId]);
 
   const { paystackTotal, flutterwaveTotal } = useMemo(() => {
     if (!txData) {
