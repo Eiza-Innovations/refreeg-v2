@@ -61,7 +61,12 @@ export async function POST(request: Request) {
       .update(payload)
       .digest("hex");
 
-    if (hash !== signature) {
+    const hashBuf = Buffer.from(hash, "utf8");
+    const signatureBuf = Buffer.from(signature, "utf8");
+    if (
+      hashBuf.length !== signatureBuf.length ||
+      !crypto.timingSafeEqual(hashBuf, signatureBuf)
+    ) {
       return new NextResponse(
         JSON.stringify({ error: "Invalid webhook signature" }),
         { status: 400 },

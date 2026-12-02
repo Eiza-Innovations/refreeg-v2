@@ -1,7 +1,15 @@
 import { prisma } from "@/lib/prisma";
-import { sendMail } from "@/services/mail";
 import { countAudience, getRecipientBatch } from "@/lib/email/audience";
-import type { EmailAudience } from "@/lib/options/email-audience.options";
+import { usedMergeTags } from "@/lib/email/announcement-content";
+import { sendAnnouncementMail } from "@/lib/email/announcement-mail";
+import {
+  announcementAudience,
+  announcementBlocks,
+  maxRecipients,
+  overCapMessage,
+} from "@/lib/email/announcement-rows";
+import { loadMergeTagValues } from "@/lib/email/merge-tag-data";
+import type { AnnouncementContent } from "@/types/email-types";
 
 const BATCH_SIZE = 100;
 const CONCURRENCY = 5;
@@ -9,53 +17,28 @@ const MAX_PER_RUN = 5;
 /** A `sending` row that has not moved for this long is treated as crashed. */
 const STALE_MS = 10 * 60_000;
 
-const appUrl = () =>
-  process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com";
-
-type AnnouncementContent = {
-  title: string;
-  message: string;
-  linkPath: string | null;
-};
-
-/** One mail context shared by real sends and the admin's test send. */
-export function announcementContext(
-  content: AnnouncementContent,
-  userName: string,
-) {
-  return {
-    userName,
-    title: content.title,
-    paragraphs: content.message.split(/\n+/).filter(Boolean),
-    ctaUrl: content.linkPath ? `${appUrl()}${content.linkPath}` : null,
-    currentYear: new Date().getFullYear(),
-  };
-}
-
-export const recipientName = (user: {
-  firstName: string | null;
-  displayName: string | null;
-  fullName: string | null;
-}) => user.firstName || user.displayName || user.fullName || "there";
-
 async function sendToBatch(
   recipients: Awaited<ReturnType<typeof getRecipientBatch>>,
   content: AnnouncementContent,
+  tags: Set<string>,
 ) {
+  const values = await loadMergeTagValues(recipients, tags);
   let sent = 0;
   let failed = 0;
   for (let i = 0; i < recipients.length; i += CONCURRENCY) {
     const results = await Promise.all(
-      recipients.slice(i, i + CONCURRENCY).map((user) =>
-        user.email
-          ? sendMail({
-              to: user.email,
-              subject: content.title,
-              templateName: "announcement",
-              context: announcementContext(content, recipientName(user)),
-            })
-          : { success: false },
-      ),
+      recipients
+        .slice(i, i + CONCURRENCY)
+        .map((user) =>
+          user.email
+            ? sendAnnouncementMail(
+                user.email,
+                user.id,
+                content,
+                values.get(user.id) ?? {},
+              )
+            : { success: false },
+        ),
     );
     for (const result of results) {
       if (result.success) sent++;
@@ -65,6 +48,16 @@ async function sendToBatch(
   return { sent, failed };
 }
 
+const fail = (id: string, reason: string) =>
+  prisma.emailAnnouncement.update({
+    where: { id },
+    data: {
+      status: "failed",
+      failure_reason: reason,
+      completed_at: new Date(),
+    },
+  });
+
 /** Sends one claimed announcement to completion, resuming from its cursor. */
 export async function sendAnnouncement(id: string) {
   const announcement = await prisma.emailAnnouncement.findUnique({
@@ -72,18 +65,24 @@ export async function sendAnnouncement(id: string) {
   });
   if (!announcement) return;
 
-  const audience = announcement.audience as EmailAudience;
+  const audience = announcementAudience(announcement);
   const content = {
     title: announcement.title,
-    message: announcement.message,
-    linkPath: announcement.link_path,
+    blocks: announcementBlocks(announcement),
   };
+  const tags = usedMergeTags(content.title, content.blocks);
 
   try {
-    if (!announcement.recipient_count) {
+    // The audience can grow between scheduling and sending; check again.
+    if (!announcement.last_user_id) {
+      const count = await countAudience(audience);
+      if (count > maxRecipients()) {
+        await fail(id, overCapMessage(count));
+        return;
+      }
       await prisma.emailAnnouncement.update({
         where: { id },
-        data: { recipient_count: await countAudience(audience) },
+        data: { recipient_count: count },
       });
     }
 
@@ -95,7 +94,7 @@ export async function sendAnnouncement(id: string) {
       const recipients = await getRecipientBatch(audience, cursor, BATCH_SIZE);
       if (!recipients.length) break;
 
-      const batch = await sendToBatch(recipients, content);
+      const batch = await sendToBatch(recipients, content, tags);
       sent += batch.sent;
       failed += batch.failed;
       cursor = recipients[recipients.length - 1].id;
@@ -105,19 +104,20 @@ export async function sendAnnouncement(id: string) {
       });
     }
 
+    if (sent === 0 && failed > 0) {
+      await fail(id, "No email could be delivered; check the mail settings");
+      return;
+    }
     await prisma.emailAnnouncement.update({
       where: { id },
-      data: {
-        status: sent === 0 && failed > 0 ? "failed" : "sent",
-        completed_at: new Date(),
-      },
+      data: { status: "sent", completed_at: new Date() },
     });
   } catch (error) {
     console.error(`[Announcement ${id}] Run failed:`, error);
-    await prisma.emailAnnouncement.update({
-      where: { id },
-      data: { status: "failed", completed_at: new Date() },
-    });
+    await fail(
+      id,
+      error instanceof Error ? error.message : "The send stopped unexpectedly",
+    );
   }
 }
 

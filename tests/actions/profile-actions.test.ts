@@ -34,10 +34,14 @@ jest.mock("@/lib/auth/auth", () => ({
   auth: jest.fn(),
 }));
 
-jest.mock("@/lib/s3/s3-utils", () => ({
-  uploadToS3: jest.fn(),
-  generateS3Key: jest.fn(() => "profiles/user-1/photo.jpg"),
-}));
+jest.mock("@/lib/s3/s3-utils", () => {
+  const actual = jest.requireActual("@/lib/s3/s3-utils");
+  return {
+    ...actual,
+    uploadToS3: jest.fn(),
+    generateS3Key: jest.fn(() => "uploads/profiles/user-1/images/photo.jpg"),
+  };
+});
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -179,7 +183,7 @@ describe("profile-actions", () => {
         phone: "08012345678",
         bio: "Hello",
         account_type: "individual",
-        profile_photo: "profiles/user-1/photo.jpg",
+        profile_photo: "uploads/profiles/user-1/images/photo.jpg",
       });
 
       expect(result.full_name).toBe("Test User");

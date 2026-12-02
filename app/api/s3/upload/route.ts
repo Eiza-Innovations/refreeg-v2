@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/auth";
 import {
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
       /[^a-zA-Z0-9._-]/g,
       "_",
     );
-    const uniqueId = Math.random().toString(36).substring(2, 15);
+    const uniqueId = randomUUID();
     const key = generateS3Key({
       entityType,
       userId,

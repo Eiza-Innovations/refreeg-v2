@@ -1,175 +1,127 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { CalloutBanner } from "@/components/ui/callout-banner";
 import { Card, CardContent } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field-error";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { AnnouncementPreview } from "@/components/admin/email/AnnouncementPreview";
 import { AudienceField } from "@/components/admin/email/AudienceField";
-import { LinkField } from "@/components/admin/email/LinkField";
+import { BlockList } from "@/components/admin/email/BlockList";
 import { SendTimingField } from "@/components/admin/email/SendTimingField";
+import { TaggedTextField } from "@/components/admin/email/TaggedTextField";
 import { ConfirmSendDialog } from "@/components/admin/email/confirm-send-dialog";
-import {
-  createAnnouncement,
-  sendTestAnnouncement,
-} from "@/actions/admin/email-actions";
+import { useAnnouncementForm } from "@/hooks/use-announcement-form";
 import { useAnnouncements, useAudienceReach } from "@/hooks/use-email-admin";
-import { useToast } from "@/hooks/use-toast";
-import { useValidator } from "@/hooks/use-validator";
-import {
-  emailAudienceOptions,
-  type EmailAudience,
-} from "@/lib/options/email-audience.options";
-import { NO_LINK } from "@/lib/options/email-link.options";
-import {
-  announcementSchema,
-  MESSAGE_MAX,
-  TITLE_MAX,
-} from "@/lib/schemas/email-announcement.schema";
+import { usedMergeTags } from "@/lib/email/announcement-content";
+import { mismatchedTags } from "@/lib/email/merge-tag-warnings";
+import { formatDateTime } from "@/lib/format-date";
+import { describeAudience } from "@/lib/email/audience-spec";
+import { TITLE_MAX } from "@/lib/schemas/email-announcement.schema";
+import type { ComposeAnnouncementProps } from "@/types/email-types";
 import { Heading } from "@/components/marketing/Typography";
 
-const emptyForm = {
-  audience: "all_users" as EmailAudience,
-  title: "",
-  message: "",
-  linkPath: NO_LINK as string,
-  sendLater: false,
-  sendAt: "",
-};
-
-const formatWhen = (value: string) =>
-  new Date(value).toLocaleString("en-NG", {
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-
-export function ComposeAnnouncement() {
-  const [form, setForm] = useState(emptyForm);
+export function ComposeAnnouncement({
+  editingId,
+  onDone,
+  onStopEditing,
+}: ComposeAnnouncementProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const setFormFields = <K extends keyof typeof form>(
-    key: K,
-    value: (typeof form)[K],
-  ) => setForm((current) => ({ ...current, [key]: value }));
-
-  const { errors, validate, clearError } = useValidator({
-    store: form,
-    schema: announcementSchema,
-  });
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-  const { count: reach } = useAudienceReach(form.audience);
+  const {
+    form,
+    errors,
+    submitError,
+    setForm,
+    setFormFields,
+    setAudience,
+    blockActions,
+    check,
+    sendMutation,
+    testMutation,
+  } = useAnnouncementForm({ editingId, onDone });
+  const {
+    count: reach,
+    max,
+    unmatched,
+    error: reachError,
+  } = useAudienceReach(form.audience);
   const { announcements } = useAnnouncements();
 
-  const audienceLabel =
-    emailAudienceOptions.find((o) => o.value === form.audience)?.label ?? "";
+  const audienceLabel = describeAudience(form.audience);
   const scheduledFor =
-    form.sendLater && form.sendAt ? formatWhen(form.sendAt) : null;
-
-  const sendMutation = useMutation({
-    mutationFn: () =>
-      createAnnouncement({
-        ...form,
-        sendAt: form.sendLater ? new Date(form.sendAt).toISOString() : "",
-      }),
-    onSuccess: ({ success, error }) => {
-      setConfirmOpen(false);
-      if (!success) {
-        setSubmitError(error ?? "Could not send");
-        return;
-      }
-      toast({
-        title: scheduledFor
-          ? "Announcement scheduled"
-          : "Announcement is sending",
-        description: "Follow its progress on the History tab.",
-      });
-      setForm(emptyForm);
-      queryClient.invalidateQueries({ queryKey: ["email-announcements"] });
-    },
-    onError: (error) => {
-      setConfirmOpen(false);
-      setSubmitError(error.message);
-    },
-  });
-
-  const testMutation = useMutation({
-    mutationFn: () => sendTestAnnouncement(form),
-    onSuccess: ({ success, error, data }) =>
-      toast(
-        success
-          ? { title: `Test sent to ${data?.email}` }
-          : { title: error, variant: "destructive" },
-      ),
-    onError: (error) => toast({ title: error.message, variant: "destructive" }),
-  });
+    form.sendLater && form.sendAt ? formatDateTime(form.sendAt) : null;
+  const overCap = reach !== null && max !== null && reach > max;
+  const warnings = mismatchedTags(
+    usedMergeTags(form.title, form.blocks),
+    form.audience.base,
+  );
 
   const handleSend = () => {
-    setSubmitError(null);
-    if (!validate() || sendMutation.isPending) return;
+    if (!check() || sendMutation.isPending || overCap) return;
     setConfirmOpen(true);
   };
 
   const handleTest = () => {
-    setSubmitError(null);
-    if (!validate() || testMutation.isPending) return;
+    if (!check() || testMutation.isPending) return;
     testMutation.mutate();
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <Card>
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <Card variant="surface">
         <CardContent className="space-y-5 p-6">
-          <Heading as="h2" size="subsection" className="text-xl md:text-2xl">
-            New announcement
-          </Heading>
+          <div className="flex items-center justify-between gap-3">
+            <Heading as="h2" size="subsection" className="text-xl md:text-2xl">
+              {editingId ? "Edit scheduled announcement" : "New announcement"}
+            </Heading>
+            {editingId && (
+              <Button variant="surface" size="sm" onClick={onStopEditing}>
+                Stop editing
+              </Button>
+            )}
+          </div>
 
           <AudienceField
-            value={form.audience}
+            spec={form.audience}
             reach={reach}
-            error={errors.audience}
-            onChange={(audience) => setFormFields("audience", audience)}
+            unmatched={unmatched}
+            error={reachError}
+            errors={errors}
+            onChange={setAudience}
+          />
+          {overCap && (
+            <CalloutBanner
+              variant="rust"
+              title={`This audience is over the limit of ${max.toLocaleString()} people per announcement`}
+              description="Pick a smaller audience."
+            />
+          )}
+
+          <TaggedTextField
+            id="announcement-title"
+            label="Subject"
+            value={form.title}
+            maxLength={TITLE_MAX}
+            error={errors.title}
+            onChange={(title) => setFormFields("title", title)}
           />
 
-          <div className="space-y-1.5">
-            <Label htmlFor="announcement-title">Title</Label>
-            <Input
-              id="announcement-title"
-              value={form.title}
-              maxLength={TITLE_MAX}
-              onChange={(event) => {
-                setFormFields("title", event.target.value);
-                clearError("title");
-              }}
-            />
-            <FieldError message={errors.title} />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="announcement-message">Message</Label>
-            <Textarea
-              id="announcement-message"
-              rows={5}
-              value={form.message}
-              maxLength={MESSAGE_MAX}
-              onChange={(event) => {
-                setFormFields("message", event.target.value);
-                clearError("message");
-              }}
-            />
-            <FieldError message={errors.message} />
-          </div>
-
-          <LinkField
-            value={form.linkPath}
-            onChange={(linkPath) => setFormFields("linkPath", linkPath)}
+          <BlockList
+            blocks={form.blocks}
+            errors={errors}
+            onAdd={blockActions.add}
+            onUpdate={blockActions.update}
+            onMove={blockActions.move}
+            onRemove={blockActions.remove}
           />
+
+          {warnings.length > 0 && (
+            <CalloutBanner
+              variant="neutral"
+              title={`Most of this audience will see an empty value for: ${warnings.join(", ")}`}
+              description="Those tags show ₦0, 0 or “not yet” for people without that activity."
+            />
+          )}
 
           <SendTimingField
             sendLater={form.sendLater}
@@ -178,24 +130,29 @@ export function ComposeAnnouncement() {
             onModeChange={(sendLater) =>
               setForm((current) => ({ ...current, sendLater, sendAt: "" }))
             }
-            onTimeChange={(sendAt) => {
-              setFormFields("sendAt", sendAt);
-              clearError("sendAt");
-            }}
+            onTimeChange={(sendAt) => setFormFields("sendAt", sendAt)}
           />
 
           <FieldError message={submitError ?? undefined} />
 
           <div className="flex justify-end gap-3">
             <Button
-              variant="outline"
+              variant="surface"
               onClick={handleTest}
               disabled={testMutation.isPending}
             >
               {testMutation.isPending ? "Sending test…" : "Send test to me"}
             </Button>
-            <Button onClick={handleSend} disabled={sendMutation.isPending}>
-              {form.sendLater ? "Schedule" : "Send now"}
+            <Button
+              variant="ink"
+              onClick={handleSend}
+              disabled={sendMutation.isPending || overCap}
+            >
+              {form.sendLater
+                ? editingId
+                  ? "Save schedule"
+                  : "Schedule"
+                : "Send now"}
             </Button>
           </div>
         </CardContent>
@@ -203,7 +160,7 @@ export function ComposeAnnouncement() {
 
       <AnnouncementPreview
         title={form.title}
-        message={form.message}
+        blocks={form.blocks}
         recentlySent={announcements
           .filter((a) => a.status === "sent")
           .slice(0, 3)}
@@ -215,7 +172,11 @@ export function ComposeAnnouncement() {
         audienceLabel={audienceLabel}
         scheduledFor={scheduledFor}
         pending={sendMutation.isPending}
-        onConfirm={() => sendMutation.mutate()}
+        onConfirm={() =>
+          sendMutation.mutate(undefined, {
+            onSettled: () => setConfirmOpen(false),
+          })
+        }
         onClose={() => setConfirmOpen(false)}
       />
     </div>

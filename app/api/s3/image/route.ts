@@ -5,15 +5,18 @@ import {
   loadProcessedImage,
   normalizeMediaKey,
 } from "@/lib/media/cause-image-render";
-import { generatePresignedGetUrl } from "@/lib/s3/s3-utils";
+import { classifyS3ReadKey, generatePresignedGetUrl } from "@/lib/s3/s3-utils";
+import { getSessionUser } from "@/lib/auth/session-user";
+import { isManager } from "@/lib/auth/admin-auth";
 
 const IMAGE_CACHE_CONTROL =
   "public, max-age=2592000, s-maxage=31536000, stale-while-revalidate=86400";
+const PRIVATE_CACHE_CONTROL = "private, no-store";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-async function streamObjectBytes(key: string) {
+async function streamObjectBytes(key: string, cacheControl: string) {
   const url = await generatePresignedGetUrl(key);
   const upstream = await fetch(url);
 
@@ -25,7 +28,7 @@ async function streamObjectBytes(key: string) {
   }
 
   const headers: Record<string, string> = {
-    "Cache-Control": IMAGE_CACHE_CONTROL,
+    "Cache-Control": cacheControl,
   };
   const contentType = upstream.headers.get("content-type");
   if (contentType) headers["Content-Type"] = contentType;
@@ -64,11 +67,32 @@ export async function GET(req: Request) {
       );
     }
 
-    const key = normalizeMediaKey(rawKey);
+    const normalizedKey = normalizeMediaKey(rawKey);
+    const policy = classifyS3ReadKey(normalizedKey);
+    if (!policy) {
+      return NextResponse.json({ error: "Invalid image key" }, { status: 400 });
+    }
+
+    if (policy.access === "private") {
+      const sessionUser = await getSessionUser();
+      if (!sessionUser) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      if (
+        sessionUser.id !== policy.ownerId &&
+        !(await isManager(sessionUser.id))
+      ) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
+
+    const key = policy.key;
+    const cacheControl =
+      policy.access === "private" ? PRIVATE_CACHE_CONTROL : IMAGE_CACHE_CONTROL;
 
     if (searchParams.get("presentation") === "raw") {
       try {
-        return await streamObjectBytes(key);
+        return await streamObjectBytes(key, cacheControl);
       } catch (error) {
         console.error("S3 raw streaming failed:", error);
         return NextResponse.json(
@@ -79,6 +103,7 @@ export async function GET(req: Request) {
     }
 
     if (
+      policy.access === "public" &&
       searchParams.get("presentation") === CLEAN_PRESENTATION &&
       isProcessedImageKey(key)
     ) {
@@ -90,6 +115,12 @@ export async function GET(req: Request) {
     }
 
     const url = await generatePresignedGetUrl(key);
+
+    if (policy.access === "private") {
+      return NextResponse.redirect(url, {
+        headers: { "Cache-Control": PRIVATE_CACHE_CONTROL },
+      });
+    }
 
     return NextResponse.redirect(url);
   } catch (error: any) {

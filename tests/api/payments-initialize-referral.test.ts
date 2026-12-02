@@ -29,6 +29,17 @@ jest.mock("@/lib/utils", () => ({
   calculateProviderFee: jest.fn().mockReturnValue(50),
 }));
 
+jest.mock("@/lib/auth/session-user", () => ({
+  getSessionUser: jest.fn().mockResolvedValue(null),
+}));
+
+jest.mock("@/lib/prisma", () => ({
+  prisma: {
+    cause: { findUnique: jest.fn().mockResolvedValue(null) },
+    user: { findUnique: jest.fn().mockResolvedValue(null) },
+  },
+}));
+
 import { POST } from "@/app/api/payments/initialize/route";
 
 function makeInitRequest(body: Record<string, unknown>, cookieRefV1?: string) {

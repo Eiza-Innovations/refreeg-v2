@@ -8,6 +8,8 @@ const ALLOWED_ENTITY_TYPES: S3EntityType[] = [
   "kyc",
   "organizations",
   "wishlist-items",
+  // Announcement images; sent emails link to them, so they are never cleaned up.
+  "emails",
 ];
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];

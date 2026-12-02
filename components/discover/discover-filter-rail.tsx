@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import { checkboxClass } from "@/components/ui/field-styles";
 import { H2 } from "@/components/marketing/Typography";
 import { campaignCategoryStyles } from "@/lib/causes/campaign-categories";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -15,9 +16,6 @@ import {
   DISCOVER_VISIBLE_CATEGORY_COUNT,
 } from "@/lib/causes/discover-constants";
 import type { DiscoverFilters } from "@/types/discover-types";
-
-const inkCheckbox =
-  "h-[18px] w-[18px] rounded-[5px] border-ink/25 data-[state=checked]:border-ink data-[state=checked]:bg-ink data-[state=checked]:text-ink-foreground";
 
 function Section({
   label,
@@ -60,7 +58,7 @@ function CheckRow({
         <Checkbox
           checked={checked}
           disabled={disabled}
-          className={inkCheckbox}
+          className={checkboxClass}
           onCheckedChange={(value) => onChange(!!value)}
         />
         <span className={checked ? "font-semibold text-ink" : "text-ink/80"}>

@@ -45,7 +45,7 @@ export function TriggersTable() {
   }
 
   return (
-    <Card>
+    <Card variant="surface">
       <CardContent className="p-2">
         <DataTable columns={columns} data={triggers} pageSize={20} />
         <Small className="block px-4 py-3">

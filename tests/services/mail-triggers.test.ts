@@ -126,34 +126,67 @@ describe("announcement template", () => {
     )(context);
 
   const base = {
-    userName: "Ada",
     title: "Proof of delivery is now required",
-    paragraphs: ["First paragraph.", "Second paragraph."],
-    ctaUrl: "https://www.refreeg.com/dashboard/causes",
+    blocks: [
+      { heading: "Heading text" },
+      { lines: ["First paragraph.", "Second line."] },
+      {
+        image: {
+          src: "https://www.refreeg.com/api/s3/image?key=a",
+          alt: "Volunteers",
+          href: null,
+        },
+      },
+      {
+        button: {
+          label: "Open campaigns",
+          url: "https://www.refreeg.com/dashboard/causes",
+        },
+      },
+      { button: { label: "Read the blog", url: "https://blog.refreeg.com" } },
+    ],
+    unsubscribeUrl: "https://www.refreeg.com/api/mail/unsubscribe?u=1&t=2",
     currentYear: 2026,
   };
 
-  it("greets the person and shows the title and each paragraph", () => {
+  it("renders every block in order", () => {
     const html = render(base);
-    expect(html).toContain("Hi Ada,");
-    expect(html).toContain("Proof of delivery is now required");
-    expect(html).toContain("First paragraph.");
-    expect(html).toContain("Second paragraph.");
+    const order = [
+      "Heading text",
+      "First paragraph.<br />Second line.",
+      'alt="Volunteers"',
+      ">Open campaigns</a",
+      ">Read the blog</a",
+    ].map((part) => html.indexOf(part));
+    expect(order.every((at) => at > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  it("shows the button only when there is a link", () => {
-    expect(render(base)).toContain(
-      'href="https://www.refreeg.com/dashboard/causes"',
+  it("gives each button its own link and adds the unsubscribe link", () => {
+    const html = render(base);
+    expect(html).toContain('href="https://blog.refreeg.com"');
+    expect(html).toMatch(
+      /href="https:\/\/www\.refreeg\.com\/api\/mail\/unsubscribe/,
     );
-    const without = render({ ...base, ctaUrl: null });
-    expect(without).not.toContain("Open RefreeG");
+    expect(html).toContain("Unsubscribe");
+  });
+
+  it("only wraps an image in a link when it has one", () => {
+    expect(render(base)).not.toContain('<a href="" target="_blank"');
+    const linked = render({
+      ...base,
+      blocks: [
+        { image: { src: "https://x/i.png", alt: "A", href: "https://x/go" } },
+      ],
+    });
+    expect(linked).toContain('href="https://x/go"');
   });
 
   it("escapes markup an admin types, so it cannot inject HTML", () => {
     const html = render({
       ...base,
       title: "<script>alert(1)</script>",
-      paragraphs: ['<img src=x onerror="alert(1)">'],
+      blocks: [{ lines: ['<img src=x onerror="alert(1)">'] }],
     });
     expect(html).not.toContain("<script>alert(1)</script>");
     expect(html).not.toContain("<img src=x");

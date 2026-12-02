@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "crypto";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -19,7 +20,7 @@ async function uploadProofFile(
   causeId: string,
 ): Promise<string> {
   const ext = file.name.split(".").pop() || "file";
-  const uniqueId = Math.random().toString(36).substring(2, 15);
+  const uniqueId = randomUUID();
   const { uploadToS3, generateS3Key } = await import("@/lib/s3/s3-utils");
   const s3Key = generateS3Key({
     entityType: "causes",

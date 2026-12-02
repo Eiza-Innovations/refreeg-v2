@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { useAuth } from "@/hooks/use-auth";
 import { useProfile } from "@/hooks/use-profile";
+import { useMarketingEmails } from "@/hooks/use-marketing-emails";
 import { interestLabel } from "@/lib/causes/interest-categories";
 import { cn } from "@/lib/utils";
 import { SettingsSwitch } from "./components/settings-switch";
@@ -84,6 +85,7 @@ function savePrefs(userId: string | undefined, prefs: NotificationPrefs) {
 export function NotificationsForm() {
   const { user } = useAuth();
   const { profile } = useProfile(user?.id);
+  const marketingEmails = useMarketingEmails();
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);
   const [hydrated, setHydrated] = useState(false);
 
@@ -140,7 +142,7 @@ export function NotificationsForm() {
     {
       id: "product_news",
       title: "What's new on RefreeG",
-      description: "Once a month, product and impact notes",
+      description: "Announcements, product and impact notes",
     },
   ];
 
@@ -199,7 +201,13 @@ export function NotificationsForm() {
 
                 {CHANNELS.map((channel) => {
                   const locked = Boolean(row.locked?.[channel.id]);
-                  const checked = prefs[row.id][channel.id];
+                  // Announcement email is the one preference the server
+                  // honours; the rest are still kept in this browser only.
+                  const isAnnouncementEmail =
+                    row.id === "product_news" && channel.id === "email";
+                  const checked = isAnnouncementEmail
+                    ? marketingEmails.enabled
+                    : prefs[row.id][channel.id];
                   return (
                     <div
                       key={channel.id}
@@ -214,6 +222,10 @@ export function NotificationsForm() {
                         aria-label={`${row.title} ${channel.label}`}
                         onCheckedChange={(value) => {
                           if (locked) return;
+                          if (isAnnouncementEmail) {
+                            marketingEmails.setEnabled(value);
+                            return;
+                          }
                           setChannel(row.id, channel.id, value);
                         }}
                       />

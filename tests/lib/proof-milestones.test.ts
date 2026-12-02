@@ -99,16 +99,51 @@ describe("syncMilestoneRequirements", () => {
 describe("assertCauseAcceptingDonations", () => {
   beforeEach(() => jest.clearAllMocks());
 
+  it("throws when cause does not exist or is soft-deleted", async () => {
+    mockPrisma.cause.findUnique.mockResolvedValueOnce(null);
+    await expect(assertCauseAcceptingDonations("cause-1")).rejects.toThrow(
+      "Campaign not found.",
+    );
+
+    mockPrisma.cause.findUnique.mockResolvedValueOnce({
+      compliance_paused: false,
+      status: "approved",
+      deleted_at: new Date(),
+    });
+    await expect(assertCauseAcceptingDonations("cause-1")).rejects.toThrow(
+      "Campaign not found.",
+    );
+  });
+
+  it("throws when cause is pending or rejected", async () => {
+    mockPrisma.cause.findUnique.mockResolvedValueOnce({
+      compliance_paused: false,
+      status: "pending",
+      deleted_at: null,
+    });
+    await expect(assertCauseAcceptingDonations("cause-1")).rejects.toThrow(
+      "This campaign is not currently accepting donations.",
+    );
+  });
+
   it("throws an error if the cause is compliance_paused", async () => {
-    mockPrisma.cause.findUnique.mockResolvedValue({ compliance_paused: true });
+    mockPrisma.cause.findUnique.mockResolvedValue({
+      compliance_paused: true,
+      status: "approved",
+      deleted_at: null,
+    });
 
     await expect(assertCauseAcceptingDonations("cause-1")).rejects.toThrow(
       "This campaign is not currently accepting donations.",
     );
   });
 
-  it("passes silently if the cause is not paused", async () => {
-    mockPrisma.cause.findUnique.mockResolvedValue({ compliance_paused: false });
+  it("passes silently if the cause is approved, active, and not paused", async () => {
+    mockPrisma.cause.findUnique.mockResolvedValue({
+      compliance_paused: false,
+      status: "approved",
+      deleted_at: null,
+    });
 
     await expect(
       assertCauseAcceptingDonations("cause-1"),

@@ -238,6 +238,28 @@ describe("cause-actions", () => {
   });
 
   describe("createCause", () => {
+    beforeEach(() => {
+      (auth as jest.Mock).mockResolvedValue({ user: { id: "owner-1" } });
+    });
+
+    it("rejects unauthenticated or mismatched callers and foreign media keys", async () => {
+      (auth as jest.Mock).mockResolvedValueOnce(null);
+      await expect(
+        createCause("owner-1", { location: "Lagos" } as any),
+      ).rejects.toThrow(/signed in/i);
+
+      await expect(
+        createCause("owner-1", {
+          title: "Stolen Key Cause",
+          category: "tech",
+          goal: 1000,
+          location: "Lagos",
+          coverImage: "uploads/causes/other-user/draft-id/images/cover.jpg",
+          sections: [],
+        } as any),
+      ).rejects.toThrow("Invalid campaign media upload key");
+    });
+
     it.each([undefined, "   ", "x".repeat(101)])(
       "rejects invalid manual location %s",
       async (location) => {
@@ -550,7 +572,18 @@ describe("cause-actions", () => {
   });
 
   describe("getCauseEdits", () => {
+    it("throws when caller is not an admin or manager", async () => {
+      mockGetCurrentUser.mockResolvedValueOnce(null);
+      await expect(getCauseEdits()).rejects.toThrow("Not authenticated");
+
+      mockGetCurrentUser.mockResolvedValueOnce({ id: "user-1" });
+      mockIsAdminOrManager.mockResolvedValueOnce(false);
+      await expect(getCauseEdits()).rejects.toThrow("Unauthorized");
+    });
+
     it("returns pending edits with profile mapping", async () => {
+      mockGetCurrentUser.mockResolvedValue({ id: "admin-1" });
+      mockIsAdminOrManager.mockResolvedValue(true);
       mockPrisma.cause_edits.findMany.mockResolvedValue([
         {
           id: "edit-1",

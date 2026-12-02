@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { DISCOVER_CACHE_TAG } from "@/lib/causes/discover-constants";
@@ -94,7 +95,7 @@ async function uploadFileToS3(
   type: "cover" | "additional",
 ): Promise<string> {
   const ext = file.name.split(".").pop() || "file";
-  const uniqueId = Math.random().toString(36).substring(2, 15);
+  const uniqueId = randomUUID();
   const isVideo = file.type.startsWith("video/");
 
   try {
@@ -122,30 +123,40 @@ async function resolvePetitionMedia(
   userId: string,
   petitionId: string,
   type: "cover" | "additional",
+  allowedExisting: ReadonlySet<string> = new Set(),
 ): Promise<string> {
   if (typeof item !== "string") {
     return uploadFileToS3(item, userId, petitionId, type);
   }
+  const trimmed = item.trim();
   const session = await auth();
   if (
     !session?.user?.id ||
-    !isOwnUploadKey(item, "petitions", session.user.id)
+    session.user.id !== userId ||
+    (!allowedExisting.has(trimmed) &&
+      !isOwnUploadKey(trimmed, "petitions", session.user.id))
   ) {
     throw new Error("Invalid petition upload.");
   }
-  return item;
+  return trimmed;
 }
 
 export async function createPetition(
   userId: string,
   petitionData: PetitionFormData,
 ): Promise<Petition> {
+  const session = await auth();
+  const sessionUserId = session?.user?.id;
+  if (!sessionUserId || sessionUserId !== userId) {
+    throw new Error("You need to be signed in to create a petition.");
+  }
+
   const petitionId = crypto.randomUUID();
   let coverImageUrl = null;
   if (petitionData.coverImage) {
     coverImageUrl = await resolvePetitionMedia(
       petitionData.coverImage,
-      userId,
+      sessionUserId,
       petitionId,
       "cover",
     );
@@ -180,7 +191,7 @@ export async function createPetition(
     try {
       multimediaUrls = await Promise.all(
         petitionData.multimedia.map((file) =>
-          resolvePetitionMedia(file, userId, petitionId, "additional"),
+          resolvePetitionMedia(file, sessionUserId, petitionId, "additional"),
         ),
       );
     } catch (error) {
@@ -255,14 +266,50 @@ export async function updatePetition(
   userId: string,
   petitionData: Partial<PetitionFormData>,
 ): Promise<Petition> {
-  let coverImageUrl = petitionData.coverImage
-    ? await resolvePetitionMedia(
-        petitionData.coverImage,
-        userId,
-        petitionId,
-        "cover",
-      )
-    : petitionData.image;
+  const session = await auth();
+  const sessionUserId = session?.user?.id;
+  if (!sessionUserId || sessionUserId !== userId) {
+    throw new Error("You need to be signed in to edit your own petition.");
+  }
+
+  const existingPetition = await prisma.petitions.findUnique({
+    where: { id: petitionId },
+    select: { user_id: true, image: true, multimedia: true },
+  });
+  if (!existingPetition) {
+    throw new Error("Petition not found.");
+  }
+  if (existingPetition.user_id !== sessionUserId) {
+    throw new Error("You can only request edits for petitions you own.");
+  }
+
+  const existingMediaKeys = new Set(
+    [
+      existingPetition.image,
+      ...(Array.isArray(existingPetition.multimedia)
+        ? existingPetition.multimedia
+        : []),
+    ].filter((key): key is string => typeof key === "string" && key.length > 0),
+  );
+
+  let coverImageUrl: string | undefined;
+  if (petitionData.coverImage) {
+    coverImageUrl = await resolvePetitionMedia(
+      petitionData.coverImage,
+      sessionUserId,
+      petitionId,
+      "cover",
+      existingMediaKeys,
+    );
+  } else if (petitionData.image) {
+    coverImageUrl = await resolvePetitionMedia(
+      petitionData.image,
+      sessionUserId,
+      petitionId,
+      "cover",
+      existingMediaKeys,
+    );
+  }
 
   let daysActive = null;
   if (petitionData.startDate && petitionData.endDate) {
@@ -293,7 +340,13 @@ export async function updatePetition(
     try {
       multimediaUrls = await Promise.all(
         petitionData.multimedia.map((file) =>
-          resolvePetitionMedia(file, userId, petitionId, "additional"),
+          resolvePetitionMedia(
+            file,
+            sessionUserId,
+            petitionId,
+            "additional",
+            existingMediaKeys,
+          ),
         ),
       );
     } catch (error) {
@@ -638,6 +691,15 @@ export async function updatePetitionStatus(
 }
 
 export async function getPetitionEdits(): Promise<any[]> {
+  const user = await getCurrentUser();
+  if (!user) {
+    throw new Error("Not authenticated");
+  }
+  const authorized = await isAdminOrManager(user.id);
+  if (!authorized) {
+    throw new Error("Unauthorized: Admin or manager access required");
+  }
+
   const edits = await prisma.petition_edits.findMany({
     where: { status: "pending" },
     orderBy: { created_at: "desc" },

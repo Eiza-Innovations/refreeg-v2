@@ -12,6 +12,18 @@ export const formatDate = (value: string | Date | null | undefined) => {
   return dateFormatter.format(date);
 };
 
+const dateTimeFormatter = new Intl.DateTimeFormat("en-NG", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/** Date with time for schedules and history: `12 Jan 2026, 10:00`. */
+export const formatDateTime = (value: string | Date) =>
+  dateTimeFormatter.format(new Date(value));
+
 const pluralize = (count: number, unit: string) =>
   `${count} ${unit}${count === 1 ? "" : "s"}`;
 
@@ -42,4 +54,12 @@ export const formatAccountAge = (value: string | Date | null | undefined) => {
   if (days < 31) return pluralize(Math.max(days, 1), "day");
   if (days < 365) return pluralize(Math.round(days / 30), "month");
   return pluralize(Math.floor(days / 365), "year");
+};
+
+/** An ISO time as the value a datetime-local input expects, in local time. */
+export const toDateTimeLocalValue = (iso: string) => {
+  const date = new Date(iso);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
 };
