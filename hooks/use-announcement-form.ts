@@ -10,59 +10,26 @@ import { sendTestAnnouncement } from "@/actions/admin/email-announcement-preview
 import { ANNOUNCEMENTS_KEY, useAnnouncement } from "@/hooks/use-email-admin";
 import { useToast } from "@/hooks/use-toast";
 import { useValidator } from "@/hooks/use-validator";
-import type { EmailAudience } from "@/lib/options/email-audience.options";
+import { emptyAnnouncementForm } from "@/lib/email/announcement-form";
+import { newBlock } from "@/lib/email/block-field";
+import { toDateTimeLocalValue } from "@/lib/format-date";
 import {
   announcementErrors,
   announcementSchema,
 } from "@/lib/schemas/email-announcement.schema";
+import type { AudienceSpec } from "@/types/email-audience-types";
 import type {
   AnnouncementFormOptions,
   EmailBlock,
   EmailBlockType,
 } from "@/types/email-types";
 
-const newBlock = (
-  type: EmailBlockType,
-  id = crypto.randomUUID(),
-): EmailBlock => {
-  switch (type) {
-    case "heading":
-    case "paragraph":
-      return { id, type, text: "" };
-    case "image":
-      return { id, type, key: "", alt: "", href: "" };
-    case "button":
-      return { id, type, label: "", url: "" };
-  }
-};
-
-const emptyForm = () => ({
-  audience: "all_users" as EmailAudience,
-  title: "",
-  // Fixed ids: this runs on the server too, and random ones would not match
-  // the browser's, breaking hydration of each field's label and id.
-  blocks: [
-    newBlock("heading", "start-heading"),
-    { ...newBlock("paragraph", "start-greeting"), text: "Hi {first_name}," },
-  ] as EmailBlock[],
-  sendLater: false,
-  sendAt: "",
-});
-
-/** ISO time as the value a datetime-local input expects, in local time. */
-const toLocalInput = (iso: string) => {
-  const date = new Date(iso);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
-};
-
 /** Form state, block editing and submits for composing or editing an announcement. */
 export function useAnnouncementForm({
   editingId,
   onDone,
 }: AnnouncementFormOptions) {
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(emptyAnnouncementForm);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const { errors, validate, setErrors, clearError } = useValidator({
     store: form,
@@ -76,14 +43,14 @@ export function useAnnouncementForm({
   useEffect(() => {
     setErrors({});
     setSubmitError(null);
-    if (!editingId) return setForm(emptyForm());
+    if (!editingId) return setForm(emptyAnnouncementForm());
     if (!announcement) return;
     setForm({
-      audience: announcement.audience as EmailAudience,
+      audience: announcement.audience,
       title: announcement.title,
       blocks: announcement.blocks,
       sendLater: true,
-      sendAt: toLocalInput(announcement.scheduledAt),
+      sendAt: toDateTimeLocalValue(announcement.scheduledAt),
     });
   }, [editingId, announcement, setErrors]);
 
@@ -93,6 +60,15 @@ export function useAnnouncementForm({
   ) => {
     setForm((current) => ({ ...current, [key]: value }));
     clearError(key);
+  };
+
+  const setAudience = (audience: AudienceSpec) => {
+    setForm((current) => ({ ...current, audience }));
+    setErrors((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(([key]) => !key.startsWith("audience")),
+      ),
+    );
   };
 
   const setBlocks = (change: (blocks: EmailBlock[]) => EmailBlock[]) => {
@@ -142,7 +118,7 @@ export function useAnnouncementForm({
           : "Announcement is sending",
         description: "Follow its progress on the History tab.",
       });
-      setForm(emptyForm());
+      setForm(emptyAnnouncementForm());
       queryClient.invalidateQueries({ queryKey: ANNOUNCEMENTS_KEY });
       onDone();
     },
@@ -172,6 +148,7 @@ export function useAnnouncementForm({
     submitError,
     setForm,
     setFormFields,
+    setAudience,
     blockActions,
     check,
     sendMutation,

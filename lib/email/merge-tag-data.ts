@@ -1,15 +1,16 @@
 import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/utils";
 import { formatDate } from "@/lib/format-date";
-import type { MergeTagRecipient, MergeTagValues } from "@/types/email-types";
+import type { AudienceRecipient } from "@/types/email-audience-types";
+import type { MergeTagValues } from "@/types/email-types";
 
 const DONATION_TAGS = ["total_donated", "donation_count", "last_donation_date"];
 const NO_DONATION_YET = "not yet";
 
-const firstName = (user: MergeTagRecipient) =>
+const firstName = (user: AudienceRecipient) =>
   user.firstName || user.displayName || user.fullName?.split(" ")[0] || "there";
 
-const fullName = (user: MergeTagRecipient) =>
+const fullName = (user: AudienceRecipient) =>
   user.fullName ||
   [user.firstName, user.lastName].filter(Boolean).join(" ") ||
   firstName(user);
@@ -51,7 +52,7 @@ async function loadStats(ids: string[], tags: Set<string>) {
 
 /** Merge-tag values for each recipient in a batch, keyed by user id. */
 export async function loadMergeTagValues(
-  recipients: MergeTagRecipient[],
+  recipients: AudienceRecipient[],
   tags: Set<string>,
 ): Promise<Map<string, MergeTagValues>> {
   const stats = await loadStats(

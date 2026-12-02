@@ -1,82 +1,53 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { EmailAudience } from "@/lib/options/email-audience.options";
+import { audienceWhere } from "@/lib/email/audience-sql";
+import { UNMATCHED_SHOWN } from "@/lib/schemas/email-audience.schema";
+import type {
+  AudienceRecipient,
+  AudienceSpec,
+} from "@/types/email-audience-types";
 
-/** Prisma's `in` list is capped by the database's bind-variable limit. */
-export const MAX_VERIFIED_USERS = 30_000;
-
-/** Has an email, is not blocked, and has not unsubscribed from announcements. */
-const reachable: Prisma.UserWhereInput = {
-  email: { not: null },
-  marketing_emails: true,
-  OR: [{ isBlocked: false }, { isBlocked: null }],
-};
-
-const isCampaignOwner: Prisma.UserWhereInput = {
-  causes: { some: { status: "approved" } },
-};
-
-async function verifiedUserFilter(): Promise<Prisma.UserWhereInput> {
-  const rows = await prisma.kyc_verifications.findMany({
-    where: { status: "approved" },
-    select: { user_id: true },
-    distinct: ["user_id"],
-    take: MAX_VERIFIED_USERS + 1,
-  });
-  if (rows.length > MAX_VERIFIED_USERS) {
-    throw new Error(
-      `More than ${MAX_VERIFIED_USERS} verified users: pick a smaller audience`,
-    );
-  }
-  return { id: { in: rows.map((row) => row.user_id) } };
-}
-
-/** Everyone in the audience who has an email and is not blocked. */
-export async function audienceWhere(
-  audience: EmailAudience,
-): Promise<Prisma.UserWhereInput> {
-  switch (audience) {
-    case "all_users":
-      return reachable;
-    case "campaign_owners":
-      return { AND: [reachable, isCampaignOwner] };
-    case "campaign_owners_verified":
-      return {
-        AND: [reachable, isCampaignOwner, await verifiedUserFilter()],
-      };
-    case "donors":
-      return {
-        AND: [reachable, { donations: { some: { status: "completed" } } }],
-      };
-    case "verified_users":
-      return { AND: [reachable, await verifiedUserFilter()] };
-    case "organisations":
-      return { AND: [reachable, { accountType: "organization" }] };
-  }
-}
-
-export async function countAudience(audience: EmailAudience) {
-  return prisma.user.count({ where: await audienceWhere(audience) });
+export async function countAudience(spec: AudienceSpec) {
+  const [row] = await prisma.$queryRaw<{ count: bigint }[]>(
+    Prisma.sql`SELECT COUNT(*) AS count FROM profiles p WHERE ${audienceWhere(spec)}`,
+  );
+  return Number(row.count);
 }
 
 /** Next page of recipients after `afterId`, in id order so a run can resume. */
-export async function getRecipientBatch(
-  audience: EmailAudience,
+export function getRecipientBatch(
+  spec: AudienceSpec,
   afterId: string | null,
   take: number,
 ) {
-  const where = await audienceWhere(audience);
-  return prisma.user.findMany({
-    where: afterId ? { AND: [where, { id: { gt: afterId } }] } : where,
-    orderBy: { id: "asc" },
-    take,
-    select: {
-      id: true,
-      email: true,
-      firstName: true,
-      lastName: true,
-      displayName: true,
-      fullName: true,
-    },
-  });
+  const after = afterId
+    ? Prisma.sql`AND p.id > ${afterId}::uuid`
+    : Prisma.empty;
+  return prisma.$queryRaw<AudienceRecipient[]>(Prisma.sql`
+    SELECT p.id, p.email,
+           p.first_name AS "firstName", p.last_name AS "lastName",
+           p.display_name AS "displayName", p.full_name AS "fullName"
+    FROM profiles p
+    WHERE ${audienceWhere(spec)} ${after}
+    ORDER BY p.id
+    LIMIT ${take}::int
+  `);
+}
+
+/**
+ * Addresses in a "specific people" list that will not receive the email:
+ * not a RefreeG account, unsubscribed, blocked, or ruled out by a filter.
+ * One scan of profiles, whatever the list size.
+ */
+export async function unmatchedAddresses(spec: AudienceSpec) {
+  if (spec.base !== "specific_people" || spec.includeEmails.length === 0) {
+    return [];
+  }
+  const emails = spec.includeEmails.map((email) => email.toLowerCase());
+  const rows = await prisma.$queryRaw<{ email: string }[]>(Prisma.sql`
+    SELECT e AS email FROM unnest(${emails}::text[]) AS e
+    WHERE e NOT IN (SELECT lower(p.email) FROM profiles p WHERE ${audienceWhere(spec)})
+    LIMIT ${UNMATCHED_SHOWN}::int
+  `);
+  return rows.map((row) => row.email);
 }

@@ -9,11 +9,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import {
+  menuContentClass,
+  selectItemClass,
+} from "@/components/ui/field-styles";
 import { FieldError } from "@/components/ui/field-error";
 import { ButtonBlockField } from "@/components/admin/email/ButtonBlockField";
 import { ImageBlockField } from "@/components/admin/email/ImageBlockField";
 import { TaggedTextField } from "@/components/admin/email/TaggedTextField";
-import { blockErrorKey, blockFieldId } from "@/lib/email/block-field";
+import {
+  blockErrorKey,
+  blockFieldId,
+  blockLabel,
+} from "@/lib/email/block-field";
 import { emailBlockOptions } from "@/lib/options/email-block.options";
 import {
   BLOCKS_MAX,
@@ -21,9 +29,6 @@ import {
   PARAGRAPH_MAX,
 } from "@/lib/schemas/email-announcement.schema";
 import type { BlockListProps, EmailBlock } from "@/types/email-types";
-
-const blockLabel = (type: EmailBlock["type"]) =>
-  emailBlockOptions.find((option) => option.value === type)?.label ?? type;
 
 export function BlockList({
   blocks,
@@ -127,10 +132,11 @@ export function BlockList({
             <Plus className="h-4 w-4" /> Add block
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuContent align="start" className={menuContentClass}>
           {emailBlockOptions.map((option) => (
             <DropdownMenuItem
               key={option.value}
+              className={selectItemClass}
               onSelect={() => onAdd(option.value)}
             >
               {option.label}

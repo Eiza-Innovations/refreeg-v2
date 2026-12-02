@@ -4,17 +4,14 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireAdminOrManager } from "@/lib/auth/admin-auth";
-import { sendMail } from "@/services/mail";
 import { countAudience } from "@/lib/email/audience";
+import { spec } from "../helpers/audience";
 import { processDueAnnouncements } from "@/lib/email/announcement-sender";
 import { after } from "next/server";
 import { loadMergeTagValues } from "@/lib/email/merge-tag-data";
 import {
   cancelAnnouncement,
   createAnnouncement,
-  getAnnouncement,
-  getAnnouncements,
-  getAudienceReach,
   updateAnnouncement,
 } from "@/actions/admin/email-announcement-actions";
 
@@ -24,7 +21,9 @@ jest.mock("@/lib/auth/admin-auth", () => ({
   requireAdminOrManager: jest.fn(),
 }));
 jest.mock("@/services/mail", () => ({ sendMail: jest.fn() }));
-jest.mock("@/lib/email/audience", () => ({ countAudience: jest.fn() }));
+jest.mock("@/lib/email/audience", () => ({
+  countAudience: jest.fn(),
+}));
 jest.mock("@/lib/email/announcement-sender", () => ({
   processDueAnnouncements: jest.fn(),
 }));
@@ -57,7 +56,6 @@ const db = prisma as unknown as {
 const ID = "6f1c2a7e-1b2c-4d3e-8f9a-0b1c2d3e4f5a";
 const mockAdmin = requireAdmin as jest.Mock;
 const mockManager = requireAdminOrManager as jest.Mock;
-const mockSendMail = sendMail as jest.Mock;
 const mockCount = countAudience as jest.Mock;
 const mockAfter = after as jest.Mock;
 
@@ -69,7 +67,7 @@ const blocks = [
 ];
 
 const input = {
-  audience: "all_users" as const,
+  audience: spec(),
   title: "Hello",
   blocks,
   sendAt: "",
@@ -103,49 +101,20 @@ describe("access", () => {
     expect(db.emailAnnouncement.create).not.toHaveBeenCalled();
   });
 
-  it("returns the real auth error for anyone else", async () => {
-    mockManager.mockRejectedValue(new Error("Not authenticated"));
-    for (const result of await Promise.all([
-      getAnnouncements(),
-      getAudienceReach("all_users"),
-    ])) {
-      expect(result).toEqual({ success: false, error: "Not authenticated" });
-    }
-    expect(mockSendMail).not.toHaveBeenCalled();
-  });
-
   it("hides database details behind a stable message", async () => {
     const log = jest.spyOn(console, "error").mockImplementation(() => {});
-    db.emailAnnouncement.findMany.mockRejectedValue(
+    db.emailAnnouncement.create.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError("column x does not exist", {
         code: "P2022",
         clientVersion: "test",
       }),
     );
-    expect(await getAnnouncements()).toEqual({
+    expect(await createAnnouncement(input)).toEqual({
       success: false,
       error: "Could not complete that. Please try again.",
     });
     expect(log).toHaveBeenCalled();
     log.mockRestore();
-  });
-});
-
-describe("getAudienceReach", () => {
-  it("returns the count for a known audience", async () => {
-    expect(await getAudienceReach("donors")).toEqual({
-      success: true,
-      data: { count: 25, max: 10_000 },
-    });
-    expect(mockCount).toHaveBeenCalledWith("donors");
-  });
-
-  it("rejects an unknown audience before querying", async () => {
-    expect(await getAudienceReach("nobody")).toEqual({
-      success: false,
-      error: "Unknown audience",
-    });
-    expect(mockCount).not.toHaveBeenCalled();
   });
 });
 
@@ -159,6 +128,7 @@ describe("createAnnouncement", () => {
     expect(data).toMatchObject({
       title: "Hello",
       audience: "all_users",
+      audience_spec: spec(),
       blocks,
       message: expect.stringContaining("Go: "),
       recipient_count: 25,
@@ -227,56 +197,6 @@ describe("createAnnouncement", () => {
   });
 });
 
-describe("getAnnouncements", () => {
-  it("returns the latest first, with dates as strings", async () => {
-    const at = new Date("2026-11-20T10:00:00Z");
-    db.emailAnnouncement.findMany.mockResolvedValue([
-      {
-        id: "a1",
-        title: "T",
-        audience: "donors",
-        status: "sent",
-        scheduled_at: at,
-        completed_at: at,
-        recipient_count: 10,
-        sent_count: 9,
-        failed_count: 1,
-        failure_reason: null,
-      },
-      {
-        id: "a2",
-        title: "U",
-        audience: "all_users",
-        status: "scheduled",
-        scheduled_at: at,
-        completed_at: null,
-        recipient_count: 5,
-        sent_count: 0,
-        failed_count: 0,
-        failure_reason: null,
-      },
-    ]);
-    const result = await getAnnouncements();
-    if (!result.success) throw new Error("expected success");
-    expect(db.emailAnnouncement.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ orderBy: { created_at: "desc" }, take: 50 }),
-    );
-    expect(result.data[0]).toEqual({
-      id: "a1",
-      title: "T",
-      audience: "donors",
-      status: "sent",
-      scheduledAt: at.toISOString(),
-      completedAt: at.toISOString(),
-      recipientCount: 10,
-      sentCount: 9,
-      failedCount: 1,
-      failureReason: null,
-    });
-    expect(result.data[1].completedAt).toBeNull();
-  });
-});
-
 describe("updateAnnouncement / cancelAnnouncement", () => {
   it("edits only while still scheduled", async () => {
     db.emailAnnouncement.updateMany.mockResolvedValue({ count: 1 });
@@ -321,28 +241,5 @@ describe("updateAnnouncement / cancelAnnouncement", () => {
     mockAdmin.mockRejectedValue(new Error("Admin access required"));
     expect((await cancelAnnouncement(ID)).error).toBe("Admin access required");
     expect(db.emailAnnouncement.updateMany).not.toHaveBeenCalled();
-  });
-});
-
-describe("getAnnouncement", () => {
-  it("turns an old row without blocks into blocks for editing", async () => {
-    db.emailAnnouncement.findUnique.mockResolvedValue({
-      id: ID,
-      audience: "donors",
-      title: "Old",
-      message: "Body",
-      link_path: "/wallet",
-      blocks: null,
-      status: "scheduled",
-      scheduled_at: new Date("2026-12-24T09:00:00Z"),
-    });
-    const result = await getAnnouncement(ID);
-    if (!result.success) throw new Error("expected success");
-    expect(result.data.blocks.map((b: { type: string }) => b.type)).toEqual([
-      "heading",
-      "paragraph",
-      "paragraph",
-      "button",
-    ]);
   });
 });

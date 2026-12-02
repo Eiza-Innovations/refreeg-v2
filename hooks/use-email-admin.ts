@@ -5,13 +5,14 @@ import {
   getEmailTriggers,
   setEmailTrigger,
 } from "@/actions/admin/email-actions";
+import { cancelAnnouncement } from "@/actions/admin/email-announcement-actions";
 import {
-  cancelAnnouncement,
   getAnnouncement,
   getAnnouncements,
   getAudienceReach,
-} from "@/actions/admin/email-announcement-actions";
+} from "@/actions/admin/email-announcement-read-actions";
 import { previewAnnouncement } from "@/actions/admin/email-announcement-preview-actions";
+import type { AudienceSpec } from "@/types/email-audience-types";
 import { emailBlockSchema } from "@/lib/schemas/email-announcement.schema";
 import { useDebounce } from "@/hooks/use-debounce";
 import type { EmailBlock, EmailTriggersResult } from "@/types/email-types";
@@ -65,18 +66,29 @@ export function useSetEmailTrigger() {
   });
 }
 
-export function useAudienceReach(audience: string) {
+/** How many people an audience reaches, refreshed once the admin pauses typing. */
+export function useAudienceReach(spec: AudienceSpec) {
+  // A string, so the debounce settles; a fresh object each render never would.
+  const key = useDebounce(JSON.stringify(spec), 400);
+  // A hand-picked list with nobody on it reaches nobody; no need to ask the server.
+  const nobodyListed =
+    spec.base === "specific_people" && spec.includeEmails.length === 0;
   const query = useQuery({
-    queryKey: ["email-reach", audience],
-    queryFn: () => getAudienceReach(audience),
-    enabled: !!audience,
+    queryKey: ["email-reach", key],
+    queryFn: () => getAudienceReach(JSON.parse(key)),
+    enabled: !nobodyListed,
     staleTime: 30_000,
+    placeholderData: (previous) => previous,
   });
   const result = query.data;
+  const reach = result?.success ? result.data : null;
   return {
-    count: result?.success ? result.data.count : null,
-    max: result?.success ? result.data.max : null,
-    error: (result && !result.success && result.error) || query.error?.message,
+    count: nobodyListed ? 0 : (reach?.count ?? null),
+    max: reach?.max ?? null,
+    unmatched: nobodyListed ? [] : (reach?.unmatched ?? []),
+    error: nobodyListed
+      ? undefined
+      : (result && !result.success && result.error) || query.error?.message,
     isLoading: query.isLoading,
   };
 }

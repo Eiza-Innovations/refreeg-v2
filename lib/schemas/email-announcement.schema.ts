@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { emailAudienceValues } from "@/lib/options/email-audience.options";
+import { audienceSpecSchema } from "@/lib/schemas/email-audience.schema";
 import { emailMergeTagValues } from "@/lib/options/email-merge-tag.options";
 
 export const TITLE_MAX = 120;
@@ -99,9 +99,7 @@ export const emailBlockSchema = z.discriminatedUnion("type", [
  */
 export const announcementSchema = z
   .object({
-    audience: z.enum(emailAudienceValues, {
-      errorMap: () => ({ message: "Choose who gets this" }),
-    }),
+    audience: audienceSpecSchema,
     title: taggedText(TITLE_MAX, "Add a subject"),
     blocks: z
       .array(emailBlockSchema)

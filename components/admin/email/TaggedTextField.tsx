@@ -12,6 +12,11 @@ import {
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  fieldClass,
+  menuContentClass,
+  selectItemClass,
+} from "@/components/ui/field-styles";
 import { Textarea } from "@/components/ui/textarea";
 import { emailMergeTagOptions } from "@/lib/options/email-merge-tag.options";
 import type { TaggedTextFieldProps } from "@/types/email-types";
@@ -44,6 +49,7 @@ export function TaggedTextField({
 
   const fieldProps = {
     id,
+    className: fieldClass,
     ref,
     value,
     maxLength,
@@ -62,10 +68,11 @@ export function TaggedTextField({
               <Braces className="h-3.5 w-3.5" aria-hidden /> Insert tag
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" className={menuContentClass}>
             {emailMergeTagOptions.map((option) => (
               <DropdownMenuItem
                 key={option.value}
+                className={selectItemClass}
                 onSelect={() => insertTag(option.value)}
               >
                 {option.label}

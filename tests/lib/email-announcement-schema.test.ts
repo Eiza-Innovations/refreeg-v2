@@ -7,11 +7,12 @@ import {
   BLOCKS_MAX,
   TITLE_MAX,
 } from "@/lib/schemas/email-announcement.schema";
+import { spec } from "../helpers/audience";
 
 const paragraph = { id: "p1", type: "paragraph", text: "Hi {first_name}," };
 
 const valid = {
-  audience: "all_users",
+  audience: spec(),
   title: "Hello",
   blocks: [paragraph],
   sendAt: "",
@@ -68,9 +69,22 @@ describe("announcementSchema", () => {
   });
 
   it("rejects an unknown audience", () => {
-    expect(errorsOf({ ...valid, audience: "everyone" }).audience).toBe(
-      "Choose who gets this",
-    );
+    expect(
+      errorsOf({ ...valid, audience: { ...spec(), base: "everyone" } })[
+        "audience.base"
+      ],
+    ).toBe("Choose who gets this");
+  });
+
+  it("reports audience filter problems under their own field", () => {
+    expect(
+      errorsOf({
+        ...valid,
+        audience: spec({
+          filters: { joinedFrom: "2026-05-01", joinedTo: "2026-01-01" },
+        }),
+      })["audience.filters.joinedTo"],
+    ).toBe("End date must be on or after the start date");
   });
 
   it("requires a subject and caps its length", () => {

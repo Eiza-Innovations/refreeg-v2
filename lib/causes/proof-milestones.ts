@@ -54,20 +54,26 @@ export async function syncMilestoneRequirements(
 }
 
 /**
- * Guard for donation entry points. Throws when a cause is paused for
- * compliance, so no new money can come in.
+ * Guard for donation entry points. Throws when a cause does not exist, was
+ * soft-deleted, is not approved, or is paused for compliance.
  */
 export async function assertCauseAcceptingDonations(
   causeId: string,
 ): Promise<void> {
   const cause = await prisma.cause.findUnique({
     where: { id: causeId },
-    select: { compliance_paused: true, status: true },
+    select: { compliance_paused: true, status: true, deleted_at: true },
   });
-  if (cause?.status === "removed") {
+  if (!cause || cause.deleted_at) {
+    throw new Error("Campaign not found.");
+  }
+  if (cause.status === "removed") {
     throw new Error("This campaign was removed after review.");
   }
-  if (cause?.compliance_paused) {
+  if (cause.status !== "approved") {
+    throw new Error("This campaign is not currently accepting donations.");
+  }
+  if (cause.compliance_paused) {
     throw new Error(
       "This campaign is not currently accepting donations. The organizer needs to post a fund-use update.",
     );

@@ -55,3 +55,11 @@ export const formatAccountAge = (value: string | Date | null | undefined) => {
   if (days < 365) return pluralize(Math.round(days / 30), "month");
   return pluralize(Math.floor(days / 365), "year");
 };
+
+/** An ISO time as the value a datetime-local input expects, in local time. */
+export const toDateTimeLocalValue = (iso: string) => {
+  const date = new Date(iso);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+};
