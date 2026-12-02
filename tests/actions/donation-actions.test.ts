@@ -346,12 +346,20 @@ describe("donation-actions", () => {
     });
 
     it("returns one page with totals that cover every donation", async () => {
+      const rows = Array.from({ length: 20 }, (_, index) => ({
+        ...row(`d${index + 1}`),
+        createdAt: new Date(Date.UTC(2026, 0, 20 - index)),
+      }));
+      mockPrisma.donation.findMany.mockResolvedValueOnce(rows);
+
       const result = await listUserDonationsPage("user-1", {
         page: 2,
         pageSize: 10,
       });
 
-      expect(result.donations).toHaveLength(2);
+      expect(result.donations.map(({ id }) => id)).toEqual(
+        rows.slice(10).map(({ id }) => id),
+      );
       expect(result.total).toBe(25);
       expect(result.totalAmount).toBe(4500);
       expect(result.totalPages).toBe(3);
@@ -415,7 +423,7 @@ describe("donation-actions", () => {
       expect(result.page).toBe(1);
       expect(result.pageSize).toBe(50);
       expect(mockPrisma.donation.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ skip: 0, take: 50 }),
+        expect.objectContaining({ take: 50 }),
       );
     });
 

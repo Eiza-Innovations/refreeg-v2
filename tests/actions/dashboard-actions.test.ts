@@ -436,7 +436,7 @@ describe("dashboard-actions", () => {
         _sum: { amount: 18400000 },
       });
       mockPrisma.donation.findMany.mockResolvedValue(
-        Array(62).fill({ causeId: "c" }),
+        Array.from({ length: 62 }, (_, index) => ({ causeId: `c${index}` })),
       );
 
       const stats = await getPlatformWeeklyDeliveredStats();

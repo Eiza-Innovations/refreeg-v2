@@ -93,6 +93,7 @@ jest.mock("@/lib/prisma", () => ({
     cryptoPaymentIntent: { findUnique: jest.fn().mockResolvedValue(null) },
     crypto_donations: {
       findFirst: jest.fn(),
+      groupBy: jest.fn().mockResolvedValue([]),
     },
     donation: {
       findMany: jest.fn(),
