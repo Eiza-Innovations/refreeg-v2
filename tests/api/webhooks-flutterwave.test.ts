@@ -76,6 +76,7 @@ describe("Flutterwave Webhook", () => {
   };
 
   it.each([
+    [1_032_193, "independent-v1", true],
     [1_024_341, "independent-v1", true],
     [1_014_199, undefined, true],
     [1_014_199, "independent-v1", false],

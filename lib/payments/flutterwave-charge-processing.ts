@@ -1,9 +1,13 @@
 import crypto from "crypto";
 import Flutterwave from "@/services/flutterwave";
-import { calculateLegacyCheckoutTotals } from "@/lib/utils";
+import {
+  calculateLegacyCheckoutTotals,
+  grossUpLegacyFlutterwaveFee,
+} from "@/lib/utils";
 import {
   calculatePaymentBreakdown,
   parseBooleanMeta,
+  rawServiceFee,
 } from "@/lib/payments/fee-breakdown";
 import type {
   FlutterwaveChargeInput,
@@ -69,6 +73,11 @@ function hasExpectedFlutterwaveTotal(
     isInternational,
   }).totalCharge;
 
+  // Accept in-flight local independent-v1 bank transfers initialized at 1.4% prior to 2.15% rollout.
+  const priorLocalTarget = baseAmount + rawServiceFee(baseAmount) + tipAmount;
+  const priorLocalTotal =
+    priorLocalTarget + grossUpLegacyFlutterwaveFee(priorLocalTarget);
+
   const legacyTotals = calculateLegacyCheckoutTotals(
     baseAmount,
     "flutterwave",
@@ -85,6 +94,9 @@ function hasExpectedFlutterwaveTotal(
       Number.isFinite(tipAmount) &&
       tipAmount >= 0 &&
       (Math.abs(chargedKobo - Math.round(expectedTotal * 100)) <= 1 ||
+        (!isInternational &&
+          meta.fee_policy === "independent-v1" &&
+          Math.abs(chargedKobo - Math.round(priorLocalTotal * 100)) <= 1) ||
         (!meta.fee_policy &&
           legacyTotals.some(
             (total) => Math.abs(chargedKobo - Math.round(total * 100)) <= 1,

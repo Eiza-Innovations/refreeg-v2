@@ -146,7 +146,7 @@ describe("lib/utils", () => {
       delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
 
       expect(calculateProviderFee(10_000, "flutterwave")).toBe(
-        Math.ceil(10_000 / 0.986 - 10_000),
+        Math.ceil(10_000 / 0.9785 - 10_000),
       );
     });
 
@@ -231,7 +231,7 @@ describe("lib/utils", () => {
 
     it("does not reduce the service fee for Flutterwave", () => {
       expect(calculateServiceFee(1_000_000, "flutterwave")).toBe(10_000);
-      expect(calculateProviderFee(1_000_000, "flutterwave")).toBe(14_341);
+      expect(calculateProviderFee(1_000_000, "flutterwave")).toBe(22_193);
     });
 
     it("charges provider fee only when no service fee percentage is configured", () => {

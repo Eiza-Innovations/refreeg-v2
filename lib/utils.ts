@@ -42,6 +42,11 @@ export function getBaseURL(): string {
 
 const LEGACY_TOTAL_FEE_CAP_NAIRA = 10000;
 
+export function grossUpLegacyFlutterwaveFee(netTarget: number): number {
+  if (!Number.isFinite(netTarget) || netTarget <= 0) return 0;
+  return Math.ceil(netTarget / (1 - 0.014) - netTarget);
+}
+
 /**
  * Legacy (non-grossed-up) provider fee calculation kept strictly so webhook
  * verification accepts in-flight charges initialized prior to gross-up.
@@ -75,10 +80,10 @@ export const calculateLegacyServiceFee = (
     return 0;
   }
 
-  const providerFee = grossUpProviderFeeForTarget(
-    amount + baseServiceFee,
-    provider,
-  );
+  const providerFee =
+    provider === "flutterwave"
+      ? grossUpLegacyFlutterwaveFee(amount + baseServiceFee)
+      : grossUpProviderFeeForTarget(amount + baseServiceFee, provider);
 
   const room = Math.max(LEGACY_TOTAL_FEE_CAP_NAIRA - providerFee, 0);
 
@@ -96,11 +101,12 @@ export function calculateLegacyCheckoutTotals(
   tip = 0,
 ): number[] {
   const serviceFee = calculateLegacyServiceFee(amount, provider);
+  const legacyTarget = amount + serviceFee + tip;
   return [
-    amount +
-      serviceFee +
-      grossUpProviderFeeForTarget(amount + serviceFee + tip, provider) +
-      tip,
+    legacyTarget +
+      (provider === "flutterwave"
+        ? grossUpLegacyFlutterwaveFee(legacyTarget)
+        : grossUpProviderFeeForTarget(legacyTarget, provider)),
     amount + serviceFee + calculateLegacyProviderFee(amount, provider) + tip,
   ];
 }

@@ -8,6 +8,9 @@ export const SERVICE_FEE_CAP_NAIRA = 10_000;
 const PAYSTACK_LOCAL_FEE_CAP_NAIRA = 2_000;
 const PAYSTACK_FLAT_THRESHOLD_NAIRA = 2_500;
 const PAYSTACK_FLAT_FEE_NAIRA = 100;
+// Flutterwave bills Nigerian merchants 2.0% local / 3.8% international plus 7.5% VAT on fees.
+const FLUTTERWAVE_LOCAL_EFFECTIVE_RATE = 0.02 * 1.075; // 2.15%
+const FLUTTERWAVE_INTERNATIONAL_EFFECTIVE_RATE = 0.038 * 1.075; // 4.085%
 
 export const PAYSTACK_LOCAL_CHANNELS = [
   "card",
@@ -59,7 +62,9 @@ export function grossUpProviderFeeForTarget(
   if (!Number.isFinite(netTarget) || netTarget <= 0) return 0;
 
   if (provider === "flutterwave") {
-    const rate = isInternational ? 0.038 : 0.014;
+    const rate = isInternational
+      ? FLUTTERWAVE_INTERNATIONAL_EFFECTIVE_RATE
+      : FLUTTERWAVE_LOCAL_EFFECTIVE_RATE;
     return Math.ceil(netTarget / (1 - rate) - netTarget);
   }
 

@@ -97,7 +97,7 @@ describe("calculatePaymentBreakdown (unified single source of truth)", () => {
     expect(largeIntl.providerFee).toBe(41_093);
   });
 
-  it("prices Flutterwave local (1.4%) and international (3.8%) with flat split excluding providerFee", () => {
+  it("prices Flutterwave local (2% + 7.5% VAT = 2.15%) and international (3.8% + 7.5% VAT = 4.085%) with flat split excluding providerFee", () => {
     const localFlw = calculatePaymentBreakdown({
       amount: 10_000,
       provider: "flutterwave",
@@ -105,19 +105,34 @@ describe("calculatePaymentBreakdown (unified single source of truth)", () => {
       isInternational: false,
     });
     expect(localFlw.serviceFee).toBe(200);
-    expect(localFlw.providerFee).toBe(152);
+    expect(localFlw.providerFee).toBe(236);
     expect(localFlw.platformNetShare).toBe(700);
     expect(localFlw.providerSplitCharge).toBe(700);
-    expect(localFlw.totalCharge).toBe(10_852);
+    expect(localFlw.totalCharge).toBe(10_936);
+    expect(
+      localFlw.totalCharge - localFlw.totalCharge * 0.0215,
+    ).toBeGreaterThanOrEqual(10_700);
+
+    const receiptFlw = calculatePaymentBreakdown({
+      amount: 10_000,
+      provider: "flutterwave",
+      tipAmount: 10,
+      isInternational: false,
+    });
+    expect(receiptFlw.providerFee).toBe(225);
+    expect(receiptFlw.totalCharge).toBe(10_435);
+    expect(
+      receiptFlw.totalCharge - receiptFlw.totalCharge * 0.0215,
+    ).toBeGreaterThanOrEqual(10_210);
 
     const intlFlw = calculatePaymentBreakdown({
       amount: 10_000,
       provider: "flutterwave",
       isInternational: true,
     });
-    expect(intlFlw.providerFee).toBe(403);
+    expect(intlFlw.providerFee).toBe(435);
     expect(intlFlw.providerSplitCharge).toBe(200);
-    expect(intlFlw.totalCharge).toBe(10_603);
+    expect(intlFlw.totalCharge).toBe(10_635);
   });
 });
 
