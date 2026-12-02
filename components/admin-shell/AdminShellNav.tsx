@@ -15,6 +15,7 @@ import {
   Heart,
   Home,
   LayoutGrid,
+  Mail,
   Megaphone,
   Receipt,
   ScrollText,
@@ -24,6 +25,7 @@ import {
 } from "lucide-react";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { useAdminShellSummary } from "@/hooks/use-admin-shell";
+import { EMAIL_ADMIN_PATH } from "@/lib/email/admin-path";
 import { cn } from "@/lib/utils";
 
 type CountKey = "campaigns" | "kyc" | "receipts" | "petitions" | "wishlists";
@@ -125,6 +127,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
         href: "/dashboard/admin/partners",
         icon: Handshake,
       },
+      { title: "Email", href: EMAIL_ADMIN_PATH, icon: Mail },
     ],
   },
   {
