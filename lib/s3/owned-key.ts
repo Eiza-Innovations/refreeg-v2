@@ -1,4 +1,4 @@
-import type { S3EntityType } from "@/lib/s3/s3-utils";
+import type { S3EntityType } from "@/types/s3-types";
 
 export function isOwnUploadKey(
   key: unknown,
@@ -35,4 +35,25 @@ export function isOwnUploadKey(
   return remainderSegments.every(
     (segment) => segment.length > 0 && segment !== "." && segment !== "..",
   );
+}
+
+/**
+ * Validates that a client-supplied media string either matches an already
+ * persisted key on the entity or is a fresh upload under the caller's own prefix.
+ */
+export function assertOwnUploadOrExisting(
+  value: string,
+  entityType: S3EntityType,
+  userId: string,
+  allowedExisting: ReadonlySet<string> = new Set(),
+  errorMessage = "Invalid campaign media upload key.",
+): string {
+  const trimmed = value.trim();
+  if (
+    allowedExisting.has(trimmed) ||
+    isOwnUploadKey(trimmed, entityType, userId)
+  ) {
+    return trimmed;
+  }
+  throw new Error(errorMessage);
 }

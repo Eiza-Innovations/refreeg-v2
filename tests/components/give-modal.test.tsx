@@ -23,7 +23,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { GiveModal } from "@/components/discover/give-modal";
 import { usePayment } from "@/hooks/use-payment";
 import { getQuickDonateProps } from "@/actions/causes/cause-actions";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/payments/fee-breakdown";
 
 const quickProps = {
   causeId: "cause-1",

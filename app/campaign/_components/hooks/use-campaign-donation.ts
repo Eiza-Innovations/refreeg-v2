@@ -1,5 +1,8 @@
 import { useState, useMemo } from "react";
-import { calculateServiceFee, calculateProviderFee } from "@/lib/utils";
+import {
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/payments/fee-breakdown";
 
 export function useCampaignDonation(initialAmount = 0) {
   const [donation, setDonation] = useState(initialAmount);

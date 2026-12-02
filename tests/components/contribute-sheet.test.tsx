@@ -22,7 +22,10 @@ import {
 } from "@testing-library/react";
 import { ContributeSheet } from "@/components/wishlist/contribute-sheet";
 import { usePayment } from "@/hooks/use-payment";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/payments/fee-breakdown";
 import type { WishlistItem } from "@/types";
 
 const naira = (n: number) => `₦${n.toLocaleString()}`;

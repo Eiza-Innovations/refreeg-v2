@@ -1,12 +1,17 @@
 import crypto from "crypto";
 import { NextRequest } from "next/server";
-import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
+import {
+  apiSuccess,
+  apiError,
+  handleCorsPreflight,
+  parseJsonObjectBody,
+} from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
 import Paystack from "@/services/paystack";
-import { calculateServiceFee, calculateProviderFee } from "@/lib/utils";
+import { calculatePaymentBreakdown } from "@/lib/payments/fee-breakdown";
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
 import {
   encodeStoreReviewDemoReference,
@@ -52,7 +57,9 @@ export async function POST(request: NextRequest) {
     });
     if (rateLimited) return rateLimited;
 
-    const body = await request.json();
+    const parsedBody = await parseJsonObjectBody(request);
+    if (!parsedBody.ok) return parsedBody.response;
+    const body = parsedBody.data;
     const {
       cardId,
       causeId,
@@ -64,9 +71,19 @@ export async function POST(request: NextRequest) {
       idempotencyKey,
     } = body;
 
-    if (!cardId || !causeId || amount === undefined || amount === null) {
+    if (
+      typeof cardId !== "string" ||
+      typeof causeId !== "string" ||
+      !cardId ||
+      !causeId ||
+      amount === undefined ||
+      amount === null
+    ) {
       return apiError("Missing required fields: cardId, causeId, amount", 400);
     }
+    const normalizedMessage = typeof message === "string" ? message : "";
+    const normalizedDonorName =
+      typeof donorName === "string" ? donorName.trim() : "";
 
     const isDemoCard =
       isStoreReviewDemoAccount(user.email) &&
@@ -121,13 +138,18 @@ export async function POST(request: NextRequest) {
       return apiError("This cause cannot accept donations currently", 403);
     }
 
-    const serviceFee = calculateServiceFee(numAmount, "paystack");
-    const providerFee = calculateProviderFee(numAmount, "paystack", tip);
-    const totalFees = serviceFee + providerFee + tip;
+    const isInternational = Boolean(body?.isInternational);
+    const { serviceFee, providerFee, totalCharge } = calculatePaymentBreakdown({
+      amount: numAmount,
+      provider: "paystack",
+      tipAmount: tip,
+      isInternational,
+    });
+    const totalFees = totalCharge - numAmount;
 
     const effectiveName = isAnonymous
       ? "Anonymous"
-      : donorName?.trim() || user.fullName || "Supporter";
+      : normalizedDonorName || user.fullName || "Supporter";
 
     if (isDemoCard) {
       const demoReference = encodeStoreReviewDemoReference({
@@ -135,7 +157,7 @@ export async function POST(request: NextRequest) {
         amount: numAmount,
         tipAmount: tip,
         donorName: effectiveName,
-        message: message || "",
+        message: normalizedMessage,
         isAnonymous: Boolean(isAnonymous),
       });
 
@@ -237,13 +259,14 @@ export async function POST(request: NextRequest) {
         bearer: "account",
         metadata: {
           fee_policy: "independent-v1",
+          is_international: isInternational,
           cause_id: causeId,
           user_id: user.id,
           amount: numAmount,
           tip_amount: tip,
           customer_name: effectiveName,
           email: user.email,
-          message: message || "",
+          message: normalizedMessage,
           is_anonymous: Boolean(isAnonymous),
         },
       });

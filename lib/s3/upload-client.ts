@@ -1,4 +1,4 @@
-import type { S3EntityType, S3MediaType } from "@/lib/s3/s3-utils";
+import type { S3EntityType, S3MediaType } from "@/types/s3-types";
 
 export type PresignUploadOptions = {
   entityType: S3EntityType;

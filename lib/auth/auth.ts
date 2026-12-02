@@ -12,6 +12,7 @@ import { headers } from "next/headers";
 import { createReferralRecord } from "@/lib/referrals/referral-utils";
 import { deriveFullNameFromEmail } from "@/lib/auth/registration";
 import { timingSafeEqual } from "crypto";
+import { internalApiHeaders } from "@/lib/api/internal-api";
 
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
@@ -69,17 +70,15 @@ function resolveInternalOrigin(): string {
 
 function postInternalAuthRoute(
   path: string,
+  authHeaders: Record<string, string>,
   body: Record<string, unknown>,
   errorLabel: string,
 ): void {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret) return;
-
   fetch(`${resolveInternalOrigin()}${path}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-internal-secret": secret,
+      ...authHeaders,
     },
     body: JSON.stringify(body),
   }).catch((e) => console.error(`${errorLabel}:`, e));
@@ -284,10 +283,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   events: {
     async createUser({ user }) {
-      if (!user.id || !process.env.AUTH_SECRET) return;
+      const secret = process.env.AUTH_SECRET;
+      if (!user.id || !secret) return;
       try {
         postInternalAuthRoute(
           "/api/auth/welcome",
+          { "x-internal-secret": secret },
           { userId: user.id },
           "Welcome email API error",
         );
@@ -302,17 +303,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           const userAgent = reqHeaders.get("user-agent");
 
           // Keep mail/handlebars out of Edge middleware bundle by calling the Node route.
-          postInternalAuthRoute(
-            "/api/auth/login-notify",
-            {
-              email: user.email,
-              userName: user.name || deriveFullNameFromEmail(user.email),
-              loginTime: new Date().toLocaleString(),
-              device: getDeviceLabel(userAgent),
-              userAgent,
-            },
-            "Login notification error",
-          );
+          if (
+            process.env.INTERNAL_API_KEY ||
+            process.env.NODE_ENV !== "production"
+          ) {
+            postInternalAuthRoute(
+              "/api/auth/login-notify",
+              internalApiHeaders(),
+              {
+                email: user.email,
+                userName: user.name || deriveFullNameFromEmail(user.email),
+                loginTime: new Date().toLocaleString(),
+                device: getDeviceLabel(userAgent),
+                userAgent,
+              },
+              "Login notification error",
+            );
+          }
 
           const refV1Cookie = reqHeaders
             .get("cookie")

@@ -28,10 +28,10 @@ jest.mock("@/lib/payments/pledge-provider", () => ({
 
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
 import {
-  calculateLegacyProviderFee,
   calculateProviderFee,
   calculateServiceFee,
-} from "@/lib/utils";
+} from "@/lib/payments/fee-breakdown";
+import { calculateLegacyProviderFee } from "@/lib/payments/legacy-fees";
 
 function expectedKoboFor(donationNaira: number, tipNaira = 0): number {
   return Math.round(
@@ -203,5 +203,69 @@ describe("Paystack Charge Processing - Referral Attribution", () => {
     const negTipResult = await processSuccessfulCharge("paystack_neg_tip");
     expect(negTipResult).toEqual({ ok: false, reason: "amount_mismatch" });
     expect(mockCreateDonation).not.toHaveBeenCalled();
+  });
+
+  it("verifies international transaction totals when metadata.is_international is true", async () => {
+    const original = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+    process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+    try {
+      mockVerifyTransactionFull.mockResolvedValueOnce({
+        status: "success",
+        currency: "NGN",
+        amount: 1_071_900,
+        metadata: {
+          fee_policy: "independent-v1",
+          is_international: true,
+          cause_id: "cause-paystack-123",
+          amount: 10_000,
+          email: "intl@paystack.com",
+        },
+      });
+
+      const okRes = await processSuccessfulCharge("paystack_intl_ok");
+      expect(okRes).toEqual({ ok: true, reason: "donation_created" });
+      expect(mockCreateDonation).toHaveBeenCalledTimes(1);
+
+      mockVerifyTransactionFull.mockResolvedValueOnce({
+        status: "success",
+        currency: "NGN",
+        amount: 1_045_700,
+        metadata: {
+          fee_policy: "independent-v1",
+          is_international: true,
+          cause_id: "cause-paystack-123",
+          amount: 10_000,
+          email: "intl@paystack.com",
+        },
+      });
+
+      const badRes = await processSuccessfulCharge("paystack_intl_short");
+      expect(badRes).toEqual({ ok: false, reason: "amount_mismatch" });
+
+      mockVerifyTransactionFull.mockResolvedValueOnce({
+        status: "success",
+        currency: "NGN",
+        channel: "apple_pay",
+        amount: 1_045_700,
+        metadata: {
+          fee_policy: "independent-v1",
+          is_international: false,
+          cause_id: "cause-paystack-123",
+          amount: 10_000,
+          email: "bypass@paystack.com",
+        },
+      });
+
+      const applePayBypass = await processSuccessfulCharge(
+        "paystack_apple_pay_local_quote",
+      );
+      expect(applePayBypass).toEqual({ ok: false, reason: "amount_mismatch" });
+    } finally {
+      if (original === undefined) {
+        delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+      } else {
+        process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = original;
+      }
+    }
   });
 });

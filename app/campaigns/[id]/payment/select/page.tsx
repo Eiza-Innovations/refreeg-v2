@@ -6,15 +6,29 @@ import { Icons } from "@/components/layout/Icons";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { Eyebrow } from "@/components/ui/eyebrow";
-import { Heading, P } from "@/components/marketing/Typography";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+  Heading,
+  P,
+  Small,
+  Span,
+  Strong,
+} from "@/components/marketing/Typography";
 import Image from "next/image";
-import type { PaymentProviderType } from "@/types";
+import { SERVICE_FEE_CAP_NAIRA } from "@/lib/payments/fee-breakdown";
+import { formatCurrency } from "@/lib/utils";
+import type { PaymentProviderOption } from "@/types/payment-types";
 
 export default function PaymentProviderSelectPage() {
   const router = useRouter();
   const {
     txData,
     total,
+    paystackTotal,
+    flutterwaveTotal,
+    isInternational,
+    setIsInternational,
     selectedProvider,
     isLoading,
     paystackUnavailable,
@@ -29,9 +43,19 @@ export default function PaymentProviderSelectPage() {
     );
   }
 
-  const providers: { id: PaymentProviderType; name: string; logo: string }[] = [
-    { id: "paystack", name: "Paystack", logo: "/paystack.png" },
-    { id: "flutterwave", name: "Flutterwave", logo: "/flutterwave.png" },
+  const providers: PaymentProviderOption[] = [
+    {
+      id: "paystack",
+      name: "Paystack",
+      logo: "/paystack.png",
+      providerTotal: paystackTotal,
+    },
+    {
+      id: "flutterwave",
+      name: "Flutterwave",
+      logo: "/flutterwave.png",
+      providerTotal: flutterwaveTotal,
+    },
   ];
   const pendingName = providers.find((p) => p.id === selectedProvider)?.name;
 
@@ -40,10 +64,10 @@ export default function PaymentProviderSelectPage() {
       <div className="w-full max-w-2xl text-center">
         <Eyebrow>Choose payment method</Eyebrow>
         <Heading
-          as="p"
+          as="h1"
           className="mt-3 text-4xl font-medium text-ink sm:text-5xl"
         >
-          ₦{total.toLocaleString()}
+          {formatCurrency(total, "NGN", { maximumFractionDigits: 0 })}
         </Heading>
         <P className="mt-2 text-sm md:text-sm text-ink/70">
           {paystackUnavailable
@@ -51,7 +75,28 @@ export default function PaymentProviderSelectPage() {
             : "Pick how you'd like to complete this donation."}
         </P>
 
-        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-hairline bg-surface px-4 py-3 text-left shadow-subtle">
+          <div className="space-y-0.5">
+            <Label
+              htmlFor="international-card-toggle"
+              className="text-sm font-medium text-ink"
+            >
+              Paying with an international card or Apple Pay
+            </Label>
+            <Small className="block text-ink/60">
+              Covers international card & Apple Pay gateway fees so the campaign
+              still receives your full gift.
+            </Small>
+          </div>
+          <Switch
+            id="international-card-toggle"
+            checked={isInternational}
+            onCheckedChange={setIsInternational}
+            disabled={isLoading}
+          />
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {providers.map((provider) => (
             <Button
               key={provider.id}
@@ -63,18 +108,26 @@ export default function PaymentProviderSelectPage() {
                 isLoading || (paystackUnavailable && provider.id === "paystack")
               }
               aria-label={`Pay with ${provider.name}`}
-              className="group flex h-32 items-center justify-center rounded-xl border border-hairline bg-surface p-4 shadow-subtle transition-colors hover:border-forest hover:shadow-card focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-cream disabled:opacity-50 sm:h-40"
+              className="group flex h-36 flex-col items-center justify-center gap-2 rounded-xl border border-hairline bg-surface p-4 shadow-subtle transition-colors hover:border-forest hover:shadow-card focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-cream disabled:opacity-50 sm:h-44"
             >
               {selectedProvider === provider.id && isLoading ? (
                 <Icons.spinner className="h-8 w-8 animate-spin text-forest" />
               ) : (
-                <Image
-                  src={provider.logo}
-                  alt={provider.name}
-                  width={160}
-                  height={60}
-                  className="h-full w-full object-contain p-2 transition-transform group-hover:scale-105"
-                />
+                <>
+                  <Image
+                    src={provider.logo}
+                    alt={provider.name}
+                    width={160}
+                    height={60}
+                    className="h-20 w-full object-contain p-2 transition-transform group-hover:scale-105"
+                  />
+                  <Span className="text-sm font-medium text-ink/80">
+                    Total:{" "}
+                    {formatCurrency(provider.providerTotal, "NGN", {
+                      maximumFractionDigits: 0,
+                    })}
+                  </Span>
+                </>
               )}
             </Button>
           ))}
@@ -95,12 +148,16 @@ export default function PaymentProviderSelectPage() {
           title="Processing fees differ between providers"
           description={
             <>
-              <strong>Paystack</strong> charges 1.5% plus ₦100 (the ₦100 is
-              waived below ₦2,500) and caps its fee at ₦2,000.{" "}
-              <strong>Flutterwave</strong> charges 1.4% with no cap. Your
-              service fee is capped at ₦10,000 separately from processing fees,
-              so the combined fees may exceed ₦10,000. Full details are on our
-              fee policy page.
+              <Strong>Paystack</Strong> charges 1.5% + ₦100 for Nigerian
+              payments (₦100 waived below ₦2,500, capped at ₦2,000) and 3.9% +
+              ₦100 for international cards or Apple Pay.{" "}
+              <Strong>Flutterwave</Strong> charges 2% + 7.5% VAT locally and
+              3.8% + 7.5% VAT for international cards. Our service fee is capped
+              at{" "}
+              {formatCurrency(SERVICE_FEE_CAP_NAIRA, "NGN", {
+                maximumFractionDigits: 0,
+              })}{" "}
+              separately from processing fees.
             </>
           }
         />
