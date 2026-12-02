@@ -1,10 +1,13 @@
 import { Prisma } from "@prisma/client";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { WorkspaceFrame } from "@/components/admin/workspace/workspace-frame";
+import { BreetAdminOverview } from "@/components/payments/breet-admin-overview";
+import { BreetAdminTable } from "@/components/payments/breet-admin-table";
+import { Heading } from "@/components/marketing/Typography";
 import { adminBreetReport, reportPage } from "@/lib/payments/breet-report";
-import { BreetReportTable } from "@/components/payments/breet-report-table";
-import { Heading, P } from "@/components/marketing/Typography";
+
 export const dynamic = "force-dynamic";
+
 export default async function AdminCryptoPage({
   searchParams,
 }: {
@@ -22,64 +25,22 @@ export default async function AdminCryptoPage({
     return null;
   });
 
-  if (!report) {
-    return (
-      <WorkspaceFrame className="space-y-6">
-        <Heading as="h1" size="block">
-          Crypto operations
-        </Heading>
+  return (
+    <WorkspaceFrame className="space-y-6">
+      <Heading as="h1" size="block">
+        Crypto
+      </Heading>
+      {report ? (
+        <>
+          <BreetAdminOverview report={report} />
+          <BreetAdminTable report={report} path="/dashboard/admin/crypto" />
+        </>
+      ) : (
         <CalloutBanner
           variant="neutral"
           title="Crypto reporting is temporarily unavailable"
         />
-      </WorkspaceFrame>
-    );
-  }
-
-  const health = report.health;
-  const metrics = [
-    ["Pending webhook events", health.pendingEvents],
-    ["Events older than 30 minutes", health.overdueEvents],
-    ["Flagged deposits", health.flagged],
-    ["Historical settlement failure signals", health.failedSignals],
-    ["Rejected or reversed payout attempts", report.withdrawalsNeedingReview],
-    ["Unlinked deposits", health.unlinked],
-    ["Stale pending deposits", health.staleDeposits],
-  ];
-  return (
-    <WorkspaceFrame className="space-y-6">
-      <Heading as="h1" size="block">
-        Crypto operations
-      </Heading>
-      <P className="text-sm text-ink/70">
-        Monitor Breet deposits, settlement attempts and reconciliation. Failure
-        signals are historical and may include resolved cases. Review payout
-        attempts in Breet before taking action.
-      </P>
-      <section className="rounded-2xl border border-hairline bg-surface p-4">
-        <Heading as="h2" size="panel">
-          Reconciliation health
-        </Heading>
-        <P className={health.unhealthy ? "text-rust" : "text-forest"}>
-          {health.unhealthy ? "Needs attention" : "Healthy"}
-        </P>
-        <P className="text-sm text-ink/70">
-          Last finish: {health.lastRun ?? "Not recorded"} ·{" "}
-          {health.lastRunStatus} · {health.lastRunErrors} errors
-        </P>
-      </section>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {metrics.map(([label, value]) => (
-          <div
-            key={label}
-            className="rounded-2xl border border-hairline bg-surface p-4"
-          >
-            <P className="text-sm text-ink/70">{label}</P>
-            <P className="font-fraunces text-3xl text-ink">{value}</P>
-          </div>
-        ))}
-      </div>
-      <BreetReportTable admin report={report} path="/dashboard/admin/crypto" />
+      )}
     </WorkspaceFrame>
   );
 }

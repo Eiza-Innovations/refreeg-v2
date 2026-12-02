@@ -1,16 +1,12 @@
 "use client";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Loader2, Wallet } from "lucide-react";
-import { P } from "@/components/marketing/Typography";
+import { Dialog, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { ResponsiveDialogContent } from "@/components/ui/responsive-dialog-content";
+import { Button } from "@/components/ui/button";
+import { Eyebrow } from "@/components/ui/eyebrow";
+import { Small } from "@/components/marketing/Typography";
+import { ContributeSheetHeader } from "@/components/wishlist/contribute-sheet/contribute-sheet-header";
 import { useBreetCheckout } from "@/hooks/use-breet-checkout";
 import type { BreetCryptoDonationModalProps } from "@/types/breet-checkout-types";
 import { BreetCheckoutForm } from "./BreetCheckoutForm";
@@ -30,9 +26,8 @@ export function BreetCryptoDonationModal({
     <Dialog
       open={isOpen}
       onOpenChange={(open) => {
-        if (open) {
-          checkout.setIsOpen(true);
-        } else checkout.handleClose();
+        if (open) checkout.setIsOpen(true);
+        else checkout.handleClose();
       }}
     >
       <DialogTrigger asChild>
@@ -47,44 +42,41 @@ export function BreetCryptoDonationModal({
           {triggerLabel}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] w-[calc(100%_-_2rem)] overflow-y-auto rounded-3xl border-hairline bg-surface p-6 text-ink shadow-sheet sm:max-w-md sm:rounded-3xl">
-        <DialogHeader className="pr-6 text-left">
-          <DialogTitle className="font-fraunces text-2xl font-medium leading-tight text-ink">
-            {isConfirmed ? "Donation received" : "Donate with USDT"}
-          </DialogTitle>
-          <DialogDescription className="text-sm leading-relaxed text-ink/70">
-            {isConfirmed
-              ? "Thank you for supporting this campaign."
-              : "Send USDT using the Solana network."}
-          </DialogDescription>
-        </DialogHeader>
-        {loading ? (
-          <div
-            className="flex flex-col items-center gap-3 py-10 text-center"
-            role="status"
-          >
-            <Loader2
-              className="h-7 w-7 animate-spin text-gold motion-reduce:animate-none"
-              aria-hidden="true"
+      <ResponsiveDialogContent
+        hideClose
+        className="max-h-[92vh] overflow-y-auto border-none bg-transparent p-0 shadow-none [scrollbar-width:none] sm:max-w-[452px] [&::-webkit-scrollbar]:hidden"
+      >
+        <DialogTitle className="sr-only">Give with USDT</DialogTitle>
+        <div className="rounded-3xl bg-surface p-6 sm:p-7">
+          <ContributeSheetHeader>
+            <Eyebrow className="text-forest">Give with USDT</Eyebrow>
+          </ContributeSheetHeader>
+          {loading ? (
+            <div
+              className="flex flex-col items-center gap-3 py-10"
+              role="status"
+            >
+              <Loader2
+                className="h-6 w-6 animate-spin text-ink/60 motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              <Small className="text-ink/55">Getting your address…</Small>
+            </div>
+          ) : isConfirmed ? (
+            <BreetCheckoutReceipt
+              receipt={checkout.receipt}
+              handleClose={checkout.handleClose}
             />
-            <P className="text-sm text-ink/70">
-              Preparing your payment address…
-            </P>
-          </div>
-        ) : isConfirmed ? (
-          <BreetCheckoutReceipt
-            receipt={checkout.receipt}
-            handleClose={checkout.handleClose}
-          />
-        ) : paymentData ? (
-          <BreetCheckoutPaymentDetails
-            {...checkout}
-            address={paymentData.address}
-          />
-        ) : (
-          <BreetCheckoutForm {...checkout} />
-        )}
-      </DialogContent>
+          ) : paymentData ? (
+            <BreetCheckoutPaymentDetails
+              {...checkout}
+              address={paymentData.address}
+            />
+          ) : (
+            <BreetCheckoutForm {...checkout} />
+          )}
+        </div>
+      </ResponsiveDialogContent>
     </Dialog>
   );
 }

@@ -1,44 +1,60 @@
 import { CheckCircle2 } from "lucide-react";
-import { formatNaira } from "@/lib/receipts/receipt-check";
+import { formatNaira } from "@/components/giving/format";
 import { Button } from "@/components/ui/button";
-import { P } from "@/components/marketing/Typography";
+import { P, Small } from "@/components/marketing/Typography";
+import { formatUsdt } from "@/lib/payments/breet-format";
 import type { BreetCheckoutReceiptProps } from "@/types/breet-checkout-types";
 
 export function BreetCheckoutReceipt({
   receipt,
   handleClose,
 }: BreetCheckoutReceiptProps) {
+  const mismatch =
+    receipt?.belowMinimum ||
+    receipt?.amountMatch === "underpaid" ||
+    receipt?.amountMatch === "overpaid";
+
   return (
-    <div
-      className="flex flex-col items-center gap-4 py-5 text-center"
-      role="status"
-    >
-      <CheckCircle2 className="h-12 w-12 text-forest" aria-hidden="true" />
-      <P className="text-sm text-ink/70">
-        Your donation has been recorded. Thank you for giving.
+    <div role="status" className="text-center">
+      <CheckCircle2
+        className="mx-auto mt-6 h-12 w-12 text-forest"
+        aria-hidden="true"
+      />
+      <P className="mt-3 font-fraunces text-2xl font-medium text-ink md:text-2xl">
+        Donation received
       </P>
       {receipt && (
-        <div className="w-full space-y-2 rounded-xl border border-hairline p-4 text-left text-sm">
-          <P>Received: {receipt.amount} USDT</P>
-          <P>
-            Approximate payment value:{" "}
-            {formatNaira(Number(receipt.amountUsd) * Number(receipt.rate))}
-          </P>
-          <P className="break-all text-xs">
-            Trade reference: {receipt.reference}
-          </P>
-          {(receipt.belowMinimum ||
-            receipt.amountMatch === "underpaid" ||
-            receipt.amountMatch === "overpaid") && (
-            <P className="text-rust">
-              The received amount differs from the total requested or is below
-              the minimum. The actual verified deposit has been recorded.
-              Contact support before sending more funds.
-            </P>
-          )}
-        </div>
+        <dl className="mt-5 space-y-3 text-left text-sm">
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-ink/55">Received</dt>
+            <dd className="font-semibold text-ink">
+              {formatUsdt(receipt.amount)} USDT
+            </dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-ink/55">Value</dt>
+            <dd className="text-ink">
+              {formatNaira(Number(receipt.amountUsd) * Number(receipt.rate))}
+            </dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-ink/55">Reference</dt>
+            <dd className="min-w-0 break-all text-right font-mono text-xs text-ink">
+              {receipt.reference}
+            </dd>
+          </div>
+        </dl>
       )}
-      <Button variant="ink" onClick={handleClose} className="w-full">
+      {mismatch && (
+        <Small className="mt-3 block text-rust">
+          Amount differs from the quote. Contact support.
+        </Small>
+      )}
+      <Button
+        variant="ink"
+        onClick={handleClose}
+        className="mt-6 h-14 w-full rounded-2xl text-base font-semibold"
+      >
         Close
       </Button>
     </div>

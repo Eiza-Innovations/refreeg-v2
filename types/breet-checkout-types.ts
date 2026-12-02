@@ -50,10 +50,18 @@ type BreetCheckoutState = ReturnType<
   typeof import("@/hooks/use-breet-checkout").useBreetCheckout
 >;
 
+export type BreetCheckoutForm = {
+  preset: number | "other";
+  other: string;
+  receiptEmail: string;
+};
+
+export type BreetFeeSummaryProps = { quote: BreetQuote };
+
 export type BreetCheckoutFormProps = Pick<
   BreetCheckoutState,
+  | "form"
   | "amount"
-  | "receiptEmail"
   | "showReceiptEmail"
   | "setFormFields"
   | "quote"

@@ -11,6 +11,7 @@ import {
   CRYPTO_MINIMUM_USDT,
 } from "@/lib/payments/breet-estimate";
 import type {
+  BreetCheckoutForm,
   BreetCheckoutPayment,
   BreetQuote,
   BreetCryptoDonationModalProps,
@@ -20,14 +21,16 @@ export function useBreetCheckout({
   causeId,
   donorId,
 }: Pick<BreetCryptoDonationModalProps, "causeId" | "donorId">) {
-  const [form, setForm] = useState({
-    amount: String(CRYPTO_MINIMUM_USDT),
+  const [form, setForm] = useState<BreetCheckoutForm>({
+    preset: CRYPTO_MINIMUM_USDT,
+    other: "",
     receiptEmail: "",
   });
-  const { amount, receiptEmail } = form;
+  const { receiptEmail } = form;
+  const amount = form.preset === "other" ? form.other : String(form.preset);
   const parsedAmount = parseCryptoAmount(amount);
   const { errors, validate, clearError } = useValidator({
-    store: form,
+    store: { amount, receiptEmail },
     schema: breetDonationSchema,
   });
   const [quote, setQuote] = useState<BreetQuote | null>(null);
@@ -130,10 +133,15 @@ export function useBreetCheckout({
     checkout.mutate({ amount, signal: controller.signal });
   }
 
-  function setFormFields(key: keyof typeof form, value: string) {
+  function setFormFields<K extends keyof BreetCheckoutForm>(
+    key: K,
+    value: BreetCheckoutForm[K],
+  ) {
     setForm((current) => ({ ...current, [key]: value }));
-    if (key === "amount") setQuote(null);
-    clearError(key);
+    if (key !== "receiptEmail") {
+      setQuote(null);
+      clearError("amount");
+    } else clearError("receiptEmail");
   }
 
   function handleClose() {
@@ -146,7 +154,7 @@ export function useBreetCheckout({
     setCopied(false);
     clearError("amount");
     clearError("receiptEmail");
-    setForm((current) => ({ ...current, receiptEmail: "" }));
+    setForm({ preset: CRYPTO_MINIMUM_USDT, other: "", receiptEmail: "" });
   }
 
   async function copyAddressToClipboard() {
@@ -168,8 +176,8 @@ export function useBreetCheckout({
 
   return {
     ...paymentStatus,
+    form,
     amount,
-    receiptEmail,
     showReceiptEmail: !donorId,
     setFormFields,
     errors,

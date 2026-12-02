@@ -13,6 +13,11 @@ import { internalApiHeaders } from "@/lib/api/internal-api";
 import { resolvePublicDisplayName } from "@/lib/users/display-name";
 import { sendCauseDonationEmails } from "@/lib/payments/cause-donation-emails";
 import { syncMilestoneRequirements } from "@/lib/causes/proof-milestones";
+import {
+  cryptoGivingSummary,
+  listCryptoDonationsForCause,
+  listCryptoDonationsForUser,
+} from "@/lib/donations/crypto-donations";
 
 const mapPrismaToDonation = (d: any): Donation => ({
   ...d,
@@ -272,22 +277,25 @@ export async function listDonationsForCause(
   causeId: string,
 ): Promise<Donation[]> {
   try {
-    const data = await prisma.donation.findMany({
-      where: { causeId: causeId },
-      include: {
-        user: {
-          select: {
-            displayName: true,
-            fullName: true,
-            username: true,
-            donationPreference: true,
+    const [data, crypto] = await Promise.all([
+      prisma.donation.findMany({
+        where: { causeId: causeId },
+        include: {
+          user: {
+            select: {
+              displayName: true,
+              fullName: true,
+              username: true,
+              donationPreference: true,
+            },
           },
         },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+        orderBy: { createdAt: "desc" },
+      }),
+      listCryptoDonationsForCause(causeId),
+    ]);
 
-    return data.map((row) => {
+    const fiat = data.map((row) => {
       const anonymous =
         Boolean(row.is_anonymous) ||
         row.user?.donationPreference === "anonymous";
@@ -303,6 +311,10 @@ export async function listDonationsForCause(
         is_anonymous: anonymous,
       });
     });
+
+    return [...fiat, ...crypto].sort((a, b) =>
+      b.created_at.localeCompare(a.created_at),
+    );
   } catch (error) {
     console.error("Error listing donations:", error);
     throw error;
@@ -315,28 +327,66 @@ export async function listUserDonations(
 ): Promise<DonationWithCause[]> {
   try {
     let whereClause: any = { userId: userId };
+    let since: Date | undefined;
 
     if (timeframe === "recent") {
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      whereClause.createdAt = { gte: thirtyDaysAgo };
+      since = new Date();
+      since.setDate(since.getDate() - 30);
+      whereClause.createdAt = { gte: since };
     }
 
-    const data = await prisma.donation.findMany({
-      where: whereClause,
-      include: {
-        cause: {
-          select: { title: true, category: true, status: true, slug: true },
+    const [data, crypto] = await Promise.all([
+      prisma.donation.findMany({
+        where: whereClause,
+        include: {
+          cause: {
+            select: { title: true, category: true, status: true, slug: true },
+          },
         },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+        orderBy: { createdAt: "desc" },
+      }),
+      listCryptoDonationsForUser(userId, since),
+    ]);
 
-    return data.map(mapDonationWithCause);
+    const cryptoRows = crypto.map((row) => mapCryptoWithCause(userId, row));
+
+    return [...data.map(mapDonationWithCause), ...cryptoRows].sort((a, b) =>
+      b.created_at.localeCompare(a.created_at),
+    );
   } catch (error) {
     console.error("Error listing user donations:", error);
     throw error;
   }
+}
+
+type CryptoGiftRow = Awaited<
+  ReturnType<typeof listCryptoDonationsForUser>
+>[number];
+
+function mapCryptoWithCause(
+  userId: string,
+  row: CryptoGiftRow,
+): DonationWithCause {
+  const anonymous = row.user?.donationPreference === "anonymous";
+  return {
+    id: row.id,
+    cause_id: row.cause_id,
+    user_id: userId,
+    amount: Number(row.amount_in_naira),
+    name: anonymous ? "Anonymous" : resolvePublicDisplayName(row.user),
+    email: "",
+    message: null,
+    is_anonymous: anonymous,
+    status: "completed",
+    receipt_url: null,
+    created_at: (row.created_at ?? new Date(0)).toISOString(),
+    cause: {
+      title: row.cause.title,
+      category: row.cause.category,
+      status: row.cause.status ?? null,
+      slug: row.cause.slug,
+    },
+  };
 }
 
 function mapDonationWithCause(item: any): DonationWithCause {
@@ -376,14 +426,18 @@ export async function listUserDonationsPage(
   const safePage = Math.max(Math.floor(page) || 1, 1);
 
   const where: any = { userId };
+  let since: Date | undefined;
   if (timeframe === "recent") {
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    where.createdAt = { gte: thirtyDaysAgo };
+    since = new Date();
+    since.setDate(since.getDate() - 30);
+    where.createdAt = { gte: since };
   }
+  const skip = (safePage - 1) * safePageSize;
 
   try {
-    const [rows, summary] = await Promise.all([
+    // Fiat and crypto live in separate tables: take the newest skip+size from
+    // each, merge, then slice. Totals come from one aggregate per table.
+    const [rows, cryptoRows, summary, cryptoSummary] = await Promise.all([
       prisma.donation.findMany({
         where,
         include: {
@@ -392,22 +446,29 @@ export async function listUserDonationsPage(
           },
         },
         orderBy: { createdAt: "desc" },
-        skip: (safePage - 1) * safePageSize,
-        take: safePageSize,
+        take: skip + safePageSize,
       }),
+      listCryptoDonationsForUser(userId, since, skip + safePageSize),
       prisma.donation.aggregate({
         where,
         _sum: { amount: true },
         _count: { _all: true },
       }),
+      cryptoGivingSummary(userId, since),
     ]);
 
-    const total = summary._count._all;
+    const total = summary._count._all + cryptoSummary.count;
+    const donations = [
+      ...rows.map(mapDonationWithCause),
+      ...cryptoRows.map((row) => mapCryptoWithCause(userId, row)),
+    ]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(skip, skip + safePageSize);
 
     return {
-      donations: rows.map(mapDonationWithCause),
+      donations,
       total,
-      totalAmount: Number(summary._sum.amount || 0),
+      totalAmount: Number(summary._sum.amount || 0) + cryptoSummary.amount,
       page: safePage,
       pageSize: safePageSize,
       totalPages: Math.max(Math.ceil(total / safePageSize), 1),

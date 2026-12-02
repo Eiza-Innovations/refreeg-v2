@@ -27,6 +27,12 @@ jest.mock("@/lib/prisma", () => {
   return { prisma: prismaMock };
 });
 
+jest.mock("@/lib/donations/crypto-donations", () => ({
+  listCryptoDonationsForCause: jest.fn().mockResolvedValue([]),
+  listCryptoDonationsForUser: jest.fn().mockResolvedValue([]),
+  cryptoGivingSummary: jest.fn().mockResolvedValue({ count: 0, amount: 0 }),
+}));
+
 jest.mock("@/lib/rewards/reward-core", () => ({
   recordEventCore: jest.fn(),
 }));
@@ -53,6 +59,10 @@ import { prisma } from "@/lib/prisma";
 import { recordDonorReferralAttribution } from "@/actions/users/referral-attribution";
 import { recordEventCore as recordEvent } from "@/lib/rewards/reward-core";
 import { sendDonationReceivedEmail } from "@/services/mail";
+import {
+  cryptoGivingSummary,
+  listCryptoDonationsForUser,
+} from "@/lib/donations/crypto-donations";
 import {
   createDonation,
   listDonationsForCause,
@@ -347,8 +357,36 @@ describe("donation-actions", () => {
       expect(result.totalPages).toBe(3);
       expect(result.page).toBe(2);
       expect(mockPrisma.donation.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ skip: 10, take: 10 }),
+        expect.objectContaining({ take: 20 }),
       );
+    });
+
+    it("merges crypto gifts into the page and the totals", async () => {
+      (listCryptoDonationsForUser as jest.Mock).mockResolvedValueOnce([
+        {
+          id: "c1",
+          cause_id: "cause-1",
+          amount_in_naira: 2000,
+          created_at: new Date("2026-02-01T00:00:00.000Z"),
+          user: null,
+          cause: {
+            title: "Help",
+            slug: null,
+            category: "education",
+            status: "approved",
+          },
+        },
+      ]);
+      (cryptoGivingSummary as jest.Mock).mockResolvedValueOnce({
+        count: 1,
+        amount: 2000,
+      });
+
+      const result = await listUserDonationsPage("user-1");
+
+      expect(result.donations[0].id).toBe("c1");
+      expect(result.total).toBe(26);
+      expect(result.totalAmount).toBe(6500);
     });
 
     it("applies the 30-day window to both the page and the totals", async () => {

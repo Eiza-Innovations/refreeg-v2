@@ -1,6 +1,17 @@
 /**
  * @jest-environment node
  */
+jest.mock("@/lib/donations/crypto-donations", () => ({
+  listCryptoDonationsForCause: () => Promise.resolve([]),
+  listCryptoDonationsForUser: () => Promise.resolve([]),
+  listCryptoAmounts: () => Promise.resolve([]),
+  cryptoRaisedByCause: () => Promise.resolve({}),
+  cryptoDonorIds: () => Promise.resolve([]),
+  cryptoGivingTotals: () => Promise.resolve({ amount: 0, causeIds: [] }),
+  cryptoPlatformTotals: () => Promise.resolve({ amount: 0, causeIds: [] }),
+  cryptoGivingSummary: () => Promise.resolve({ count: 0, amount: 0 }),
+}));
+
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     donation: { findMany: jest.fn() },

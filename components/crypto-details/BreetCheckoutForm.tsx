@@ -1,20 +1,29 @@
 import { useId } from "react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { FieldError } from "@/components/ui/field-error";
-import { CalloutBanner } from "@/components/ui/callout-banner";
-import {
-  parseCryptoAmount,
-  CRYPTO_MINIMUM_USDT,
-} from "@/lib/payments/breet-estimate";
-import { formatNaira } from "@/lib/receipts/receipt-check";
 import { Button } from "@/components/ui/button";
-import { P } from "@/components/marketing/Typography";
+import { FieldError } from "@/components/ui/field-error";
+import { P, Small } from "@/components/marketing/Typography";
+import { cn } from "@/lib/utils";
+import {
+  CRYPTO_MINIMUM_USDT,
+  CRYPTO_PRESETS_USDT,
+  parseCryptoAmount,
+} from "@/lib/payments/breet-estimate";
+import {
+  cleanUsdtInput,
+  displayUsdtInput,
+  formatUsdt,
+} from "@/lib/payments/breet-format";
 import type { BreetCheckoutFormProps } from "@/types/breet-checkout-types";
+import { BreetFeeSummary } from "./BreetFeeSummary";
+
+const labelClass =
+  "text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/55";
+const inputClass =
+  "h-12 w-full rounded-xl border border-hairline bg-bone px-4 text-[15px] text-ink outline-none focus:border-ink/40";
 
 export function BreetCheckoutForm({
+  form,
   amount,
-  receiptEmail,
   showReceiptEmail,
   setFormFields,
   quote,
@@ -24,84 +33,92 @@ export function BreetCheckoutForm({
   canContinue,
   initializeCryptoCheckout,
 }: BreetCheckoutFormProps) {
-  const amountId = useId();
-  const receiptEmailId = useId();
+  const emailId = useId();
+  const amountError = errors.amount ?? error;
+  const label = parseCryptoAmount(amount)
+    ? `Give ${formatUsdt(amount)} USDT`
+    : "Give";
 
   return (
     <form
-      className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
         initializeCryptoCheckout();
       }}
     >
-      <Label htmlFor={amountId} className="block text-sm font-medium">
-        Donation amount (USDT)
-      </Label>
-      <Input
-        id={amountId}
-        inputMode="decimal"
-        value={amount}
-        onChange={(event) => setFormFields("amount", event.target.value)}
-        className="w-full rounded-xl border border-hairline bg-surface p-3 text-ink"
-      />
-      <CalloutBanner
-        variant="blue"
-        title={`Minimum donation: ${CRYPTO_MINIMUM_USDT} USDT`}
-        description="The minimum accounts for crypto processing and settlement costs."
-      />
-      {quoteLoading ? (
-        <div role="status">
-          <P className="text-sm text-ink/70">Retrieving conversion estimate…</P>
-        </div>
-      ) : quote ? (
-        <div className="space-y-2 rounded-xl border border-hairline p-4 text-sm">
-          <P>
-            Donation: {quote.amount} USDT ({formatNaira(quote.gross)})
-          </P>
-          <P>Estimated charges: {quote.charges.toFixed(6)} USDT</P>
-          <P className="font-semibold">
-            Total to send: {quote.total.toFixed(6)} USDT
-          </P>
-          <P className="text-xs text-ink/70">
-            Charges are added to your payment to help protect the organizer’s
-            proceeds. Rates and final bank payouts may vary. Your sending wallet
-            may charge separately.
-          </P>
-        </div>
-      ) : (
-        <div role="status">
-          <P className="text-sm text-ink/70">
-            {parseCryptoAmount(amount) === null
-              ? "Enter at least 15 USDT, up to six decimal places."
-              : "Conversion estimate unavailable. Change the amount or reopen the checkout to retry."}
-          </P>
-        </div>
+      <P className={cn(labelClass, "md:text-[13px]")}>Amount</P>
+      <div className="mt-3 grid grid-cols-4 gap-2.5">
+        {[...CRYPTO_PRESETS_USDT, "other" as const].map((value) => (
+          <Button
+            key={value}
+            type="button"
+            variant="bare"
+            size="bare"
+            onClick={() => setFormFields("preset", value)}
+            className={cn(
+              "h-12 rounded-xl border text-[15px] font-semibold transition-colors",
+              form.preset === value
+                ? "border-ink bg-ink text-ink-foreground"
+                : "border-hairline bg-surface text-ink hover:border-ink/30",
+            )}
+          >
+            {value === "other" ? "Other" : value}
+          </Button>
+        ))}
+      </div>
+      {form.preset === "other" && (
+        <input
+          inputMode="decimal"
+          autoFocus
+          value={displayUsdtInput(form.other)}
+          onChange={(event) =>
+            setFormFields("other", cleanUsdtInput(event.target.value))
+          }
+          placeholder={`Min ${CRYPTO_MINIMUM_USDT} USDT`}
+          aria-label="Amount in USDT"
+          className={cn(inputClass, "mt-2.5")}
+        />
       )}
-      <FieldError message={errors.amount} />
+
       {showReceiptEmail && (
-        <div className="space-y-1.5">
-          <Label htmlFor={receiptEmailId}>Receipt email (optional)</Label>
-          <Input
-            id={receiptEmailId}
-            type="email"
-            autoComplete="email"
-            value={receiptEmail}
-            onChange={(event) =>
-              setFormFields("receiptEmail", event.target.value)
-            }
-          />
-          <FieldError message={errors.receiptEmail} />
+        <input
+          id={emailId}
+          type="email"
+          autoComplete="email"
+          value={form.receiptEmail}
+          onChange={(event) =>
+            setFormFields("receiptEmail", event.target.value)
+          }
+          placeholder="Email for your receipt (optional)"
+          aria-label="Email for your receipt"
+          className={cn(inputClass, "mt-5 h-11 text-sm")}
+        />
+      )}
+      <FieldError message={errors.receiptEmail} />
+
+      {quote ? (
+        <BreetFeeSummary quote={quote} />
+      ) : (
+        quoteLoading && (
+          <div role="status">
+            <Small className="mt-5 block text-ink/55">Getting fees…</Small>
+          </div>
+        )
+      )}
+
+      {amountError && (
+        <div role="alert">
+          <P className="mt-4 font-medium text-rust md:text-sm">{amountError}</P>
         </div>
       )}
-      <FieldError message={error} />
+
       <Button
         variant="ink"
-        disabled={!canContinue}
         type="submit"
-        className="w-full"
+        disabled={!canContinue}
+        className="mt-6 h-14 w-full rounded-2xl text-base font-semibold shadow-[0_10px_24px_-10px_hsl(var(--ink)/0.6)]"
       >
-        Continue to payment
+        {label}
       </Button>
     </form>
   );

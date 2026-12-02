@@ -1,4 +1,5 @@
 export const CRYPTO_MINIMUM_USDT = 15;
+export const CRYPTO_PRESETS_USDT = [15, 25, 50] as const;
 export function parseCryptoAmount(value: unknown): number | null {
   if (typeof value !== "string" || !/^\d{1,9}(\.\d{1,6})?$/.test(value))
     return null;

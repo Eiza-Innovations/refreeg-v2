@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MyItemsPage } from "@/components/dashboard/MyItemsPage";
 import { MyCausesList } from "@/components/causes/MyCausesList";
@@ -29,12 +28,6 @@ export default async function MyCausesPage({
       status={status}
       banner={<ProofComplianceBanner userId={user.id} />}
     >
-      <Link
-        className="text-sm text-blue-accent underline"
-        href="/dashboard/causes/crypto"
-      >
-        View crypto donations
-      </Link>
       <MyCausesList status={status} userId={user.id} />
     </MyItemsPage>
   );

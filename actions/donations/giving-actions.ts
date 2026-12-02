@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/session-user";
 import { getCampaignCategoryStyle } from "@/lib/causes/campaign-categories";
 import { causePublicPath } from "@/lib/causes/slug";
+import { listCryptoDonationsForUser } from "@/lib/donations/crypto-donations";
 import { wishlistGiftDonorFilter } from "@/lib/wishlist/giving";
 import { wishlistSharePath } from "@/lib/wishlist/payout";
 
@@ -110,46 +111,70 @@ export async function getGivingOverview({
     user: { select: { fullName: true } },
   } as const;
 
-  const [donations, pledges, subscriptions, savedCount, profile] =
-    await Promise.all([
-      prisma.donation.findMany({
-        where: { userId: user.id, status: "completed" },
-        select: {
-          id: true,
-          amount: true,
-          createdAt: true,
-          paystack_reference: true,
-          cause: { select: causeSelect },
-        },
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.pledges.findMany({
-        where: {
-          status: "pending",
-          OR: [
-            { user_id: user.id },
-            ...(user.email ? [{ user_id: null, email: user.email }] : []),
-          ],
-        },
-        select: { id: true, amount: true, reminder_date: true, cause_id: true },
-        orderBy: { reminder_date: "asc" },
-      }),
-      prisma.subscriptions.findMany({
-        where: { user_id: user.id, status: "active" },
-        select: {
-          id: true,
-          amount: true,
-          interval: true,
-          created_at: true,
-          cause_id: true,
-        },
-      }),
-      prisma.bookmark.count({ where: { user_id: user.id } }),
-      prisma.user.findUnique({
-        where: { id: user.id },
-        select: { total_points: true, username: true },
-      }),
-    ]);
+  const [
+    fiatDonations,
+    cryptoDonations,
+    pledges,
+    subscriptions,
+    savedCount,
+    profile,
+  ] = await Promise.all([
+    prisma.donation.findMany({
+      where: { userId: user.id, status: "completed" },
+      select: {
+        id: true,
+        amount: true,
+        createdAt: true,
+        paystack_reference: true,
+        cause: { select: causeSelect },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    listCryptoDonationsForUser(user.id),
+    prisma.pledges.findMany({
+      where: {
+        status: "pending",
+        OR: [
+          { user_id: user.id },
+          ...(user.email ? [{ user_id: null, email: user.email }] : []),
+        ],
+      },
+      select: { id: true, amount: true, reminder_date: true, cause_id: true },
+      orderBy: { reminder_date: "asc" },
+    }),
+    prisma.subscriptions.findMany({
+      where: { user_id: user.id, status: "active" },
+      select: {
+        id: true,
+        amount: true,
+        interval: true,
+        created_at: true,
+        cause_id: true,
+      },
+    }),
+    prisma.bookmark.count({ where: { user_id: user.id } }),
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: { total_points: true, username: true },
+    }),
+  ]);
+
+  const donations = [
+    ...fiatDonations.map((d) => ({
+      id: d.id,
+      amount: d.amount,
+      createdAt: d.createdAt,
+      cause: d.cause,
+      reference: d.paystack_reference,
+    })),
+    ...cryptoDonations.map((d) => ({
+      id: d.id,
+      amount: d.amount_in_naira,
+      createdAt: d.created_at,
+      cause: d.cause,
+      reference: null,
+    })),
+  ];
 
   const wishlistGifts = await prisma.wishlist_contributions.findMany({
     where: wishlistGiftDonorFilter(user.id, user.email),
@@ -213,7 +238,7 @@ export async function getGivingOverview({
       amount: Number(d.amount),
       date: (d.createdAt ?? now).toISOString(),
       status: delivered.has(d.cause.id) ? "delivered" : "in-progress",
-      reference: d.paystack_reference,
+      reference: d.reference,
     }),
   );
   const pledgeRows = pledges.flatMap((p) => {
