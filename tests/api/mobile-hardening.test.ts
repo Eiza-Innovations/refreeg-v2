@@ -233,6 +233,17 @@ describe("QA Security & Performance Hardening", () => {
   });
 
   describe("GET /api/webhooks/breet", () => {
+    it("acknowledges endpoint verification without looking up a payment", async () => {
+      const res = await getBreetStatus({
+        url: "https://www.refreeg.com/api/webhooks/breet",
+      } as Request);
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ success: true });
+      expect(prisma.cryptoPaymentIntent.findUnique).not.toHaveBeenCalled();
+      expect(prisma.crypto_donations.findFirst).not.toHaveBeenCalled();
+    });
+
     it("rejects invalid non-UUID causeId with 400", async () => {
       const res = await getBreetStatus({
         url: "https://www.refreeg.com/api/webhooks/breet?checkStatus=true&causeId=not-a-uuid",
