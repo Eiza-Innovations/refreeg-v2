@@ -5,7 +5,10 @@ import {
   processPledgeScheduledChargeSuccess,
 } from "@/lib/payments/pledge-provider";
 import Flutterwave from "@/services/flutterwave";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/payments/fee-breakdown";
 import { POST } from "@/app/api/webhooks/flutterwave/route";
 
 jest.mock("next/server", () => ({
@@ -76,6 +79,7 @@ describe("Flutterwave Webhook", () => {
   };
 
   it.each([
+    [1_032_193, "independent-v1", true],
     [1_024_341, "independent-v1", true],
     [1_014_199, undefined, true],
     [1_014_199, "independent-v1", false],

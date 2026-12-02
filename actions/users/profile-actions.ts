@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth/auth";
+import { cryptoGivingTotals } from "@/lib/donations/crypto-donations";
 import { isReservedUsername } from "@/utils/username";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
 import {
@@ -39,7 +40,7 @@ async function assertSelf(userId: string): Promise<void> {
 
 export async function getProfile(userId: string): Promise<Profile | null> {
   try {
-    const [profile, fundedCauses] = await Promise.all([
+    const [profile, fundedCauses, crypto] = await Promise.all([
       prisma.user.findUnique({
         where: { id: userId },
         omit: { password: true },
@@ -50,12 +51,16 @@ export async function getProfile(userId: string): Promise<Profile | null> {
         select: { causeId: true },
         distinct: ["causeId"],
       }),
+      cryptoGivingTotals(userId),
     ]);
 
     if (!profile) return null;
 
     const mapped = mapPrismaToProfile(profile);
-    mapped.causes_count = fundedCauses.length;
+    mapped.causes_count = new Set([
+      ...fundedCauses.map((d) => d.causeId),
+      ...crypto.causeIds,
+    ]).size;
     return mapped;
   } catch (error) {
     console.error("Error fetching profile:", error);

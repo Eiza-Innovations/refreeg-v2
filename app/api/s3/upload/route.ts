@@ -1,12 +1,8 @@
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/auth";
-import {
-  generateS3Key,
-  uploadToS3,
-  type S3EntityType,
-  type S3MediaType,
-} from "@/lib/s3/s3-utils";
+import { generateS3Key, uploadToS3 } from "@/lib/s3/s3-utils";
+import type { S3EntityType, S3MediaType } from "@/types/s3-types";
 import { validateUpload } from "@/lib/s3/upload-policy";
 
 export const dynamic = "force-dynamic";

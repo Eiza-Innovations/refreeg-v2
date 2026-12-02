@@ -153,6 +153,7 @@ describe("POST /api/payments/initialize", () => {
         email: "test@example.com",
         causeId: "cause-123",
         id: "attacker-spoofed-user",
+        channels: ["apple_pay"],
         paymentProvider: "flutterwave",
         subaccounts: [{ subaccount: "RS_attacker", share: 500000 }],
         _flutterwaveSubAccountId: "RS_attacker_override",
@@ -162,6 +163,12 @@ describe("POST /api/payments/initialize", () => {
     const res = await POST(req);
     expect(res.status).toBe(200);
     expect(Flutterwave.createSubaccount).not.toHaveBeenCalled();
+    expect(initializeTransaction).toHaveBeenCalledWith(
+      expect.not.objectContaining({
+        channels: ["apple_pay"],
+      }),
+      "flutterwave",
+    );
     expect(initializeTransaction).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "session-user-1",
@@ -208,18 +215,73 @@ describe("POST /api/payments/initialize", () => {
     delete process.env.FLUTTERWAVE_SECRET_KEY;
   });
 
-  it("rejects external callbackUrl and unrecognized subscription plans with 400", async () => {
-    (getSessionUser as jest.Mock).mockResolvedValueOnce(null);
-    const badCallbackRes = await POST({
-      headers: new Headers({ "x-forwarded-for": "198.51.100.78" }),
+  it("strips client-controlled channels and pledgeFlow hooks before initializing", async () => {
+    (prisma.cause.findUnique as jest.Mock).mockResolvedValue({
+      userId: "user-123",
+      compliance_paused: false,
+      status: "approved",
+      deleted_at: null,
+    });
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      subAccountCode: "ACCT_paystack123",
+      flutterwaveSubAccountId: null,
+    });
+
+    const req = {
+      headers: new Headers({ "x-forwarded-for": "198.51.100.80" }),
       json: jest.fn().mockResolvedValue({
         amount: 5000,
         email: "test@example.com",
         causeId: "cause-123",
-        callbackUrl: "https://evil.example.com/steal",
+        channels: ["apple_pay"],
+        pledgeFlow: "scheduled_charge",
+        pledgeId: "pledge-999",
+        pledgeFutureAmount: 50000,
+        reminderDate: "2026-12-31",
+      }),
+    } as any;
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+
+    const passedData = (initializeTransaction as jest.Mock).mock.calls[0][0];
+    expect(passedData.channels).toBeUndefined();
+    expect(passedData.pledgeFlow).toBeUndefined();
+    expect(passedData.pledgeId).toBeUndefined();
+    expect(passedData.pledgeFutureAmount).toBeUndefined();
+    expect(passedData.reminderDate).toBeUndefined();
+  });
+
+  it("rejects external callbackUrl and unrecognized subscription plans with 400", async () => {
+    const badCallbackRes = await POST({
+      headers: new Headers({ "x-forwarded-for": "198.51.100.78" }),
+      nextUrl: { origin: "https://spoofed-host.example.com" },
+      json: jest.fn().mockResolvedValue({
+        amount: 5000,
+        email: "test@example.com",
+        causeId: "cause-123",
+        callbackUrl: "https://spoofed-host.example.com/steal",
       }),
     } as any);
     expect(badCallbackRes.status).toBe(400);
+
+    const originalEnv = process.env.NODE_ENV;
+    (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+    try {
+      const localhostProdRes = await POST({
+        headers: new Headers({ "x-forwarded-for": "198.51.100.81" }),
+        json: jest.fn().mockResolvedValue({
+          amount: 5000,
+          email: "test@example.com",
+          causeId: "cause-123",
+          callbackUrl: "http://localhost:3000/causes/123/payment/verify",
+        }),
+      } as any);
+      expect(localhostProdRes.status).toBe(400);
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV =
+        originalEnv;
+    }
 
     const badPlanRes = await POST({
       headers: new Headers({ "x-forwarded-for": "198.51.100.79" }),

@@ -53,7 +53,10 @@ import { POST } from "@/app/api/payments/initialize/route";
 import { prisma } from "@/lib/prisma";
 import Flutterwave from "@/services/flutterwave";
 import { initializeTransaction } from "@/services/payment-provider";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/payments/fee-breakdown";
 
 const verifiedOwner = {
   id: "owner-1",

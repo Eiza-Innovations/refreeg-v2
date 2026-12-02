@@ -1,16 +1,10 @@
-import type { S3EntityType, S3MediaType } from "@/lib/s3/s3-utils";
+import type {
+  S3EntityType,
+  S3MediaType,
+  UploadRequest,
+} from "@/types/s3-types";
 import { ALLOWED_VIDEO_MIME_TYPES, MAX_VIDEO_BYTES } from "@/lib/media/video";
-
-const ALLOWED_ENTITY_TYPES: S3EntityType[] = [
-  "causes",
-  "petitions",
-  "profiles",
-  "kyc",
-  "organizations",
-  "wishlist-items",
-  // Announcement images; sent emails link to them, so they are never cleaned up.
-  "emails",
-];
+import { UPLOAD_ALLOWED_ENTITY_TYPES } from "@/lib/s3/read-policy";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
@@ -28,17 +22,9 @@ const MAX_BYTES: Record<S3MediaType, number> = {
 
 const ENTITY_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
-export type UploadRequest = {
-  entityType: string;
-  mediaType: string;
-  entityId?: string;
-  contentType: string;
-  size: number;
-};
-
 /** Returns an error message, or null when the upload is allowed. */
 export function validateUpload(req: UploadRequest): string | null {
-  if (!ALLOWED_ENTITY_TYPES.includes(req.entityType as S3EntityType)) {
+  if (!UPLOAD_ALLOWED_ENTITY_TYPES.includes(req.entityType as S3EntityType)) {
     return "Invalid entityType";
   }
 

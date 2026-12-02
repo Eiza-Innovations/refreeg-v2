@@ -223,6 +223,7 @@ export type MyCauseCardProps = {
     | "updated_at"
     | "rejection_reason"
   >;
+  hasCryptoDonations?: boolean;
 };
 
 export interface MyCausesListProps {

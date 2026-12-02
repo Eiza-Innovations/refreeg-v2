@@ -1,4 +1,7 @@
-import { calculateServiceFee, calculateProviderFee } from "@/lib/utils";
+import {
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/payments/fee-breakdown";
 import { NextRequest, NextResponse } from "next/server";
 import {
   validateApiKey,

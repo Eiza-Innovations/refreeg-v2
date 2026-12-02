@@ -1,38 +1,31 @@
 import { createDonation } from "@/actions/donations/donation-actions";
 import { verifyTransactionFull } from "@/services/payment-provider";
+import { calculateLegacyCheckoutTotals } from "@/lib/payments/legacy-fees";
 import {
-  calculateLegacyCheckoutTotals,
-  calculateProviderFee,
-  calculateServiceFee,
-} from "@/lib/utils";
+  calculatePaymentBreakdown,
+  parseBooleanMeta,
+} from "@/lib/payments/fee-breakdown";
 import {
   processPledgeAuthorizationSuccess,
   processPledgeScheduledChargeSuccess,
 } from "@/lib/payments/pledge-provider";
-import type { WishlistGiftSummary } from "@/types";
-
-type ChargeResult =
-  | { ok: true; reason: string; gift?: WishlistGiftSummary | null }
-  | { ok: false; reason: string };
-
-type VerifiedPaystackTx = {
-  status?: string;
-  amount?: number;
-  currency?: string;
-  metadata?: Record<string, string | number | boolean | undefined>;
-};
+import type {
+  PaystackChargeResult,
+  VerifiedPaystackTx,
+} from "@/types/payment-types";
 
 function expectedKoboFor(
   full: VerifiedPaystackTx,
   giftNaira: number,
   tipNaira: number,
 ): { ok: boolean; chargedKobo: number; expectedTotalNaira: number } {
-  const serviceFee = calculateServiceFee(giftNaira, "paystack");
-  const expectedTotalNaira =
-    giftNaira +
-    serviceFee +
-    calculateProviderFee(giftNaira, "paystack", tipNaira) +
-    tipNaira;
+  const isInternational = parseBooleanMeta(full.metadata?.is_international);
+  const expectedTotalNaira = calculatePaymentBreakdown({
+    amount: giftNaira,
+    provider: "paystack",
+    tipAmount: tipNaira,
+    isInternational,
+  }).totalCharge;
 
   const expectedTotalKobo = Math.round(expectedTotalNaira * 100);
   const legacyTotalsKobo = calculateLegacyCheckoutTotals(
@@ -42,9 +35,14 @@ function expectedKoboFor(
   ).map((total) => Math.round(total * 100));
 
   const chargedKobo = Number(full.amount);
+  const applePayUnderLocalQuote =
+    full.metadata?.fee_policy === "independent-v1" &&
+    String(full.channel || "").toLowerCase() === "apple_pay" &&
+    !isInternational;
 
   return {
     ok:
+      !applePayUnderLocalQuote &&
       Number.isFinite(chargedKobo) &&
       Number.isFinite(giftNaira) &&
       giftNaira > 0 &&
@@ -60,7 +58,7 @@ function expectedKoboFor(
 export async function processSuccessfulCharge(
   reference: string,
   verifiedTransaction?: VerifiedPaystackTx,
-): Promise<ChargeResult> {
+): Promise<PaystackChargeResult> {
   const full =
     verifiedTransaction ??
     ((await verifyTransactionFull(
@@ -107,7 +105,7 @@ export async function processSuccessfulCharge(
         name: String(meta.customer_name || ""),
         email: String(meta.email || ""),
         message: String(meta.message || ""),
-        isAnonymous: Boolean(meta.is_anonymous),
+        isAnonymous: parseBooleanMeta(meta.is_anonymous),
       },
       reference,
       "paystack",
@@ -192,7 +190,7 @@ export async function processSuccessfulCharge(
       name: String(meta.customer_name || ""),
       email: String(meta.email || ""),
       message: String(meta.message || ""),
-      isAnonymous: Boolean(meta.is_anonymous),
+      isAnonymous: parseBooleanMeta(meta.is_anonymous),
       tip_amount: Number(meta.tip_amount || 0),
     },
     undefined,

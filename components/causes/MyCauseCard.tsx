@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3, PencilLine } from "lucide-react";
+import { BarChart3, PencilLine, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { Small } from "@/components/marketing/Typography";
@@ -42,15 +42,29 @@ function causeNotice(status: CauseStatusKey, rejectionReason?: string | null) {
   return null;
 }
 
-function causeAction(status: CauseStatusKey, causeId: string) {
+function causeAction(
+  status: CauseStatusKey,
+  causeId: string,
+  hasCryptoDonations: boolean,
+) {
   if (status === "approved") {
     return (
-      <Button asChild variant="ink" className="h-10 w-full rounded-xl">
-        <Link href={`/dashboard/causes/${causeId}/analytics`}>
-          <BarChart3 className="mr-2 h-4 w-4" />
-          View analytics
-        </Link>
-      </Button>
+      <div className="space-y-2">
+        <Button asChild variant="ink" className="h-10 w-full rounded-xl">
+          <Link href={`/dashboard/causes/${causeId}/analytics`}>
+            <BarChart3 className="mr-2 h-4 w-4" />
+            View analytics
+          </Link>
+        </Button>
+        {hasCryptoDonations && (
+          <Button asChild variant="surface" className="h-10 w-full rounded-xl">
+            <Link href={`/dashboard/causes/crypto?cause=${causeId}`}>
+              <Wallet className="mr-2 h-4 w-4" />
+              Crypto payouts
+            </Link>
+          </Button>
+        )}
+      </div>
     );
   }
   if (status === "pending") {
@@ -74,7 +88,10 @@ function causeAction(status: CauseStatusKey, causeId: string) {
 }
 
 /** One campaign in the My campaigns grid. */
-export function MyCauseCard({ cause }: MyCauseCardProps) {
+export function MyCauseCard({
+  cause,
+  hasCryptoDonations = false,
+}: MyCauseCardProps) {
   const raised = Number(cause.raised) || 0;
   const goal = Number(cause.goal) || 0;
   const status = statusKey(cause);
@@ -96,7 +113,7 @@ export function MyCauseCard({ cause }: MyCauseCardProps) {
       percent={goalPercent(raised, goal)}
       meta={`Created ${formatDate(cause.created_at)} · Updated ${formatDate(cause.updated_at)}`}
       notice={causeNotice(status, cause.rejection_reason)}
-      action={causeAction(status, cause.id)}
+      action={causeAction(status, cause.id, hasCryptoDonations)}
     />
   );
 }

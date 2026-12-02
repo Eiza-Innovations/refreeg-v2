@@ -1,11 +1,19 @@
 import { NextRequest } from "next/server";
-import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
+import {
+  apiSuccess,
+  apiError,
+  handleCorsPreflight,
+  parseJsonObjectBody,
+} from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
 import Paystack from "@/services/paystack";
-import { calculateServiceFee, calculateProviderFee } from "@/lib/utils";
+import {
+  calculatePaymentBreakdown,
+  isLocalOnlyPaystackChannel,
+} from "@/lib/payments/fee-breakdown";
 import {
   decodeStoreReviewDemoReference,
   encodeStoreReviewDemoReference,
@@ -126,7 +134,9 @@ export async function POST(request: NextRequest) {
     });
     if (rateLimited) return rateLimited;
 
-    const data = await request.json();
+    const parsedBody = await parseJsonObjectBody(request);
+    if (!parsedBody.ok) return parsedBody.response;
+    const data = parsedBody.data;
 
     let authUser:
       { id: string; email: string; fullName: string | null } | undefined;
@@ -169,11 +179,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!data.amount || !data.email || !data.causeId) {
+    if (
+      !data.amount ||
+      !data.email ||
+      typeof data.causeId !== "string" ||
+      !data.causeId
+    ) {
       return apiError("Missing required fields (amount, email, causeId)", 400);
     }
 
-    const isCardSetup = data.causeId === "card_setup";
+    const causeId = data.causeId;
+    const isCardSetup = causeId === "card_setup";
     if (isCardSetup && !authUser) {
       return apiError("Authentication is required for card setup", 401);
     }
@@ -196,13 +212,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let causeSubAccountCode: string | null = null;
+
     if (!isCardSetup) {
-      if (!isUuid(data.causeId)) {
+      if (!isUuid(causeId)) {
         return apiError("Invalid causeId format", 400);
       }
       const cause = await prisma.cause.findUnique({
-        where: { id: data.causeId },
-        select: { status: true, paused: true, compliance_paused: true },
+        where: { id: causeId },
+        select: {
+          status: true,
+          paused: true,
+          compliance_paused: true,
+          user: { select: { subAccountCode: true } },
+        },
       });
       if (!cause) {
         return apiError("Cause not found", 404);
@@ -216,36 +239,52 @@ export async function POST(request: NextRequest) {
       if (cause.status !== "approved" || cause.paused) {
         return apiError("This cause is not accepting donations currently", 403);
       }
+      causeSubAccountCode = cause.user?.subAccountCode?.trim() || null;
     }
 
     const tipAmount = isCardSetup ? 0 : Number(data.tipAmount ?? 0);
     if (!Number.isFinite(tipAmount) || tipAmount < 0) {
       return apiError("Invalid tip amount", 400);
     }
-    const serviceFee = isCardSetup ? 0 : calculateServiceFee(numAmount);
-    const providerFee = isCardSetup
-      ? 0
-      : calculateProviderFee(numAmount, "paystack", tipAmount);
-    const totalAmount = numAmount + serviceFee + providerFee + tipAmount;
-    const totalKobo = Math.round(totalAmount * 100);
-    const channel = data.channel || "bank_transfer";
+    const channel =
+      typeof data.channel === "string" && data.channel
+        ? data.channel
+        : "bank_transfer";
     if (!SUPPORTED_CHARGE_CHANNELS.has(channel)) {
       return apiError("Unsupported payment channel", 400);
     }
+    const isInternational =
+      !isLocalOnlyPaystackChannel(channel) && Boolean(data.isInternational);
+    const breakdown = isCardSetup
+      ? null
+      : calculatePaymentBreakdown({
+          amount: numAmount,
+          provider: "paystack",
+          tipAmount,
+          isInternational,
+        });
+    const totalAmount = isCardSetup ? numAmount : breakdown!.totalCharge;
+    const totalKobo = Math.round(totalAmount * 100);
 
     const normalizedEmail = String(data.email).trim().toLowerCase();
+    const normalizedMessage =
+      typeof data.message === "string" ? data.message : "";
+    const providedDonorName =
+      typeof data.donorName === "string" && data.donorName.trim()
+        ? data.donorName.trim()
+        : null;
 
-    const effectiveDonorName = data.isAnonymous
+    const effectiveDonorName: string = data.isAnonymous
       ? "Anonymous"
-      : data.donorName || authUser?.fullName || "Supporter";
+      : providedDonorName || authUser?.fullName || "Supporter";
 
     if (isStoreReviewDemoAccount(authUser?.email)) {
       const demoRef = encodeStoreReviewDemoReference({
-        causeId: data.causeId,
+        causeId,
         amount: numAmount,
         tipAmount,
         donorName: effectiveDonorName,
-        message: data.message || "",
+        message: normalizedMessage,
         isAnonymous: Boolean(data.isAnonymous),
       });
 
@@ -303,6 +342,7 @@ export async function POST(request: NextRequest) {
 
     const metadata = {
       fee_policy: "independent-v1",
+      is_international: isInternational,
       amount: numAmount,
       tip_amount: tipAmount,
       customer_name: effectiveDonorName,
@@ -321,6 +361,14 @@ export async function POST(request: NextRequest) {
       metadata,
     };
 
+    if (!isCardSetup && causeSubAccountCode && breakdown) {
+      chargePayload.subaccount = causeSubAccountCode;
+      chargePayload.bearer = "account";
+      chargePayload.transaction_charge = Math.round(
+        breakdown.providerSplitCharge * 100,
+      );
+    }
+
     if (channel === "bank_transfer") {
       chargePayload.bank_transfer = {};
     } else if (channel === "ussd") {
@@ -328,15 +376,20 @@ export async function POST(request: NextRequest) {
         type: data.ussdBank || "737",
       };
     } else if (channel === "card") {
+      const cardInput =
+        data.card && typeof data.card === "object" && !Array.isArray(data.card)
+          ? (data.card as Record<string, unknown>)
+          : null;
       if (
-        typeof data.card?.number !== "string" ||
-        typeof data.card?.cvv !== "string" ||
-        typeof data.card?.expiry_month !== "string" ||
-        typeof data.card?.expiry_year !== "string" ||
-        !data.card.number.trim() ||
-        !data.card.cvv.trim() ||
-        !data.card.expiry_month.trim() ||
-        !data.card.expiry_year.trim()
+        !cardInput ||
+        typeof cardInput.number !== "string" ||
+        typeof cardInput.cvv !== "string" ||
+        typeof cardInput.expiry_month !== "string" ||
+        typeof cardInput.expiry_year !== "string" ||
+        !cardInput.number.trim() ||
+        !cardInput.cvv.trim() ||
+        !cardInput.expiry_month.trim() ||
+        !cardInput.expiry_year.trim()
       ) {
         return apiError(
           "Missing or invalid card details (number, cvv, expiry)",
@@ -344,10 +397,10 @@ export async function POST(request: NextRequest) {
         );
       }
       chargePayload.card = {
-        number: data.card.number.replace(/\s+/g, ""),
-        cvv: data.card.cvv.trim(),
-        expiry_month: data.card.expiry_month.trim(),
-        expiry_year: data.card.expiry_year.trim(),
+        number: cardInput.number.replace(/\s+/g, ""),
+        cvv: cardInput.cvv.trim(),
+        expiry_month: cardInput.expiry_month.trim(),
+        expiry_year: cardInput.expiry_year.trim(),
       };
       if (typeof data.pin === "string" && data.pin.trim()) {
         chargePayload.pin = data.pin.trim();
@@ -369,7 +422,10 @@ export async function POST(request: NextRequest) {
         account_number: chargeResponse.account_number,
         account_name: chargeResponse.account_name,
         bank_name:
-          chargeResponse.bank?.name || chargeResponse.bank || "Wema Bank",
+          (typeof chargeResponse.bank === "object" &&
+          chargeResponse.bank !== null
+            ? chargeResponse.bank.name
+            : chargeResponse.bank) || "Wema Bank",
         ussd_code: chargeResponse.ussd_code,
         expires_at: chargeResponse.expires_at,
         url: chargeResponse.url,

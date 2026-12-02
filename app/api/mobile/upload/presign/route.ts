@@ -3,12 +3,8 @@ import { NextRequest } from "next/server";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
-import {
-  generatePresignedPutUrl,
-  generateS3Key,
-  type S3EntityType,
-  type S3MediaType,
-} from "@/lib/s3/s3-utils";
+import { generatePresignedPutUrl, generateS3Key } from "@/lib/s3/s3-utils";
+import type { S3EntityType, S3MediaType } from "@/types/s3-types";
 import { validateUpload } from "@/lib/s3/upload-policy";
 
 export async function OPTIONS() {

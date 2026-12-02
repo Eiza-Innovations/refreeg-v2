@@ -1,6 +1,13 @@
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { wishlistGiftDonorFilter } from "@/lib/wishlist/giving";
+import {
+  cryptoDonorIds,
+  cryptoGivingTotals,
+  cryptoPlatformTotals,
+  cryptoRaisedByCause,
+  listCryptoAmounts,
+} from "@/lib/donations/crypto-donations";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,13 +21,20 @@ const loadUserCausesWithRaised = cache(async (userId: string) => {
   const raisedByCause: Record<string, number> = {};
   if (causes.length === 0) return { causes, raisedByCause };
 
-  const grouped = await prisma.donation.groupBy({
-    by: ["causeId"],
-    _sum: { amount: true },
-    where: { causeId: { in: causes.map((c) => c.id) }, status: "completed" },
-  });
+  const causeIds = causes.map((c) => c.id);
+  const [grouped, crypto] = await Promise.all([
+    prisma.donation.groupBy({
+      by: ["causeId"],
+      _sum: { amount: true },
+      where: { causeId: { in: causeIds }, status: "completed" },
+    }),
+    cryptoRaisedByCause(causeIds),
+  ]);
   for (const d of grouped) {
     raisedByCause[d.causeId] = Number(d._sum.amount || 0);
+  }
+  for (const [causeId, { amount }] of Object.entries(crypto)) {
+    raisedByCause[causeId] = (raisedByCause[causeId] || 0) + amount;
   }
   return { causes, raisedByCause };
 });
@@ -64,14 +78,18 @@ export async function getDashboardStats(userId: string) {
 
     const causeIds = causes.map((c) => c.id);
 
-    const donors = await prisma.donation.groupBy({
-      by: ["userId"],
-      where: {
-        causeId: { in: causeIds },
-        userId: { not: null },
-        status: "completed",
-      },
-    });
+    const [donors, cryptoDonors] = await Promise.all([
+      prisma.donation.groupBy({
+        by: ["userId"],
+        where: {
+          causeId: { in: causeIds },
+          userId: { not: null },
+          status: "completed",
+        },
+      }),
+      cryptoDonorIds(causeIds),
+    ]);
+    const donorIds = new Set([...donors.map((d) => d.userId), ...cryptoDonors]);
 
     const totalRaised = causeIds.reduce(
       (sum, id) => sum + (raisedByCause[id] || 0),
@@ -80,7 +98,7 @@ export async function getDashboardStats(userId: string) {
 
     return {
       totalRaised,
-      totalDonors: donors.length,
+      totalDonors: donorIds.size,
       activeCauses: causes.length,
     };
   } catch (error) {
@@ -98,6 +116,7 @@ export async function getUserDonorGivingStats(
     const [
       donationAgg,
       donations,
+      cryptoGiving,
       livePledgesCount,
       wishlistAgg,
       wishlistGifts,
@@ -111,6 +130,7 @@ export async function getUserDonorGivingStats(
         select: { causeId: true },
         distinct: ["causeId"],
       }),
+      cryptoGivingTotals(userId),
       (prisma as any).pledges
         ? (prisma as any).pledges.count({
             where: { user_id: userId, status: "pending" },
@@ -123,14 +143,18 @@ export async function getUserDonorGivingStats(
       prisma.wishlist_contributions.count({ where: giftFilter }),
     ]);
 
-    const causesGiven = Number(donationAgg._sum.amount || 0);
+    const causesGiven =
+      Number(donationAgg._sum.amount || 0) + cryptoGiving.amount;
     const wishlistsGiven = Number(wishlistAgg._sum.amount || 0);
 
     return {
       givenSoFar: causesGiven + wishlistsGiven,
       causesGiven,
       wishlistsGiven,
-      campaignsBacked: donations.length,
+      campaignsBacked: new Set([
+        ...donations.map((d) => d.causeId),
+        ...cryptoGiving.causeIds,
+      ]).size,
       wishlistGifts: wishlistGifts,
       livePledges: Number(livePledgesCount || 0),
     };
@@ -152,12 +176,15 @@ export async function getPlatformWeeklyDelivered(): Promise<number> {
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-  const agg = await prisma.donation.aggregate({
-    _sum: { amount: true },
-    where: { status: "completed", createdAt: { gte: sevenDaysAgo } },
-  });
+  const [agg, crypto] = await Promise.all([
+    prisma.donation.aggregate({
+      _sum: { amount: true },
+      where: { status: "completed", createdAt: { gte: sevenDaysAgo } },
+    }),
+    cryptoPlatformTotals(sevenDaysAgo),
+  ]);
 
-  return Number(agg._sum.amount || 0);
+  return Number(agg._sum.amount || 0) + crypto.amount;
 }
 
 export async function getPlatformWeeklyDeliveredStats(): Promise<{
@@ -168,7 +195,7 @@ export async function getPlatformWeeklyDeliveredStats(): Promise<{
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-    const [agg, distinctCauses] = await Promise.all([
+    const [agg, distinctCauses, crypto] = await Promise.all([
       prisma.donation.aggregate({
         _sum: { amount: true },
         where: { status: "completed", createdAt: { gte: sevenDaysAgo } },
@@ -178,11 +205,15 @@ export async function getPlatformWeeklyDeliveredStats(): Promise<{
         select: { causeId: true },
         distinct: ["causeId"],
       }),
+      cryptoPlatformTotals(sevenDaysAgo),
     ]);
 
     return {
-      amount: Number(agg._sum.amount || 0),
-      campaignsCount: distinctCauses.length,
+      amount: Number(agg._sum.amount || 0) + crypto.amount,
+      campaignsCount: new Set([
+        ...distinctCauses.map((d) => d.causeId),
+        ...crypto.causeIds,
+      ]).size,
     };
   } catch (error) {
     console.error("Error fetching weekly delivered stats:", error);
@@ -209,15 +240,27 @@ export async function getDonationTrends(userId: string, days?: number) {
 
     const causeIds = causes.map((cause) => cause.id);
 
-    const donations = await prisma.donation.findMany({
-      where: {
-        causeId: { in: causeIds },
-        status: "completed",
-        createdAt: { gte: since },
-      },
-      select: { amount: true, createdAt: true },
-      orderBy: { createdAt: "asc" },
-    });
+    const [fiat, crypto] = await Promise.all([
+      prisma.donation.findMany({
+        where: {
+          causeId: { in: causeIds },
+          status: "completed",
+          createdAt: { gte: since },
+        },
+        select: { amount: true, createdAt: true },
+        orderBy: { createdAt: "asc" },
+      }),
+      listCryptoAmounts(causeIds, since),
+    ]);
+    const donations = [
+      ...fiat,
+      ...crypto.map((d) => ({
+        amount: d.amount_in_naira,
+        createdAt: d.created_at,
+      })),
+    ].sort(
+      (a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0),
+    );
 
     const monthlyDonations = donations.reduce(
       (acc, donation) => {
@@ -302,10 +345,22 @@ export async function getCauseAnalytics(causeId: string) {
   if (!UUID_REGEX.test(causeId)) return null;
 
   try {
-    const donations = await prisma.donation.findMany({
-      where: { causeId, status: "completed" },
-      select: { amount: true, createdAt: true, message: true, userId: true },
-    });
+    const [fiat, crypto] = await Promise.all([
+      prisma.donation.findMany({
+        where: { causeId, status: "completed" },
+        select: { amount: true, createdAt: true, message: true, userId: true },
+      }),
+      listCryptoAmounts([causeId], new Date(0)),
+    ]);
+    const donations = [
+      ...fiat,
+      ...crypto.map((d) => ({
+        amount: d.amount_in_naira,
+        createdAt: d.created_at,
+        message: null,
+        userId: d.user_id,
+      })),
+    ];
 
     const totalDonations = donations.reduce(
       (sum, d) => sum + Number(d.amount || 0),
@@ -605,14 +660,21 @@ export async function getCauseGiftCounts(
 ): Promise<Record<string, number>> {
   if (causeIds.length === 0) return {};
   try {
-    const grouped = await prisma.donation.groupBy({
-      by: ["causeId"],
-      _count: { causeId: true },
-      where: { causeId: { in: causeIds }, status: "completed" },
-    });
-    return Object.fromEntries(
+    const [grouped, crypto] = await Promise.all([
+      prisma.donation.groupBy({
+        by: ["causeId"],
+        _count: { causeId: true },
+        where: { causeId: { in: causeIds }, status: "completed" },
+      }),
+      cryptoRaisedByCause(causeIds),
+    ]);
+    const counts: Record<string, number> = Object.fromEntries(
       grouped.map((g) => [g.causeId, g._count.causeId]),
     );
+    for (const [causeId, { count }] of Object.entries(crypto)) {
+      counts[causeId] = (counts[causeId] || 0) + count;
+    }
+    return counts;
   } catch (error) {
     console.error("Error fetching cause gift counts:", error);
     return {};

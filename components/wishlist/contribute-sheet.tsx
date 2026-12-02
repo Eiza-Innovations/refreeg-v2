@@ -4,16 +4,19 @@ import { useMemo, useState } from "react";
 
 import { Dialog, DialogTitle } from "@/components/ui/dialog";
 import { ResponsiveDialogContent } from "@/components/ui/responsive-dialog-content";
-import {
-  usePayment,
-  type PaymentInitializeError,
-  type InitializePaymentOutcome,
-} from "@/hooks/use-payment";
+import { usePayment } from "@/hooks/use-payment";
+import type {
+  InitializePaymentOutcome,
+  PaymentInitializeError,
+} from "@/types/payment-types";
 import { useValidator } from "@/hooks/use-validator";
 import { rememberAbandonedGift } from "@/lib/wishlist/gift-reminder";
 import { wishlistPublicPath } from "@/lib/wishlist/slug";
 import { wishlistContributionSchema } from "@/lib/schemas/wishlist.schema";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/payments/fee-breakdown";
 import type { WishlistItem } from "@/types";
 
 import {

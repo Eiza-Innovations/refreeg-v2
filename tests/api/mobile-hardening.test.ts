@@ -1,12 +1,24 @@
+import type { NextRequest } from "next/server";
+import { POST as getMobileCryptoAddress } from "@/app/api/mobile/crypto/address/route";
+import { prepareBreetCheckout } from "@/lib/payments/breet-prepare-checkout";
 import { parsePagination } from "@/lib/api/pagination";
 import { prisma } from "@/lib/prisma";
 import { GET as getKycSession } from "@/app/api/mobile/kyc/session/[sessionId]/route";
 import { POST as createKycSession } from "@/app/api/mobile/kyc/route";
+import { signBreetCheckout } from "@/lib/payments/breet-checkout";
 import { GET as getBreetStatus } from "@/app/api/webhooks/breet/route";
 import { GET as getUserDonations } from "@/app/api/mobile/donations/user/route";
 import { GET as getBanks } from "@/app/api/mobile/geo/banks/route";
 import { getDashboardStats } from "@/actions/users/dashboard-actions";
 import Paystack from "@/services/paystack";
+
+jest.mock("@/lib/donations/crypto-donations", () => ({
+  cryptoDonorIds: () => Promise.resolve([]),
+  listCryptoDonationsForUser: () => Promise.resolve([]),
+  listCryptoDonationsForCause: () => Promise.resolve([]),
+  cryptoGivingSummary: () => Promise.resolve({ count: 0, amount: 0 }),
+  cryptoRaisedByCause: () => Promise.resolve({}),
+}));
 
 jest.mock("next/server", () => ({
   NextResponse: {
@@ -43,6 +55,21 @@ jest.mock("@/lib/causes/proof-milestones", () => ({
   syncMilestoneRequirements: jest.fn(),
 }));
 
+jest.mock("@/lib/payments/breet-prepare-checkout", () => ({
+  prepareBreetCheckout: jest.fn(),
+}));
+
+jest.mock("@/lib/payments/breet-inbox", () => ({
+  enqueueBreetEvent: jest.fn(),
+  attemptBreetEvent: jest.fn(),
+  isBreetTrackedEvent: jest.fn(),
+}));
+jest.mock("@/lib/payments/breet-processing", () => ({
+  breetEnvironment: () => "production",
+  processBreetTrade: jest.fn(),
+  processBreetSettlement: jest.fn(),
+}));
+
 jest.mock("@/lib/payments/breet", () => ({
   breetAssetNetwork: jest.fn(),
   fetchBreetTransaction: jest.fn(),
@@ -71,8 +98,10 @@ jest.mock("@/lib/prisma", () => ({
       updateMany: jest.fn(),
       create: jest.fn(),
     },
+    cryptoPaymentIntent: { findUnique: jest.fn().mockResolvedValue(null) },
     crypto_donations: {
       findFirst: jest.fn(),
+      groupBy: jest.fn().mockResolvedValue([]),
     },
     donation: {
       findMany: jest.fn(),
@@ -91,13 +120,44 @@ describe("QA Security & Performance Hardening", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    process.env = { ...originalEnv, DIDIT_API_KEY: "test-didit-key" };
+    process.env = {
+      ...originalEnv,
+      DIDIT_API_KEY: "test-didit-key",
+      AUTH_SECRET: "test-checkout-secret",
+    };
     global.fetch = jest.fn();
   });
 
   afterAll(() => {
     global.fetch = originalFetch;
     process.env = originalEnv;
+  });
+
+  it("routes a legacy numeric mobile amount through shared Breet checkout", async () => {
+    const causeId = "11111111-1111-4111-8111-111111111111";
+    const prepare = jest.mocked(prepareBreetCheckout);
+    prepare.mockResolvedValueOnce({
+      error: "Crypto checkout unavailable",
+      status: 503,
+    });
+
+    const response = await getMobileCryptoAddress({
+      headers: new Headers({ authorization: "Bearer mobile-token" }),
+      json: async () => ({ causeId, amountCrypto: 15.5 }),
+    } as NextRequest);
+
+    expect(prepare).toHaveBeenCalledWith({
+      causeId,
+      donorId: "user-1",
+      guestLabel: "mobile_guest",
+      expectedAmount: 15.5,
+      signingSecret: "test-checkout-secret",
+    });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: "Crypto checkout unavailable",
+    });
   });
 
   describe("parsePagination", () => {
@@ -181,6 +241,47 @@ describe("QA Security & Performance Hardening", () => {
       expect(prisma.crypto_donations.findFirst).not.toHaveBeenCalled();
     });
 
+    it("rejects unsigned campaign-only polling", async () => {
+      const res = await getBreetStatus({
+        url: "https://www.refreeg.com/api/webhooks/breet?checkStatus=true&causeId=11111111-1111-4111-8111-111111111111",
+        headers: new Headers(),
+      } as any);
+      expect(res.status).toBe(403);
+      expect(prisma.crypto_donations.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("scopes confirmation to the signed checkout address and donor", async () => {
+      const causeId = "11111111-1111-4111-8111-111111111111";
+      const startedAt = Date.now();
+      const token = signBreetCheckout(
+        { causeId, donorId: null, address: "guest-wallet-a", startedAt },
+        process.env.AUTH_SECRET!,
+      );
+      (prisma.crypto_donations.findFirst as jest.Mock).mockResolvedValueOnce(
+        null,
+      );
+      const res = await getBreetStatus({
+        url: `https://www.refreeg.com/api/webhooks/breet?checkStatus=true&causeId=${causeId}`,
+        headers: new Headers({ "x-breet-checkout": token }),
+      } as any);
+      expect(await res.json()).toEqual({
+        hasNewDonation: false,
+        paymentStatus: "awaiting_payment",
+      });
+      expect(prisma.crypto_donations.findFirst).toHaveBeenCalledWith({
+        where: {
+          cause_id: causeId,
+          user_id: null,
+          recipient_address: "guest-wallet-a",
+          status: "completed",
+          network: "Solana Mainnet",
+          currency: "USDT",
+          created_at: { gte: new Date(startedAt) },
+        },
+        select: { id: true },
+      });
+    });
+
     it("does not leak raw error messages on internal failure", async () => {
       const errorSpy = jest
         .spyOn(console, "error")
@@ -191,6 +292,17 @@ describe("QA Security & Performance Hardening", () => {
 
       const res = await getBreetStatus({
         url: "https://www.refreeg.com/api/webhooks/breet?checkStatus=true&causeId=11111111-1111-4111-8111-111111111111",
+        headers: new Headers({
+          "x-breet-checkout": signBreetCheckout(
+            {
+              causeId: "11111111-1111-4111-8111-111111111111",
+              donorId: null,
+              address: "test-address",
+              startedAt: Date.now(),
+            },
+            process.env.AUTH_SECRET!,
+          ),
+        }),
       } as any);
 
       expect(res.status).toBe(500);
@@ -211,7 +323,7 @@ describe("QA Security & Performance Hardening", () => {
 
       expect(res.status).toBe(200);
       expect(prisma.donation.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ skip: 0, take: 50 }),
+        expect.objectContaining({ take: 50 }),
       );
       const data = await res.json();
       expect(data.meta).toEqual({ total: 0, limit: 50, offset: 0 });

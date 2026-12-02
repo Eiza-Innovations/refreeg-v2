@@ -2,9 +2,13 @@ import crypto from "crypto";
 import Flutterwave from "@/services/flutterwave";
 import {
   calculateLegacyCheckoutTotals,
-  calculateProviderFee,
-  calculateServiceFee,
-} from "@/lib/utils";
+  grossUpLegacyFlutterwaveFee,
+} from "@/lib/payments/legacy-fees";
+import {
+  calculatePaymentBreakdown,
+  parseBooleanMeta,
+  rawServiceFee,
+} from "@/lib/payments/fee-breakdown";
 import type {
   FlutterwaveChargeInput,
   FlutterwaveChargeResult,
@@ -55,23 +59,24 @@ export async function verifyFlutterwaveTransaction(
   )) as FlutterwaveVerifiedTransaction | null;
 }
 
-function parseBooleanMeta(value: unknown): boolean {
-  return value === true || String(value).trim().toLowerCase() === "true";
-}
-
 function hasExpectedFlutterwaveTotal(
   chargedAmount: number,
   baseAmount: number,
   tipAmount: number,
-  feePolicy: unknown,
+  meta: Record<string, unknown>,
 ): { ok: boolean; expectedTotal: number } {
-  const serviceFee = calculateServiceFee(baseAmount, "flutterwave");
+  const isInternational = parseBooleanMeta(meta.is_international);
+  const expectedTotal = calculatePaymentBreakdown({
+    amount: baseAmount,
+    provider: "flutterwave",
+    tipAmount,
+    isInternational,
+  }).totalCharge;
 
-  const expectedTotal =
-    baseAmount +
-    serviceFee +
-    calculateProviderFee(baseAmount, "flutterwave", tipAmount) +
-    tipAmount;
+  // Accept in-flight local independent-v1 bank transfers initialized at 1.4% prior to 2.15% rollout.
+  const priorLocalTarget = baseAmount + rawServiceFee(baseAmount) + tipAmount;
+  const priorLocalTotal =
+    priorLocalTarget + grossUpLegacyFlutterwaveFee(priorLocalTarget);
 
   const legacyTotals = calculateLegacyCheckoutTotals(
     baseAmount,
@@ -89,7 +94,10 @@ function hasExpectedFlutterwaveTotal(
       Number.isFinite(tipAmount) &&
       tipAmount >= 0 &&
       (Math.abs(chargedKobo - Math.round(expectedTotal * 100)) <= 1 ||
-        (!feePolicy &&
+        (!isInternational &&
+          meta.fee_policy === "independent-v1" &&
+          Math.abs(chargedKobo - Math.round(priorLocalTotal * 100)) <= 1) ||
+        (!meta.fee_policy &&
           legacyTotals.some(
             (total) => Math.abs(chargedKobo - Math.round(total * 100)) <= 1,
           ))),
@@ -154,7 +162,7 @@ export async function processFlutterwaveCharge({
       chargedAmount,
       baseAmount,
       0,
-      meta.fee_policy,
+      meta,
     );
 
     if (!check.ok) {
@@ -195,7 +203,7 @@ export async function processFlutterwaveCharge({
     chargedAmount,
     baseAmount,
     tipAmount,
-    meta.fee_policy,
+    meta,
   );
 
   if (!check.ok) {

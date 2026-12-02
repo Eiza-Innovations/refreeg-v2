@@ -1,11 +1,19 @@
 import { NextRequest } from "next/server";
-import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
+import {
+  apiSuccess,
+  apiError,
+  handleCorsPreflight,
+  parseJsonObjectBody,
+} from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import Paystack from "@/services/paystack";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
-import { calculateServiceFee, calculateProviderFee } from "@/lib/utils";
+import {
+  calculatePaymentBreakdown,
+  isLocalOnlyPaystackChannel,
+} from "@/lib/payments/fee-breakdown";
 import {
   encodeStoreReviewDemoReference,
   isStoreReviewDemoAccount,
@@ -35,13 +43,21 @@ export async function POST(request: NextRequest) {
       authUser = authResult.user;
     }
 
-    const data = await request.json();
+    const parsedBody = await parseJsonObjectBody(request);
+    if (!parsedBody.ok) return parsedBody.response;
+    const data = parsedBody.data;
 
-    if (!data.amount || !data.email || !data.causeId) {
+    if (
+      !data.amount ||
+      !data.email ||
+      typeof data.causeId !== "string" ||
+      !data.causeId
+    ) {
       return apiError("Missing required fields (amount, email, causeId)", 400);
     }
 
-    if (!isUuid(data.causeId)) {
+    const causeId = data.causeId;
+    if (!isUuid(causeId)) {
       return apiError("Invalid causeId format", 400);
     }
 
@@ -67,7 +83,7 @@ export async function POST(request: NextRequest) {
     }
 
     const cause = await prisma.cause.findUnique({
-      where: { id: data.causeId },
+      where: { id: causeId },
       select: {
         status: true,
         paused: true,
@@ -112,25 +128,37 @@ export async function POST(request: NextRequest) {
     }
     const callbackUrl = parsedCallbackUrl.toString();
     const normalizedEmail = String(data.email).trim().toLowerCase();
+    const isInternational =
+      !isLocalOnlyPaystackChannel(data.channel) &&
+      Boolean(data.isInternational);
+    const breakdown = calculatePaymentBreakdown({
+      amount: numAmount,
+      provider: "paystack",
+      tipAmount,
+      isInternational,
+    });
+    const { serviceFee, providerFee, totalCharge } = breakdown;
 
-    const serviceFee = calculateServiceFee(numAmount, "paystack");
-    const providerFee = calculateProviderFee(numAmount, "paystack", tipAmount);
+    const normalizedMessage =
+      typeof data.message === "string" ? data.message : "";
+    const referrerCode =
+      typeof data.referrer_code === "string" ? data.referrer_code : undefined;
+    const providedName =
+      [data.donorName, data.name, data.full_name].find(
+        (v): v is string => typeof v === "string" && v.trim().length > 0,
+      ) ?? null;
 
-    const effectiveDonorName = data.isAnonymous
+    const effectiveDonorName: string = data.isAnonymous
       ? "Anonymous"
-      : data.donorName ||
-        data.name ||
-        data.full_name ||
-        authUser?.fullName ||
-        "Supporter";
+      : providedName || authUser?.fullName || "Supporter";
 
     if (isStoreReviewDemoAccount(authUser?.email)) {
       const demoReference = encodeStoreReviewDemoReference({
-        causeId: data.causeId,
+        causeId,
         amount: numAmount,
         tipAmount,
         donorName: effectiveDonorName,
-        message: data.message || "",
+        message: normalizedMessage,
         isAnonymous: Boolean(data.isAnonymous),
       });
 
@@ -147,7 +175,7 @@ export async function POST(request: NextRequest) {
           serviceFee,
           providerFee,
           tipAmount,
-          total: numAmount + serviceFee + providerFee + tipAmount,
+          total: totalCharge,
         },
       });
     }
@@ -170,17 +198,18 @@ export async function POST(request: NextRequest) {
     const response = await Paystack.initializeTransaction({
       amount: numAmount,
       email: normalizedEmail,
-      causeId: data.causeId,
+      causeId,
       full_name: effectiveDonorName,
       serviceFee,
       providerFee,
       tipAmount,
+      isInternational,
       callbackUrl,
       subaccounts,
-      message: data.message || "",
+      message: normalizedMessage,
       isAnonymous: Boolean(data.isAnonymous),
       id: authUser?.id,
-      referrer_code: data.referrer_code,
+      referrer_code: referrerCode,
       channels,
     });
 
@@ -191,7 +220,7 @@ export async function POST(request: NextRequest) {
         serviceFee,
         providerFee,
         tipAmount,
-        total: numAmount + serviceFee + providerFee + tipAmount,
+        total: totalCharge,
       },
     });
   } catch (error: any) {

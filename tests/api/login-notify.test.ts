@@ -41,41 +41,45 @@ function makePostReq(
 }
 
 describe("POST /api/auth/login-notify hardening", () => {
-  const originalSecret = process.env.AUTH_SECRET;
+  const originalKey = process.env.INTERNAL_API_KEY;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    process.env.AUTH_SECRET = "test-internal-auth-secret";
+    process.env.INTERNAL_API_KEY = "test-internal-api-key";
   });
 
   afterAll(() => {
-    process.env.AUTH_SECRET = originalSecret;
+    if (originalKey === undefined) {
+      delete process.env.INTERNAL_API_KEY;
+    } else {
+      process.env.INTERNAL_API_KEY = originalKey;
+    }
   });
 
-  it("rejects callers without a valid x-internal-secret", async () => {
+  it("rejects callers without a valid x-internal-api-key", async () => {
     const noHeader = await POST(
       makePostReq(
         { email: "victim@example.com", userName: "AttackerText" },
         { "x-forwarded-for": "198.51.100.10" },
       ),
     );
-    expect(noHeader.status).toBe(401);
+    expect(noHeader.status).toBe(403);
 
     const badHeader = await POST(
       makePostReq(
         { email: "victim@example.com", userName: "AttackerText" },
         {
           "x-forwarded-for": "198.51.100.11",
-          "x-internal-secret": "wrong-secret",
+          "x-internal-api-key": "wrong-secret",
         },
       ),
     );
-    expect(badHeader.status).toBe(401);
+    expect(badHeader.status).toBe(403);
 
     const badJson = await POST({
       headers: new Headers({
         "x-forwarded-for": "198.51.100.15",
-        "x-internal-secret": "test-internal-auth-secret",
+        "x-internal-api-key": "test-internal-api-key",
       }),
       json: async () => {
         throw new SyntaxError("Unexpected token");
@@ -98,7 +102,7 @@ describe("POST /api/auth/login-notify hardening", () => {
         },
         {
           "x-forwarded-for": "198.51.100.12",
-          "x-internal-secret": "test-internal-auth-secret",
+          "x-internal-api-key": "test-internal-api-key",
         },
       ),
     );
@@ -121,7 +125,7 @@ describe("POST /api/auth/login-notify hardening", () => {
         },
         {
           "x-forwarded-for": "198.51.100.13",
-          "x-internal-secret": "test-internal-auth-secret",
+          "x-internal-api-key": "test-internal-api-key",
         },
       ),
     );
@@ -147,7 +151,7 @@ describe("POST /api/auth/login-notify hardening", () => {
           },
           {
             "x-forwarded-for": "198.51.100.14",
-            "x-internal-secret": "test-internal-auth-secret",
+            "x-internal-api-key": "test-internal-api-key",
           },
         ),
       );
@@ -163,7 +167,7 @@ describe("POST /api/auth/login-notify hardening", () => {
         },
         {
           "x-forwarded-for": "198.51.100.14",
-          "x-internal-secret": "test-internal-auth-secret",
+          "x-internal-api-key": "test-internal-api-key",
         },
       ),
     );

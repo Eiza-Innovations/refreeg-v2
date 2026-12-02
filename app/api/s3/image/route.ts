@@ -5,7 +5,8 @@ import {
   loadProcessedImage,
   normalizeMediaKey,
 } from "@/lib/media/cause-image-render";
-import { classifyS3ReadKey, generatePresignedGetUrl } from "@/lib/s3/s3-utils";
+import { generatePresignedGetUrl } from "@/lib/s3/s3-utils";
+import { classifyS3ReadKey, streamObjectBytes } from "@/lib/s3/read-policy";
 import { getSessionUser } from "@/lib/auth/session-user";
 import { isManager } from "@/lib/auth/admin-auth";
 
@@ -15,28 +16,6 @@ const PRIVATE_CACHE_CONTROL = "private, no-store";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-async function streamObjectBytes(key: string, cacheControl: string) {
-  const url = await generatePresignedGetUrl(key);
-  const upstream = await fetch(url);
-
-  if (!upstream.ok || !upstream.body) {
-    return NextResponse.json(
-      { error: "Failed to load image" },
-      { status: 404 },
-    );
-  }
-
-  const headers: Record<string, string> = {
-    "Cache-Control": cacheControl,
-  };
-  const contentType = upstream.headers.get("content-type");
-  if (contentType) headers["Content-Type"] = contentType;
-  const contentLength = upstream.headers.get("content-length");
-  if (contentLength) headers["Content-Length"] = contentLength;
-
-  return new Response(upstream.body, { headers });
-}
 
 async function presentImage(key: string) {
   const image = await loadProcessedImage(key);
@@ -92,7 +71,12 @@ export async function GET(req: Request) {
 
     if (searchParams.get("presentation") === "raw") {
       try {
-        return await streamObjectBytes(key, cacheControl);
+        const signedUrl = await generatePresignedGetUrl(key);
+        const streamed = await streamObjectBytes(signedUrl, cacheControl);
+        return (
+          streamed ??
+          NextResponse.json({ error: "Failed to load image" }, { status: 404 })
+        );
       } catch (error) {
         console.error("S3 raw streaming failed:", error);
         return NextResponse.json(

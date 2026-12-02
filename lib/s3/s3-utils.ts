@@ -7,7 +7,13 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
+import {
+  hasUnsafeKeySegments,
+  OWNED_S3_ENTITY_TYPES,
+  PREFIX_DELETABLE_ENTITY_TYPES,
+} from "@/lib/s3/read-policy";
 import { isUuid } from "@/lib/uuid";
+import type { S3EntityType, S3MediaType } from "@/types/s3-types";
 import { s3Client } from "./s3-client";
 
 export const getBucketName = () => {
@@ -18,27 +24,10 @@ export const getBucketName = () => {
   return bucketName;
 };
 
-export type S3EntityType =
-  | "profiles"
-  | "causes"
-  | "petitions"
-  | "kyc"
-  | "organizations"
-  | "wishlist-items"
-  | "emails";
-export type S3MediaType = "images" | "videos" | "documents";
-
-const OWNED_ENTITY_TYPES: readonly S3EntityType[] = [
-  "profiles",
-  "kyc",
-  "causes",
-  "petitions",
-  "organizations",
-  "wishlist-items",
-];
-
-const ALLOWED_USER_PREFIX_RE =
-  /^uploads\/(profiles|kyc|causes|petitions|organizations)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\//i;
+const ALLOWED_USER_PREFIX_RE = new RegExp(
+  `^uploads/(?:${PREFIX_DELETABLE_ENTITY_TYPES.join("|")})/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/`,
+  "i",
+);
 
 export function generateS3Key(params: {
   entityType: S3EntityType;
@@ -75,23 +64,6 @@ export async function uploadToS3(
   return s3Client.send(command);
 }
 
-export type S3ReadPolicy = {
-  access: "public" | "private";
-  entityType: string;
-  ownerId: string;
-  key: string;
-};
-
-const PUBLIC_READ_MEDIA_TYPES: Record<string, ReadonlySet<string>> = {
-  causes: new Set(["images", "videos", "documents"]),
-  petitions: new Set(["images", "videos"]),
-  profiles: new Set(["images"]),
-  organizations: new Set(["images"]),
-  "wishlist-items": new Set(["images"]),
-  wishlists: new Set(["images"]),
-  emails: new Set(["images"]),
-};
-
 export async function generatePresignedGetUrl(key: string, expiresIn = 3600) {
   if (!key || key.startsWith("http://") || key.startsWith("https://")) {
     throw new Error("Invalid S3 object key");
@@ -123,96 +95,6 @@ export async function generatePresignedPutUrl(
     expiresIn,
     ...(contentLength ? { signableHeaders: new Set(["content-length"]) } : {}),
   });
-}
-
-function hasUnsafeKeySegments(key?: string): boolean {
-  if (!key || key.includes("\0") || key.includes("\\")) return true;
-  return key.split("/").some((segment) => segment === "." || segment === "..");
-}
-
-function isSafeReadSegment(segment: string): boolean {
-  if (
-    !segment ||
-    segment === "." ||
-    segment === ".." ||
-    segment.includes("\\") ||
-    segment.includes("\0") ||
-    segment.includes("?") ||
-    segment.includes("#")
-  ) {
-    return false;
-  }
-  try {
-    const decoded = decodeURIComponent(segment);
-    if (
-      decoded === "." ||
-      decoded === ".." ||
-      decoded.includes("/") ||
-      decoded.includes("\\") ||
-      decoded.includes("\0") ||
-      decoded.includes("?") ||
-      decoded.includes("#")
-    ) {
-      return false;
-    }
-  } catch {
-    // Allow literal non-percent names that cannot form traversal sequences.
-  }
-  return true;
-}
-
-/**
- * Classifies a candidate S3 read key for `/api/s3/image`. Rejects absolute URLs,
- * traversal segments, and unexpected paths; splits public media prefixes from
- * private owner/admin-only prefixes (`kyc`, `organizations/.../documents`).
- */
-export function classifyS3ReadKey(rawKey: string): S3ReadPolicy | null {
-  const trimmed = rawKey.trim();
-  if (
-    !trimmed ||
-    trimmed.startsWith("/") ||
-    trimmed.includes("://") ||
-    trimmed.includes("?") ||
-    trimmed.includes("#") ||
-    hasUnsafeKeySegments(trimmed)
-  ) {
-    return null;
-  }
-
-  const parts = trimmed.split("/");
-  if (
-    parts[0] !== "uploads" ||
-    parts.some((segment) => !isSafeReadSegment(segment))
-  ) {
-    return null;
-  }
-
-  const entityType = parts[1];
-  const ownerId = parts[2];
-  if (!entityType || !ownerId) {
-    return null;
-  }
-
-  if (entityType === "kyc") {
-    if (parts.length < 4) return null;
-    return { access: "private", entityType, ownerId, key: trimmed };
-  }
-
-  if (parts.length !== 5 && parts.length !== 6) {
-    return null;
-  }
-
-  const mediaType = parts[parts.length - 2];
-
-  if (entityType === "organizations" && mediaType === "documents") {
-    return { access: "private", entityType, ownerId, key: trimmed };
-  }
-
-  if (PUBLIC_READ_MEDIA_TYPES[entityType]?.has(mediaType)) {
-    return { access: "public", entityType, ownerId, key: trimmed };
-  }
-
-  return null;
 }
 
 function isAllowedUploadHost(hostname: string, bucket?: string): boolean {
@@ -379,7 +261,7 @@ export async function deleteUserPersonalS3Files(
         .filter(
           (key): key is string =>
             Boolean(key) &&
-            OWNED_ENTITY_TYPES.some((entityType) =>
+            OWNED_S3_ENTITY_TYPES.some((entityType) =>
               isOwnUploadKey(key, entityType, userId),
             ),
         ),

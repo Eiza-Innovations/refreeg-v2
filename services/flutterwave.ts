@@ -1,6 +1,7 @@
 import { ICreateSubaccount, TransactionData } from "@/types";
 import axios from "axios";
 import { getBaseURL } from "@/lib/utils";
+import { resolveProviderChargeSplit } from "@/lib/payments/fee-breakdown";
 
 /** Spaces and leading zeros must not hide an existing Flutterwave subaccount. */
 export function normalizeAccountNumber(value: unknown): string {
@@ -29,24 +30,20 @@ const Flutterwave = {
 
   initializeTransaction: async function (data: TransactionData) {
     try {
-      if (!data.amount) {
+      if (!Number.isFinite(data.amount) || data.amount <= 0) {
         throw new Error(
           "Missing required fields for transaction initialization",
         );
       }
       const baseUrl = await getBaseURL();
-      const totalCharge =
-        data.amount +
-        data.serviceFee +
-        (data.providerFee || 0) +
-        (data.tipAmount || 0);
+      const split = resolveProviderChargeSplit(data, "flutterwave");
       const primarySubaccount = data.subaccounts?.find(
         (entry) => entry?.subaccount?.trim().length,
       )?.subaccount;
 
       const requestData: Record<string, unknown> = {
         tx_ref: `flw_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
-        amount: totalCharge,
+        amount: split.totalCharge,
         currency: "NGN",
         redirect_url:
           data.callbackUrl ||
@@ -65,8 +62,9 @@ const Flutterwave = {
         },
         meta: {
           fee_policy: "independent-v1",
+          is_international: String(split.isInternational),
           amount: data.amount,
-          tip_amount: data.tipAmount || 0,
+          tip_amount: split.tipAmount,
           customer_name: data.full_name || "",
           ...(data.wishlistItemId
             ? { wishlist_item_id: data.wishlistItemId }
@@ -93,7 +91,7 @@ const Flutterwave = {
           {
             id: primarySubaccount,
             transaction_charge_type: "flat",
-            transaction_charge: data.serviceFee + (data.tipAmount || 0),
+            transaction_charge: split.providerSplitCharge,
           },
         ];
       }

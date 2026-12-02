@@ -1,25 +1,19 @@
+"use client";
+
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { ShieldCheck, ChevronDown } from "lucide-react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
+import { CampaignShareModal as ShareModal } from "./campaign-share-modal";
 import { Badge } from "@/components/ui/badge";
 import { Eyebrow } from "@/components/ui/eyebrow";
-import { Skeleton } from "@/components/ui/skeleton";
 import { P, Small, Span } from "@/components/marketing/Typography";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { causePublicPath } from "@/lib/causes/slug";
 import { buildTrustTiles } from "@/lib/causes/trust-tiles";
 import { fadeUp } from "@/lib/causes/campaign-constants";
 import type { CauseDetail } from "@/types/campaign-view-types";
-
-const ShareModal = dynamic(
-  () =>
-    import("@/components/engagement/ShareModal").then((mod) => mod.ShareModal),
-  {
-    loading: () => <Skeleton className="h-10 w-10 rounded-full" />,
-  },
-);
 
 const ImageLightbox = dynamic(
   () =>

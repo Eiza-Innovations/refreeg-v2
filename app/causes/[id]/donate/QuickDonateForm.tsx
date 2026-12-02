@@ -10,7 +10,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Icons } from "@/components/layout/Icons";
 import { H1, P, Small, Span } from "@/components/marketing/Typography";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/payments/fee-breakdown";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { FieldError } from "@/components/ui/field-error";
 import { usePayment } from "@/hooks/use-payment";

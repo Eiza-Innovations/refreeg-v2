@@ -24,10 +24,14 @@ jest.mock("@/lib/causes/proof-milestones", () => ({
   assertCauseAcceptingDonations: jest.fn().mockResolvedValue(true),
 }));
 
-jest.mock("@/lib/utils", () => ({
-  calculateServiceFee: jest.fn().mockReturnValue(100),
-  calculateProviderFee: jest.fn().mockReturnValue(50),
-}));
+jest.mock("@/lib/payments/fee-breakdown", () => {
+  const actual = jest.requireActual("@/lib/payments/fee-breakdown");
+  return {
+    ...actual,
+    calculateServiceFee: jest.fn().mockReturnValue(100),
+    calculateProviderFee: jest.fn().mockReturnValue(50),
+  };
+});
 
 jest.mock("@/lib/auth/session-user", () => ({
   getSessionUser: jest.fn().mockResolvedValue(null),
