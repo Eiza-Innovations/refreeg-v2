@@ -11,12 +11,17 @@ import { CalloutBanner } from "@/components/ui/callout-banner";
 import { P, Small } from "@/components/marketing/Typography";
 import { Icons } from "@/components/layout/Icons";
 import { getQuickDonateProps } from "@/actions/causes/cause-actions";
-import { usePayment, type PaymentInitializeError } from "@/hooks/use-payment";
+import { usePayment } from "@/hooks/use-payment";
+import type { PaymentInitializeError } from "@/types/payment-types";
 import { useValidator } from "@/hooks/use-validator";
 import { MIN_DONATION_AMOUNT, giveSchema } from "@/lib/schemas/donation.schema";
 import { GIVE_MODAL_PRESETS } from "@/lib/causes/campaign-constants";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
-import { calculateProviderFee, calculateServiceFee, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import {
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/payments/fee-breakdown";
 import { trackFunnelStep } from "@/lib/campaign-analytics/track-funnel";
 import { ProviderPicker } from "@/components/giving/provider-picker";
 import type {

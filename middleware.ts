@@ -27,6 +27,7 @@ const PUBLIC_API_PREFIXES = [
   "/api/cron",
   "/api/cities",
   "/api/countries",
+  "/api/geo",
   "/api/states",
   "/api/mail",
   "/api/s3",

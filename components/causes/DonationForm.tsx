@@ -23,7 +23,11 @@ import { Icons } from "@/components/layout/Icons";
 import { useAuth } from "@/hooks/use-auth";
 import { useDonation } from "@/hooks/use-donation";
 import { useProfile } from "@/hooks/use-profile";
-import { calculateServiceFee, calculateProviderFee, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import {
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/payments/fee-breakdown";
 import { sendUnfinishedDonationEmail } from "@/services/mail";
 
 import { MIN_DONATION_AMOUNT } from "@/lib/causes/campaign-constants";

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { Icons } from "@/components/layout/Icons";
 import { formatNaira } from "@/components/giving/format";
-import type { InitializePaymentOutcome } from "@/hooks/use-payment";
+import type { InitializePaymentOutcome } from "@/types/payment-types";
 
 import { BackToEditButton } from "./back-to-edit-button";
 import { ContributeSheetHeader } from "./contribute-sheet-header";

@@ -3,11 +3,11 @@
 import { Button } from "@/components/ui/button";
 import { ProviderPicker } from "@/components/giving/provider-picker";
 import { WISHLIST_CONTRIBUTION_MIN } from "@/lib/schemas/wishlist.schema";
+import { formatCurrency } from "@/lib/utils";
 import {
   calculateServiceFee,
   calculateProviderFee,
-  formatCurrency,
-} from "@/lib/utils";
+} from "@/lib/payments/fee-breakdown";
 import type {
   ContributeFormState,
   OverfundState,

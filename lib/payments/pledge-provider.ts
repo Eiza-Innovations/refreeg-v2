@@ -4,7 +4,7 @@ import { verifyTransactionFull } from "@/services/payment-provider";
 import Paystack from "@/services/paystack";
 import { sendPledgeConfirmationEmail } from "@/services/mail";
 import { PLEDGE_VERIFICATION_AMOUNT_NGN } from "@/lib/payments/pledge-constants";
-import { calculateServiceFee } from "@/lib/utils";
+import { calculateServiceFee } from "@/lib/payments/fee-breakdown";
 import type { PaymentProviderType } from "@/types";
 
 export { PLEDGE_VERIFICATION_AMOUNT_NGN } from "@/lib/payments/pledge-constants";

@@ -18,7 +18,7 @@ import type {
 } from "@/types";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/auth";
-import { isOwnUploadKey } from "@/lib/s3/owned-key";
+import { assertOwnUploadOrExisting } from "@/lib/s3/owned-key";
 import { getCurrentUser } from "../users/auth-actions";
 import { isAdminOrManager } from "../admin/role-actions";
 import {
@@ -238,21 +238,6 @@ async function uploadFileToS3(
   }
 }
 
-function resolveCauseMediaString(
-  value: string,
-  userId: string,
-  allowedExisting: ReadonlySet<string> = new Set(),
-): string {
-  const trimmed = value.trim();
-  if (
-    allowedExisting.has(trimmed) ||
-    isOwnUploadKey(trimmed, "causes", userId)
-  ) {
-    return trimmed;
-  }
-  throw new Error("Invalid campaign media upload key.");
-}
-
 /**
  * Create a new cause
  */
@@ -275,8 +260,9 @@ export async function createCause(
   let coverImageUrl: string | null = null;
   if (causeData.coverImage) {
     if (typeof causeData.coverImage === "string") {
-      coverImageUrl = resolveCauseMediaString(
+      coverImageUrl = assertOwnUploadOrExisting(
         causeData.coverImage,
+        "causes",
         sessionUserId,
       );
     } else {
@@ -319,7 +305,7 @@ export async function createCause(
       multimediaUrls = await Promise.all(
         causeData.multimedia.map(async (file) => {
           if (typeof file === "string") {
-            return resolveCauseMediaString(file, sessionUserId);
+            return assertOwnUploadOrExisting(file, "causes", sessionUserId);
           }
           return await uploadFileToS3(
             file,
@@ -465,8 +451,9 @@ export async function updateCause(
   let coverImageUrl: string | null = null;
   if (causeData.coverImage) {
     if (typeof causeData.coverImage === "string") {
-      coverImageUrl = resolveCauseMediaString(
+      coverImageUrl = assertOwnUploadOrExisting(
         causeData.coverImage,
+        "causes",
         sessionUserId,
         existingMediaKeys,
       );
@@ -479,8 +466,9 @@ export async function updateCause(
       );
     }
   } else if (causeData.image) {
-    coverImageUrl = resolveCauseMediaString(
+    coverImageUrl = assertOwnUploadOrExisting(
       causeData.image,
+      "causes",
       sessionUserId,
       existingMediaKeys,
     );
@@ -516,8 +504,9 @@ export async function updateCause(
       multimediaUrls = await Promise.all(
         causeData.multimedia.map(async (item) => {
           if (typeof item === "string") {
-            return resolveCauseMediaString(
+            return assertOwnUploadOrExisting(
               item,
+              "causes",
               sessionUserId,
               existingMediaKeys,
             );

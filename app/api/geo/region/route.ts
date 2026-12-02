@@ -2,22 +2,13 @@ import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const GEO_COUNTRY_HEADERS = [
-  "cloudfront-viewer-country",
-  "cf-ipcountry",
-  "x-country-code",
-] as const;
+// Trust only the edge-managed CloudFront viewer country header so clients cannot spoof geo defaults.
+const EDGE_COUNTRY_HEADER = "cloudfront-viewer-country";
 
 export async function GET(request: Request) {
-  let country: string | null = null;
-
-  for (const header of GEO_COUNTRY_HEADERS) {
-    const raw = request.headers.get(header)?.trim().toUpperCase();
-    if (raw && raw !== "XX" && raw !== "T1" && /^[A-Z]{2}$/.test(raw)) {
-      country = raw;
-      break;
-    }
-  }
+  const raw = request.headers.get(EDGE_COUNTRY_HEADER)?.trim().toUpperCase();
+  const country =
+    raw && raw !== "XX" && raw !== "T1" && /^[A-Z]{2}$/.test(raw) ? raw : null;
 
   return NextResponse.json(
     {

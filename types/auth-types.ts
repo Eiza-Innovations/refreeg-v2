@@ -118,3 +118,11 @@ export type BeatOtpInputProps = {
   showHelper?: boolean;
   onPasteSuccess?: () => void;
 };
+
+export interface LoginNotificationInput {
+  email: string;
+  userName: string;
+  loginTime?: string;
+  device?: string;
+  userAgent?: string | null;
+}

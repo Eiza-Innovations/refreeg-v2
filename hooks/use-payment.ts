@@ -1,10 +1,11 @@
 "use client";
-import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "nextjs-toploader/app";
 import { useQuery } from "@tanstack/react-query";
 import { TransactionData, PaymentProviderType } from "@/types";
 import type {
+  GeoRegionResponse,
   InitializePaymentOutcome,
   PaymentInitializeError,
   UsePaymentReturn,
@@ -17,12 +18,10 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { trackFunnelStep } from "@/lib/campaign-analytics/track-funnel";
 import { calculatePaymentBreakdown } from "@/lib/payments/fee-breakdown";
-
-export type {
-  InitializePaymentOutcome,
-  PaymentInitializeError,
-  VerifyPaymentOutcome,
-} from "@/types/payment-types";
+import {
+  detectInternationalTimezoneFallback,
+  fetchGeoRegion,
+} from "@/lib/payments/geo-region";
 
 async function verifyPaymentRequest(
   reference: string,
@@ -171,14 +170,6 @@ export function useVerifyDonationPayment({
   };
 }
 
-function detectInternationalTimezoneFallback(): boolean {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone !== "Africa/Lagos";
-  } catch {
-    return false;
-  }
-}
-
 export function usePaymentProviderSelect() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -187,14 +178,25 @@ export function usePaymentProviderSelect() {
     useState<PaymentProviderType | null>(null);
   const [txData, setTxData] = useState<TransactionData | null>(null);
   const [paystackUnavailable, setPaystackUnavailable] = useState(false);
-  const [isInternational, setIsInternationalState] = useState<boolean>(
-    detectInternationalTimezoneFallback,
-  );
-  const userToggledRef = useRef(false);
+  const [internationalOverride, setInternationalOverride] = useState<
+    boolean | null
+  >(null);
+
+  const geoQuery = useQuery<GeoRegionResponse | null>({
+    queryKey: ["geo-region"],
+    queryFn: fetchGeoRegion,
+    staleTime: Infinity,
+    retry: false,
+  });
+
+  const isInternational =
+    internationalOverride ??
+    (typeof geoQuery.data?.isInternational === "boolean"
+      ? geoQuery.data.isInternational
+      : detectInternationalTimezoneFallback());
 
   const setIsInternational = useCallback((next: boolean) => {
-    userToggledRef.current = true;
-    setIsInternationalState(next);
+    setInternationalOverride(next);
   }, []);
 
   useEffect(() => {
@@ -208,8 +210,7 @@ export function usePaymentProviderSelect() {
       const parsed = JSON.parse(stored) as TransactionData;
       setTxData(parsed);
       if (typeof parsed.isInternational === "boolean") {
-        userToggledRef.current = true;
-        setIsInternationalState(parsed.isInternational);
+        setInternationalOverride(parsed.isInternational);
       }
     } catch {
       sessionStorage.removeItem("pending_payment_data");
@@ -217,28 +218,6 @@ export function usePaymentProviderSelect() {
       router.replace(causeId ? `/campaigns/${causeId}` : "/causes");
     }
   }, [router, searchParams]);
-
-  useEffect(() => {
-    let active = true;
-    fetch("/api/geo/region")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((region: { isInternational?: boolean | null } | null) => {
-        if (
-          active &&
-          !userToggledRef.current &&
-          typeof region?.isInternational === "boolean"
-        ) {
-          setIsInternationalState(region.isInternational);
-        }
-      })
-      .catch(() => {
-        // Keep timezone-based default if geo header endpoint is unavailable.
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const { paystackTotal, flutterwaveTotal } = useMemo(() => {
     if (!txData) {

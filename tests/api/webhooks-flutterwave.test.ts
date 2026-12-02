@@ -5,7 +5,10 @@ import {
   processPledgeScheduledChargeSuccess,
 } from "@/lib/payments/pledge-provider";
 import Flutterwave from "@/services/flutterwave";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/payments/fee-breakdown";
 import { POST } from "@/app/api/webhooks/flutterwave/route";
 
 jest.mock("next/server", () => ({

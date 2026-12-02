@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
+import { assertInternalApiKey } from "@/lib/api/internal-api";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import {
-  hasValidInternalSecret,
-  notifyNewDeviceLogin,
-} from "@/lib/auth/login-notify";
+import { notifyNewDeviceLogin } from "@/lib/auth/login-notify";
 
 export async function POST(req: Request) {
   try {
@@ -14,9 +12,8 @@ export async function POST(req: Request) {
     });
     if (rateLimited) return rateLimited;
 
-    if (!hasValidInternalSecret(req.headers.get("x-internal-secret"))) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const denied = assertInternalApiKey(req);
+    if (denied) return denied;
 
     let body: unknown;
     try {

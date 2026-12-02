@@ -47,11 +47,17 @@ export async function POST(request: NextRequest) {
     if (!parsedBody.ok) return parsedBody.response;
     const data = parsedBody.data;
 
-    if (!data.amount || !data.email || !data.causeId) {
+    if (
+      !data.amount ||
+      !data.email ||
+      typeof data.causeId !== "string" ||
+      !data.causeId
+    ) {
       return apiError("Missing required fields (amount, email, causeId)", 400);
     }
 
-    if (!isUuid(data.causeId)) {
+    const causeId = data.causeId;
+    if (!isUuid(causeId)) {
       return apiError("Invalid causeId format", 400);
     }
 
@@ -77,7 +83,7 @@ export async function POST(request: NextRequest) {
     }
 
     const cause = await prisma.cause.findUnique({
-      where: { id: data.causeId },
+      where: { id: causeId },
       select: {
         status: true,
         paused: true,
@@ -133,21 +139,26 @@ export async function POST(request: NextRequest) {
     });
     const { serviceFee, providerFee, totalCharge } = breakdown;
 
-    const effectiveDonorName = data.isAnonymous
+    const normalizedMessage =
+      typeof data.message === "string" ? data.message : "";
+    const referrerCode =
+      typeof data.referrer_code === "string" ? data.referrer_code : undefined;
+    const providedName =
+      [data.donorName, data.name, data.full_name].find(
+        (v): v is string => typeof v === "string" && v.trim().length > 0,
+      ) ?? null;
+
+    const effectiveDonorName: string = data.isAnonymous
       ? "Anonymous"
-      : data.donorName ||
-        data.name ||
-        data.full_name ||
-        authUser?.fullName ||
-        "Supporter";
+      : providedName || authUser?.fullName || "Supporter";
 
     if (isStoreReviewDemoAccount(authUser?.email)) {
       const demoReference = encodeStoreReviewDemoReference({
-        causeId: data.causeId,
+        causeId,
         amount: numAmount,
         tipAmount,
         donorName: effectiveDonorName,
-        message: data.message || "",
+        message: normalizedMessage,
         isAnonymous: Boolean(data.isAnonymous),
       });
 
@@ -187,7 +198,7 @@ export async function POST(request: NextRequest) {
     const response = await Paystack.initializeTransaction({
       amount: numAmount,
       email: normalizedEmail,
-      causeId: data.causeId,
+      causeId,
       full_name: effectiveDonorName,
       serviceFee,
       providerFee,
@@ -195,10 +206,10 @@ export async function POST(request: NextRequest) {
       isInternational,
       callbackUrl,
       subaccounts,
-      message: data.message || "",
+      message: normalizedMessage,
       isAnonymous: Boolean(data.isAnonymous),
       id: authUser?.id,
-      referrer_code: data.referrer_code,
+      referrer_code: referrerCode,
       channels,
     });
 

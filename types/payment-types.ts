@@ -121,3 +121,34 @@ export interface PaystackChargeResponse {
   url?: string;
   [key: string]: unknown;
 }
+
+export interface ProviderChargeSplitInput {
+  amount: number;
+  serviceFee?: number;
+  providerFee?: number;
+  tipAmount?: number;
+  isInternational?: boolean;
+  channels?: string[];
+}
+
+export interface ProviderChargeSplitResult {
+  totalCharge: number;
+  providerSplitCharge: number;
+  serviceFee: number;
+  providerFee: number;
+  tipAmount: number;
+  isInternational: boolean;
+  channels: string[];
+}
+
+export interface PaymentProviderOption {
+  id: PaymentProviderType;
+  name: string;
+  logo: string;
+  providerTotal: number;
+}
+
+export interface GeoRegionResponse {
+  country: string | null;
+  isInternational: boolean | null;
+}

@@ -255,14 +255,33 @@ describe("POST /api/payments/initialize", () => {
   it("rejects external callbackUrl and unrecognized subscription plans with 400", async () => {
     const badCallbackRes = await POST({
       headers: new Headers({ "x-forwarded-for": "198.51.100.78" }),
+      nextUrl: { origin: "https://spoofed-host.example.com" },
       json: jest.fn().mockResolvedValue({
         amount: 5000,
         email: "test@example.com",
         causeId: "cause-123",
-        callbackUrl: "https://evil.example.com/steal",
+        callbackUrl: "https://spoofed-host.example.com/steal",
       }),
     } as any);
     expect(badCallbackRes.status).toBe(400);
+
+    const originalEnv = process.env.NODE_ENV;
+    (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+    try {
+      const localhostProdRes = await POST({
+        headers: new Headers({ "x-forwarded-for": "198.51.100.81" }),
+        json: jest.fn().mockResolvedValue({
+          amount: 5000,
+          email: "test@example.com",
+          causeId: "cause-123",
+          callbackUrl: "http://localhost:3000/causes/123/payment/verify",
+        }),
+      } as any);
+      expect(localhostProdRes.status).toBe(400);
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV =
+        originalEnv;
+    }
 
     const badPlanRes = await POST({
       headers: new Headers({ "x-forwarded-for": "198.51.100.79" }),

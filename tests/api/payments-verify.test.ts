@@ -1,7 +1,10 @@
 import { POST } from "@/app/api/payments/verify/route";
 import Flutterwave from "@/services/flutterwave";
 import { createDonation } from "@/actions/donations/donation-actions";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/payments/fee-breakdown";
 
 jest.mock("next/server", () => ({
   NextResponse: {

@@ -198,6 +198,7 @@ jobs:
           STORE_REVIEW_DEMO_ENABLED: ${{ secrets.STORE_REVIEW_DEMO_ENABLED }}
           STORE_REVIEW_DEMO_EMAIL: ${{ secrets.STORE_REVIEW_DEMO_EMAIL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          INTERNAL_API_KEY: ${{ secrets.INTERNAL_API_KEY }}
           UNSUBSCRIBE_SECRET: ${{ secrets.UNSUBSCRIBE_SECRET }}
           ANNOUNCEMENT_MAX_RECIPIENTS: ${{ secrets.ANNOUNCEMENT_MAX_RECIPIENTS }}
           # HEALTH_CHECK_TOKEN intentionally NOT written - the ALB target group
@@ -247,6 +248,7 @@ jobs:
             [STORE_REVIEW_DEMO_ENABLED]="${STORE_REVIEW_DEMO_ENABLED:-false}"
             [STORE_REVIEW_DEMO_EMAIL]="${STORE_REVIEW_DEMO_EMAIL:-playreview@refreeg.com}"
             [CRON_SECRET]="$CRON_SECRET"
+            [INTERNAL_API_KEY]="$INTERNAL_API_KEY"
             [UNSUBSCRIBE_SECRET]="$UNSUBSCRIBE_SECRET"
             [ANNOUNCEMENT_MAX_RECIPIENTS]="${ANNOUNCEMENT_MAX_RECIPIENTS:-10000}"
             [NEXT_PUBLIC_SENTRY_ENVIRONMENT]="production"

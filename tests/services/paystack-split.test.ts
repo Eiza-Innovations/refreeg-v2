@@ -1,5 +1,8 @@
 import Paystack from "@/services/paystack";
-import { calculateProviderFee, calculateServiceFee } from "@/lib/utils";
+import {
+  calculateProviderFee,
+  calculateServiceFee,
+} from "@/lib/payments/fee-breakdown";
 
 describe("Paystack.initializeTransaction split calculation", () => {
   const originalFee = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;

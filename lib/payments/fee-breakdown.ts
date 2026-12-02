@@ -2,12 +2,16 @@ import type {
   PaymentBreakdownInput,
   PaymentFeeBreakdown,
   PaymentProvider,
+  ProviderChargeSplitInput,
+  ProviderChargeSplitResult,
 } from "@/types/payment-types";
 
 export const SERVICE_FEE_CAP_NAIRA = 10_000;
-const PAYSTACK_LOCAL_FEE_CAP_NAIRA = 2_000;
-const PAYSTACK_FLAT_THRESHOLD_NAIRA = 2_500;
-const PAYSTACK_FLAT_FEE_NAIRA = 100;
+export const PAYSTACK_LOCAL_RATE = 0.015;
+export const PAYSTACK_LOCAL_FEE_CAP_NAIRA = 2_000;
+export const PAYSTACK_FLAT_THRESHOLD_NAIRA = 2_500;
+export const PAYSTACK_FLAT_FEE_NAIRA = 100;
+const PAYSTACK_INTERNATIONAL_RATE = 0.039;
 // Flutterwave bills Nigerian merchants 2.0% local / 3.8% international plus 7.5% VAT on fees.
 const FLUTTERWAVE_LOCAL_EFFECTIVE_RATE = 0.02 * 1.075; // 2.15%
 const FLUTTERWAVE_INTERNATIONAL_EFFECTIVE_RATE = 0.038 * 1.075; // 4.085%
@@ -71,18 +75,18 @@ export function grossUpProviderFeeForTarget(
   if (isInternational) {
     // Paystack international cards & Apple Pay charge 3.9% + ₦100 with no fee cap.
     const total = Math.ceil(
-      (netTarget + PAYSTACK_FLAT_FEE_NAIRA) / (1 - 0.039),
+      (netTarget + PAYSTACK_FLAT_FEE_NAIRA) / (1 - PAYSTACK_INTERNATIONAL_RATE),
     );
     return total - netTarget;
   }
 
-  const totalWithoutFlat = Math.ceil(netTarget / (1 - 0.015));
+  const totalWithoutFlat = Math.ceil(netTarget / (1 - PAYSTACK_LOCAL_RATE));
   if (totalWithoutFlat < PAYSTACK_FLAT_THRESHOLD_NAIRA) {
     return totalWithoutFlat - netTarget;
   }
 
   const totalWithFlat = Math.ceil(
-    (netTarget + PAYSTACK_FLAT_FEE_NAIRA) / (1 - 0.015),
+    (netTarget + PAYSTACK_FLAT_FEE_NAIRA) / (1 - PAYSTACK_LOCAL_RATE),
   );
   return Math.min(totalWithFlat - netTarget, PAYSTACK_LOCAL_FEE_CAP_NAIRA);
 }
@@ -131,30 +135,36 @@ export function calculatePaymentBreakdown({
   };
 }
 
+export function calculateServiceFee(
+  amount: number,
+  _provider: PaymentProvider = "paystack",
+): number {
+  return rawServiceFee(amount);
+}
+
+export function calculateProviderFee(
+  donationAmount: number,
+  provider: PaymentProvider = "paystack",
+  tipAmount = 0,
+  isInternational = false,
+): number {
+  return calculatePaymentBreakdown({
+    amount: donationAmount,
+    provider,
+    tipAmount,
+    isInternational,
+  }).providerFee;
+}
+
 /**
- * Resolves totals and split charge for provider clients (`services/paystack.ts`,
- * `services/flutterwave.ts`) without duplicating arithmetic. Honors explicit fees
- * supplied by callers/tests while computing defaults from `calculatePaymentBreakdown`.
+ * Computes checkout and split totals for gateway clients (`services/paystack.ts`,
+ * `services/flutterwave.ts`) from `calculatePaymentBreakdown`, preserving explicit
+ * fee overrides when a caller supplies a custom fee schedule (e.g. fee-free pledges).
  */
 export function resolveProviderChargeSplit(
-  input: {
-    amount: number;
-    serviceFee?: number;
-    providerFee?: number;
-    tipAmount?: number;
-    isInternational?: boolean;
-    channels?: string[];
-  },
+  input: ProviderChargeSplitInput,
   provider: PaymentProvider,
-): {
-  totalCharge: number;
-  providerSplitCharge: number;
-  serviceFee: number;
-  providerFee: number;
-  tipAmount: number;
-  isInternational: boolean;
-  channels: string[];
-} {
+): ProviderChargeSplitResult {
   if (!Number.isFinite(input.amount) || input.amount <= 0) {
     throw new Error("Invalid payment amount");
   }

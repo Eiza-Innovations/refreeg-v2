@@ -71,9 +71,19 @@ export async function POST(request: NextRequest) {
       idempotencyKey,
     } = body;
 
-    if (!cardId || !causeId || amount === undefined || amount === null) {
+    if (
+      typeof cardId !== "string" ||
+      typeof causeId !== "string" ||
+      !cardId ||
+      !causeId ||
+      amount === undefined ||
+      amount === null
+    ) {
       return apiError("Missing required fields: cardId, causeId, amount", 400);
     }
+    const normalizedMessage = typeof message === "string" ? message : "";
+    const normalizedDonorName =
+      typeof donorName === "string" ? donorName.trim() : "";
 
     const isDemoCard =
       isStoreReviewDemoAccount(user.email) &&
@@ -139,7 +149,7 @@ export async function POST(request: NextRequest) {
 
     const effectiveName = isAnonymous
       ? "Anonymous"
-      : donorName?.trim() || user.fullName || "Supporter";
+      : normalizedDonorName || user.fullName || "Supporter";
 
     if (isDemoCard) {
       const demoReference = encodeStoreReviewDemoReference({
@@ -147,7 +157,7 @@ export async function POST(request: NextRequest) {
         amount: numAmount,
         tipAmount: tip,
         donorName: effectiveName,
-        message: message || "",
+        message: normalizedMessage,
         isAnonymous: Boolean(isAnonymous),
       });
 
@@ -256,7 +266,7 @@ export async function POST(request: NextRequest) {
           tip_amount: tip,
           customer_name: effectiveName,
           email: user.email,
-          message: message || "",
+          message: normalizedMessage,
           is_anonymous: Boolean(isAnonymous),
         },
       });

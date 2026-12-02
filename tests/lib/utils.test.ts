@@ -1,12 +1,9 @@
+import { cn, getInitials, formatCurrency, getBaseURL } from "@/lib/utils";
 import {
-  cn,
-  getInitials,
-  calculateLegacyProviderFee,
-  formatCurrency,
   calculateServiceFee,
-  getBaseURL,
   calculateProviderFee,
-} from "@/lib/utils";
+} from "@/lib/payments/fee-breakdown";
+import { calculateLegacyProviderFee } from "@/lib/payments/legacy-fees";
 
 describe("lib/utils", () => {
   it("derives initials and handles blank names", () => {

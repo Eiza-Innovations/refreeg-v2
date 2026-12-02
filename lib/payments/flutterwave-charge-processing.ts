@@ -3,7 +3,7 @@ import Flutterwave from "@/services/flutterwave";
 import {
   calculateLegacyCheckoutTotals,
   grossUpLegacyFlutterwaveFee,
-} from "@/lib/utils";
+} from "@/lib/payments/legacy-fees";
 import {
   calculatePaymentBreakdown,
   parseBooleanMeta,

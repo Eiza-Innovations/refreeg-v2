@@ -28,10 +28,10 @@ jest.mock("@/lib/payments/pledge-provider", () => ({
 
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
 import {
-  calculateLegacyProviderFee,
   calculateProviderFee,
   calculateServiceFee,
-} from "@/lib/utils";
+} from "@/lib/payments/fee-breakdown";
+import { calculateLegacyProviderFee } from "@/lib/payments/legacy-fees";
 
 function expectedKoboFor(donationNaira: number, tipNaira = 0): number {
   return Math.round(

@@ -1,19 +1,21 @@
 import { NextResponse } from "next/server";
+import type { ParseJsonObjectBodyResult } from "@/types/common-types";
 
-function serializeSafe<T>(data: T): any {
+function serializeSafe(data: unknown): unknown {
   if (data === null || data === undefined) return data;
   if (typeof data === "bigint") return Number(data);
   if (data instanceof Date) return data.toISOString();
   if (Array.isArray(data)) return data.map(serializeSafe);
   if (typeof data === "object") {
+    const record = data as Record<string, unknown>;
     if (
-      typeof (data as any)?.toNumber === "function" ||
-      ("d" in (data as any) && "s" in (data as any) && "e" in (data as any))
+      typeof record.toNumber === "function" ||
+      ("d" in record && "s" in record && "e" in record)
     ) {
-      return Number((data as any).toString());
+      return Number(String(data));
     }
-    const res: Record<string, any> = {};
-    for (const [key, val] of Object.entries(data)) {
+    const res: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(record)) {
       res[key] = serializeSafe(val);
     }
     return res;
@@ -121,16 +123,13 @@ export function handleCorsPreflight() {
  */
 export async function parseJsonObjectBody(
   request: Request,
-): Promise<
-  | { ok: true; data: Record<string, any> }
-  | { ok: false; response: NextResponse }
-> {
+): Promise<ParseJsonObjectBodyResult> {
   try {
     const parsed = await request.json();
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return { ok: false, response: apiError("Invalid request body", 400) };
     }
-    return { ok: true, data: parsed as Record<string, any> };
+    return { ok: true, data: parsed as Record<string, unknown> };
   } catch {
     return { ok: false, response: apiError("Invalid JSON body", 400) };
   }

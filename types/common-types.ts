@@ -1,3 +1,4 @@
+import type { NextResponse } from "next/server";
 import { Profile } from "./profile-types";
 
 export type Json =
@@ -206,3 +207,7 @@ export interface subDescription {
 export interface subHeadingWithSubDescription extends subHeadings {
   sub_description: subDescription[];
 }
+
+export type ParseJsonObjectBodyResult =
+  | { ok: true; data: Record<string, unknown> }
+  | { ok: false; response: NextResponse };

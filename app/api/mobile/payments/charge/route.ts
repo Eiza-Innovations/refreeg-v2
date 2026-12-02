@@ -179,11 +179,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!data.amount || !data.email || !data.causeId) {
+    if (
+      !data.amount ||
+      !data.email ||
+      typeof data.causeId !== "string" ||
+      !data.causeId
+    ) {
       return apiError("Missing required fields (amount, email, causeId)", 400);
     }
 
-    const isCardSetup = data.causeId === "card_setup";
+    const causeId = data.causeId;
+    const isCardSetup = causeId === "card_setup";
     if (isCardSetup && !authUser) {
       return apiError("Authentication is required for card setup", 401);
     }
@@ -209,11 +215,11 @@ export async function POST(request: NextRequest) {
     let causeSubAccountCode: string | null = null;
 
     if (!isCardSetup) {
-      if (!isUuid(data.causeId)) {
+      if (!isUuid(causeId)) {
         return apiError("Invalid causeId format", 400);
       }
       const cause = await prisma.cause.findUnique({
-        where: { id: data.causeId },
+        where: { id: causeId },
         select: {
           status: true,
           paused: true,
@@ -240,7 +246,10 @@ export async function POST(request: NextRequest) {
     if (!Number.isFinite(tipAmount) || tipAmount < 0) {
       return apiError("Invalid tip amount", 400);
     }
-    const channel = data.channel || "bank_transfer";
+    const channel =
+      typeof data.channel === "string" && data.channel
+        ? data.channel
+        : "bank_transfer";
     if (!SUPPORTED_CHARGE_CHANNELS.has(channel)) {
       return apiError("Unsupported payment channel", 400);
     }
@@ -258,18 +267,24 @@ export async function POST(request: NextRequest) {
     const totalKobo = Math.round(totalAmount * 100);
 
     const normalizedEmail = String(data.email).trim().toLowerCase();
+    const normalizedMessage =
+      typeof data.message === "string" ? data.message : "";
+    const providedDonorName =
+      typeof data.donorName === "string" && data.donorName.trim()
+        ? data.donorName.trim()
+        : null;
 
-    const effectiveDonorName = data.isAnonymous
+    const effectiveDonorName: string = data.isAnonymous
       ? "Anonymous"
-      : data.donorName || authUser?.fullName || "Supporter";
+      : providedDonorName || authUser?.fullName || "Supporter";
 
     if (isStoreReviewDemoAccount(authUser?.email)) {
       const demoRef = encodeStoreReviewDemoReference({
-        causeId: data.causeId,
+        causeId,
         amount: numAmount,
         tipAmount,
         donorName: effectiveDonorName,
-        message: data.message || "",
+        message: normalizedMessage,
         isAnonymous: Boolean(data.isAnonymous),
       });
 
@@ -361,15 +376,20 @@ export async function POST(request: NextRequest) {
         type: data.ussdBank || "737",
       };
     } else if (channel === "card") {
+      const cardInput =
+        data.card && typeof data.card === "object" && !Array.isArray(data.card)
+          ? (data.card as Record<string, unknown>)
+          : null;
       if (
-        typeof data.card?.number !== "string" ||
-        typeof data.card?.cvv !== "string" ||
-        typeof data.card?.expiry_month !== "string" ||
-        typeof data.card?.expiry_year !== "string" ||
-        !data.card.number.trim() ||
-        !data.card.cvv.trim() ||
-        !data.card.expiry_month.trim() ||
-        !data.card.expiry_year.trim()
+        !cardInput ||
+        typeof cardInput.number !== "string" ||
+        typeof cardInput.cvv !== "string" ||
+        typeof cardInput.expiry_month !== "string" ||
+        typeof cardInput.expiry_year !== "string" ||
+        !cardInput.number.trim() ||
+        !cardInput.cvv.trim() ||
+        !cardInput.expiry_month.trim() ||
+        !cardInput.expiry_year.trim()
       ) {
         return apiError(
           "Missing or invalid card details (number, cvv, expiry)",
@@ -377,10 +397,10 @@ export async function POST(request: NextRequest) {
         );
       }
       chargePayload.card = {
-        number: data.card.number.replace(/\s+/g, ""),
-        cvv: data.card.cvv.trim(),
-        expiry_month: data.card.expiry_month.trim(),
-        expiry_year: data.card.expiry_year.trim(),
+        number: cardInput.number.replace(/\s+/g, ""),
+        cvv: cardInput.cvv.trim(),
+        expiry_month: cardInput.expiry_month.trim(),
+        expiry_year: cardInput.expiry_year.trim(),
       };
       if (typeof data.pin === "string" && data.pin.trim()) {
         chargePayload.pin = data.pin.trim();

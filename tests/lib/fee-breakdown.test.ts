@@ -145,8 +145,8 @@ describe("calculatePaymentBreakdown (unified single source of truth)", () => {
   });
 });
 
-describe("GET /api/geo/region (AWS / non-Vercel header detection)", () => {
-  it("reads cloudfront-viewer-country and cf-ipcountry and returns null when absent", async () => {
+describe("GET /api/geo/region (AWS CloudFront header detection)", () => {
+  it("trusts only cloudfront-viewer-country and ignores spoofable client headers", async () => {
     const intlRes = await getGeoRegion({
       headers: new Headers({ "cloudfront-viewer-country": "gb" }),
     } as unknown as Request);
@@ -156,17 +156,20 @@ describe("GET /api/geo/region (AWS / non-Vercel header detection)", () => {
     });
 
     const ngRes = await getGeoRegion({
-      headers: new Headers({ "cf-ipcountry": "NG" }),
+      headers: new Headers({ "cloudfront-viewer-country": "NG" }),
     } as unknown as Request);
     expect(await ngRes.json()).toEqual({
       country: "NG",
       isInternational: false,
     });
 
-    const noneRes = await getGeoRegion({
-      headers: new Headers(),
+    const spoofedRes = await getGeoRegion({
+      headers: new Headers({
+        "cf-ipcountry": "US",
+        "x-country-code": "GB",
+      }),
     } as unknown as Request);
-    expect(await noneRes.json()).toEqual({
+    expect(await spoofedRes.json()).toEqual({
       country: null,
       isInternational: null,
     });

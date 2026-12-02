@@ -17,7 +17,8 @@ import {
 } from "@/components/marketing/Typography";
 import Image from "next/image";
 import { SERVICE_FEE_CAP_NAIRA } from "@/lib/payments/fee-breakdown";
-import type { PaymentProviderType } from "@/types";
+import { formatCurrency } from "@/lib/utils";
+import type { PaymentProviderOption } from "@/types/payment-types";
 
 export default function PaymentProviderSelectPage() {
   const router = useRouter();
@@ -42,12 +43,7 @@ export default function PaymentProviderSelectPage() {
     );
   }
 
-  const providers: {
-    id: PaymentProviderType;
-    name: string;
-    logo: string;
-    providerTotal: number;
-  }[] = [
+  const providers: PaymentProviderOption[] = [
     {
       id: "paystack",
       name: "Paystack",
@@ -71,7 +67,7 @@ export default function PaymentProviderSelectPage() {
           as="h1"
           className="mt-3 text-4xl font-medium text-ink sm:text-5xl"
         >
-          ₦{total.toLocaleString()}
+          {formatCurrency(total, "NGN", { maximumFractionDigits: 0 })}
         </Heading>
         <P className="mt-2 text-sm md:text-sm text-ink/70">
           {paystackUnavailable
@@ -126,7 +122,10 @@ export default function PaymentProviderSelectPage() {
                     className="h-20 w-full object-contain p-2 transition-transform group-hover:scale-105"
                   />
                   <Span className="text-sm font-medium text-ink/80">
-                    Total: ₦{provider.providerTotal.toLocaleString()}
+                    Total:{" "}
+                    {formatCurrency(provider.providerTotal, "NGN", {
+                      maximumFractionDigits: 0,
+                    })}
                   </Span>
                 </>
               )}
@@ -152,10 +151,13 @@ export default function PaymentProviderSelectPage() {
               <Strong>Paystack</Strong> charges 1.5% + ₦100 for Nigerian
               payments (₦100 waived below ₦2,500, capped at ₦2,000) and 3.9% +
               ₦100 for international cards or Apple Pay.{" "}
-              <Strong>Flutterwave</Strong> charges 1.4% locally and 3.8% for
-              international cards. Our service fee is capped at ₦
-              {SERVICE_FEE_CAP_NAIRA.toLocaleString()} separately from
-              processing fees.
+              <Strong>Flutterwave</Strong> charges 2% + 7.5% VAT locally and
+              3.8% + 7.5% VAT for international cards. Our service fee is capped
+              at{" "}
+              {formatCurrency(SERVICE_FEE_CAP_NAIRA, "NGN", {
+                maximumFractionDigits: 0,
+              })}{" "}
+              separately from processing fees.
             </>
           }
         />
