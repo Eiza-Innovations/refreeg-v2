@@ -376,6 +376,8 @@ describe("AudienceField", () => {
       await screen.findByRole("button", { name: "Delete Lagos donors" }),
     );
     const dialog = await screen.findByRole("alertdialog");
+    // The saved-audiences list closes instead of sitting behind the dialog.
+    expect(screen.queryByText("Use a saved audience")).not.toBeInTheDocument();
     expect(mocks.remove).not.toHaveBeenCalled();
     fireEvent.click(
       within(dialog).getByRole("button", { name: "Delete audience" }),

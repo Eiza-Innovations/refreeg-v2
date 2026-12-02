@@ -27,11 +27,12 @@ import { Small } from "@/components/marketing/Typography";
 
 export function SavedAudienceMenu({ onPick }: SavedAudienceMenuProps) {
   const { audiences, error } = useSavedAudiences();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [deleting, setDeleting] = useState<SavedAudience | null>(null);
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
           <Button variant="surface" size="sm" className="gap-2">
             <BookmarkCheck className="h-4 w-4" aria-hidden /> Saved audiences
@@ -74,6 +75,8 @@ export function SavedAudienceMenu({ onPick }: SavedAudienceMenuProps) {
                   aria-label={`Delete ${audience.name}`}
                   onClick={(event) => {
                     event.stopPropagation();
+                    // The menu would otherwise stay open behind the dialog.
+                    setMenuOpen(false);
                     setDeleting(audience);
                   }}
                   onKeyDown={(event) => event.stopPropagation()}
