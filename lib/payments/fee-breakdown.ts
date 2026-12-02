@@ -112,10 +112,9 @@ export function calculatePaymentBreakdown({
 
   const totalCharge = safeDonation + serviceFee + providerFee + safeTip;
   const platformNetShare = serviceFee + safeTip;
-  const providerSplitCharge =
-    provider === "paystack"
-      ? serviceFee + providerFee + safeTip
-      : platformNetShare;
+  // Both Paystack (bearer: "account") and Flutterwave (transaction_charge_type: "flat")
+  // deduct gateway fees + VAT from RefreeG's split share.
+  const providerSplitCharge = serviceFee + providerFee + safeTip;
 
   return {
     donationAmount: safeDonation,
@@ -189,10 +188,7 @@ export function resolveProviderChargeSplit(
   const tipAmount = defaults.tipAmount;
   const totalCharge =
     defaults.donationAmount + serviceFee + providerFee + tipAmount;
-  const providerSplitCharge =
-    provider === "paystack"
-      ? serviceFee + providerFee + tipAmount
-      : serviceFee + tipAmount;
+  const providerSplitCharge = serviceFee + providerFee + tipAmount;
 
   // Never permit Apple Pay on a local 1.5% pricing quote.
   const requestedChannels = input.channels?.length

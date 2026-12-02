@@ -66,6 +66,52 @@ describe("Flutterwave Service", () => {
       );
       expect(result.reference).toContain("flw_");
     });
+
+    it("includes serviceFee, grossed-up providerFee, and tip in flat transaction_charge split", async () => {
+      const originalFee = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+      mockAxiosInstance.post.mockResolvedValueOnce({
+        data: {
+          data: {
+            link: "https://checkout.flutterwave.com/v3/hosted/pay/split",
+          },
+        },
+      });
+
+      try {
+        await Flutterwave.initializeTransaction({
+          amount: 10_000,
+          serviceFee: undefined as unknown as number,
+          tipAmount: 10,
+          email: "donor@example.com",
+          causeId: "cause_1",
+          full_name: "Chioma Godwin",
+          message: "",
+          isAnonymous: false,
+          subaccounts: [{ subaccount: "RS_123", share: 100000 }],
+        });
+
+        expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+          "/payments",
+          expect.objectContaining({
+            amount: 10_435,
+            subaccounts: [
+              {
+                id: "RS_123",
+                transaction_charge_type: "flat",
+                transaction_charge: 435,
+              },
+            ],
+          }),
+        );
+      } finally {
+        if (originalFee === undefined) {
+          delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+        } else {
+          process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = originalFee;
+        }
+      }
+    });
   });
 
   describe("verifyTransaction", () => {

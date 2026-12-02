@@ -97,7 +97,7 @@ describe("calculatePaymentBreakdown (unified single source of truth)", () => {
     expect(largeIntl.providerFee).toBe(41_093);
   });
 
-  it("prices Flutterwave local (2% + 7.5% VAT = 2.15%) and international (3.8% + 7.5% VAT = 4.085%) with flat split excluding providerFee", () => {
+  it("prices Flutterwave local (2% + 7.5% VAT = 2.15%) and international (3.8% + 7.5% VAT = 4.085%) with flat split covering providerFee", () => {
     const localFlw = calculatePaymentBreakdown({
       amount: 10_000,
       provider: "flutterwave",
@@ -107,11 +107,12 @@ describe("calculatePaymentBreakdown (unified single source of truth)", () => {
     expect(localFlw.serviceFee).toBe(200);
     expect(localFlw.providerFee).toBe(236);
     expect(localFlw.platformNetShare).toBe(700);
-    expect(localFlw.providerSplitCharge).toBe(700);
+    expect(localFlw.providerSplitCharge).toBe(936);
     expect(localFlw.totalCharge).toBe(10_936);
+    expect(localFlw.totalCharge - localFlw.providerSplitCharge).toBe(10_000);
     expect(
-      localFlw.totalCharge - localFlw.totalCharge * 0.0215,
-    ).toBeGreaterThanOrEqual(10_700);
+      localFlw.providerSplitCharge - localFlw.totalCharge * 0.0215,
+    ).toBeGreaterThanOrEqual(700);
 
     const receiptFlw = calculatePaymentBreakdown({
       amount: 10_000,
@@ -120,10 +121,14 @@ describe("calculatePaymentBreakdown (unified single source of truth)", () => {
       isInternational: false,
     });
     expect(receiptFlw.providerFee).toBe(225);
+    expect(receiptFlw.providerSplitCharge).toBe(435);
     expect(receiptFlw.totalCharge).toBe(10_435);
+    expect(receiptFlw.totalCharge - receiptFlw.providerSplitCharge).toBe(
+      10_000,
+    );
     expect(
-      receiptFlw.totalCharge - receiptFlw.totalCharge * 0.0215,
-    ).toBeGreaterThanOrEqual(10_210);
+      receiptFlw.providerSplitCharge - receiptFlw.totalCharge * 0.0215,
+    ).toBeGreaterThanOrEqual(210);
 
     const intlFlw = calculatePaymentBreakdown({
       amount: 10_000,
@@ -131,8 +136,12 @@ describe("calculatePaymentBreakdown (unified single source of truth)", () => {
       isInternational: true,
     });
     expect(intlFlw.providerFee).toBe(435);
-    expect(intlFlw.providerSplitCharge).toBe(200);
+    expect(intlFlw.providerSplitCharge).toBe(635);
     expect(intlFlw.totalCharge).toBe(10_635);
+    expect(intlFlw.totalCharge - intlFlw.providerSplitCharge).toBe(10_000);
+    expect(
+      intlFlw.providerSplitCharge - intlFlw.totalCharge * 0.04085,
+    ).toBeGreaterThanOrEqual(200);
   });
 });
 
