@@ -24,27 +24,25 @@ describe("WishlistLanding", () => {
     render(<WishlistLanding seasonal={false} />);
 
     expect(eyebrow("The Refreeg wishlist")).toBeInTheDocument();
-    expect(
-      screen.queryByText(/The Refreeg holiday wishlist/i),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/holiday/i)).not.toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
         name: "Show them what would actually make you smile.",
       }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/This Christmas/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/This festive season/)).not.toBeInTheDocument();
   });
 
-  it("switches to the holiday voice in season", () => {
+  it("switches to the festive season voice in season", () => {
     (isWishlistSeasonActive as jest.Mock).mockReturnValue(true);
 
     render(<WishlistLanding seasonal={true} />);
 
-    expect(eyebrow("The Refreeg holiday wishlist")).toBeInTheDocument();
+    expect(eyebrow("The Refreeg Wishlist")).toBeInTheDocument();
 
     expect(
       screen.getByRole("heading", {
-        name: "This Christmas, ask for the gifts you'd actually love.",
+        name: "This festive season, ask for the gifts you'd actually love.",
       }),
     ).toBeInTheDocument();
     expect(
