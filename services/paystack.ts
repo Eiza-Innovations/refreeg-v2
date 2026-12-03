@@ -2,7 +2,10 @@ import { ICreateSubaccount, TransactionData } from "@/types";
 import axios, { type AxiosInstance } from "axios";
 import { getBaseURL } from "@/lib/utils";
 import { resolveProviderChargeSplit } from "@/lib/payments/fee-breakdown";
-import type { PaystackChargeResponse } from "@/types/payment-types";
+import type {
+  PaystackChargeAuthorizationInput,
+  PaystackChargeResponse,
+} from "@/types/payment-types";
 import {
   checkCircuit,
   recordFailure,
@@ -56,9 +59,9 @@ const Paystack = {
       }
       const baseUrl = await getBaseURL();
       const split = resolveProviderChargeSplit(data, "paystack");
-      const primarySubaccount = data.subaccounts?.find(
-        (entry) => entry?.subaccount?.trim().length,
-      )?.subaccount;
+      const primarySubaccount = data.subaccounts
+        ?.find((entry) => entry?.subaccount?.trim().length)
+        ?.subaccount?.trim();
 
       const requestData = {
         currency: "NGN",
@@ -72,8 +75,8 @@ const Paystack = {
         ...(primarySubaccount
           ? {
               subaccount: primarySubaccount,
-              bearer: "account",
-              transaction_charge: Math.round(split.providerSplitCharge * 100),
+              bearer: "subaccount",
+              transaction_charge: Math.round(split.platformNetShare * 100),
             }
           : {}),
         ...(data.plan ? { plan: data.plan } : {}),
@@ -159,23 +162,17 @@ const Paystack = {
     }
   },
 
-  chargeAuthorization: async function (params: {
-    authorizationCode: string;
-    email: string;
-    amountNgn: number;
-    serviceFeeNgn: number;
-    reference: string;
-    causeId: string;
-    subaccount?: string;
-    bearer?: "account" | "subaccount";
-    metadata: Record<string, string | number | boolean | undefined>;
-  }) {
+  chargeAuthorization: async function (
+    params: PaystackChargeAuthorizationInput,
+  ) {
     checkCircuit("paystack");
     try {
       const totalKobo = Math.round(
         (params.amountNgn + params.serviceFeeNgn) * 100,
       );
-      const feeKobo = Math.round(params.serviceFeeNgn * 100);
+      const feeKobo = Math.round(
+        (params.transactionChargeNgn ?? params.serviceFeeNgn) * 100,
+      );
       const primarySubaccount = params.subaccount?.trim();
 
       const body: Record<string, unknown> = {

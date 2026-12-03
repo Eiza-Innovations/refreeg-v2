@@ -139,12 +139,13 @@ export async function POST(request: NextRequest) {
     }
 
     const isInternational = Boolean(body?.isInternational);
-    const { serviceFee, providerFee, totalCharge } = calculatePaymentBreakdown({
-      amount: numAmount,
-      provider: "paystack",
-      tipAmount: tip,
-      isInternational,
-    });
+    const { serviceFee, providerFee, totalCharge, platformNetShare } =
+      calculatePaymentBreakdown({
+        amount: numAmount,
+        provider: "paystack",
+        tipAmount: tip,
+        isInternational,
+      });
     const totalFees = totalCharge - numAmount;
 
     const effectiveName = isAnonymous
@@ -253,10 +254,11 @@ export async function POST(request: NextRequest) {
         email: card.email || user.email,
         amountNgn: numAmount,
         serviceFeeNgn: totalFees,
+        transactionChargeNgn: platformNetShare,
         reference,
         causeId,
         subaccount,
-        bearer: "account",
+        bearer: "subaccount",
         metadata: {
           fee_policy: "independent-v1",
           is_international: isInternational,

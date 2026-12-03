@@ -17,7 +17,7 @@ describe("Paystack.initializeTransaction split calculation", () => {
     }
   });
 
-  it("includes providerFee in transaction_charge so subaccount receives exact donation and RefreeG keeps full service fee", async () => {
+  it("routes gateway fee to subaccount (bearer: subaccount) while RefreeG clears platformNetShare", async () => {
     process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
     const mockPost = jest.fn().mockResolvedValueOnce({
       data: {
@@ -50,9 +50,9 @@ describe("Paystack.initializeTransaction split calculation", () => {
       "/transaction/initialize",
       expect.objectContaining({
         amount: 10_365_500,
-        transaction_charge: 365_500,
+        transaction_charge: 200_000,
         subaccount: "ACCT_123",
-        bearer: "account",
+        bearer: "subaccount",
       }),
     );
 
@@ -61,15 +61,14 @@ describe("Paystack.initializeTransaction split calculation", () => {
       transaction_charge: number;
     };
 
-    expect(payload.amount - payload.transaction_charge).toBe(10_000_000);
-
     const paystackActualFeeKobo = Math.round(payload.amount * 0.015 + 10_000);
+    expect(payload.transaction_charge).toBe(200_000);
     expect(
-      payload.transaction_charge - paystackActualFeeKobo,
-    ).toBeGreaterThanOrEqual(200_000);
+      payload.amount - payload.transaction_charge - paystackActualFeeKobo,
+    ).toBeGreaterThanOrEqual(10_000_000);
   });
 
-  it("prices international donations at 3.9% + ₦100, enables apple_pay, and protects subaccount payout", async () => {
+  it("prices international donations at 3.9% + ₦100, enables apple_pay, and splits platformNetShare to main account", async () => {
     process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
     const mockPost = jest.fn().mockResolvedValueOnce({
       data: {
@@ -103,7 +102,8 @@ describe("Paystack.initializeTransaction split calculation", () => {
       "/transaction/initialize",
       expect.objectContaining({
         amount: 1_071_900,
-        transaction_charge: 71_900,
+        transaction_charge: 20_000,
+        bearer: "subaccount",
         channels: ["card", "apple_pay"],
         metadata: expect.objectContaining({
           fee_policy: "independent-v1",
@@ -116,6 +116,6 @@ describe("Paystack.initializeTransaction split calculation", () => {
       amount: number;
       transaction_charge: number;
     };
-    expect(payload.amount - payload.transaction_charge).toBe(1_000_000);
+    expect(payload.amount - payload.transaction_charge).toBe(1_051_900);
   });
 });

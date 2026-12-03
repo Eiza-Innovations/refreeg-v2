@@ -112,6 +112,74 @@ describe("Flutterwave Service", () => {
         }
       }
     });
+    it.each([
+      ["true", 10_210, 210, "customer"],
+      [undefined, 10_435, 435, "merchant"],
+    ])(
+      "with NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES=%s sends amount %s, flat charge %s and meta.fee_bearer %s",
+      async (flag, expectedAmount, expectedCharge, expectedBearer) => {
+        const originalFee = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+        const originalFlag =
+          process.env.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES;
+        process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+        if (flag === undefined) {
+          delete process.env.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES;
+        } else {
+          process.env.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES = flag;
+        }
+        mockAxiosInstance.post.mockResolvedValueOnce({
+          data: {
+            data: {
+              link: "https://checkout.flutterwave.com/v3/hosted/pay/bearer",
+            },
+          },
+        });
+
+        try {
+          await Flutterwave.initializeTransaction({
+            amount: 10_000,
+            serviceFee: undefined as unknown as number,
+            tipAmount: 10,
+            email: "donor@example.com",
+            causeId: "cause_1",
+            full_name: "Chioma Godwin",
+            message: "",
+            isAnonymous: false,
+            subaccounts: [{ subaccount: "RS_123", share: 100000 }],
+          });
+
+          expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+            "/payments",
+            expect.objectContaining({
+              amount: expectedAmount,
+              subaccounts: [
+                {
+                  id: "RS_123",
+                  transaction_charge_type: "flat",
+                  transaction_charge: expectedCharge,
+                },
+              ],
+              meta: expect.objectContaining({
+                fee_policy: "independent-v1",
+                fee_bearer: expectedBearer,
+              }),
+            }),
+          );
+        } finally {
+          if (originalFee === undefined) {
+            delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+          } else {
+            process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = originalFee;
+          }
+          if (originalFlag === undefined) {
+            delete process.env.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES;
+          } else {
+            process.env.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES =
+              originalFlag;
+          }
+        }
+      },
+    );
   });
 
   describe("verifyTransaction", () => {

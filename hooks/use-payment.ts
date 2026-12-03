@@ -5,7 +5,6 @@ import { useRouter } from "nextjs-toploader/app";
 import { useQuery } from "@tanstack/react-query";
 import { TransactionData, PaymentProviderType } from "@/types";
 import type {
-  GeoRegionResponse,
   InitializePaymentOutcome,
   PaymentInitializeError,
   UsePaymentReturn,
@@ -18,10 +17,6 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { trackFunnelStep } from "@/lib/campaign-analytics/track-funnel";
 import { calculatePaymentBreakdown } from "@/lib/payments/fee-breakdown";
-import {
-  detectInternationalTimezoneFallback,
-  fetchGeoRegion,
-} from "@/lib/payments/geo-region";
 
 async function verifyPaymentRequest(
   reference: string,
@@ -179,26 +174,6 @@ export function usePaymentProviderSelect() {
     useState<PaymentProviderType | null>(null);
   const [txData, setTxData] = useState<TransactionData | null>(null);
   const [paystackUnavailable, setPaystackUnavailable] = useState(false);
-  const [internationalOverride, setInternationalOverride] = useState<
-    boolean | null
-  >(null);
-
-  const geoQuery = useQuery<GeoRegionResponse | null>({
-    queryKey: ["geo-region"],
-    queryFn: fetchGeoRegion,
-    staleTime: Infinity,
-    retry: false,
-  });
-
-  const isInternational =
-    internationalOverride ??
-    (typeof geoQuery.data?.isInternational === "boolean"
-      ? geoQuery.data.isInternational
-      : detectInternationalTimezoneFallback());
-
-  const setIsInternational = useCallback((next: boolean) => {
-    setInternationalOverride(next);
-  }, []);
 
   useEffect(() => {
     const fallbackPath = causeId ? `/campaigns/${causeId}` : "/causes";
@@ -218,9 +193,6 @@ export function usePaymentProviderSelect() {
         throw new Error("Invalid pending payment data");
       }
       setTxData(parsed);
-      if (typeof parsed.isInternational === "boolean") {
-        setInternationalOverride(parsed.isInternational);
-      }
     } catch {
       try {
         sessionStorage.removeItem("pending_payment_data");
@@ -229,26 +201,14 @@ export function usePaymentProviderSelect() {
     }
   }, [replace, causeId]);
 
-  const { paystackTotal, flutterwaveTotal } = useMemo(() => {
-    if (!txData) {
-      return { paystackTotal: 0, flutterwaveTotal: 0 };
-    }
-    const tipAmount = txData.tipAmount || 0;
-    return {
-      paystackTotal: calculatePaymentBreakdown({
-        amount: txData.amount,
-        provider: "paystack",
-        tipAmount,
-        isInternational,
-      }).totalCharge,
-      flutterwaveTotal: calculatePaymentBreakdown({
-        amount: txData.amount,
-        provider: "flutterwave",
-        tipAmount,
-        isInternational,
-      }).totalCharge,
-    };
-  }, [txData, isInternational]);
+  const total = useMemo(() => {
+    if (!txData) return 0;
+    return calculatePaymentBreakdown({
+      amount: txData.amount,
+      provider: paystackUnavailable ? "flutterwave" : "paystack",
+      tipAmount: txData.tipAmount || 0,
+    }).totalCharge;
+  }, [txData, paystackUnavailable]);
 
   const handleSelectProvider = async (provider: PaymentProviderType) => {
     if (!txData || isLoading) return;
@@ -259,7 +219,6 @@ export function usePaymentProviderSelect() {
         amount: txData.amount,
         provider,
         tipAmount: txData.tipAmount || 0,
-        isInternational,
       });
 
       const data: TransactionData = {
@@ -267,7 +226,6 @@ export function usePaymentProviderSelect() {
         paymentProvider: provider,
         serviceFee: breakdown.serviceFee,
         providerFee: breakdown.providerFee,
-        isInternational,
       };
 
       await initializePayment(data);
@@ -286,11 +244,7 @@ export function usePaymentProviderSelect() {
 
   return {
     txData,
-    total: paystackUnavailable ? flutterwaveTotal : paystackTotal,
-    paystackTotal,
-    flutterwaveTotal,
-    isInternational,
-    setIsInternational,
+    total,
     selectedProvider,
     isLoading,
     paystackUnavailable,

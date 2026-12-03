@@ -6,11 +6,15 @@ import type { WishlistGiftSummary } from "@/types/wishlist-types";
 
 export type PaymentProvider = PaymentProviderType;
 
+/** Who pays Flutterwave's processing fee: the donor at checkout or RefreeG's merchant balance. */
+export type FlutterwaveFeeBearer = "customer" | "merchant";
+
 export interface PaymentBreakdownInput {
   amount: number;
   provider?: PaymentProvider;
   tipAmount?: number;
   isInternational?: boolean;
+  flutterwaveFeeBearer?: FlutterwaveFeeBearer;
 }
 
 export interface PaymentFeeBreakdown {
@@ -84,6 +88,7 @@ export interface FlutterwaveVerifiedTransaction {
   tx_ref?: string;
   status?: string;
   amount?: number | string;
+  charged_amount?: number | string;
   currency?: string;
   customer?: {
     email?: string;
@@ -129,10 +134,12 @@ export interface ProviderChargeSplitInput {
   tipAmount?: number;
   isInternational?: boolean;
   channels?: string[];
+  flutterwaveFeeBearer?: FlutterwaveFeeBearer;
 }
 
 export interface ProviderChargeSplitResult {
   totalCharge: number;
+  platformNetShare: number;
   providerSplitCharge: number;
   serviceFee: number;
   providerFee: number;
@@ -145,10 +152,22 @@ export interface PaymentProviderOption {
   id: PaymentProviderType;
   name: string;
   logo: string;
-  providerTotal: number;
 }
 
 export interface GeoRegionResponse {
   country: string | null;
   isInternational: boolean | null;
+}
+
+export interface PaystackChargeAuthorizationInput {
+  authorizationCode: string;
+  email: string;
+  amountNgn: number;
+  serviceFeeNgn: number;
+  transactionChargeNgn?: number;
+  reference: string;
+  causeId: string;
+  subaccount?: string;
+  bearer?: "account" | "subaccount";
+  metadata: Record<string, string | number | boolean | undefined>;
 }

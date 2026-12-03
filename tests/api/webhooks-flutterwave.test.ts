@@ -105,6 +105,78 @@ describe("Flutterwave Webhook", () => {
     },
   );
 
+  it.each([
+    [1_010_000, "customer", true],
+    [1_032_193, "customer", false],
+    [1_032_193, "merchant", true],
+    [1_010_000, "merchant", false],
+  ])(
+    "prices a transaction by its own meta.fee_bearer, not the current flag: total %s, bearer %s",
+    async (total, feeBearer, accepted) => {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+      process.env.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES = "true";
+      (Flutterwave.verifyByReferenceFull as jest.Mock).mockResolvedValueOnce({
+        status: "successful",
+        tx_ref: "flw_bearer",
+        currency: "NGN",
+        amount: total,
+        meta: {
+          cause_id: "c1",
+          amount: 1_000_000,
+          fee_policy: "independent-v1",
+          fee_bearer: feeBearer,
+        },
+      });
+      await POST(
+        mockRequest({
+          event: "charge.completed",
+          data: { tx_ref: "flw_bearer" },
+        }),
+      );
+      await flushBackgroundTasks();
+      expect(createDonation).toHaveBeenCalledTimes(accepted ? 1 : 0);
+    },
+  );
+
+  it.each([
+    [1_010_000, true],
+    [1_042_165, false],
+  ])(
+    "flags customer-borne transactions whose charged_amount %s shows Flutterwave never added its fee: %s",
+    async (chargedAmount, shouldFlag) => {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+      const errorSpy = jest.spyOn(console, "error").mockImplementation();
+      (Flutterwave.verifyByReferenceFull as jest.Mock).mockResolvedValueOnce({
+        status: "successful",
+        tx_ref: "flw_fee_check",
+        currency: "NGN",
+        amount: 1_010_000,
+        charged_amount: chargedAmount,
+        meta: {
+          cause_id: "c1",
+          amount: 1_000_000,
+          fee_policy: "independent-v1",
+          fee_bearer: "customer",
+        },
+      });
+      await POST(
+        mockRequest({
+          event: "charge.completed",
+          data: { tx_ref: "flw_fee_check" },
+        }),
+      );
+      await flushBackgroundTasks();
+
+      expect(createDonation).toHaveBeenCalledTimes(1);
+      expect(
+        errorSpy.mock.calls.some((call) =>
+          String(call[0]).includes("customer-borne fees"),
+        ),
+      ).toBe(shouldFlag);
+      errorSpy.mockRestore();
+    },
+  );
+
   it("should reject if webhook hash is missing", async () => {
     const req = mockRequest({}, "");
     const res = await POST(req);
