@@ -55,7 +55,9 @@ jest.mock("@/actions/users/profile-actions", () => ({
   }),
   saveStep1Progress: jest.fn().mockResolvedValue(undefined),
   saveStep2Progress: jest.fn().mockResolvedValue(undefined),
-  createOnboardingProfile: jest.fn().mockResolvedValue({}),
+  createOnboardingProfile: jest
+    .fn()
+    .mockResolvedValue({ success: true, data: {} }),
   completeOnboarding: jest.fn().mockResolvedValue(undefined),
 }));
 
@@ -193,7 +195,8 @@ describe("useOnboarding", () => {
   it("saves the profile with its S3 photo key, syncs state, and moves to kyc", async () => {
     const s3Key = "uploads/profiles/u1/u1/images/avatar.jpg";
     (createOnboardingProfile as jest.Mock).mockResolvedValueOnce({
-      profilePhoto: s3Key,
+      success: true,
+      data: { profilePhoto: s3Key },
     });
     const { result } = renderHook(() => useOnboarding(), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -221,6 +224,96 @@ describe("useOnboarding", () => {
     );
     expect(result.current.onboardingData.profile.profilePhoto).toBe(s3Key);
     expect(result.current.onboardingData.profile.username).toBe("ada_obi");
+  });
+
+  it("stays on the step and exposes a validation error", async () => {
+    (createOnboardingProfile as jest.Mock).mockResolvedValueOnce({
+      success: false,
+      error: "This username is already taken. Please choose another.",
+    });
+    const { result } = renderHook(() => useOnboarding(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const stepBefore = result.current.currentStepId;
+
+    act(() => {
+      result.current.handleProfileSubmit({
+        firstName: "Ada",
+        lastName: "Obi",
+        username: "ada_obi",
+        location: "Nigeria",
+        phone: "+2348034128890",
+        email: "ada@example.com",
+        profilePhoto: null,
+      });
+    });
+
+    await waitFor(() =>
+      expect(result.current.profileError).toBe(
+        "This username is already taken. Please choose another.",
+      ),
+    );
+    expect(result.current.currentStepId).toBe(stepBefore);
+  });
+
+  it("clears the error and moves on when the retry succeeds", async () => {
+    (createOnboardingProfile as jest.Mock).mockResolvedValueOnce({
+      success: false,
+      error: "Username must be 30 characters or fewer",
+    });
+    const { result } = renderHook(() => useOnboarding(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const submission = {
+      firstName: "Ada",
+      lastName: "Obi",
+      username: "ada_obi",
+      location: "Nigeria",
+      phone: "+2348034128890",
+      email: "ada@example.com",
+      profilePhoto: null,
+    };
+
+    act(() => {
+      result.current.handleProfileSubmit(submission);
+    });
+    await waitFor(() => expect(result.current.profileError).toBeDefined());
+
+    act(() => {
+      result.current.handleProfileSubmit(submission);
+    });
+
+    await waitFor(() => expect(result.current.currentStepId).toBe("kyc"));
+    expect(result.current.profileError).toBeUndefined();
+  });
+
+  it("drops the save error once the profile is edited", async () => {
+    (createOnboardingProfile as jest.Mock).mockResolvedValueOnce({
+      success: false,
+      error: "This username is already taken. Please choose another.",
+    });
+    const { result } = renderHook(() => useOnboarding(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    act(() => {
+      result.current.handleProfileSubmit({
+        firstName: "Ada",
+        lastName: "Obi",
+        username: "ada_obi",
+        location: "Nigeria",
+        phone: "+2348034128890",
+        email: "ada@example.com",
+        profilePhoto: null,
+      });
+    });
+    await waitFor(() => expect(result.current.profileError).toBeDefined());
+
+    act(() => {
+      result.current.updateOnboardingData("profile", {
+        ...result.current.onboardingData.profile,
+        username: "ada_obi_2",
+      });
+    });
+
+    await waitFor(() => expect(result.current.profileError).toBeUndefined());
   });
 
   it("completes onboarding and goes to the requested redirect", async () => {

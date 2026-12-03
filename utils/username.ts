@@ -1,3 +1,5 @@
+import { MAX_USERNAME_LENGTH } from "@/lib/schemas/onboarding-profile.schema";
+
 export const RESERVED_USERNAMES = [
   "about-us",
   "admin",
@@ -40,6 +42,9 @@ export function suggestUsername(
   fullName?: string | null,
 ): string {
   const suffix = Math.floor(100 + Math.random() * 900).toString();
+  // Long names must still fit the username rule once the suffix is added.
+  const withSuffix = (base: string) =>
+    `${base.slice(0, MAX_USERNAME_LENGTH - suffix.length - 1)}_${suffix}`;
 
   if (fullName && fullName.trim().length >= 2) {
     const parts = fullName
@@ -50,10 +55,10 @@ export function suggestUsername(
       .filter(Boolean);
 
     if (parts.length >= 2) {
-      return `${parts[0]}_${parts[1]}_${suffix}`;
+      return withSuffix(`${parts[0]}_${parts[1]}`);
     }
     if (parts.length === 1 && parts[0].length >= 2) {
-      return `${parts[0]}_${suffix}`;
+      return withSuffix(parts[0]);
     }
   }
 
@@ -65,9 +70,9 @@ export function suggestUsername(
       .slice(0, 20);
 
     if (prefix.length >= 2) {
-      return `${prefix}_${suffix}`;
+      return withSuffix(prefix);
     }
   }
 
-  return `user_${suffix}`;
+  return withSuffix("user");
 }
