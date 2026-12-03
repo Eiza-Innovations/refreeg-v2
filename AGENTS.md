@@ -89,3 +89,5 @@ Pin intensity by adding one line here: "Default to honey ultra" (max savings)
 or "Default to honey lite" (keep explanations).
 
 Full skill (all levers, ESON agent handoffs, satellites): [.agents/skills/honey/SKILL.md](.agents/skills/honey/SKILL.md)
+
+When a change would break corresponding tests, update those tests in the same change and run the affected tests before finishing.

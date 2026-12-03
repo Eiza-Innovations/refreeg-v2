@@ -122,7 +122,7 @@ describe("WishlistView states", () => {
     unmount();
 
     renderView({ seasonal: true });
-    expect(eyebrow("The Refreeg holiday wishlist")).toBeInTheDocument();
+    expect(eyebrow("The Refreeg Wishlist")).toBeInTheDocument();
   });
 
   it("hides the payout callout once payout setup is complete", () => {
