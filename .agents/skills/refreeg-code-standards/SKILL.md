@@ -53,3 +53,5 @@ Tool-agnostic: works for any AI coding agent (Antigravity, subagents, Claude Cod
 ## When corrected
 
 If the user or a reviewer corrects a pattern, add it as a rule to `docs/CODE_STANDARDS.mdx` and mirror it in this `SKILL.md` and `AGENTS.md` so it is not repeated.
+
+When a change would break corresponding tests, update those tests in the same change and run the affected tests before finishing.
