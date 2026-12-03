@@ -145,9 +145,16 @@ export function buildPublicWishlistSummary(w: {
     contributed: unknown;
     funded_at: Date | string | null;
     image_url: string | null;
+    funding_target?: unknown;
+    commission_amount?: unknown;
+    net_allocated?: unknown;
   }[];
 }) {
   const sortedItems = sortWishlistItemsByProgress(w.items);
+  const itemEffectiveTarget = (i: (typeof w.items)[number]) => {
+    const t = i.funding_target != null ? Number(i.funding_target) : NaN;
+    return Number.isFinite(t) && t > 0 ? t : Number(i.price);
+  };
   return {
     id: w.id,
     title: w.title,
@@ -159,7 +166,18 @@ export function buildPublicWishlistSummary(w: {
       (sum, i) => sum + Number(i.contributed),
       0,
     ),
-    target_total: sortedItems.reduce((sum, i) => sum + Number(i.price), 0),
+    target_total: sortedItems.reduce(
+      (sum, i) => sum + itemEffectiveTarget(i),
+      0,
+    ),
+    commission_total: sortedItems.reduce(
+      (sum, i) => sum + Number(i.commission_amount ?? 0),
+      0,
+    ),
+    net_allocated_total: sortedItems.reduce(
+      (sum, i) => sum + Number(i.net_allocated ?? 0),
+      0,
+    ),
     preview_images: pickPreviewImages(sortedItems),
   };
 }

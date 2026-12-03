@@ -19,6 +19,8 @@ export interface AdminWishlistRow {
   itemCount: number;
   giftsTotal: number;
   targetTotal: number;
+  commissionTotal: number;
+  netAllocatedTotal: number;
   createdAt: string;
   sharePath: string;
 }
@@ -28,17 +30,30 @@ export interface AdminWishlistQueue {
   counts: Record<string, number>;
 }
 
-/** Every wishlist, with its owner and gift totals, for the admin queue. */
 export async function getAdminWishlistQueue(): Promise<AdminWishlistQueue> {
   const rows = await prisma.wishlists.findMany({
     include: {
-      items: { select: { price: true, contributed: true, funded_at: true } },
+      items: {
+        select: {
+          price: true,
+          contributed: true,
+          funded_at: true,
+          funding_target: true,
+          commission_collected: true,
+          net_allocated: true,
+        },
+      },
       user: {
         select: { fullName: true, username: true, email: true },
       },
     },
     orderBy: { created_at: "desc" },
   });
+
+  const itemTarget = (i: (typeof rows)[number]["items"][number]) => {
+    const t = i.funding_target ? Number(i.funding_target) : NaN;
+    return Number.isFinite(t) && t > 0 ? t : Number(i.price);
+  };
 
   const mapped: AdminWishlistRow[] = rows.map((w) => ({
     id: w.id,
@@ -51,7 +66,15 @@ export async function getAdminWishlistQueue(): Promise<AdminWishlistQueue> {
     ownerEmail: w.user.email ?? "",
     itemCount: w.items.length,
     giftsTotal: w.items.reduce((sum, i) => sum + Number(i.contributed), 0),
-    targetTotal: w.items.reduce((sum, i) => sum + Number(i.price), 0),
+    targetTotal: w.items.reduce((sum, i) => sum + itemTarget(i), 0),
+    commissionTotal: w.items.reduce(
+      (sum, i) => sum + Number(i.commission_collected ?? 0),
+      0,
+    ),
+    netAllocatedTotal: w.items.reduce(
+      (sum, i) => sum + Number(i.net_allocated ?? 0),
+      0,
+    ),
     createdAt: w.created_at.toISOString(),
     sharePath: wishlistSharePath(w.user.username, w.slug) ?? "",
   }));
@@ -74,7 +97,6 @@ async function requireAdmin() {
   return user;
 }
 
-/** Admin takedown / restore; "removed" also blocks new gifts. */
 export async function setWishlistAdminStatus(
   wishlistId: string,
   status: "removed" | "active",

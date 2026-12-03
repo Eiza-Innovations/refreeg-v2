@@ -1,3 +1,5 @@
+import type { AllocationPart } from "@/lib/wishlist/commission";
+
 export interface Wishlist {
   id: string;
   user_id: string;
@@ -22,6 +24,20 @@ export interface WishlistItem {
   funded_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Commission pricing version: 1 = legacy (no commission), 2 = commission markup. */
+  pricing_version?: number | null;
+  /** Commission rate in basis points (500 = 5%). 0 for legacy/fully-funded. */
+  commission_rate_bps?: number | null;
+  /** Materialized commission budget C (naira). 0 for legacy/fully-funded items. */
+  commission_amount?: number | null;
+  /** Gross funding target T = price + commission_amount (naira). Null on legacy rows; readers fall back to `price`. */
+  funding_target?: number | null;
+  /** Eligible legacy net funding L before commission activation (naira). */
+  legacy_net_baseline?: number | null;
+  /** Creator net allocated from commission-era gifts (expected, naira). */
+  net_allocated?: number | null;
+  /** Commission collected from commission-era gifts (naira). */
+  commission_collected?: number | null;
 }
 
 export interface WishlistContribution {
@@ -37,6 +53,18 @@ export interface WishlistContribution {
   paystack_reference: string | null;
   payment_provider: string;
   created_at: string;
+  /** Commission-era payment ledger (nullable for legacy rows). */
+  owner_user_id?: string | null;
+  wishlist_id?: string | null;
+  creator_net?: number | null;
+  commission?: number | null;
+  service_fee?: number | null;
+  quoted_processor_fee?: number | null;
+  actual_processor_fee?: number | null;
+  total_charged?: number | null;
+  pricing_version?: number | null;
+  destination_snapshot?: string | null;
+  settlement_flagged?: boolean | null;
 }
 
 export interface WishlistWithItems extends Wishlist {
@@ -90,6 +118,10 @@ export interface PublicWishlistSummary {
   funded_count: number;
   contributed_total: number;
   target_total: number;
+  /** Sum of materialized commission budgets across items (wishlist commission revenue potential). */
+  commission_total: number;
+  /** Sum of creator net allocated from commission-era gifts (expected, not settled). */
+  net_allocated_total: number;
   preview_images: string[];
 }
 
@@ -129,4 +161,15 @@ export interface WishlistOwnerSnapshot {
   flutterwaveSubAccountId: string | null;
   accountNumber: string | null;
   bankName: string | null;
+}
+/** Quoted allocation used for the provider split and payment intent. */
+export interface WishlistGiftQuote {
+  parts: (AllocationPart & { itemName: string })[];
+  grossTotal: number;
+  netTotal: number;
+  commissionTotal: number;
+  residue: number;
+  capacity: number;
+  wishlistId: string;
+  targetItemId: string;
 }

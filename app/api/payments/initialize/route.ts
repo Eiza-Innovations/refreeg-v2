@@ -3,7 +3,10 @@ import { initializeTransaction } from "@/services/payment-provider";
 import type { TransactionData } from "@/types";
 import { assertCauseAcceptingDonations } from "@/lib/causes/proof-milestones";
 import { assertWishlistAcceptingGifts } from "@/lib/wishlist/giving";
-import type { WishlistOwnerSnapshot } from "@/types/wishlist-types";
+import type {
+  WishlistGiftQuote,
+  WishlistOwnerSnapshot,
+} from "@/types/wishlist-types";
 import { calculatePaymentBreakdown } from "@/lib/payments/fee-breakdown";
 import {
   isAllowedPlan,
@@ -147,6 +150,7 @@ export async function POST(request: NextRequest) {
     data.tipAmount = parsedTip;
 
     let wishlistOwner: WishlistOwnerSnapshot | null = null;
+    let wishlistQuote: WishlistGiftQuote | null = null;
     if (hasWishlistItemId) {
       try {
         const snapshot = await assertWishlistAcceptingGifts(
@@ -154,6 +158,7 @@ export async function POST(request: NextRequest) {
           numAmount,
         );
         wishlistOwner = snapshot.owner;
+        wishlistQuote = snapshot.quote;
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : "Invalid wishlist";
         return NextResponse.json({ error: message }, { status: 400 });
@@ -173,11 +178,19 @@ export async function POST(request: NextRequest) {
     }
 
     data.isInternational = Boolean(data.isInternational);
+    // Wishlist commission: fold the quoted commission into RefreeG's provider
+    // split share so the creator subaccount receives (gross - commission) = net
+    // directly at settlement. Campaigns leave commission unset (0) and are
+    // byte-for-byte unchanged. The giver's total charge is NOT affected —
+    // commission is carved out of the gross gift, not added on top.
+    const wishlistCommission = wishlistQuote?.commissionTotal || undefined;
+    data.commission = wishlistCommission;
     const breakdown = calculatePaymentBreakdown({
       amount: numAmount,
       provider,
       tipAmount: parsedTip,
       isInternational: data.isInternational,
+      commission: wishlistCommission,
     });
     data.serviceFee = breakdown.serviceFee;
     data.providerFee = breakdown.providerFee;
@@ -210,6 +223,26 @@ export async function POST(request: NextRequest) {
 
     if (data.wishlistItemId) {
       const donorEmail = data.email;
+      const quoteSnapshot = wishlistQuote
+        ? {
+            wishlistId: wishlistQuote.wishlistId,
+            ownerUserId: wishlistOwner?.id ?? "",
+            creatorNet: wishlistQuote.netTotal,
+            commission: wishlistQuote.commissionTotal,
+            serviceFee: breakdown.serviceFee,
+            quotedProcessorFee: breakdown.providerFee,
+            totalCharged: breakdown.totalCharge,
+            pricingVersion: wishlistQuote.parts.some((p) => p.commission > 0)
+              ? 2
+              : 1,
+            destinationSnapshot:
+              provider === "paystack"
+                ? (wishlistOwner?.subAccountCode ?? null)
+                : (wishlistOwner?.flutterwaveSubAccountId ??
+                  wishlistOwner?.subAccountCode ??
+                  null),
+          }
+        : undefined;
       import("@/actions/wishlists/wishlist-actions")
         .then(({ createWishlistPaymentIntent }) =>
           createWishlistPaymentIntent(response.reference, {
@@ -221,6 +254,7 @@ export async function POST(request: NextRequest) {
             isAnonymous: Boolean(data.isAnonymous),
             message: data.message || "",
             paymentProvider: provider,
+            ...(quoteSnapshot ? { quote: quoteSnapshot } : {}),
           }),
         )
         .catch((intentError) => {

@@ -26,6 +26,10 @@ export type WishlistAnalyticsRow = {
   /** All-time target and raised across the wishlist's items (point-in-time). */
   targetTotal: number;
   raisedTotal: number;
+  /** All-time commission collected (commission-era gifts) across items. */
+  commissionTotal: number;
+  /** All-time creator net allocated (commission-era gifts) across items. */
+  netAllocatedTotal: number;
   /** 0..1 share of target reached. */
   progress: number;
   createdAt: string;
@@ -37,6 +41,8 @@ export type WishlistItemRow = {
   name: string;
   wishlistTitle: string;
   price: number;
+  /** Gross funding target (price + commission); falls back to price for legacy. */
+  target: number;
   contributed: number;
   progress: number;
   giftsTotal: number;
@@ -52,6 +58,10 @@ export type WishlistOverview = {
   activeWishlists: number;
   totalRaised: number;
   totalTarget: number;
+  /** All-time commission collected across wishlist items. */
+  totalCommission: number;
+  /** All-time creator net allocated across wishlist items. */
+  totalNetAllocated: number;
   series: TrendPoint[];
   cohortLabel: string;
   topWishlists: WishlistAnalyticsRow[];

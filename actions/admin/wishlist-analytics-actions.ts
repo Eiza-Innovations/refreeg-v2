@@ -143,24 +143,41 @@ async function rankWishlists(
         wishlist_id: true,
         price: true,
         contributed: true,
+        funding_target: true,
+        commission_amount: true,
+        commission_collected: true,
+        net_allocated: true,
       },
     }),
   ]);
 
   const totalsByWishlist = new Map<
     string,
-    { target: number; raised: number; count: number }
+    {
+      target: number;
+      raised: number;
+      commission: number;
+      netAllocated: number;
+      count: number;
+    }
   >();
 
   for (const item of allItems) {
     const entry = totalsByWishlist.get(item.wishlist_id) ?? {
       target: 0,
       raised: 0,
+      commission: 0,
+      netAllocated: 0,
       count: 0,
     };
 
-    entry.target += Number(item.price);
+    const target = item.funding_target
+      ? Number(item.funding_target)
+      : Number(item.price);
+    entry.target += target;
     entry.raised += Number(item.contributed);
+    entry.commission += Number(item.commission_collected ?? 0);
+    entry.netAllocated += Number(item.net_allocated ?? 0);
     entry.count += 1;
 
     totalsByWishlist.set(item.wishlist_id, entry);
@@ -174,6 +191,8 @@ async function rankWishlists(
     const totals = totalsByWishlist.get(row.id) ?? {
       target: 0,
       raised: 0,
+      commission: 0,
+      netAllocated: 0,
       count: 0,
     };
 
@@ -190,6 +209,8 @@ async function rankWishlists(
       giftsCount: row.count,
       targetTotal: totals.target,
       raisedTotal: totals.raised,
+      commissionTotal: totals.commission,
+      netAllocatedTotal: totals.netAllocated,
       progress:
         totals.target > 0 ? Math.min(1, totals.raised / totals.target) : 0,
       createdAt:
@@ -215,6 +236,8 @@ async function rankItems(
       name: true,
       price: true,
       contributed: true,
+      funding_target: true,
+      commission_amount: true,
       wishlist: {
         select: { title: true },
       },
@@ -227,14 +250,16 @@ async function rankItems(
     const item = itemById.get(row.id);
     const price = item ? Number(item.price) : 0;
     const contributed = item ? Number(item.contributed) : 0;
+    const target = item?.funding_target ? Number(item.funding_target) : price;
 
     return {
       id: row.id,
       name: item?.name ?? "Item",
       wishlistTitle: item?.wishlist.title ?? "—",
       price,
+      target,
       contributed,
-      progress: price > 0 ? Math.min(1, contributed / price) : 0,
+      progress: target > 0 ? Math.min(1, contributed / target) : 0,
       giftsTotal: row.total,
       giftsCount: row.count,
     };
@@ -276,6 +301,9 @@ async function loadOverview(
       _sum: {
         price: true,
         contributed: true,
+        commission_amount: true,
+        commission_collected: true,
+        net_allocated: true,
       },
     }),
   ]);
@@ -309,6 +337,8 @@ async function loadOverview(
     activeWishlists,
     totalRaised: Number(totals._sum.contributed ?? 0),
     totalTarget: Number(totals._sum.price ?? 0),
+    totalCommission: Number(totals._sum.commission_collected ?? 0),
+    totalNetAllocated: Number(totals._sum.net_allocated ?? 0),
     series: trendSeries(current, period, w.from, w.to),
     cohortLabel: w.label,
     topWishlists,

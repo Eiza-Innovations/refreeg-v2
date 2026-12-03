@@ -144,12 +144,16 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
       },
     ]);
 
-    const res = await post(basePayload);
+    const res = await post({ ...basePayload, commission: 500 });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(initializeTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: 5000, wishlistItemId: "item-9" }),
+      expect.objectContaining({
+        amount: 5000,
+        wishlistItemId: "item-9",
+        commission: undefined,
+      }),
       "paystack",
     );
   });

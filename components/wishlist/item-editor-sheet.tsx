@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 import {
   addWishlistItem,
@@ -17,6 +18,11 @@ import { toast } from "@/hooks/use-toast";
 import { formatThousands } from "@/lib/format-number-input";
 import { wishlistItemSchema } from "@/lib/schemas/wishlist.schema";
 import { uploadWishlistItemImage } from "@/lib/wishlist/item-image-upload";
+import {
+  previewItemPricing,
+  COMMISSION_COPY,
+  isCommissionPricedItem,
+} from "@/lib/wishlist/commission-ui";
 import { formatNaira } from "@/components/giving/format";
 import type { WishlistItem } from "@/types";
 import { cn } from "@/lib/utils";
@@ -47,6 +53,21 @@ export function ItemEditorSheet({
   const [serverError, setServerError] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", price: "", note: "" });
   const [imageUrl, setImageUrl] = useState("");
+
+  // For a locked commission-priced item, show the actual stored commission budget
+  // (legacy partial may be less than 5% of full price). For an unfunded item being
+  // edited, preview commission from the price being typed. The price input always
+  // holds the ORIGINAL price; the adjusted target is never fed back into it.
+  const storedCommission = item ? (item.commission_amount ?? 0) : 0;
+  const storedTarget = item ? (item.funding_target ?? item.price) : 0;
+  const livePreview = previewItemPricing(Number(form.price) || 0);
+  const commissionToShow = priceLocked
+    ? storedCommission
+    : livePreview.commission;
+  const targetToShow = priceLocked ? storedTarget : livePreview.fundingTarget;
+  const showCommissionDisclosure = priceLocked
+    ? isCommissionPricedItem(item ?? {})
+    : livePreview.enabled;
 
   useEffect(() => {
     if (!open) return;
@@ -231,6 +252,42 @@ export function ItemEditorSheet({
             <p className="mt-2 text-sm font-medium text-rust" role="alert">
               {errors.price}
             </p>
+          )}
+
+          {showCommissionDisclosure && (
+            <div className="mt-3 rounded-lg border border-hairline bg-bone/40 p-3 text-[13px] text-ink/75">
+              <p>{COMMISSION_COPY}</p>
+              <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 font-medium text-ink">
+                <span>
+                  Commission:{" "}
+                  <span className="tabular-nums">
+                    {formatNaira(commissionToShow)}
+                  </span>
+                </span>
+                <span>
+                  Funding target:{" "}
+                  <span className="tabular-nums">
+                    {formatNaira(targetToShow)}
+                  </span>
+                </span>
+                {!priceLocked && (
+                  <span>
+                    You receive:{" "}
+                    <span className="tabular-nums">
+                      {formatNaira(Number(form.price) || 0)}
+                    </span>
+                  </span>
+                )}
+              </div>
+              <Link
+                href="/crowdfund/fees"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-block text-[12px] font-medium text-blue-accent underline underline-offset-2"
+              >
+                See our fee policy
+              </Link>
+            </div>
           )}
 
           <label htmlFor="editor-note" className={cn(label, "mt-5 block")}>

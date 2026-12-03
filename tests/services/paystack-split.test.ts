@@ -118,4 +118,31 @@ describe("Paystack.initializeTransaction split calculation", () => {
     };
     expect(payload.amount - payload.transaction_charge).toBe(1_051_900);
   });
+
+  it("keeps the quoted wishlist payout after Paystack fees and commission", async () => {
+    process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+    const mockPost = jest.fn().mockResolvedValue({ data: { data: {} } });
+    Paystack.api.post = mockPost;
+
+    await Paystack.initializeTransaction({
+      amount: 10_000,
+      commission: 476.19,
+      serviceFee: 200,
+      providerFee: 257,
+      email: "donor@example.com",
+      full_name: "Ada Lovelace",
+      isAnonymous: false,
+      wishlistItemId: "item-1",
+      subaccounts: [{ subaccount: "ACCT_123", share: 1_000_000 }],
+    });
+
+    expect(mockPost).toHaveBeenCalledWith(
+      "/transaction/initialize",
+      expect.objectContaining({
+        amount: 1_045_700,
+        transaction_charge: 93_319,
+        bearer: "account",
+      }),
+    );
+  });
 });
