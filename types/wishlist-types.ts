@@ -118,3 +118,15 @@ export interface WishlistGiftEntry {
   isAnonymous: boolean;
   createdAt: string | null;
 }
+
+export interface WishlistOwnerSnapshot {
+  id: string;
+  fullName: string | null;
+  username: string | null;
+  email: string | null;
+  phone?: string | null;
+  subAccountCode: string | null;
+  flutterwaveSubAccountId: string | null;
+  accountNumber: string | null;
+  bankName: string | null;
+}

@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import Flutterwave from "@/services/flutterwave";
 import { requireAdmin } from "@/lib/auth/admin-auth";
+import { provisionFlutterwaveSubaccount } from "@/lib/payments/initialize-helpers";
+
+const MIGRATION_BATCH_LIMIT = 50;
 
 export async function POST() {
   try {
@@ -16,18 +19,20 @@ export async function POST() {
   try {
     const users = await prisma.user.findMany({
       where: {
-        subAccountCode: { not: null },
         flutterwaveSubAccountId: null,
         accountNumber: { not: null },
         bankName: { not: null },
       },
+      take: MIGRATION_BATCH_LIMIT,
       select: {
         id: true,
         email: true,
+        phone: true,
         accountNumber: true,
         bankName: true,
         fullName: true,
         username: true,
+        subAccountCode: true,
         flutterwaveSubAccountId: true,
       },
     });
@@ -38,85 +43,38 @@ export async function POST() {
       });
     }
 
-    const banks = await Flutterwave.listBanks();
+    const bankCodeCache = new Map<string, string | null>();
+    const resolveBankCode = async (bankName: string) => {
+      const key = bankName.trim().toLowerCase();
+      if (bankCodeCache.has(key)) {
+        return bankCodeCache.get(key) ?? null;
+      }
+      const code = await Flutterwave.getBankCode(bankName);
+      bankCodeCache.set(key, code);
+      return code;
+    };
+
     const results = [];
 
     for (const user of users) {
       if (user.flutterwaveSubAccountId) continue;
 
-      try {
-        const bankCode = await Flutterwave.getBankCode(user.bankName!);
+      const { subaccountId, error } = await provisionFlutterwaveSubaccount(
+        user,
+        { resolveBankCode },
+      );
 
-        if (!bankCode) {
-          results.push({
-            user_id: user.id,
-            status: "Failed",
-            reason: `Bank name '${user.bankName}' not found in Flutterwave list`,
-          });
-          continue;
-        }
-
-        const isTestMode = process.env.FLUTTERWAVE_SECRET_KEY?.includes("TEST");
-
-        const subaccount = await Flutterwave.createSubaccount({
-          account_number: isTestMode ? "0690000031" : user.accountNumber!,
-          bank_code: isTestMode ? "044" : bankCode,
-          business_name:
-            user.fullName || user.username || "RefreeG Cause Creator",
-          business_email: user.email || "no-reply@refreeg.com",
+      if (subaccountId) {
+        results.push({
+          user_id: user.id,
+          status: "Success",
+          subaccount_id: subaccountId,
         });
-
-        if (subaccount?.subaccount_id) {
-          await prisma.user.update({
-            where: { id: user.id },
-            data: { flutterwaveSubAccountId: subaccount.subaccount_id },
-          });
-
-          results.push({
-            user_id: user.id,
-            status: "Success",
-            subaccount_id: subaccount.subaccount_id,
-          });
-        } else {
-          results.push({
-            user_id: user.id,
-            status: "Failed",
-            reason:
-              "Flutterwave did not return a subaccount_id (possibly invalid account number)",
-          });
-        }
-      } catch (err: any) {
-        const msg =
-          err.response?.data?.message || err.message || "Unknown API Error";
-
-        if (
-          msg.toLowerCase().includes("already exists") &&
-          user.accountNumber
-        ) {
-          try {
-            const existingId = await Flutterwave.findSubaccountByAccountNumber(
-              user.accountNumber,
-            );
-            if (existingId) {
-              await prisma.user.update({
-                where: { id: user.id },
-                data: { flutterwaveSubAccountId: existingId },
-              });
-              results.push({
-                user_id: user.id,
-                status: "Recovered",
-                subaccount_id: existingId,
-                note: "Subaccount already existed in Flutterwave, ID recovered and saved",
-              });
-              continue;
-            }
-          } catch {}
-        }
-
+      } else {
         results.push({
           user_id: user.id,
           status: "Failed",
-          reason: msg,
+          reason: error || "Unknown API Error",
         });
       }
     }
@@ -125,7 +83,8 @@ export async function POST() {
       message: `Processed ${users.length} users`,
       results,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    console.error("Flutterwave subaccount migration failed:", error);
     return NextResponse.json(
       { error: "Migration script failed" },
       { status: 500 },

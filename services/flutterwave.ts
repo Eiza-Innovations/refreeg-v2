@@ -5,6 +5,10 @@ import {
   resolveFlutterwaveFeeBearer,
   resolveProviderChargeSplit,
 } from "@/lib/payments/fee-breakdown";
+import type {
+  FlutterwaveApiErrorShape,
+  FlutterwaveSubaccountApiRecord,
+} from "@/types/payment-types";
 
 /** Spaces and leading zeros must not hide an existing Flutterwave subaccount. */
 export function normalizeAccountNumber(value: unknown): string {
@@ -13,7 +17,21 @@ export function normalizeAccountNumber(value: unknown): string {
     .replace(/^0+/, "");
 }
 
+function extractSubaccountId(
+  record?: FlutterwaveSubaccountApiRecord | null,
+): string | null {
+  const rawId = record?.subaccount_id ?? record?.id;
+  if (rawId === undefined || rawId === null) return null;
+  const trimmed = String(rawId).trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 const FLUTTERWAVE_SECRET_KEY = process.env.FLUTTERWAVE_SECRET_KEY;
+
+const PAYSTACK_TO_FLUTTERWAVE_BANK_CODES: Record<string, string> = {
+  "999992": "100004", // OPay Digital Services Limited
+  "999991": "100033", // PalmPay
+};
 
 if (!FLUTTERWAVE_SECRET_KEY) {
   console.warn(
@@ -198,34 +216,47 @@ const Flutterwave = {
   },
 
   createSubaccount: async function (data: ICreateSubaccount) {
-    const mobile = data.business_mobile?.trim();
-    const payload: Record<string, string> = {
-      account_bank: data.bank_code,
+    const bankCode =
+      PAYSTACK_TO_FLUTTERWAVE_BANK_CODES[data.bank_code] || data.bank_code;
+    const mobile =
+      data.business_mobile?.trim() ||
+      process.env.REFREEG_SUPPORT_PHONE?.trim() ||
+      "08000000000";
+    // Flutterwave v3 requires split_type, split_value, and business_mobile;
+    // per-payment flat transaction_charge overrides split_value during checkout.
+    const payload: Record<string, unknown> = {
+      account_bank: bankCode,
       account_number: data.account_number,
       business_name: data.business_name,
       business_email: data.business_email || "no-reply@refreeg.com",
+      business_mobile: mobile,
+      business_contact_mobile: mobile,
       country: "NG",
+      split_type: "percentage",
+      split_value: 0.02,
     };
-    if (mobile) {
-      payload.business_mobile = mobile;
-      payload.business_contact_mobile = mobile;
-    }
 
     try {
       const response = await this.api.post("/subaccounts", payload);
+      const subaccountId = extractSubaccountId(
+        response.data?.data as FlutterwaveSubaccountApiRecord | undefined,
+      );
+      if (!subaccountId) {
+        throw new Error("Flutterwave response missing subaccount_id");
+      }
       return {
-        subaccount_id: String(
-          response.data.data.subaccount_id || response.data.data.id,
-        ),
+        subaccount_id: subaccountId,
         account_number: data.account_number,
       };
-    } catch (error: any) {
-      const body = error.response?.data;
-      const message = String(body?.message || error.message || "");
+    } catch (error: unknown) {
+      const err = error as FlutterwaveApiErrorShape;
+      const body = err.response?.data;
+      const message = String(body?.message || err.message || "");
 
       if (/already exists/i.test(message)) {
         const existingId = await this.findSubaccountByAccountNumber(
           data.account_number,
+          bankCode,
         );
         if (existingId) {
           return {
@@ -241,7 +272,7 @@ const Flutterwave = {
       } else {
         console.error(
           "Flutterwave createSubaccount failed:",
-          body ?? error.message,
+          body ?? err.message,
         );
       }
 
@@ -466,38 +497,59 @@ const Flutterwave = {
    */
   findSubaccountByAccountNumber: async function (
     accountNumber: string,
+    bankCode?: string,
   ): Promise<string | null> {
     try {
       let page = 1;
       const limit = 100;
+      const maxPages = 50;
+      const normalizedBank = bankCode?.trim();
 
-      while (true) {
+      while (page <= maxPages) {
         const response = await this.api.get(
           `/subaccounts?limit=${limit}&page=${page}`,
         );
-        const subaccounts: any[] = response.data.data || [];
+        const subaccounts: FlutterwaveSubaccountApiRecord[] =
+          response.data?.data || [];
 
         if (subaccounts.length === 0) break;
 
         const wanted = normalizeAccountNumber(accountNumber);
         const match = wanted
-          ? subaccounts.find((s: any) => {
+          ? subaccounts.find((s) => {
               const stored = normalizeAccountNumber(s.account_number);
-              return stored.length > 0 && stored === wanted;
+              if (!stored || stored !== wanted) return false;
+              // Prevent phone-derived account collisions (e.g. OPay vs PalmPay).
+              return (
+                !normalizedBank ||
+                !s.account_bank ||
+                String(s.account_bank).trim() === normalizedBank
+              );
             })
           : undefined;
 
         if (match) {
-          return String(match.subaccount_id || match.id);
+          const recoveredId = extractSubaccountId(match);
+          if (recoveredId) return recoveredId;
         }
 
-        if (subaccounts.length < limit) break;
+        const totalPages = Number(response.data?.meta?.page_info?.total_pages);
+        if (Number.isFinite(totalPages) && totalPages > 0) {
+          if (page >= totalPages) break;
+        } else if (subaccounts.length < limit) {
+          break;
+        }
 
         page++;
       }
 
       return null;
-    } catch {
+    } catch (error: unknown) {
+      const err = error as FlutterwaveApiErrorShape;
+      console.error(
+        "Flutterwave subaccount lookup failed:",
+        err.response?.data ?? err.message ?? error,
+      );
       return null;
     }
   },

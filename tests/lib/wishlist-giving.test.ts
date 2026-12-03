@@ -14,8 +14,8 @@ import { prisma } from "@/lib/prisma";
 import {
   assertWishlistAcceptingGifts,
   UNVERIFIED_WISHLIST_CAP,
-  WishlistOwnerSnapshot,
 } from "@/lib/wishlist/giving";
+import type { WishlistOwnerSnapshot } from "@/types/wishlist-types";
 
 const verifiedOwner: WishlistOwnerSnapshot = {
   id: "owner-1",
