@@ -72,6 +72,7 @@ export function OnboardingStepView({ state, user }: OnboardingStepViewProps) {
             onboardingData={onboardingData}
             updateOnboardingData={updateOnboardingData}
             isSubmitting={state.isSubmitting}
+            submitError={state.profileError}
           />
         )}
         {state.currentStepId === "org-details" && (

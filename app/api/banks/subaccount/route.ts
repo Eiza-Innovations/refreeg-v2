@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { createDualSubaccounts } from "@/services/payment-provider";
 import { normalizeAccountNumber } from "@/services/flutterwave";
 import type { ICreateSubaccount } from "@/types";
+import { parseJsonObjectBody } from "@/lib/api/response";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
+import { createSubaccountSchema } from "@/lib/schemas/bank.schema";
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -15,13 +17,18 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const data: ICreateSubaccount = await request.json();
-    data.business_email = session.user.email || undefined;
+    const parsedBody = await parseJsonObjectBody(request);
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
 
-    if (!data.account_number || !data.bank_code || !data.business_name) {
+    const validation = createSubaccountSchema.safeParse(parsedBody.data);
+    if (!validation.success) {
       return NextResponse.json(
         {
-          error: "Account number, bank code, and business name are required",
+          error:
+            validation.error.errors[0]?.message ||
+            "Account number, bank code, and business name are required",
           success: false,
         },
         { status: 400 },
@@ -30,35 +37,58 @@ export async function POST(request: NextRequest) {
 
     const profile = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { flutterwaveSubAccountId: true, accountNumber: true },
+      select: {
+        flutterwaveSubAccountId: true,
+        accountNumber: true,
+        phone: true,
+      },
     });
     const sameAccount =
       normalizeAccountNumber(profile?.accountNumber) ===
-      normalizeAccountNumber(data.account_number);
+      normalizeAccountNumber(validation.data.account_number);
     const reuseFlutterwaveId =
       profile?.flutterwaveSubAccountId && sameAccount
         ? profile.flutterwaveSubAccountId
         : null;
 
-    const result = await createDualSubaccounts(data, reuseFlutterwaveId);
+    const payload: ICreateSubaccount = {
+      account_number: validation.data.account_number,
+      bank_code: validation.data.bank_code,
+      business_name: validation.data.business_name,
+      business_mobile:
+        validation.data.business_mobile || profile?.phone?.trim() || undefined,
+      business_email: session.user.email || undefined,
+      percentage_charge: 0,
+    };
+
+    const result = await createDualSubaccounts(payload, reuseFlutterwaveId);
+
+    // Clear stale Flutterwave subaccount ID when bank account changed and provisioning failed.
+    if (
+      profile?.flutterwaveSubAccountId &&
+      !sameAccount &&
+      !result.flutterwave?.subaccount_id
+    ) {
+      await prisma.user.update({
+        where: { id: session.user.id },
+        data: { flutterwaveSubAccountId: null },
+      });
+    }
 
     return NextResponse.json({
       success: true,
       data: {
         subaccount_code: result.paystack?.subaccount_code || null,
-        account_number: result.paystack?.account_number || data.account_number,
-
+        account_number:
+          result.paystack?.account_number || payload.account_number,
         flutterwave_sub_account_id: result.flutterwave?.subaccount_id || null,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error creating subaccounts:", error);
     return NextResponse.json(
-      {
-        error: error.message || "Failed to create subaccount",
-        success: false,
-      },
-      { status: error.response?.status || 500 },
+      { error: "Failed to create subaccount", success: false },
+      { status: 500 },
     );
   }
 }

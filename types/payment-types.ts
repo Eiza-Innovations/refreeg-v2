@@ -2,7 +2,10 @@ import type {
   PaymentProviderType,
   TransactionData,
 } from "@/types/common-types";
-import type { WishlistGiftSummary } from "@/types/wishlist-types";
+import type {
+  WishlistGiftSummary,
+  WishlistOwnerSnapshot,
+} from "@/types/wishlist-types";
 
 export type PaymentProvider = PaymentProviderType;
 
@@ -14,6 +17,12 @@ export interface PaymentBreakdownInput {
   provider?: PaymentProvider;
   tipAmount?: number;
   isInternational?: boolean;
+  /**
+   * Wishlist commission total folded into RefreeG's split share (naira). 0 for
+   * campaigns/pledges/tips so non-wishlist behaviour is unchanged. The creator
+   * subaccount receives `amount - commission` (= net) at settlement.
+   */
+  commission?: number;
   flutterwaveFeeBearer?: FlutterwaveFeeBearer;
 }
 
@@ -22,6 +31,8 @@ export interface PaymentFeeBreakdown {
   serviceFee: number;
   providerFee: number;
   tipAmount: number;
+  /** Wishlist commission routed to RefreeG's split share (0 outside wishlists). */
+  commission: number;
   totalCharge: number;
   platformNetShare: number;
   providerSplitCharge: number;
@@ -132,6 +143,8 @@ export interface ProviderChargeSplitInput {
   serviceFee?: number;
   providerFee?: number;
   tipAmount?: number;
+  /** Wishlist commission to fold into RefreeG's split (naira); 0 outside wishlists. */
+  commission?: number;
   isInternational?: boolean;
   channels?: string[];
   flutterwaveFeeBearer?: FlutterwaveFeeBearer;
@@ -144,6 +157,8 @@ export interface ProviderChargeSplitResult {
   serviceFee: number;
   providerFee: number;
   tipAmount: number;
+  /** Wishlist commission included in RefreeG's split share. */
+  commission: number;
   isInternational: boolean;
   channels: string[];
 }
@@ -170,4 +185,37 @@ export interface PaystackChargeAuthorizationInput {
   subaccount?: string;
   bearer?: "account" | "subaccount";
   metadata: Record<string, string | number | boolean | undefined>;
+}
+
+export interface ResolvePayoutSubaccountInput {
+  provider: PaymentProviderType;
+  amountNaira: number;
+  causeId?: string;
+  wishlistOwner: WishlistOwnerSnapshot | null;
+}
+
+export interface ProvisionFlutterwaveSubaccountOptions {
+  resolveBankCode?: (bankName: string) => Promise<string | null>;
+}
+
+export interface ProvisionFlutterwaveSubaccountResult {
+  subaccountId: string | null;
+  error?: string;
+}
+
+export interface FlutterwaveSubaccountApiRecord {
+  id?: string | number | null;
+  subaccount_id?: string | number | null;
+  account_number?: string | null;
+  account_bank?: string | null;
+}
+
+export interface FlutterwaveApiErrorShape {
+  response?: {
+    status?: number;
+    data?: {
+      message?: string;
+    };
+  };
+  message?: string;
 }

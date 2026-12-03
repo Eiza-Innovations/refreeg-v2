@@ -2,19 +2,17 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { WISHLIST_CONTRIBUTION_MIN } from "@/lib/schemas/wishlist.schema";
 import { buildFillPlan } from "@/lib/wishlist/overflow";
+import {
+  allocatePaymentAcrossItems,
+  toKobo,
+  type ItemPricingSnapshot,
+} from "@/lib/wishlist/commission";
+import type {
+  WishlistGiftQuote,
+  WishlistOwnerSnapshot,
+} from "@/types/wishlist-types";
 
 export const UNVERIFIED_WISHLIST_CAP = 500_000;
-
-export interface WishlistOwnerSnapshot {
-  id: string;
-  fullName: string | null;
-  username: string | null;
-  email: string | null;
-  subAccountCode: string | null;
-  flutterwaveSubAccountId: string | null;
-  accountNumber: string | null;
-  bankName: string | null;
-}
 
 export async function assertWishlistAcceptingGifts(
   wishlistItemId: string,
@@ -23,6 +21,7 @@ export async function assertWishlistAcceptingGifts(
   owner: WishlistOwnerSnapshot;
   remaining: number;
   otherRemaining: number;
+  quote: WishlistGiftQuote;
 }> {
   const item = await prisma.wishlist_items.findUnique({
     where: { id: wishlistItemId },
@@ -32,6 +31,13 @@ export async function assertWishlistAcceptingGifts(
       price: true,
       contributed: true,
       funded_at: true,
+      funding_target: true,
+      commission_amount: true,
+      net_allocated: true,
+      commission_collected: true,
+      pricing_version: true,
+      legacy_net_baseline: true,
+      sort_order: true,
       wishlist_id: true,
       wishlist: {
         select: {
@@ -42,6 +48,7 @@ export async function assertWishlistAcceptingGifts(
               fullName: true,
               username: true,
               email: true,
+              phone: true,
               subAccountCode: true,
               flutterwaveSubAccountId: true,
               accountNumber: true,
@@ -61,7 +68,10 @@ export async function assertWishlistAcceptingGifts(
     throw new Error("This wishlist is archived, so giving is paused.");
   }
 
-  const remaining = Math.max(Number(item.price) - Number(item.contributed), 0);
+  const targetNaira = item.funding_target
+    ? Number(item.funding_target)
+    : Number(item.price);
+  const remaining = Math.max(targetNaira - Number(item.contributed), 0);
 
   if (item.funded_at || remaining <= 0) {
     throw new Error("This item is fully funded, kindly pick another");
@@ -69,12 +79,27 @@ export async function assertWishlistAcceptingGifts(
 
   const openItems = await prisma.wishlist_items.findMany({
     where: { wishlist_id: item.wishlist_id, funded_at: null },
-    select: { id: true, name: true, price: true, contributed: true },
+    select: {
+      id: true,
+      name: true,
+      price: true,
+      contributed: true,
+      funding_target: true,
+      commission_amount: true,
+      net_allocated: true,
+      commission_collected: true,
+      pricing_version: true,
+      legacy_net_baseline: true,
+      sort_order: true,
+    },
   });
 
   const otherRemaining = openItems.reduce((sum, other) => {
     if (other.id === item.id) return sum;
-    return sum + Math.max(Number(other.price) - Number(other.contributed), 0);
+    const otherTarget = other.funding_target
+      ? Number(other.funding_target)
+      : Number(other.price);
+    return sum + Math.max(otherTarget - Number(other.contributed), 0);
   }, 0);
 
   if (remaining < WISHLIST_CONTRIBUTION_MIN && otherRemaining <= 0) {
@@ -87,6 +112,8 @@ export async function assertWishlistAcceptingGifts(
       name: item.name,
       price: Number(item.price),
       contributed: Number(item.contributed),
+      funding_target: item.funding_target ? Number(item.funding_target) : null,
+      sort_order: item.sort_order,
     },
     amount,
     openItems.map((other) => ({
@@ -94,6 +121,10 @@ export async function assertWishlistAcceptingGifts(
       name: other.name,
       price: Number(other.price),
       contributed: Number(other.contributed),
+      funding_target: other.funding_target
+        ? Number(other.funding_target)
+        : null,
+      sort_order: other.sort_order,
     })),
   );
 
@@ -106,6 +137,66 @@ export async function assertWishlistAcceptingGifts(
   }
 
   const owner: WishlistOwnerSnapshot = item.wishlist.user;
+
+  // Build pricing snapshots for the chosen item + open siblings and compute the
+  // authoritative allocation (gross/net/commission per item) used for the split
+  // and the ledger snapshot. The capacity check above already rejected overflow
+  // beyond total room, so residue here is 0 for a valid quote.
+  const nameById = new Map<string, string>([[item.id, item.name]]);
+  for (const other of openItems) nameById.set(other.id, other.name);
+
+  const snapshots: ItemPricingSnapshot[] = [
+    {
+      id: item.id,
+      priceKobo: toKobo(item.price),
+      commissionBudgetKobo: toKobo(item.commission_amount),
+      fundingTargetKobo: item.funding_target
+        ? toKobo(item.funding_target)
+        : toKobo(item.price),
+      contributedKobo: toKobo(item.contributed),
+      netAllocatedKobo: toKobo(item.net_allocated),
+      commissionCollectedKobo: toKobo(item.commission_collected),
+      fundedAt: item.funded_at,
+      pricingVersion: item.pricing_version ?? 1,
+      sortOrder: item.sort_order,
+    },
+    ...openItems
+      .filter((other) => other.id !== item.id)
+      .map((other) => ({
+        id: other.id,
+        priceKobo: toKobo(other.price),
+        commissionBudgetKobo: toKobo(other.commission_amount),
+        fundingTargetKobo: other.funding_target
+          ? toKobo(other.funding_target)
+          : toKobo(other.price),
+        contributedKobo: toKobo(other.contributed),
+        netAllocatedKobo: toKobo(other.net_allocated),
+        commissionCollectedKobo: toKobo(other.commission_collected),
+        fundedAt: null,
+        pricingVersion: other.pricing_version ?? 1,
+        sortOrder: other.sort_order,
+      })),
+  ];
+
+  const allocation = allocatePaymentAcrossItems({
+    targetItemId: item.id,
+    grossGiftKobo: toKobo(amount),
+    items: snapshots,
+  });
+
+  const quote: WishlistGiftQuote = {
+    parts: allocation.parts.map((part) => ({
+      ...part,
+      itemName: nameById.get(part.itemId) ?? "",
+    })),
+    grossTotal: allocation.grossTotal / 100,
+    netTotal: allocation.netTotal / 100,
+    commissionTotal: allocation.commissionTotal / 100,
+    residue: allocation.residue / 100,
+    capacity: allocation.capacity / 100,
+    wishlistId: item.wishlist_id,
+    targetItemId: item.id,
+  };
 
   if (!owner.subAccountCode) {
     const totals = await prisma.wishlist_contributions.aggregate({
@@ -126,7 +217,7 @@ export async function assertWishlistAcceptingGifts(
     }
   }
 
-  return { owner, remaining, otherRemaining };
+  return { owner, remaining, otherRemaining, quote };
 }
 
 export function wishlistGiftDonorFilter(

@@ -98,6 +98,30 @@ describe("calculatePaymentBreakdown (unified single source of truth)", () => {
     expect(largeIntl.providerFee).toBe(41_093);
   });
 
+  it.each(["paystack", "flutterwave"] as const)(
+    "keeps the %s wishlist checkout total aligned with verification",
+    (provider) => {
+      const amount = 10_000;
+      const commission = 476.19;
+      const quote = calculatePaymentBreakdown({ amount, provider });
+      const split = resolveProviderChargeSplit(
+        {
+          amount,
+          commission,
+          serviceFee: quote.serviceFee,
+          providerFee: quote.providerFee,
+        },
+        provider,
+      );
+
+      expect(split.totalCharge).toBe(quote.totalCharge);
+      expect(split.totalCharge - split.providerSplitCharge).toBeCloseTo(
+        amount - commission,
+        2,
+      );
+    },
+  );
+
   it("prices Flutterwave local (2% + 7.5% VAT = 2.15%) and international (3.8% + 7.5% VAT = 4.085%) with flat split covering providerFee", () => {
     const localFlw = calculatePaymentBreakdown({
       amount: 10_000,

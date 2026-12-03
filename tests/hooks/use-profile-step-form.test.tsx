@@ -235,4 +235,36 @@ describe("useProfileStepForm", () => {
     expect(result.current.photoError).toBe("Please select an image file");
     expect(mockUploadFileWithPresign).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [
+      "31 characters",
+      "a".repeat(31),
+      "Username must be 30 characters or fewer",
+    ],
+    ["2 characters", "ab", "Username must be at least 3 characters"],
+  ])("blocks a username of %s", (_label, username, message) => {
+    mockUsername = "idle";
+    const { result, onNext } = setup();
+    act(() => result.current.setFormFields("username", username));
+
+    act(() => result.current.submit());
+
+    expect(onNext).not.toHaveBeenCalled();
+    expect(result.current.errors.username).toBe(message);
+  });
+
+  it("submits a 30 character username", () => {
+    const { result, onNext } = setup();
+    act(() => result.current.setFormFields("username", "a".repeat(30)));
+    act(() => result.current.setFormFields("location", "Nigeria"));
+    act(() => result.current.setFormFields("phone", "+2348034128890"));
+    act(() => result.current.setFormFields("consent", true));
+
+    act(() => result.current.submit());
+
+    expect(onNext).toHaveBeenCalledWith(
+      expect.objectContaining({ username: "a".repeat(30) }),
+    );
+  });
 });

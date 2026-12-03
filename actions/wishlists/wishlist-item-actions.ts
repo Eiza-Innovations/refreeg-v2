@@ -7,6 +7,12 @@ import {
 } from "@/lib/schemas/wishlist.schema";
 import { revalidateSharePath } from "@/lib/wishlist/payout.server";
 import { mapPrismaToWishlistItem } from "@/lib/wishlist/mappers";
+import {
+  priceItemForCommission,
+  toKobo,
+  koboToDecimalNaira,
+  isWishlistCommissionEnabled,
+} from "@/lib/wishlist/commission";
 import type { WishlistItem } from "@/types";
 
 import {
@@ -59,6 +65,11 @@ export async function addWishlistItem(
 
     const nextOrder =
       existing.reduce((max, item) => Math.max(max, item.sort_order), -1) + 1;
+
+    // Commission is computed authoritatively on the server from the original
+    // price only. The client never supplies commission/target fields.
+    const pricing = priceItemForCommission(toKobo(parsed.data.price));
+
     const item = await prisma.wishlist_items.create({
       data: {
         wishlist_id: wishlistId,
@@ -67,6 +78,14 @@ export async function addWishlistItem(
         note: parsed.data.note || null,
         image_url: parsed.data.imageUrl || null,
         sort_order: nextOrder,
+        pricing_version: pricing.pricingVersion,
+        commission_rate_bps: pricing.commissionRateBps,
+        commission_amount: koboToDecimalNaira(pricing.commissionAmountKobo),
+        funding_target: koboToDecimalNaira(pricing.fundingTargetKobo),
+        legacy_net_baseline: koboToDecimalNaira(pricing.legacyNetBaselineKobo),
+        ...(isWishlistCommissionEnabled()
+          ? { commission_applied_at: new Date() }
+          : {}),
       },
     });
     revalidateSharePath(wishlist.user.username, wishlist.slug);
@@ -99,14 +118,41 @@ export async function updateWishlistItem(
     const item = await requireOwnedItem(itemId, session.user.id);
     if (!item) return { success: false, error: "Item not found" };
 
+    // Price is locked once funding begins: any contribution (pending intent or
+    // completed gift), a funded_at stamp, or any allocation row blocks edits.
+    // This strengthens the prior "contributions > 0" guard to cover pending
+    // reservations and funded items even when net has been reversed to zero.
+    const hasFundingHistory =
+      item._count.contributions > 0 || Boolean(item.funded_at);
     if (
       parsed.data.price !== undefined &&
-      item._count.contributions > 0 &&
+      hasFundingHistory &&
       Number(item.price) !== parsed.data.price
     ) {
       return {
         success: false,
         error: "This item has contributions, so its price is locked",
+      };
+    }
+
+    // Recompute commission from the (possibly new) original price on unfunded
+    // items. Never feed the adjusted target back into price; no compounding
+    // because commission derives from `price` alone.
+    let commissionPatch: Record<string, unknown> = {};
+    if (
+      parsed.data.price !== undefined &&
+      !hasFundingHistory &&
+      Number(item.price) !== parsed.data.price
+    ) {
+      const pricing = priceItemForCommission(toKobo(parsed.data.price));
+      commissionPatch = {
+        pricing_version: pricing.pricingVersion,
+        commission_rate_bps: pricing.commissionRateBps,
+        commission_amount: koboToDecimalNaira(pricing.commissionAmountKobo),
+        funding_target: koboToDecimalNaira(pricing.fundingTargetKobo),
+        ...(isWishlistCommissionEnabled()
+          ? { commission_applied_at: new Date() }
+          : {}),
       };
     }
 
@@ -126,6 +172,7 @@ export async function updateWishlistItem(
         ...(parsed.data.sort_order !== undefined
           ? { sort_order: parsed.data.sort_order }
           : {}),
+        ...commissionPatch,
       },
     });
     revalidateSharePath(item.wishlist.user.username, item.wishlist.slug);
