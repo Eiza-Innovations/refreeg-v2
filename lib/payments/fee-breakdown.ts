@@ -1,4 +1,5 @@
 import type {
+  FlutterwaveFeeBearer,
   PaymentBreakdownInput,
   PaymentFeeBreakdown,
   PaymentProvider,
@@ -13,6 +14,7 @@ export const PAYSTACK_FLAT_THRESHOLD_NAIRA = 2_500;
 export const PAYSTACK_FLAT_FEE_NAIRA = 100;
 const PAYSTACK_INTERNATIONAL_RATE = 0.039;
 // Flutterwave bills Nigerian merchants 2.0% local / 3.8% international plus 7.5% VAT on fees.
+// These rates are only grossed into the donor's total when RefreeG's merchant balance bears the fee.
 const FLUTTERWAVE_LOCAL_EFFECTIVE_RATE = 0.02 * 1.075; // 2.15%
 const FLUTTERWAVE_INTERNATIONAL_EFFECTIVE_RATE = 0.038 * 1.075; // 4.085%
 
@@ -24,6 +26,7 @@ export const PAYSTACK_LOCAL_CHANNELS = [
   "mobile_money",
   "bank_transfer",
   "eft",
+  "apple_pay",
 ] as const;
 
 export const PAYSTACK_INTERNATIONAL_CHANNELS = ["card", "apple_pay"] as const;
@@ -41,6 +44,18 @@ export function isLocalOnlyPaystackChannel(channel?: unknown): boolean {
 
 export function parseBooleanMeta(value: unknown): boolean {
   return value === true || String(value).trim().toLowerCase() === "true";
+}
+
+/**
+ * `NEXT_PUBLIC_*` so the browser and the server price Flutterwave identically.
+ * Set it to "true" only in the same release in which "Charge my customers" is
+ * enabled in the Flutterwave dashboard; otherwise donors pay our gross-up and
+ * Flutterwave's own added fee on top.
+ */
+export function resolveFlutterwaveFeeBearer(): FlutterwaveFeeBearer {
+  return process.env.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES === "true"
+    ? "customer"
+    : "merchant";
 }
 
 export function rawServiceFee(amount: number): number {
@@ -91,28 +106,23 @@ export function grossUpProviderFeeForTarget(
   return Math.min(totalWithFlat - netTarget, PAYSTACK_LOCAL_FEE_CAP_NAIRA);
 }
 
-/**
- * Single authoritative fee and split breakdown shared across web, mobile,
- * provider initializers, and webhook verifiers.
- * Service fees are capped independently of processing fees so campaigns always
- * receive the full `donationAmount`; RefreeG clears `serviceFee + commission + tip`
- * minus the provider fee it bears. For wishlists, `commission` is folded into the
- * provider split so the creator subaccount receives `donationAmount - commission`
- * (= net) directly at settlement — no custody, no escrow. Campaigns pass
- * commission=0 and get the prior behaviour byte-for-byte.
- */
+/** Prices checkout and includes wishlist commission in RefreeG's split share. */
 export function calculatePaymentBreakdown({
   amount,
   provider = "paystack",
   tipAmount = 0,
   isInternational = false,
   commission = 0,
+  flutterwaveFeeBearer = resolveFlutterwaveFeeBearer(),
 }: PaymentBreakdownInput): PaymentFeeBreakdown {
   const safeDonation = Number.isFinite(amount) && amount > 0 ? amount : 0;
   const safeTip = Number.isFinite(tipAmount) && tipAmount > 0 ? tipAmount : 0;
   const safeCommission =
     Number.isFinite(commission) && commission > 0 ? commission : 0;
   const normalizedIntl = Boolean(isInternational);
+  // Flutterwave adds its own fee at checkout when the customer bears it, so we must not gross it up.
+  const gatewayAddsFee =
+    provider === "flutterwave" && flutterwaveFeeBearer === "customer";
 
   const serviceFee = safeDonation > 0 ? rawServiceFee(safeDonation) : 0;
   // The provider fee is grossed up on (donation + service + tip). Commission is
@@ -120,19 +130,13 @@ export function calculatePaymentBreakdown({
   // gross-up base, so it does not change the processor fee on a given gift.
   const netTarget = safeDonation + serviceFee + safeTip;
   const providerFee =
-    safeDonation > 0
+    safeDonation > 0 && !gatewayAddsFee
       ? grossUpProviderFeeForTarget(netTarget, provider, normalizedIntl)
       : 0;
 
   const totalCharge = safeDonation + serviceFee + providerFee + safeTip;
-  // RefreeG's net revenue (before the processor fee it bears) = service + commission + tip.
   const platformNetShare = serviceFee + safeCommission + safeTip;
-  // Both Paystack (bearer: "account") and Flutterwave (transaction_charge_type:
-  // "flat") deduct gateway fees + VAT from RefreeG's split share. The split
-  // share therefore carries service + provider fee + commission + tip, and the
-  // creator subaccount receives totalCharge - providerSplitCharge = donation - commission.
-  const providerSplitCharge =
-    serviceFee + providerFee + safeCommission + safeTip;
+  const providerSplitCharge = platformNetShare + providerFee;
 
   return {
     donationAmount: safeDonation,
@@ -191,6 +195,7 @@ export function resolveProviderChargeSplit(
     tipAmount: input.tipAmount ?? 0,
     isInternational,
     commission: input.commission,
+    flutterwaveFeeBearer: input.flutterwaveFeeBearer,
   });
 
   if (
@@ -214,24 +219,16 @@ export function resolveProviderChargeSplit(
   const { tipAmount, commission } = defaults;
   const totalCharge =
     defaults.donationAmount + serviceFee + providerFee + tipAmount;
-  // RefreeG's split share carries service + provider fee + commission + tip;
-  // creator subaccount receives totalCharge - providerSplitCharge = donation - commission.
-  const providerSplitCharge = serviceFee + providerFee + commission + tipAmount;
+  const platformNetShare = serviceFee + commission + tipAmount;
+  const providerSplitCharge = platformNetShare + providerFee;
 
-  // Never permit Apple Pay on a local 1.5% pricing quote.
-  const requestedChannels = input.channels?.length
-    ? isInternational
-      ? input.channels
-      : input.channels.filter(
-          (channel) => String(channel).trim().toLowerCase() !== "apple_pay",
-        )
-    : [];
-  const channels = requestedChannels.length
-    ? requestedChannels
+  const channels = input.channels?.length
+    ? [...input.channels]
     : [...defaults.paystackChannels];
 
   return {
     totalCharge,
+    platformNetShare,
     providerSplitCharge,
     serviceFee,
     providerFee,

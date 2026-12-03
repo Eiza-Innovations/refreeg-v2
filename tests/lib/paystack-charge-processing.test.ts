@@ -256,10 +256,14 @@ describe("Paystack Charge Processing - Referral Attribution", () => {
         },
       });
 
-      const applePayBypass = await processSuccessfulCharge(
+      const applePayLocalRes = await processSuccessfulCharge(
         "paystack_apple_pay_local_quote",
       );
-      expect(applePayBypass).toEqual({ ok: false, reason: "amount_mismatch" });
+      expect(applePayLocalRes).toEqual({
+        ok: true,
+        reason: "donation_created",
+      });
+      expect(mockCreateDonation).toHaveBeenCalledTimes(2);
     } finally {
       if (original === undefined) {
         delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;

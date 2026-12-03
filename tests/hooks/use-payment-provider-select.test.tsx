@@ -1,8 +1,3 @@
-jest.mock("@/lib/payments/geo-region", () => ({
-  fetchGeoRegion: jest.fn().mockResolvedValue(null),
-  detectInternationalTimezoneFallback: jest.fn(() => false),
-}));
-
 jest.mock("@/hooks/use-toast", () => ({
   toast: jest.fn(),
 }));

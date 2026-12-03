@@ -66,11 +66,14 @@ function hasExpectedFlutterwaveTotal(
   meta: Record<string, unknown>,
 ): { ok: boolean; expectedTotal: number } {
   const isInternational = parseBooleanMeta(meta.is_international);
+  // Transactions without `fee_bearer` were initialized before customer-borne fees existed.
+  const customerBorne = meta.fee_bearer === "customer";
   const expectedTotal = calculatePaymentBreakdown({
     amount: baseAmount,
     provider: "flutterwave",
     tipAmount,
     isInternational,
+    flutterwaveFeeBearer: customerBorne ? "customer" : "merchant",
   }).totalCharge;
 
   // Accept in-flight local independent-v1 bank transfers initialized at 1.4% prior to 2.15% rollout.
@@ -95,6 +98,7 @@ function hasExpectedFlutterwaveTotal(
       tipAmount >= 0 &&
       (Math.abs(chargedKobo - Math.round(expectedTotal * 100)) <= 1 ||
         (!isInternational &&
+          !customerBorne &&
           meta.fee_policy === "independent-v1" &&
           Math.abs(chargedKobo - Math.round(priorLocalTotal * 100)) <= 1) ||
         (!meta.fee_policy &&
@@ -155,6 +159,17 @@ export async function processFlutterwaveCharge({
   const donorEmail = String(meta.email || full.customer?.email || "");
   const isAnonymous = parseBooleanMeta(meta.is_anonymous);
   const chargedAmount = Number(full.amount);
+
+  // Flutterwave reports `charged_amount` above `amount` only when it billed the donor its fee.
+  // The donor has already paid, so flag the misconfiguration instead of rejecting the gift.
+  if (
+    meta.fee_bearer === "customer" &&
+    Number(full.charged_amount) <= chargedAmount
+  ) {
+    console.error(
+      `[Flutterwave] ${txRef} was initialized with customer-borne fees but charged_amount (${full.charged_amount}) does not exceed amount (${chargedAmount}); confirm "Charge my customers" is enabled in the Flutterwave dashboard.`,
+    );
+  }
 
   if (meta.wishlist_item_id) {
     const baseAmount = Number(meta.amount);
