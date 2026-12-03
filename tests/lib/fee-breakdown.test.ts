@@ -176,26 +176,39 @@ describe("GET /api/geo/region (AWS CloudFront header detection)", () => {
   });
 
   it("resolveProviderChargeSplit preserves supplied channels and validates fee/amount inputs", () => {
-    const split = resolveProviderChargeSplit(
-      {
-        amount: 10_000,
-        isInternational: false,
-        channels: ["apple_pay", "APPLE_PAY"],
-      },
-      "paystack",
-    );
-    expect(split.channels).toEqual(["apple_pay", "APPLE_PAY"]);
-    expect(split.platformNetShare).toBe(200);
-    expect(isLocalOnlyPaystackChannel("bank_transfer")).toBe(true);
-    expect(isLocalOnlyPaystackChannel("USSD")).toBe(true);
-    expect(isLocalOnlyPaystackChannel("opay")).toBe(true);
-    expect(isLocalOnlyPaystackChannel("card")).toBe(false);
+    const originalFee = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+    process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+    try {
+      const split = resolveProviderChargeSplit(
+        {
+          amount: 10_000,
+          isInternational: false,
+          channels: ["apple_pay", "APPLE_PAY"],
+        },
+        "paystack",
+      );
+      expect(split.channels).toEqual(["apple_pay", "APPLE_PAY"]);
+      expect(split.platformNetShare).toBe(200);
+      expect(isLocalOnlyPaystackChannel("bank_transfer")).toBe(true);
+      expect(isLocalOnlyPaystackChannel("USSD")).toBe(true);
+      expect(isLocalOnlyPaystackChannel("opay")).toBe(true);
+      expect(isLocalOnlyPaystackChannel("card")).toBe(false);
 
-    expect(() =>
-      resolveProviderChargeSplit({ amount: -100 }, "paystack"),
-    ).toThrow("Invalid payment amount");
-    expect(() =>
-      resolveProviderChargeSplit({ amount: 1000, serviceFee: -1 }, "paystack"),
-    ).toThrow("Invalid serviceFee");
+      expect(() =>
+        resolveProviderChargeSplit({ amount: -100 }, "paystack"),
+      ).toThrow("Invalid payment amount");
+      expect(() =>
+        resolveProviderChargeSplit(
+          { amount: 1000, serviceFee: -1 },
+          "paystack",
+        ),
+      ).toThrow("Invalid serviceFee");
+    } finally {
+      if (originalFee === undefined) {
+        delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+      } else {
+        process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = originalFee;
+      }
+    }
   });
 });
