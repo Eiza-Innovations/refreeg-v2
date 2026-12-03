@@ -2,19 +2,9 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { WISHLIST_CONTRIBUTION_MIN } from "@/lib/schemas/wishlist.schema";
 import { buildFillPlan } from "@/lib/wishlist/overflow";
+import type { WishlistOwnerSnapshot } from "@/types/wishlist-types";
 
 export const UNVERIFIED_WISHLIST_CAP = 500_000;
-
-export interface WishlistOwnerSnapshot {
-  id: string;
-  fullName: string | null;
-  username: string | null;
-  email: string | null;
-  subAccountCode: string | null;
-  flutterwaveSubAccountId: string | null;
-  accountNumber: string | null;
-  bankName: string | null;
-}
 
 export async function assertWishlistAcceptingGifts(
   wishlistItemId: string,
@@ -42,6 +32,7 @@ export async function assertWishlistAcceptingGifts(
               fullName: true,
               username: true,
               email: true,
+              phone: true,
               subAccountCode: true,
               flutterwaveSubAccountId: true,
               accountNumber: true,

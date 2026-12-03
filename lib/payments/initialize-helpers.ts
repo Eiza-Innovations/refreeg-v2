@@ -1,5 +1,11 @@
 import type { PaymentProviderType, TransactionData } from "@/types";
-import type { WishlistOwnerSnapshot } from "@/lib/wishlist/giving";
+import type {
+  FlutterwaveApiErrorShape,
+  ProvisionFlutterwaveSubaccountOptions,
+  ProvisionFlutterwaveSubaccountResult,
+  ResolvePayoutSubaccountInput,
+} from "@/types/payment-types";
+import type { WishlistOwnerSnapshot } from "@/types/wishlist-types";
 
 export function toSubaccountEntries(
   subaccount: string,
@@ -98,21 +104,34 @@ export function isAllowedPlan(plan: unknown): boolean {
   return allowedPlans.includes(plan);
 }
 
-type PayoutOwnerRecord = WishlistOwnerSnapshot;
-
-async function createFlutterwaveSubaccountForOwner(
-  ownerUser: PayoutOwnerRecord,
-): Promise<string | null> {
+export async function provisionFlutterwaveSubaccount(
+  ownerUser: WishlistOwnerSnapshot,
+  options: ProvisionFlutterwaveSubaccountOptions = {},
+): Promise<ProvisionFlutterwaveSubaccountResult> {
   if (!ownerUser.accountNumber || !ownerUser.bankName) {
-    return null;
+    return {
+      subaccountId: null,
+      error: "Missing account number or bank name",
+    };
   }
 
   const Flutterwave = (await import("@/services/flutterwave")).default;
-  const bankCode = await Flutterwave.getBankCode(ownerUser.bankName);
-  if (!bankCode) return null;
+  const resolveBankCode =
+    options.resolveBankCode ??
+    ((name: string) => Flutterwave.getBankCode(name));
+  const bankCode = await resolveBankCode(ownerUser.bankName);
+  if (!bankCode) {
+    console.error("Flutterwave subaccount skipped: bank code not found", {
+      userId: ownerUser.id,
+      bankName: ownerUser.bankName,
+    });
+    return {
+      subaccountId: null,
+      error: `Bank name '${ownerUser.bankName}' not found in Flutterwave list`,
+    };
+  }
 
   const isTestMode = process.env.FLUTTERWAVE_SECRET_KEY?.includes("TEST");
-  let subaccountId: string | null = null;
 
   try {
     const created = await Flutterwave.createSubaccount({
@@ -121,36 +140,42 @@ async function createFlutterwaveSubaccountForOwner(
       business_name:
         ownerUser.fullName || ownerUser.username || "RefreeG Creator",
       business_email: ownerUser.email || "no-reply@refreeg.com",
+      business_mobile: ownerUser.phone || undefined,
     });
-    subaccountId = created?.subaccount_id || null;
-  } catch (createErr: unknown) {
-    const err = createErr as {
-      response?: { data?: { message?: string } };
-      message?: string;
-    };
-    const msg = err.response?.data?.message || err.message || "";
-    if (msg.toLowerCase().includes("already exists")) {
-      subaccountId = await Flutterwave.findSubaccountByAccountNumber(
-        ownerUser.accountNumber,
-      );
+    const subaccountId = created?.subaccount_id?.trim() || null;
+
+    if (!subaccountId) {
+      return {
+        subaccountId: null,
+        error:
+          "Flutterwave did not return a subaccount_id (possibly invalid account number)",
+      };
     }
+
+    const { prisma } = await import("@/lib/prisma");
+    await prisma.user.update({
+      where: { id: ownerUser.id },
+      data: { flutterwaveSubAccountId: subaccountId },
+    });
+
+    return { subaccountId };
+  } catch (createErr: unknown) {
+    const err = createErr as FlutterwaveApiErrorShape;
+    const reason = String(
+      err.response?.data?.message || err.message || "Unknown API Error",
+    );
+    console.error("Flutterwave subaccount creation error:", {
+      userId: ownerUser.id,
+      reason: err.response?.data ?? reason,
+    });
+    return { subaccountId: null, error: reason };
   }
-
-  if (!subaccountId) return null;
-
-  const { prisma } = await import("@/lib/prisma");
-  await prisma.user.update({
-    where: { id: ownerUser.id },
-    data: { flutterwaveSubAccountId: subaccountId },
-  });
-
-  return subaccountId;
 }
 
 async function loadOwnerUser(
   causeId: string | undefined,
   wishlistOwner: WishlistOwnerSnapshot | null,
-): Promise<PayoutOwnerRecord | null> {
+): Promise<WishlistOwnerSnapshot | null> {
   if (wishlistOwner) return wishlistOwner;
   if (!causeId) return null;
 
@@ -170,18 +195,16 @@ async function loadOwnerUser(
       fullName: true,
       username: true,
       email: true,
+      phone: true,
       subAccountCode: true,
       flutterwaveSubAccountId: true,
     },
   });
 }
 
-export async function resolvePayoutSubaccount(params: {
-  provider: PaymentProviderType;
-  amountNaira: number;
-  causeId?: string;
-  wishlistOwner: WishlistOwnerSnapshot | null;
-}): Promise<TransactionData["subaccounts"]> {
+export async function resolvePayoutSubaccount(
+  params: ResolvePayoutSubaccountInput,
+): Promise<TransactionData["subaccounts"]> {
   const ownerUser = await loadOwnerUser(params.causeId, params.wishlistOwner);
   if (!ownerUser) return [];
 
@@ -198,12 +221,8 @@ export async function resolvePayoutSubaccount(params: {
     );
   }
 
-  if (!ownerUser.subAccountCode) {
-    return [];
-  }
-
   try {
-    const subaccountId = await createFlutterwaveSubaccountForOwner(ownerUser);
+    const { subaccountId } = await provisionFlutterwaveSubaccount(ownerUser);
     return subaccountId
       ? toSubaccountEntries(subaccountId, params.amountNaira)
       : [];

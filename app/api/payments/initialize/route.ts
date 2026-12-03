@@ -2,10 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { initializeTransaction } from "@/services/payment-provider";
 import type { TransactionData } from "@/types";
 import { assertCauseAcceptingDonations } from "@/lib/causes/proof-milestones";
-import {
-  assertWishlistAcceptingGifts,
-  type WishlistOwnerSnapshot,
-} from "@/lib/wishlist/giving";
+import { assertWishlistAcceptingGifts } from "@/lib/wishlist/giving";
+import type { WishlistOwnerSnapshot } from "@/types/wishlist-types";
 import { calculatePaymentBreakdown } from "@/lib/payments/fee-breakdown";
 import {
   isAllowedPlan,
