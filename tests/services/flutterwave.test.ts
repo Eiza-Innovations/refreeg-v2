@@ -248,7 +248,22 @@ describe("Flutterwave Service", () => {
   });
 
   describe("createSubaccount", () => {
-    it("should call subaccounts endpoint with correct data", async () => {
+    const originalSupportPhone = process.env.REFREEG_SUPPORT_PHONE;
+
+    beforeEach(() => {
+      delete process.env.REFREEG_SUPPORT_PHONE;
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+      if (originalSupportPhone === undefined) {
+        delete process.env.REFREEG_SUPPORT_PHONE;
+      } else {
+        process.env.REFREEG_SUPPORT_PHONE = originalSupportPhone;
+      }
+    });
+
+    it("should call subaccounts endpoint with required Flutterwave v3 fields", async () => {
       mockAxiosInstance.post.mockResolvedValueOnce({
         data: { data: { subaccount_id: "RS_456" } },
       });
@@ -265,9 +280,101 @@ describe("Flutterwave Service", () => {
         account_number: "0690000031",
         business_name: "Test Cause",
         business_email: "no-reply@refreeg.com",
+        business_mobile: "08000000000",
+        business_contact_mobile: "08000000000",
         country: "NG",
+        split_type: "percentage",
+        split_value: 0.02,
       });
       expect(result.subaccount_id).toBe("RS_456");
+    });
+
+    it.each([
+      ["999992", "100004", "OPay Creator"],
+      ["999991", "100033", "PalmPay Creator"],
+    ])(
+      "maps Paystack bank code %s -> %s and forwards business_mobile",
+      async (inputBankCode, expectedBankCode, businessName) => {
+        mockAxiosInstance.post.mockResolvedValueOnce({
+          data: { data: { subaccount_id: `RS_${expectedBankCode}` } },
+        });
+
+        const result = await Flutterwave.createSubaccount({
+          account_number: "8012345678",
+          bank_code: inputBankCode,
+          business_name: businessName,
+          business_mobile: "08012345678",
+          percentage_charge: 0,
+        });
+
+        expect(mockAxiosInstance.post).toHaveBeenCalledWith("/subaccounts", {
+          account_bank: expectedBankCode,
+          account_number: "8012345678",
+          business_name: businessName,
+          business_email: "no-reply@refreeg.com",
+          business_mobile: "08012345678",
+          business_contact_mobile: "08012345678",
+          country: "NG",
+          split_type: "percentage",
+          split_value: 0.02,
+        });
+        expect(result.subaccount_id).toBe(`RS_${expectedBankCode}`);
+      },
+    );
+
+    it("rejects when Flutterwave omits subaccount_id and id instead of returning 'undefined'", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      mockAxiosInstance.post.mockResolvedValueOnce({
+        data: { data: {} },
+      });
+
+      await expect(
+        Flutterwave.createSubaccount({
+          account_number: "0690000031",
+          bank_code: "044",
+          business_name: "Test Cause",
+          percentage_charge: 0,
+        }),
+      ).rejects.toThrow("Flutterwave response missing subaccount_id");
+    });
+
+    it("avoids cross-bank account collisions when recovering an existing subaccount", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      jest.spyOn(console, "warn").mockImplementation(() => {});
+
+      mockAxiosInstance.post.mockRejectedValueOnce({
+        response: {
+          data: {
+            message:
+              "A subaccount with the account number and bank already exists.",
+          },
+        },
+      });
+      mockAxiosInstance.get.mockResolvedValueOnce({
+        data: {
+          data: [
+            {
+              account_number: "8012345678",
+              account_bank: "100033",
+              subaccount_id: "RS_palmpay",
+            },
+            {
+              account_number: "8012345678",
+              account_bank: "100004",
+              subaccount_id: "RS_opay",
+            },
+          ],
+        },
+      });
+
+      const result = await Flutterwave.createSubaccount({
+        account_number: "8012345678",
+        bank_code: "999992",
+        business_name: "OPay Creator",
+        percentage_charge: 0,
+      });
+
+      expect(result.subaccount_id).toBe("RS_opay");
     });
 
     it("recovers an existing subaccount when the account number differs by spaces or leading zeros", async () => {

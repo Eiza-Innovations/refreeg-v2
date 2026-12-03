@@ -1,3 +1,5 @@
+import type { AllocationPart } from "@/lib/wishlist/commission";
+
 export interface Wishlist {
   id: string;
   user_id: string;
@@ -147,4 +149,27 @@ export interface WishlistGiftEntry {
   giverName: string | null;
   isAnonymous: boolean;
   createdAt: string | null;
+}
+
+export interface WishlistOwnerSnapshot {
+  id: string;
+  fullName: string | null;
+  username: string | null;
+  email: string | null;
+  phone?: string | null;
+  subAccountCode: string | null;
+  flutterwaveSubAccountId: string | null;
+  accountNumber: string | null;
+  bankName: string | null;
+}
+/** Quoted allocation used for the provider split and payment intent. */
+export interface WishlistGiftQuote {
+  parts: (AllocationPart & { itemName: string })[];
+  grossTotal: number;
+  netTotal: number;
+  commissionTotal: number;
+  residue: number;
+  capacity: number;
+  wishlistId: string;
+  targetItemId: string;
 }

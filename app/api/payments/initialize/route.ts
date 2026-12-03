@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { initializeTransaction } from "@/services/payment-provider";
 import type { TransactionData } from "@/types";
 import { assertCauseAcceptingDonations } from "@/lib/causes/proof-milestones";
-import {
-  assertWishlistAcceptingGifts,
-  type WishlistOwnerSnapshot,
-} from "@/lib/wishlist/giving";
+import { assertWishlistAcceptingGifts } from "@/lib/wishlist/giving";
+import type {
+  WishlistGiftQuote,
+  WishlistOwnerSnapshot,
+} from "@/types/wishlist-types";
 import { calculatePaymentBreakdown } from "@/lib/payments/fee-breakdown";
 import {
   isAllowedPlan,
@@ -149,8 +150,7 @@ export async function POST(request: NextRequest) {
     data.tipAmount = parsedTip;
 
     let wishlistOwner: WishlistOwnerSnapshot | null = null;
-    let wishlistQuote:
-      import("@/lib/wishlist/giving").WishlistGiftQuote | null = null;
+    let wishlistQuote: WishlistGiftQuote | null = null;
     if (hasWishlistItemId) {
       try {
         const snapshot = await assertWishlistAcceptingGifts(

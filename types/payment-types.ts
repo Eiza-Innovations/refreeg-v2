@@ -2,7 +2,10 @@ import type {
   PaymentProviderType,
   TransactionData,
 } from "@/types/common-types";
-import type { WishlistGiftSummary } from "@/types/wishlist-types";
+import type {
+  WishlistGiftSummary,
+  WishlistOwnerSnapshot,
+} from "@/types/wishlist-types";
 
 export type PaymentProvider = PaymentProviderType;
 
@@ -182,4 +185,37 @@ export interface PaystackChargeAuthorizationInput {
   subaccount?: string;
   bearer?: "account" | "subaccount";
   metadata: Record<string, string | number | boolean | undefined>;
+}
+
+export interface ResolvePayoutSubaccountInput {
+  provider: PaymentProviderType;
+  amountNaira: number;
+  causeId?: string;
+  wishlistOwner: WishlistOwnerSnapshot | null;
+}
+
+export interface ProvisionFlutterwaveSubaccountOptions {
+  resolveBankCode?: (bankName: string) => Promise<string | null>;
+}
+
+export interface ProvisionFlutterwaveSubaccountResult {
+  subaccountId: string | null;
+  error?: string;
+}
+
+export interface FlutterwaveSubaccountApiRecord {
+  id?: string | number | null;
+  subaccount_id?: string | number | null;
+  account_number?: string | null;
+  account_bank?: string | null;
+}
+
+export interface FlutterwaveApiErrorShape {
+  response?: {
+    status?: number;
+    data?: {
+      message?: string;
+    };
+  };
+  message?: string;
 }

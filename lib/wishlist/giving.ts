@@ -6,33 +6,13 @@ import {
   allocatePaymentAcrossItems,
   toKobo,
   type ItemPricingSnapshot,
-  type AllocationPart,
 } from "@/lib/wishlist/commission";
+import type {
+  WishlistGiftQuote,
+  WishlistOwnerSnapshot,
+} from "@/types/wishlist-types";
 
 export const UNVERIFIED_WISHLIST_CAP = 500_000;
-
-export interface WishlistOwnerSnapshot {
-  id: string;
-  fullName: string | null;
-  username: string | null;
-  email: string | null;
-  subAccountCode: string | null;
-  flutterwaveSubAccountId: string | null;
-  accountNumber: string | null;
-  bankName: string | null;
-}
-
-/** Quoted allocation for one wishlist gift, used for split + ledger snapshot. */
-export interface WishlistGiftQuote {
-  parts: (AllocationPart & { itemName: string })[];
-  grossTotal: number;
-  netTotal: number;
-  commissionTotal: number;
-  residue: number;
-  capacity: number;
-  wishlistId: string;
-  targetItemId: string;
-}
 
 export async function assertWishlistAcceptingGifts(
   wishlistItemId: string,
@@ -68,6 +48,7 @@ export async function assertWishlistAcceptingGifts(
               fullName: true,
               username: true,
               email: true,
+              phone: true,
               subAccountCode: true,
               flutterwaveSubAccountId: true,
               accountNumber: true,
