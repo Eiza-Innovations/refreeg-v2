@@ -6,11 +6,15 @@ import type { WishlistGiftSummary } from "@/types/wishlist-types";
 
 export type PaymentProvider = PaymentProviderType;
 
+/** Who pays Flutterwave's processing fee: the donor at checkout or RefreeG's merchant balance. */
+export type FlutterwaveFeeBearer = "customer" | "merchant";
+
 export interface PaymentBreakdownInput {
   amount: number;
   provider?: PaymentProvider;
   tipAmount?: number;
   isInternational?: boolean;
+  flutterwaveFeeBearer?: FlutterwaveFeeBearer;
 }
 
 export interface PaymentFeeBreakdown {
@@ -84,6 +88,7 @@ export interface FlutterwaveVerifiedTransaction {
   tx_ref?: string;
   status?: string;
   amount?: number | string;
+  charged_amount?: number | string;
   currency?: string;
   customer?: {
     email?: string;
@@ -129,6 +134,7 @@ export interface ProviderChargeSplitInput {
   tipAmount?: number;
   isInternational?: boolean;
   channels?: string[];
+  flutterwaveFeeBearer?: FlutterwaveFeeBearer;
 }
 
 export interface ProviderChargeSplitResult {

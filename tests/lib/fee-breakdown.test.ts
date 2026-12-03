@@ -6,6 +6,7 @@ import {
   isLocalOnlyPaystackChannel,
   PAYSTACK_INTERNATIONAL_CHANNELS,
   PAYSTACK_LOCAL_CHANNELS,
+  resolveFlutterwaveFeeBearer,
   resolveProviderChargeSplit,
 } from "@/lib/payments/fee-breakdown";
 import { GET as getGeoRegion } from "@/app/api/geo/region/route";
@@ -210,5 +211,107 @@ describe("GET /api/geo/region (AWS CloudFront header detection)", () => {
         process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = originalFee;
       }
     }
+  });
+});
+
+describe("Flutterwave customer-borne fees", () => {
+  const originalServiceFee = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+  const originalBearerFlag =
+    process.env.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES;
+
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+    delete process.env.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES;
+  });
+
+  afterAll(() => {
+    if (originalServiceFee === undefined) {
+      delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+    } else {
+      process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = originalServiceFee;
+    }
+    if (originalBearerFlag === undefined) {
+      delete process.env.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES;
+    } else {
+      process.env.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES =
+        originalBearerFlag;
+    }
+  });
+
+  it.each([false, true])(
+    "charges a ₦1,000,000 gift only donation + service fee (international=%s) and leaves Flutterwave's fee to its checkout",
+    (isInternational) => {
+      const breakdown = calculatePaymentBreakdown({
+        amount: 1_000_000,
+        provider: "flutterwave",
+        isInternational,
+        flutterwaveFeeBearer: "customer",
+      });
+
+      expect(breakdown).toMatchObject({
+        serviceFee: 10_000,
+        providerFee: 0,
+        totalCharge: 1_010_000,
+        platformNetShare: 10_000,
+        providerSplitCharge: 10_000,
+      });
+      expect(breakdown.totalCharge - breakdown.providerSplitCharge).toBe(
+        1_000_000,
+      );
+    },
+  );
+
+  it("keeps the merchant-borne gross-up when RefreeG bears Flutterwave's fee", () => {
+    const merchant = calculatePaymentBreakdown({
+      amount: 1_000_000,
+      provider: "flutterwave",
+      flutterwaveFeeBearer: "merchant",
+    });
+
+    expect(merchant.providerFee).toBeGreaterThan(0);
+    expect(merchant.totalCharge).toBe(1_010_000 + merchant.providerFee);
+  });
+
+  it("never changes Paystack pricing", () => {
+    const paystack = calculatePaymentBreakdown({
+      amount: 1_000_000,
+      provider: "paystack",
+      flutterwaveFeeBearer: "customer",
+    });
+
+    expect(paystack.providerFee).toBe(2_000);
+  });
+
+  it("defaults to the build-time flag and lets callers override it", () => {
+    expect(resolveFlutterwaveFeeBearer()).toBe("merchant");
+    const merchantByDefault = calculatePaymentBreakdown({
+      amount: 1_000_000,
+      provider: "flutterwave",
+    });
+    expect(merchantByDefault.providerFee).toBeGreaterThan(0);
+
+    process.env.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES = "true";
+    expect(resolveFlutterwaveFeeBearer()).toBe("customer");
+    expect(
+      calculatePaymentBreakdown({ amount: 1_000_000, provider: "flutterwave" })
+        .providerFee,
+    ).toBe(0);
+    expect(
+      calculatePaymentBreakdown({
+        amount: 1_000_000,
+        provider: "flutterwave",
+        flutterwaveFeeBearer: "merchant",
+      }).providerFee,
+    ).toBe(merchantByDefault.providerFee);
+  });
+
+  it("resolveProviderChargeSplit passes the bearer through to the split", () => {
+    const split = resolveProviderChargeSplit(
+      { amount: 1_000_000, flutterwaveFeeBearer: "customer" },
+      "flutterwave",
+    );
+
+    expect(split.totalCharge).toBe(1_010_000);
+    expect(split.providerSplitCharge).toBe(10_000);
   });
 });

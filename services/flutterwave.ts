@@ -1,7 +1,10 @@
 import { ICreateSubaccount, TransactionData } from "@/types";
 import axios from "axios";
 import { getBaseURL } from "@/lib/utils";
-import { resolveProviderChargeSplit } from "@/lib/payments/fee-breakdown";
+import {
+  resolveFlutterwaveFeeBearer,
+  resolveProviderChargeSplit,
+} from "@/lib/payments/fee-breakdown";
 
 /** Spaces and leading zeros must not hide an existing Flutterwave subaccount. */
 export function normalizeAccountNumber(value: unknown): string {
@@ -36,7 +39,11 @@ const Flutterwave = {
         );
       }
       const baseUrl = await getBaseURL();
-      const split = resolveProviderChargeSplit(data, "flutterwave");
+      const feeBearer = resolveFlutterwaveFeeBearer();
+      const split = resolveProviderChargeSplit(
+        { ...data, flutterwaveFeeBearer: feeBearer },
+        "flutterwave",
+      );
       const primarySubaccount = data.subaccounts?.find(
         (entry) => entry?.subaccount?.trim().length,
       )?.subaccount;
@@ -62,6 +69,9 @@ const Flutterwave = {
         },
         meta: {
           fee_policy: "independent-v1",
+          // Lets verification price this transaction the way it was initialized,
+          // even if the bearer setting changes while it is in flight.
+          fee_bearer: feeBearer,
           is_international: String(split.isInternational),
           amount: data.amount,
           tip_amount: split.tipAmount,
