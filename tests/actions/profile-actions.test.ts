@@ -57,6 +57,7 @@ import {
   getOnboardingData,
   getOrganizationOnboardingData,
   getOnboardingProgress,
+  createOnboardingProfile,
 } from "@/actions/users/profile-actions";
 
 const mockPrisma = prisma as unknown as {
@@ -514,6 +515,72 @@ describe("profile-actions", () => {
 
       expect(result.profile.bio).toBe("");
       expect(result.profile.displayName).toBe("");
+    });
+  });
+
+  describe("createOnboardingProfile", () => {
+    const profile = {
+      firstName: "Test",
+      lastName: "User",
+      username: "testuser",
+      location: "Lagos",
+      phone: "08012345678",
+      email: "user@test.com",
+      accountType: "individual",
+    };
+
+    beforeEach(() => {
+      mockPrisma.user.findUnique.mockResolvedValue(baseUser);
+      mockPrisma.user.update.mockResolvedValue(baseUser);
+    });
+
+    it("returns the saved profile and revalidates", async () => {
+      await expect(createOnboardingProfile("user-1", profile)).resolves.toEqual(
+        { success: true, data: baseUser },
+      );
+      expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+    });
+
+    it("returns a 31 character username as an error, not a throw", async () => {
+      await expect(
+        createOnboardingProfile("user-1", {
+          ...profile,
+          username: "a".repeat(31),
+        }),
+      ).resolves.toEqual({
+        success: false,
+        error: "Username must be 30 characters or fewer",
+      });
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+      expect(revalidatePath).not.toHaveBeenCalled();
+    });
+
+    it("returns a taken username as an error", async () => {
+      mockPrisma.user.update.mockRejectedValueOnce({ code: "P2002" });
+      await expect(createOnboardingProfile("user-1", profile)).resolves.toEqual(
+        {
+          success: false,
+          error: "This username is already taken. Please choose another.",
+        },
+      );
+    });
+
+    it("still throws for unexpected failures", async () => {
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      mockPrisma.user.update.mockRejectedValueOnce(new Error("db down"));
+      await expect(createOnboardingProfile("user-1", profile)).rejects.toThrow(
+        "Failed to create profile",
+      );
+      consoleSpy.mockRestore();
+    });
+
+    it("refuses to write another person's profile", async () => {
+      await expect(createOnboardingProfile("user-2", profile)).rejects.toThrow(
+        "You can only manage your own profile.",
+      );
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
   });
 });

@@ -13,10 +13,9 @@ import {
   resolveAllowedAvatarRef,
 } from "@/lib/users/profile-core";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
+import { usernameSchema } from "@/lib/schemas/onboarding-profile.schema";
 import { prisma } from "@/lib/prisma";
 import type { OnboardingProfileData } from "@/types";
-
-const USERNAME_PATTERN = /^[a-z0-9_]{3,30}$/;
 
 const onboardingProfileSchema = z
   .object({
@@ -122,13 +121,11 @@ export async function POST(request: NextRequest) {
       typeof sanitizedProfileData.username === "string" &&
       sanitizedProfileData.username.length > 0
     ) {
-      const normalizedUsername = sanitizedProfileData.username.toLowerCase();
-      if (!USERNAME_PATTERN.test(normalizedUsername)) {
-        return apiError(
-          "Username must be 3-30 characters using only letters, numbers, and underscores.",
-          400,
-        );
+      const username = usernameSchema.safeParse(sanitizedProfileData.username);
+      if (!username.success) {
+        return apiError(username.error.issues[0].message, 400);
       }
+      const normalizedUsername = username.data.toLowerCase();
       sanitizedProfileData.username = normalizedUsername;
 
       const isAvailable = await checkUsernameAvailability(

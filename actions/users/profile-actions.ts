@@ -10,6 +10,7 @@ import {
   completeOnboardingCore,
   createOnboardingProfileCore,
   mapPrismaToProfile,
+  OnboardingValidationError,
   saveStep1ProgressCore,
   saveStep2ProgressCore,
   updateBankDetailsCore,
@@ -21,6 +22,7 @@ import type {
   BankDetailsFormData,
   OnboardingProfileData,
 } from "@/types";
+import type { CreateOnboardingProfileResult } from "@/types/onboarding-types";
 import { KycStatus, KycVerification } from "@/types/kyc-types";
 import {
   kycUserIdSchema,
@@ -145,17 +147,25 @@ export async function createOnboardingProfile(
   userId: string,
   profileData: OnboardingProfileData,
   oauthAvatarUrl?: string | null,
-): Promise<any> {
+): Promise<CreateOnboardingProfileResult> {
   await assertSelf(userId);
-  const data = await createOnboardingProfileCore(
-    userId,
-    profileData,
-    oauthAvatarUrl,
-  );
+  try {
+    const data = await createOnboardingProfileCore(
+      userId,
+      profileData,
+      oauthAvatarUrl,
+    );
 
-  revalidatePath("/dashboard");
-  revalidatePath("/");
-  return data;
+    revalidatePath("/dashboard");
+    revalidatePath("/");
+    return { success: true, data };
+  } catch (error) {
+    // Thrown messages are hidden in production, so hand these back instead.
+    if (error instanceof OnboardingValidationError) {
+      return { success: false, error: error.message };
+    }
+    throw error;
+  }
 }
 
 async function hasCompletedOnboardingOrThrow(userId: string): Promise<boolean> {

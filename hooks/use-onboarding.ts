@@ -93,6 +93,10 @@ export function useOnboarding() {
 
   const updateOnboardingData: UpdateOnboardingData = (key, value) => {
     setOnboardingData((prev) => ({ ...prev, [key]: value }));
+    // An edit makes the last save error stale.
+    if (key === "profile" && profileStep.data?.success === false) {
+      profileStep.reset();
+    }
     saveOnboardingAnswer(
       key,
       typeof value === "string" ? value : JSON.stringify(value),
@@ -225,7 +229,8 @@ export function useOnboarding() {
         },
         user!.image,
       ),
-    onSuccess: (saved, submitted) => {
+    onSuccess: (result, submitted) => {
+      if (!result.success) return;
       updateOnboardingData("profile", {
         ...onboardingData.profile,
         firstName: submitted.firstName,
@@ -234,7 +239,7 @@ export function useOnboarding() {
         location: submitted.location,
         phone: submitted.phone,
         profilePhoto:
-          saved?.profilePhoto ||
+          result.data.profilePhoto ||
           submitted.profilePhoto ||
           onboardingData.profile.profilePhoto ||
           user?.image ||
@@ -276,6 +281,8 @@ export function useOnboarding() {
       : null,
     retryLoad: () => progress.refetch(),
     isSubmitting: profileStep.isPending || completion.isPending,
+    profileError:
+      profileStep.data?.success === false ? profileStep.data.error : undefined,
     isOrg,
     currentStepId,
     currentStepIndex,

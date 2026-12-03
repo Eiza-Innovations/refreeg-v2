@@ -353,6 +353,44 @@ describe("Mobile Onboarding API Routes", () => {
     });
   });
 
+  describe("POST /api/mobile/onboarding username rule", () => {
+    it.each([
+      ["2 characters", "ab", "Username must be at least 3 characters"],
+      [
+        "31 characters",
+        "a".repeat(31),
+        "Username must be 30 characters or fewer",
+      ],
+      [
+        "a hyphen",
+        "ada-obi",
+        "Username can only contain letters, numbers, and underscores",
+      ],
+    ])("returns 400 for %s", async (_label, username, message) => {
+      const res = await POST(makeRequest({ profileData: { username } }));
+
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe(message);
+      expect(createOnboardingProfileCore).not.toHaveBeenCalled();
+    });
+
+    it("accepts 30 characters and saves them lowercased", async () => {
+      (checkUsernameAvailability as jest.Mock).mockResolvedValueOnce(true);
+      (createOnboardingProfileCore as jest.Mock).mockResolvedValueOnce({});
+
+      const res = await POST(
+        makeRequest({ profileData: { username: "A".repeat(30) } }),
+      );
+
+      expect(res.status).toBe(200);
+      expect(createOnboardingProfileCore).toHaveBeenCalledWith(
+        "user-1",
+        expect.objectContaining({ username: "a".repeat(30) }),
+        null,
+      );
+    });
+  });
+
   describe("POST /api/mobile/onboarding/organization", () => {
     it("creates an organization with type and role and marks user as organization", async () => {
       (prisma.organizationMember.findFirst as jest.Mock).mockResolvedValue(

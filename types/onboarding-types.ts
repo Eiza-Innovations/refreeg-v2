@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import type { Session } from "next-auth";
 import type { ComponentType, ReactNode } from "react";
 import type { useOnboarding } from "@/hooks/use-onboarding";
+import type { OnboardingProfileResult } from "@/lib/users/profile-core";
 import type { OnboardingProfileData } from "@/types/profile-types";
 
 export type StepId =
@@ -34,6 +35,10 @@ export type ProfileSubmission = Pick<
   OnboardingProfileData,
   "firstName" | "lastName" | "username" | "location" | "phone" | "email"
 > & { profilePhoto: string | null };
+
+export type CreateOnboardingProfileResult =
+  | { success: true; data: OnboardingProfileResult }
+  | { success: false; error: string };
 
 export type OnboardingData = {
   accountType: string;
@@ -71,6 +76,7 @@ export type Step3Props = StepBase & {
   onNext: (profile: ProfileSubmission) => void;
   updateOnboardingData: UpdateOnboardingData;
   isSubmitting: boolean;
+  submitError?: string;
 };
 
 export type Step4Props = StepBase & {

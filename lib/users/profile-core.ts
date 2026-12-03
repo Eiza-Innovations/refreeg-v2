@@ -15,7 +15,10 @@ import type {
   BankDetailsFormData,
   OnboardingProfileData,
 } from "@/types";
-import { MAX_NAME_LENGTH } from "@/lib/schemas/onboarding-profile.schema";
+import {
+  MAX_NAME_LENGTH,
+  usernameSchema,
+} from "@/lib/schemas/onboarding-profile.schema";
 
 const ALLOWED_ONBOARDING_ACCOUNT_TYPES = new Set([
   "individual",
@@ -25,8 +28,6 @@ const ALLOWED_ONBOARDING_ACCOUNT_TYPES = new Set([
   "community",
   "developer",
 ]);
-
-const USERNAME_PATTERN = /^[a-z0-9_]{3,30}$/;
 
 const ONBOARDING_USER_SELECT = {
   id: true,
@@ -367,14 +368,14 @@ export async function createOnboardingProfileCore(
   if (profileData.lastName) updateData.lastName = profileData.lastName;
 
   if (typeof profileData.username === "string" && profileData.username.trim()) {
-    const normalizedUsername = profileData.username.trim().toLowerCase();
-    if (!USERNAME_PATTERN.test(normalizedUsername)) {
+    const username = usernameSchema.safeParse(profileData.username);
+    if (!username.success) {
       throw new OnboardingValidationError(
-        "Username must be 3-30 characters using only letters, numbers, and underscores.",
+        username.error.issues[0].message,
         400,
       );
     }
-    updateData.username = normalizedUsername;
+    updateData.username = username.data.toLowerCase();
   }
 
   if (profileData.location) updateData.location = profileData.location;
