@@ -24,6 +24,7 @@ export const PAYSTACK_LOCAL_CHANNELS = [
   "mobile_money",
   "bank_transfer",
   "eft",
+  "apple_pay",
 ] as const;
 
 export const PAYSTACK_INTERNATIONAL_CHANNELS = ["card", "apple_pay"] as const;
@@ -116,8 +117,9 @@ export function calculatePaymentBreakdown({
 
   const totalCharge = safeDonation + serviceFee + providerFee + safeTip;
   const platformNetShare = serviceFee + safeTip;
-  // Both Paystack (bearer: "account") and Flutterwave (transaction_charge_type: "flat")
-  // deduct gateway fees + VAT from RefreeG's split share.
+  // Paystack routes transaction_charge: platformNetShare with bearer: "subaccount"
+  // so gateway fee variance settles from the campaign subaccount; Flutterwave uses
+  // flat transaction_charge: providerSplitCharge (serviceFee + providerFee + tipAmount).
   const providerSplitCharge = serviceFee + providerFee + safeTip;
 
   return {
@@ -198,22 +200,16 @@ export function resolveProviderChargeSplit(
   const tipAmount = defaults.tipAmount;
   const totalCharge =
     defaults.donationAmount + serviceFee + providerFee + tipAmount;
+  const platformNetShare = serviceFee + tipAmount;
   const providerSplitCharge = serviceFee + providerFee + tipAmount;
 
-  // Never permit Apple Pay on a local 1.5% pricing quote.
-  const requestedChannels = input.channels?.length
-    ? isInternational
-      ? input.channels
-      : input.channels.filter(
-          (channel) => String(channel).trim().toLowerCase() !== "apple_pay",
-        )
-    : [];
-  const channels = requestedChannels.length
-    ? requestedChannels
+  const channels = input.channels?.length
+    ? [...input.channels]
     : [...defaults.paystackChannels];
 
   return {
     totalCharge,
+    platformNetShare,
     providerSplitCharge,
     serviceFee,
     providerFee,

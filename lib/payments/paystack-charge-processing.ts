@@ -35,14 +35,9 @@ function expectedKoboFor(
   ).map((total) => Math.round(total * 100));
 
   const chargedKobo = Number(full.amount);
-  const applePayUnderLocalQuote =
-    full.metadata?.fee_policy === "independent-v1" &&
-    String(full.channel || "").toLowerCase() === "apple_pay" &&
-    !isInternational;
 
   return {
     ok:
-      !applePayUnderLocalQuote &&
       Number.isFinite(chargedKobo) &&
       Number.isFinite(giftNaira) &&
       giftNaira > 0 &&

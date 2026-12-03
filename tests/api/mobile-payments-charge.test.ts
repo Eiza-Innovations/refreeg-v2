@@ -101,8 +101,8 @@ describe("POST /api/mobile/payments/charge", () => {
         email: "donor@example.com",
         amount: 1045700,
         subaccount: "ACCT_cause_1",
-        bearer: "account",
-        transaction_charge: 45700,
+        bearer: "subaccount",
+        transaction_charge: 20000,
         bank_transfer: {},
         metadata: expect.objectContaining({
           fee_policy: "independent-v1",
@@ -152,8 +152,8 @@ describe("POST /api/mobile/payments/charge", () => {
         email: "intl@example.com",
         amount: Math.round(expected.totalCharge * 100),
         subaccount: "ACCT_cause_1",
-        bearer: "account",
-        transaction_charge: Math.round(expected.providerSplitCharge * 100),
+        bearer: "subaccount",
+        transaction_charge: Math.round(expected.platformNetShare * 100),
         metadata: expect.objectContaining({
           fee_policy: "independent-v1",
           is_international: true,

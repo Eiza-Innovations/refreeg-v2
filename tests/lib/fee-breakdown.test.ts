@@ -25,7 +25,7 @@ describe("calculatePaymentBreakdown (unified single source of truth)", () => {
     }
   });
 
-  it("prices local Paystack donations at 1.5% + ₦100 (capped at ₦2,000) and excludes apple_pay", () => {
+  it("prices local Paystack donations at 1.5% + ₦100 (capped at ₦2,000) and includes apple_pay", () => {
     const tenK = calculatePaymentBreakdown({
       amount: 10_000,
       provider: "paystack",
@@ -41,7 +41,7 @@ describe("calculatePaymentBreakdown (unified single source of truth)", () => {
       isInternational: false,
     });
     expect(tenK.paystackChannels).toEqual(PAYSTACK_LOCAL_CHANNELS);
-    expect(tenK.paystackChannels).not.toContain("apple_pay");
+    expect(tenK.paystackChannels).toContain("apple_pay");
 
     const oneMillion = calculatePaymentBreakdown({
       amount: 1_000_000,
@@ -175,26 +175,40 @@ describe("GET /api/geo/region (AWS CloudFront header detection)", () => {
     });
   });
 
-  it("resolveProviderChargeSplit strips apple_pay on local quotes and validates fee/amount inputs", () => {
-    const split = resolveProviderChargeSplit(
-      {
-        amount: 10_000,
-        isInternational: false,
-        channels: ["apple_pay", "APPLE_PAY"],
-      },
-      "paystack",
-    );
-    expect(split.channels).toEqual(PAYSTACK_LOCAL_CHANNELS);
-    expect(isLocalOnlyPaystackChannel("bank_transfer")).toBe(true);
-    expect(isLocalOnlyPaystackChannel("USSD")).toBe(true);
-    expect(isLocalOnlyPaystackChannel("opay")).toBe(true);
-    expect(isLocalOnlyPaystackChannel("card")).toBe(false);
+  it("resolveProviderChargeSplit preserves supplied channels and validates fee/amount inputs", () => {
+    const originalFee = process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+    process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = "2";
+    try {
+      const split = resolveProviderChargeSplit(
+        {
+          amount: 10_000,
+          isInternational: false,
+          channels: ["apple_pay", "APPLE_PAY"],
+        },
+        "paystack",
+      );
+      expect(split.channels).toEqual(["apple_pay", "APPLE_PAY"]);
+      expect(split.platformNetShare).toBe(200);
+      expect(isLocalOnlyPaystackChannel("bank_transfer")).toBe(true);
+      expect(isLocalOnlyPaystackChannel("USSD")).toBe(true);
+      expect(isLocalOnlyPaystackChannel("opay")).toBe(true);
+      expect(isLocalOnlyPaystackChannel("card")).toBe(false);
 
-    expect(() =>
-      resolveProviderChargeSplit({ amount: -100 }, "paystack"),
-    ).toThrow("Invalid payment amount");
-    expect(() =>
-      resolveProviderChargeSplit({ amount: 1000, serviceFee: -1 }, "paystack"),
-    ).toThrow("Invalid serviceFee");
+      expect(() =>
+        resolveProviderChargeSplit({ amount: -100 }, "paystack"),
+      ).toThrow("Invalid payment amount");
+      expect(() =>
+        resolveProviderChargeSplit(
+          { amount: 1000, serviceFee: -1 },
+          "paystack",
+        ),
+      ).toThrow("Invalid serviceFee");
+    } finally {
+      if (originalFee === undefined) {
+        delete process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE;
+      } else {
+        process.env.NEXT_PUBLIC_REFREEG_SERVICE_FEE = originalFee;
+      }
+    }
   });
 });
