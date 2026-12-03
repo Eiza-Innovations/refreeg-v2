@@ -101,8 +101,8 @@ export function WishlistLanding({ seasonal }: { seasonal: boolean }) {
           <Eyebrow className="text-forest">
             {seasonal ? (
               <>
-                The Refreeg holiday{" "}
-                <span className="italic text-brand-blue">wishlist</span>
+                The Refreeg{" "}
+                <span className="italic text-brand-blue">Wishlist</span>
               </>
             ) : (
               <>
@@ -113,7 +113,7 @@ export function WishlistLanding({ seasonal }: { seasonal: boolean }) {
           </Eyebrow>
           <h1 className="wl-landing-title mt-4 font-fraunces text-4xl leading-tight tracking-tight text-ink sm:text-5xl">
             {seasonal
-              ? "This Christmas, ask for the gifts you'd actually love."
+              ? "This festive season, ask for the gifts you'd actually love."
               : "Show them what would actually make you smile."}
           </h1>
           <div className="wl-landing-actions mt-7 flex flex-col items-center gap-3">
