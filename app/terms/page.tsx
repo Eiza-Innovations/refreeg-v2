@@ -57,7 +57,9 @@ const sections: {
   {
     title: "6. Fees",
     body: [
-      "RefreeG charges givers a platform service fee of 2% of the donation, capped at ₦10,000, on top of the amount they choose to give. Creators and wishlist owners receive the full amount the giver chooses. Payment processing fees charged by Paystack or Flutterwave also apply and are shown to the giver, with the total, before payment. Our full, current fee schedule, including any future changes, lives on the Fee Policy page, which forms part of these terms.",
+      "RefreeG charges givers a platform service fee of 2% of the donation, capped at ₦10,000, on top of the amount they choose to give. Payment processing fees charged by Paystack or Flutterwave also apply and are shown to the giver, with the total, before payment.",
+      "Campaign and petition creators receive the full amount the giver chooses. Wishlist items additionally carry a 5% commission, added as a markup on the item price: a wishlist's gross funding target is the item price plus the 5% commission, and the wishlist owner receives the original item price when the item is fully funded, while the 5% commission is RefreeG's share. For example, a ₦10,000 item is funded at ₦10,500 and the owner receives ₦10,000. The commission applies to wishlists only and is settled inside the creator's payout subaccount at the transaction level.",
+      "Our full, current fee schedule, including the wishlist commission and any future changes, lives on the Fee Policy page, which forms part of these terms.",
     ],
   },
   {

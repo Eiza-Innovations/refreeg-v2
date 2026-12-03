@@ -73,6 +73,12 @@ export interface TransactionData extends Partial<
   serviceFee: number;
   providerFee?: number;
   tipAmount?: number;
+  /**
+   * Wishlist commission total (naira) folded into RefreeG's provider split share.
+   * Wishlist routes set this; campaigns/pledges/tips leave it undefined (= 0) so
+   * their settlement is unchanged. The creator subaccount receives amount - commission.
+   */
+  commission?: number;
   /** Cause donations carry causeId; wishlist charges carry wishlistItemId. */
   causeId?: string;
   wishlistItemId?: string;
