@@ -8,7 +8,10 @@ import { CalloutBanner } from "@/components/ui/callout-banner";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { Heading, P, Strong } from "@/components/marketing/Typography";
 import Image from "next/image";
-import { SERVICE_FEE_CAP_NAIRA } from "@/lib/payments/fee-breakdown";
+import {
+  resolveFlutterwaveFeeBearer,
+  SERVICE_FEE_CAP_NAIRA,
+} from "@/lib/payments/fee-breakdown";
 import { paymentProviderOptions } from "@/lib/options/payment.options";
 import { formatCurrency } from "@/lib/utils";
 
@@ -99,8 +102,11 @@ export default function PaymentProviderSelectPage() {
               payments (₦100 waived below ₦2,500, capped at ₦2,000) and 3.9% +
               ₦100 for international cards or Apple Pay.{" "}
               <Strong>Flutterwave</Strong> charges 2% + 7.5% VAT locally and
-              3.8% + 7.5% VAT for international cards. Our service fee is capped
-              at{" "}
+              3.8% + 7.5% VAT for international cards
+              {resolveFlutterwaveFeeBearer() === "customer"
+                ? ", which Flutterwave adds to your total on its checkout page"
+                : ""}
+              . Our service fee is capped at{" "}
               {formatCurrency(SERVICE_FEE_CAP_NAIRA, "NGN", {
                 maximumFractionDigits: 0,
               })}{" "}

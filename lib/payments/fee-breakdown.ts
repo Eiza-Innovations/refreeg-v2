@@ -1,4 +1,5 @@
 import type {
+  FlutterwaveFeeBearer,
   PaymentBreakdownInput,
   PaymentFeeBreakdown,
   PaymentProvider,
@@ -13,6 +14,7 @@ export const PAYSTACK_FLAT_THRESHOLD_NAIRA = 2_500;
 export const PAYSTACK_FLAT_FEE_NAIRA = 100;
 const PAYSTACK_INTERNATIONAL_RATE = 0.039;
 // Flutterwave bills Nigerian merchants 2.0% local / 3.8% international plus 7.5% VAT on fees.
+// These rates are only grossed into the donor's total when RefreeG's merchant balance bears the fee.
 const FLUTTERWAVE_LOCAL_EFFECTIVE_RATE = 0.02 * 1.075; // 2.15%
 const FLUTTERWAVE_INTERNATIONAL_EFFECTIVE_RATE = 0.038 * 1.075; // 4.085%
 
@@ -42,6 +44,18 @@ export function isLocalOnlyPaystackChannel(channel?: unknown): boolean {
 
 export function parseBooleanMeta(value: unknown): boolean {
   return value === true || String(value).trim().toLowerCase() === "true";
+}
+
+/**
+ * `NEXT_PUBLIC_*` so the browser and the server price Flutterwave identically.
+ * Set it to "true" only in the same release in which "Charge my customers" is
+ * enabled in the Flutterwave dashboard; otherwise donors pay our gross-up and
+ * Flutterwave's own added fee on top.
+ */
+export function resolveFlutterwaveFeeBearer(): FlutterwaveFeeBearer {
+  return process.env.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES === "true"
+    ? "customer"
+    : "merchant";
 }
 
 export function rawServiceFee(amount: number): number {
@@ -103,15 +117,19 @@ export function calculatePaymentBreakdown({
   provider = "paystack",
   tipAmount = 0,
   isInternational = false,
+  flutterwaveFeeBearer = resolveFlutterwaveFeeBearer(),
 }: PaymentBreakdownInput): PaymentFeeBreakdown {
   const safeDonation = Number.isFinite(amount) && amount > 0 ? amount : 0;
   const safeTip = Number.isFinite(tipAmount) && tipAmount > 0 ? tipAmount : 0;
   const normalizedIntl = Boolean(isInternational);
+  // Flutterwave adds its own fee at checkout when the customer bears it, so we must not gross it up.
+  const gatewayAddsFee =
+    provider === "flutterwave" && flutterwaveFeeBearer === "customer";
 
   const serviceFee = safeDonation > 0 ? rawServiceFee(safeDonation) : 0;
   const netTarget = safeDonation + serviceFee + safeTip;
   const providerFee =
-    safeDonation > 0
+    safeDonation > 0 && !gatewayAddsFee
       ? grossUpProviderFeeForTarget(netTarget, provider, normalizedIntl)
       : 0;
 
@@ -119,7 +137,8 @@ export function calculatePaymentBreakdown({
   const platformNetShare = serviceFee + safeTip;
   // Paystack routes transaction_charge: platformNetShare with bearer: "subaccount"
   // so gateway fee variance settles from the campaign subaccount; Flutterwave uses
-  // flat transaction_charge: providerSplitCharge (serviceFee + providerFee + tipAmount).
+  // flat transaction_charge: providerSplitCharge (serviceFee + providerFee + tipAmount),
+  // where providerFee is 0 when Flutterwave bills the donor directly.
   const providerSplitCharge = serviceFee + providerFee + safeTip;
 
   return {
@@ -177,6 +196,7 @@ export function resolveProviderChargeSplit(
     provider,
     tipAmount: input.tipAmount ?? 0,
     isInternational,
+    flutterwaveFeeBearer: input.flutterwaveFeeBearer,
   });
 
   if (
