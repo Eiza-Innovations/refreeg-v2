@@ -54,10 +54,10 @@ export async function syncMilestoneRequirements(
 }
 
 /**
- * Every path that adds to `raised` calls this once the money is committed, so a
- * failed sync is logged rather than failing a donation that already happened.
+ * Call once a change to `raised` or `goal` is committed. A failed sync is logged
+ * rather than failing a donation or approval that already happened.
  */
-export async function syncMilestonesAfterFunding(causeId: string) {
+export async function syncMilestoneRequirementsSafely(causeId: string) {
   try {
     await syncMilestoneRequirements(causeId);
   } catch (error) {

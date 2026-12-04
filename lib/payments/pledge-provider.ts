@@ -1,4 +1,4 @@
-import { createDonation } from "@/actions/donations/donation-actions";
+import { createDonation } from "@/lib/donations/create-donation";
 import { prisma } from "@/lib/prisma";
 import { verifyTransactionFull } from "@/services/payment-provider";
 import Paystack from "@/services/paystack";

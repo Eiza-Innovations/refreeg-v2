@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import type { CauseEditTransaction } from "@/types/cause-edit-types";
+import type { DbTransaction } from "@/types/db-types";
 
 const pendingEditQuery = (causeId: string) => ({
   where: { original_cause_id: causeId, status: "pending" },
@@ -16,11 +16,11 @@ export async function hasPendingCauseEdit(causeId: string) {
  */
 export function createIfNoPendingEdit<T>(
   causeId: string,
-  create: (tx: CauseEditTransaction) => Promise<T>,
+  create: (tx: DbTransaction) => Promise<T>,
 ) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cause-edit:${causeId}`}, 0))::text`;
     const pending = await tx.cause_edits.findFirst(pendingEditQuery(causeId));
-    return pending ? null : create(tx as CauseEditTransaction);
+    return pending ? null : create(tx as DbTransaction);
   });
 }

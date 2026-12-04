@@ -1,5 +1,6 @@
 "use server";
 
+import { syncMilestoneRequirementsSafely } from "@/lib/causes/proof-milestones";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth/auth";
@@ -340,6 +341,8 @@ export async function updateCauseStatus(
           where: { id: pendingEdit.id },
         });
       });
+      // A lower goal can put money already raised past a proof milestone.
+      await syncMilestoneRequirementsSafely(causeId);
     } else {
       const cause = await prisma.cause.findUnique({
         where: { id: causeId },

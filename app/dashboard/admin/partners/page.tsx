@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getAdminPartnerCreditsDashboard } from "@/actions/partners/partner-credit-actions";
+import { getAdminPartnerCreditsDashboard } from "@/actions/partners/partner-dashboard-actions";
 import { getUserRole } from "@/lib/auth/admin-auth";
 import {
   Card,

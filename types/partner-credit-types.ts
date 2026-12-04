@@ -103,3 +103,11 @@ export type LockedPartnerRow = {
   eligible_categories: string[];
   max_per_campaign: unknown;
 };
+
+export type PartnerAllocation = {
+  partnerId: string;
+  actorId: string;
+  causeId: string;
+  amount: number;
+  showAsSupporter: boolean;
+};

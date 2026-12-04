@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getCause } from "@/actions/causes/cause-actions";
 import { getSessionUser } from "@/lib/auth/session-user";
 import { getProfile } from "@/actions/users/profile-actions";
-import { listDonationsForCause } from "@/actions/donations/donation-actions";
+import { listDonationsForCause } from "@/lib/donations/donation-queries";
 import { listCommentsForCause } from "@/actions/causes/comment-actions";
 import CampaignQualityLab from "@/app/campaign/_components/campaign-quality-lab";
 

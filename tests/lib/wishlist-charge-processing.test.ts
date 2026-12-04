@@ -26,7 +26,7 @@ jest.mock("@/lib/payments/pledge-provider", () => ({
   processPledgeScheduledChargeSuccess: jest.fn(),
 }));
 
-jest.mock("@/actions/donations/donation-actions", () => ({
+jest.mock("@/lib/donations/create-donation", () => ({
   createDonation: jest.fn(),
 }));
 
@@ -157,8 +157,7 @@ describe("Paystack Charge Processing - Wishlist Branch", () => {
   });
 
   it("does not treat a wishlist charge as a donation", async () => {
-    const { createDonation } =
-      await import("@/actions/donations/donation-actions");
+    const { createDonation } = await import("@/lib/donations/create-donation");
     mockVerifyTransactionFull.mockResolvedValue({
       status: "success",
       amount: expectedKoboFor(1000),

@@ -5,7 +5,7 @@ import { sendCauseDonationEmails } from "@/lib/payments/cause-donation-emails";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { recordEventCore as recordEvent } from "@/lib/rewards/reward-core";
-import { syncMilestonesAfterFunding } from "@/lib/causes/proof-milestones";
+import { syncMilestoneRequirementsSafely } from "@/lib/causes/proof-milestones";
 
 import type { CreateCryptoDonationParams } from "@/types/donation-types";
 
@@ -113,7 +113,7 @@ export async function createCryptoDonation(
 
     if (!created) return result;
 
-    await syncMilestonesAfterFunding(data.cause_id);
+    await syncMilestoneRequirementsSafely(data.cause_id);
 
     if (data.user_id) {
       try {
