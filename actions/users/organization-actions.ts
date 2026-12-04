@@ -224,30 +224,25 @@ export async function searchOrganizations(query: string, limit = 4) {
   const trimmed = query.trim();
   if (!trimmed) return [];
 
-  try {
-    const organizations = await prisma.organization.findMany({
-      where: { name: { contains: trimmed, mode: "insensitive" } },
-      take: limit,
-      select: {
-        id: true,
-        name: true,
-        logoUrl: true,
-        verificationStatus: true,
-        owner: { select: { username: true } },
-      },
-    });
+  const organizations = await prisma.organization.findMany({
+    where: { name: { contains: trimmed, mode: "insensitive" } },
+    take: limit,
+    select: {
+      id: true,
+      name: true,
+      logoUrl: true,
+      verificationStatus: true,
+      owner: { select: { username: true } },
+    },
+  });
 
-    return organizations.map((org) => ({
-      id: org.id,
-      name: org.name,
-      logoUrl: org.logoUrl || null,
-      username: org.owner?.username || null,
-      isVerified: org.verificationStatus === "approved",
-    }));
-  } catch (error) {
-    console.error("Unable to search organizations:", error);
-    return [];
-  }
+  return organizations.map((org) => ({
+    id: org.id,
+    name: org.name,
+    logoUrl: org.logoUrl || null,
+    username: org.owner?.username || null,
+    isVerified: org.verificationStatus === "approved",
+  }));
 }
 
 function createOrganizationSlug(name: string) {

@@ -51,7 +51,6 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const category = searchParams.get("category") || undefined;
-    const status = "approved";
     const search = searchParams.get("search") || undefined;
     const sortBy = (searchParams.get("sortBy") as any) || "latest";
     const rawLimit = parseInt(searchParams.get("limit") || "10", 10);
@@ -61,14 +60,13 @@ export async function GET(request: NextRequest) {
 
     const options: any = {
       category,
-      status,
       search,
       sortBy,
       limit,
       offset,
     };
 
-    const cacheKey = `causes:${category || ""}:${status}:${search || ""}:${sortBy}:${limit}:${offset}`;
+    const cacheKey = `causes:${category || ""}:${search || ""}:${sortBy}:${limit}:${offset}`;
     const [causes, total] = await withMobileCache(cacheKey, 5000, () =>
       Promise.all([listCauses(options), countCauses(options)]),
     );

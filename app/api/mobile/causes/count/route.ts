@@ -14,7 +14,6 @@ export async function GET(request: NextRequest) {
 
     const options: any = {
       category,
-      status: "approved",
       search,
     };
 

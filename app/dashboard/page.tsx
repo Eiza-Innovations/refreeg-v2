@@ -98,7 +98,7 @@ export default async function DashboardPage() {
   const [matchedCauses, matchedCount, totalCausesCount] = await Promise.all([
     getMatchedCauses(interests, 4),
     getMatchedCausesCount(interests),
-    countCauses({ status: "approved" }),
+    countCauses(),
   ]);
 
   let displayCauses = matchedCauses as DashboardCause[];

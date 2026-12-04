@@ -11,6 +11,7 @@ const mockSearch = {
   query: "",
   setQuery: jest.fn(),
   loading: false,
+  error: undefined as string | undefined,
   results: null as {
     campaigns: DiscoverItem[];
     petitions: DiscoverItem[];
@@ -98,6 +99,14 @@ describe("DiscoverSearch (inline combobox)", () => {
 
     expect(mockSearch.setQuery).toHaveBeenCalledWith("lagos");
     expect(screen.getByText(/Searching/i)).toBeInTheDocument();
+  });
+
+  it("shows the search error instead of an empty result", () => {
+    setup({ query: "water", error: "Search failed" });
+    fireEvent.focus(screen.getByRole("combobox"));
+
+    expect(screen.getByRole("alert").textContent).toBe("Search failed");
+    expect(screen.queryByText(/No matches/)).toBeNull();
   });
 
   it("renders grouped results and selects a cause on click", () => {

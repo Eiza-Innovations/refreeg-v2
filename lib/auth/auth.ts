@@ -4,6 +4,7 @@ import type { Adapter, AdapterUser } from "next-auth/adapters";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import Apple from "next-auth/providers/apple";
+import type { PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { recordDailyActivity } from "@/lib/auth/daily-activity";
 import type { UserRole } from "@/types/role-types";
@@ -87,7 +88,7 @@ function postInternalAuthRoute(
 const LOGIN_MAX_FAILED_ATTEMPTS = 5;
 const LOGIN_LOCKOUT_MINUTES = 15;
 
-const baseAdapter = PrismaAdapter(prisma);
+const baseAdapter = PrismaAdapter(prisma as unknown as PrismaClient);
 const customAdapter: Adapter = {
   ...baseAdapter,
   createUser: async (data: any) => {
