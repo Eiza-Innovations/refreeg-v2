@@ -113,6 +113,7 @@ describe("addWishlistItem / updateWishlistItem — commission pricing", () => {
       price: 100000,
       contributed: 0,
       funded_at: null,
+      image_url: "uploads/wishlist-items/desk.jpg",
       wishlist: {
         user_id: "owner-1",
         slug: "christmas",
@@ -145,6 +146,7 @@ describe("addWishlistItem / updateWishlistItem — commission pricing", () => {
       price: 100000,
       contributed: 5000,
       funded_at: null,
+      image_url: "uploads/wishlist-items/desk.jpg",
       wishlist: {
         user_id: "owner-1",
         slug: "christmas",
@@ -172,6 +174,7 @@ describe("addWishlistItem / updateWishlistItem — commission pricing", () => {
       price: 100000,
       contributed: 105000,
       funded_at: new Date(),
+      image_url: "uploads/wishlist-items/desk.jpg",
       wishlist: {
         user_id: "owner-1",
         slug: "christmas",

@@ -128,21 +128,6 @@ export async function updateWishlistItem(
     const item = await requireOwnedItem(itemId, session.user.id);
     if (!item) return { success: false, error: "Item not found" };
 
-    // An existing item image cannot be removed without a replacement. If the
-    // item currently has a photo and this patch would clear it (empty/null),
-    // reject. Legacy items without a photo are left editable and may receive a
-    // photo here — they are not forced to add one on every edit.
-    if (
-      item.image_url &&
-      parsed.data.imageUrl !== undefined &&
-      !parsed.data.imageUrl
-    ) {
-      return {
-        success: false,
-        error: "Add a replacement photo before removing this item's image.",
-      };
-    }
-
     // Price is locked once funding begins: any contribution (pending intent or
     // completed gift), a funded_at stamp, or any allocation row blocks edits.
     // This strengthens the prior "contributions > 0" guard to cover pending
@@ -158,6 +143,20 @@ export async function updateWishlistItem(
         success: false,
         error: "This item has contributions, so its price is locked",
       };
+    }
+
+    // Every saved item must end up with a photo. `imageUrl` is optional in the
+    // update schema, so a patch that doesn't touch the photo keeps the item's
+    // current image_url; a patch that sets it (to a key or to empty/null)
+    // overrides it. This single check blocks both clearing an existing image
+    // without a replacement and saving a legacy no-image item without adding
+    // one — the strict "mandatory photo on every save" rule.
+    const nextImageUrl =
+      parsed.data.imageUrl !== undefined
+        ? parsed.data.imageUrl || null
+        : item.image_url;
+    if (!nextImageUrl) {
+      return { success: false, error: "Add a photo to save this item." };
     }
 
     // Recompute commission from the (possibly new) original price on unfunded

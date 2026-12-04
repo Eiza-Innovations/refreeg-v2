@@ -13,7 +13,7 @@ import { receiptQueueTabOptions } from "@/lib/options/receipt-review.options";
 import type { ReceiptQueueTab } from "@/types/receipt-types";
 import { ReceiptQueueClient } from "./ReceiptQueueClient";
 
-export const metadata = { title: "Receipts | RefreeG Admin" };
+export const metadata = { title: "Receipts" };
 
 export default async function ReceiptQueuePage({
   searchParams,

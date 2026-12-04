@@ -129,7 +129,7 @@ describe("addWishlistItem — mandatory image", () => {
   });
 });
 
-describe("updateWishlistItem — can't clear an existing image without a replacement", () => {
+describe("updateWishlistItem — every save needs a photo", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (auth as jest.Mock).mockResolvedValue({ user: { id: "owner-1" } });
@@ -145,9 +145,7 @@ describe("updateWishlistItem — can't clear an existing image without a replace
     const result = await updateWishlistItem("item-1", { imageUrl: "" });
 
     expect(result.success).toBe(false);
-    expect(result.error).toBe(
-      "Add a replacement photo before removing this item's image.",
-    );
+    expect(result.error).toBe("Add a photo to save this item.");
     expect(prisma.wishlist_items.update).not.toHaveBeenCalled();
   });
 
@@ -161,9 +159,7 @@ describe("updateWishlistItem — can't clear an existing image without a replace
     const result = await updateWishlistItem("item-1", { imageUrl: null });
 
     expect(result.success).toBe(false);
-    expect(result.error).toBe(
-      "Add a replacement photo before removing this item's image.",
-    );
+    expect(result.error).toBe("Add a photo to save this item.");
     expect(prisma.wishlist_items.update).not.toHaveBeenCalled();
   });
 
@@ -206,21 +202,17 @@ describe("updateWishlistItem — can't clear an existing image without a replace
     expect(updated.image_url).toBe("uploads/wishlist-items/first.jpg");
   });
 
-  it("lets the owner edit a legacy no-image item's name without forcing a photo", async () => {
+  it("refuses to save a legacy no-image item without adding a photo", async () => {
+    // Legacy item has no photo; under the strict rule a name-only edit can't
+    // be saved until a photo is added.
     (prisma.wishlist_items as any).findUnique = jest
       .fn()
       .mockResolvedValue(ownedItem({ image_url: null }));
-    (prisma.wishlist_items.update as jest.Mock).mockImplementation(({ data }) =>
-      Promise.resolve(createdItem(data as Record<string, unknown>)),
-    );
 
     const result = await updateWishlistItem("item-1", { name: "Renamed desk" });
 
-    expect(result.success).toBe(true);
-    const updated = (prisma.wishlist_items.update as jest.Mock).mock.calls[0][0]
-      .data;
-    expect(updated.name).toBe("Renamed desk");
-    // image_url is not in the patch, so it is left untouched.
-    expect(updated).not.toHaveProperty("image_url");
+    expect(result.success).toBe(false);
+    expect(result.error).toBe("Add a photo to save this item.");
+    expect(prisma.wishlist_items.update).not.toHaveBeenCalled();
   });
 });

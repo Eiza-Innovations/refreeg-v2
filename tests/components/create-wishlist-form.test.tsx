@@ -148,11 +148,9 @@ describe("CreateWishlistForm item rows", () => {
     expect(addWishlistItem).not.toHaveBeenCalled();
     // Per-row photo error.
     expect(screen.getByText("Add a photo for every item.")).toBeInTheDocument();
-    // Top-level guidance.
+    // Top-level guidance: specific and singular for one missing photo.
     expect(
-      screen.getByText(
-        "Some items are missing details. Add a photo to every item and check the highlighted fields below.",
-      ),
+      screen.getByText("Add a photo to your item to continue."),
     ).toBeInTheDocument();
   });
 

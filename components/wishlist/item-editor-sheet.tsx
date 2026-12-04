@@ -84,12 +84,9 @@ export function ItemEditorSheet({
   }, [open, item]);
 
   // Validate name/price/note with the schema. The photo is checked separately
-  // in save() because the requirement is conditional: a brand-new item always
-  // needs a photo; an existing item that already has one can't be cleared
-  // without a replacement; a legacy item without a photo may still be edited
-  // (and have a photo added any time). Validating imageUrl through the schema
-  // would flag a legacy no-image item the moment the sheet opens, so it is
-  // omitted here and enforced by the runtime check below.
+  // in save() (always required) rather than through the schema so that opening
+  // the sheet on a legacy no-image item doesn't flag the photo field before the
+  // owner has a chance to add one — the block fires only on Save.
   const itemFieldsSchema = wishlistItemSchema.omit({ imageUrl: true });
   const { errors, validate, clearError } = useValidator({
     store: {
@@ -128,20 +125,11 @@ export function ItemEditorSheet({
 
     if (!validate()) return;
 
-    // Photo requirement, conditional on the item's state:
-    //   - new item: a photo is always required;
-    //   - existing item that already has a photo: can't be cleared without a
-    //     replacement (matches the backend "no clear without replacement" rule);
-    //   - legacy existing item without a photo: may be saved with name/price/
-    //     note edits — the owner can add a photo any time.
-    const hadImage = Boolean(item?.image_url);
-    const requiresImage = !editing || hadImage;
-    if (requiresImage && !imageUrl.trim()) {
-      setPhotoError(
-        hadImage
-          ? "Add a replacement photo before removing this item's image."
-          : "Add a photo for every item.",
-      );
+    // Every item must have a photo to be saved — new items and existing ones
+    // alike. This matches the backend, which rejects any update that would
+    // leave the item without an image. There is no "optional" path here.
+    if (!imageUrl.trim()) {
+      setPhotoError("Add a photo to save this item.");
       return;
     }
     setPhotoError(null);
@@ -227,24 +215,14 @@ export function ItemEditorSheet({
               index={0}
               imageUrl={imageUrl}
               uploading={uploading}
-              required={!editing || Boolean(item?.image_url)}
+              required
               error={photoError ?? undefined}
               onPick={handleFile}
               onRemove={() => {
                 setImageUrl("");
-                // A new item, or an existing item that had a photo, needs a
-                // replacement before it can be saved — surface that the moment
-                // the photo is removed. A legacy no-image item has nothing to
-                // remove, so clear any stale error.
-                if (!editing) {
-                  setPhotoError("Add a photo for every item.");
-                } else if (item?.image_url) {
-                  setPhotoError(
-                    "Add a replacement photo before removing this item's image.",
-                  );
-                } else {
-                  setPhotoError(null);
-                }
+                // A photo is always required to save, so removing it must
+                // surface the replacement prompt immediately.
+                setPhotoError("Add a photo to save this item.");
               }}
             />
           </div>
