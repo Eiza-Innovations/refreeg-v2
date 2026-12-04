@@ -5,7 +5,7 @@ import type { SignupVariant } from "@/types/auth-types";
 
 const variant: SignupVariant = {
   accountType: "individual",
-  prefetchPath: "/auth/signup/organization",
+  switchPath: "/auth/signup/organization",
   brand: {
     headline: "You'll see exactly where it went.",
     subtitle:
@@ -35,7 +35,6 @@ const variant: SignupVariant = {
   switchPrompt: {
     text: "Registering as an organization?",
     linkLabel: "Create an organization account",
-    href: "/auth/signup/organization",
   },
   divider: "Or use your email",
   emailLabel: "Email Address",

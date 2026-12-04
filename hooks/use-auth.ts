@@ -15,6 +15,7 @@ import {
   checkCauseUserLoginAction,
 } from "@/actions/users/auth-actions";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
+import { withQuery } from "@/lib/auth/with-query";
 
 export function useAuth() {
   const { user, isLoading, isAuthenticated } = useAuthContext();
@@ -35,11 +36,12 @@ export function useAuth() {
           description: `We found your campaign "${causeCheck.causeTitle}". Please set up a new password to continue.`,
         });
 
-        const targetUrl = `/auth/update-password?token=${encodeURIComponent(
-          causeCheck.token,
-        )}&flow=cause-profile&email=${encodeURIComponent(normalizedEmail)}${
-          redirectTo ? `&redirect=${encodeURIComponent(redirectTo)}` : ""
-        }`;
+        const targetUrl = withQuery("/auth/update-password", {
+          token: causeCheck.token,
+          flow: "cause-profile",
+          email: normalizedEmail,
+          redirect: redirectTo,
+        });
 
         window.location.href = targetUrl;
         return;
@@ -140,9 +142,9 @@ export function useAuth() {
   const signInWithGoogle = async (redirectTo?: string | null) => {
     try {
       const target = safeRedirect(redirectTo);
-      const callbackUrl = target
-        ? `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(target)}`
-        : `${window.location.origin}/auth/callback`;
+      const callbackUrl = withQuery(`${window.location.origin}/auth/callback`, {
+        redirect: target,
+      });
 
       await fetch("/api/auth/pre-signin-cleanup", {
         method: "POST",
@@ -214,9 +216,7 @@ export function useAuth() {
 
       if (!loginRes?.error) {
         const target = safeRedirect(options?.redirect);
-        window.location.href = target
-          ? `/onboarding?redirect=${encodeURIComponent(target)}`
-          : "/onboarding";
+        window.location.href = withQuery("/onboarding", { redirect: target });
         return;
       }
     }

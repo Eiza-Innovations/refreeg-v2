@@ -3,6 +3,7 @@
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
+import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { Heading, Lead } from "@/components/marketing/Typography";
@@ -16,6 +17,7 @@ import { AuthStepProgress } from "@/components/auth/AuthStepProgress";
 import { AuthTrustNote } from "@/components/auth/AuthTrustNote";
 import { SocialSignInButtons } from "@/components/auth/SocialSignInButtons";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
+import { withQuery } from "@/lib/auth/with-query";
 import { useSignupForm } from "@/hooks/use-signup-form";
 import type { SignupVariant } from "@/types/auth-types";
 
@@ -29,6 +31,7 @@ export function SignupScreen({ variant }: { variant: SignupVariant }) {
     termsError,
     loadingType,
     redirect,
+    switchHref,
     handleGoogleSignIn,
     handleSubmit,
   } = useSignupForm(variant);
@@ -56,11 +59,14 @@ export function SignupScreen({ variant }: { variant: SignupVariant }) {
           {variant.title}
         </Heading>
         <Lead className="mt-2 text-sm text-ink/70 md:text-sm">
-          Already have one? <AuthLink href="/auth/signin">Sign in</AuthLink>
+          Already have one?{" "}
+          <AuthLink href={withQuery("/auth/signin", { redirect })}>
+            Sign in
+          </AuthLink>
         </Lead>
         <Lead className="mt-1 text-sm text-ink/70 md:text-sm">
           {variant.switchPrompt.text}{" "}
-          <AuthLink href={variant.switchPrompt.href}>
+          <AuthLink href={switchHref}>
             {variant.switchPrompt.linkLabel}
           </AuthLink>
         </Lead>
@@ -105,15 +111,13 @@ export function SignupScreen({ variant }: { variant: SignupVariant }) {
         />
 
         <div className="flex items-start gap-2.5 pt-2">
-          {}
-          <input
+          <Checkbox
             id="agreeTerms"
-            type="checkbox"
             checked={form.agreeTerms}
-            onChange={(event) =>
-              setFormFields("agreeTerms", event.target.checked)
+            onCheckedChange={(checked) =>
+              setFormFields("agreeTerms", checked === true)
             }
-            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-ink"
+            className="mt-0.5 border-ink data-[state=checked]:bg-ink data-[state=checked]:text-ink-foreground"
           />
           <Label
             htmlFor="agreeTerms"
@@ -140,11 +144,7 @@ export function SignupScreen({ variant }: { variant: SignupVariant }) {
             action={
               submitError.includes("already exists") ? (
                 <AuthLink
-                  href={
-                    redirect
-                      ? `/auth/signin?redirect=${encodeURIComponent(redirect)}`
-                      : "/auth/signin"
-                  }
+                  href={withQuery("/auth/signin", { redirect })}
                   className="shrink-0"
                 >
                   Sign in

@@ -9,6 +9,9 @@ describe("safeRedirect", () => {
     expect(safeRedirect("//evil.com")).toBeNull();
     expect(safeRedirect("https://evil.com")).toBeNull();
     expect(safeRedirect("evil")).toBeNull();
+    // Browsers normalise both of these into `//evil.com`.
+    expect(safeRedirect("/\\evil.com")).toBeNull();
+    expect(safeRedirect("/\t/evil.com")).toBeNull();
   });
 
   it("rejects empty values", () => {

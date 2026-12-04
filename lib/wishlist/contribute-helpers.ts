@@ -3,6 +3,7 @@ import { WISHLIST_CONTRIBUTION_MIN } from "@/lib/schemas/wishlist.schema";
 import { itemRemaining, otherRemaining } from "@/lib/wishlist/remaining";
 import { wishlistPublicPath } from "@/lib/wishlist/slug";
 import type { WishlistItem } from "@/types";
+import { withQuery } from "@/lib/auth/with-query";
 
 export type PaymentProvider = "paystack" | "flutterwave";
 
@@ -115,9 +116,9 @@ export function buildSignInHref(args: {
   if (args.amount >= WISHLIST_CONTRIBUTION_MIN) {
     params.set("amount", String(args.amount));
   }
-  return `/auth/signin?redirect=${encodeURIComponent(
-    `${backPath}?${params.toString()}`,
-  )}`;
+  return withQuery("/auth/signin", {
+    redirect: `${backPath}?${params.toString()}`,
+  });
 }
 
 export function buildReceivedCallbackUrl(
