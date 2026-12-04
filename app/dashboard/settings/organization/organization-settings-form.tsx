@@ -13,6 +13,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
+import { ImageCropDialog } from "@/components/media/ImageCropDialog";
+import { useImageCrop } from "@/hooks/use-image-crop";
+import { imageSpaces } from "@/lib/media/image-spaces";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { Field, Preference } from "./organization-fields";
 import { OrganizationInviteCard } from "./organization-invite-card";
@@ -128,9 +131,7 @@ export function OrganizationSettingsForm({
     );
   };
 
-  const uploadLogo = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const uploadLogo = async (file: File) => {
     setIsUploading(true);
     const result = await uploadOrganizationLogo(file);
     setIsUploading(false);
@@ -145,8 +146,11 @@ export function OrganizationSettingsForm({
         variant: "destructive",
       });
     }
-    event.target.value = "";
   };
+
+  const logoCrop = useImageCrop({
+    onComplete: ([file]) => void uploadLogo(file),
+  });
 
   const logoSrc = getMediaUrl(workspace.logoUrl);
 
@@ -195,7 +199,11 @@ export function OrganizationSettingsForm({
                     ref={fileInputRef}
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
-                    onChange={uploadLogo}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (file) void logoCrop.cropFiles([file]);
+                    }}
                     className="sr-only"
                   />
                 </div>
@@ -335,6 +343,8 @@ export function OrganizationSettingsForm({
           </CardContent>
         </Card>
       </div>
+
+      <ImageCropDialog {...logoCrop.dialogProps} space={imageSpaces.logo} />
 
       <div className="space-y-6">
         <OrganizationTeamCard

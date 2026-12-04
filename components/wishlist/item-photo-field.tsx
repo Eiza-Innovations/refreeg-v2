@@ -7,6 +7,9 @@ import { ImagePlus, Loader2 } from "lucide-react";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { labelClass } from "@/components/wishlist/form-classes";
+import { ImageCropDialog } from "@/components/media/ImageCropDialog";
+import { useImageCrop } from "@/hooks/use-image-crop";
+import { imageSpaces } from "@/lib/media/image-spaces";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { WISHLIST_IMAGE_ACCEPT } from "@/lib/wishlist/item-image-upload";
 import { cn } from "@/lib/utils";
@@ -32,6 +35,7 @@ export function ItemPhotoField({
 }: ItemPhotoFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const pick = () => inputRef.current?.click();
+  const crop = useImageCrop({ onComplete: ([file]) => onPick(file) });
   const preview = imageUrl ? getMediaUrl(imageUrl) : null;
 
   return (
@@ -55,7 +59,7 @@ export function ItemPhotoField({
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
-          if (file) onPick(file);
+          if (file) void crop.cropFiles([file]);
         }}
       />
       {preview ? (
@@ -109,6 +113,7 @@ export function ItemPhotoField({
         </button>
       )}
       <FieldError message={error} />
+      <ImageCropDialog {...crop.dialogProps} space={imageSpaces.wishlistItem} />
     </div>
   );
 }
