@@ -1,9 +1,11 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { signOut } from "next-auth/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   completeOnboarding,
   createOnboardingProfile,
   getOnboardingProgress,
+  saveStep1Progress,
   saveStep2Progress,
 } from "@/actions/users/profile-actions";
 import { useOnboarding } from "@/hooks/use-onboarding";
@@ -31,6 +33,7 @@ const mockSession: { current: object } = {
   },
 };
 jest.mock("next-auth/react", () => ({
+  signOut: jest.fn(),
   useSession: () => mockSession.current,
 }));
 jest.mock("@/hooks/use-toast", () => ({ toast: jest.fn() }));
@@ -53,9 +56,11 @@ jest.mock("@/actions/users/profile-actions", () => ({
       },
     },
   }),
-  saveStep1Progress: jest.fn().mockResolvedValue(undefined),
-  saveStep2Progress: jest.fn().mockResolvedValue(undefined),
-  createOnboardingProfile: jest.fn().mockResolvedValue({}),
+  saveStep1Progress: jest.fn().mockResolvedValue({ success: true }),
+  saveStep2Progress: jest.fn().mockResolvedValue({ success: true }),
+  createOnboardingProfile: jest
+    .fn()
+    .mockResolvedValue({ success: true, data: {} }),
   completeOnboarding: jest.fn().mockResolvedValue(undefined),
 }));
 
@@ -193,7 +198,8 @@ describe("useOnboarding", () => {
   it("saves the profile with its S3 photo key, syncs state, and moves to kyc", async () => {
     const s3Key = "uploads/profiles/u1/u1/images/avatar.jpg";
     (createOnboardingProfile as jest.Mock).mockResolvedValueOnce({
-      profilePhoto: s3Key,
+      success: true,
+      data: { profilePhoto: s3Key },
     });
     const { result } = renderHook(() => useOnboarding(), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -221,6 +227,183 @@ describe("useOnboarding", () => {
     );
     expect(result.current.onboardingData.profile.profilePhoto).toBe(s3Key);
     expect(result.current.onboardingData.profile.username).toBe("ada_obi");
+  });
+
+  it("stays on the step and exposes a validation error", async () => {
+    (createOnboardingProfile as jest.Mock).mockResolvedValueOnce({
+      success: false,
+      error: "This username is already taken. Please choose another.",
+    });
+    const { result } = renderHook(() => useOnboarding(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const stepBefore = result.current.currentStepId;
+
+    act(() => {
+      result.current.handleProfileSubmit({
+        firstName: "Ada",
+        lastName: "Obi",
+        username: "ada_obi",
+        location: "Nigeria",
+        phone: "+2348034128890",
+        email: "ada@example.com",
+        profilePhoto: null,
+      });
+    });
+
+    await waitFor(() =>
+      expect(result.current.profileError).toBe(
+        "This username is already taken. Please choose another.",
+      ),
+    );
+    expect(result.current.currentStepId).toBe(stepBefore);
+  });
+
+  it("clears the error and moves on when the retry succeeds", async () => {
+    (createOnboardingProfile as jest.Mock).mockResolvedValueOnce({
+      success: false,
+      error: "Username must be 30 characters or fewer",
+    });
+    const { result } = renderHook(() => useOnboarding(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const submission = {
+      firstName: "Ada",
+      lastName: "Obi",
+      username: "ada_obi",
+      location: "Nigeria",
+      phone: "+2348034128890",
+      email: "ada@example.com",
+      profilePhoto: null,
+    };
+
+    act(() => {
+      result.current.handleProfileSubmit(submission);
+    });
+    await waitFor(() => expect(result.current.profileError).toBeDefined());
+
+    act(() => {
+      result.current.handleProfileSubmit(submission);
+    });
+
+    await waitFor(() => expect(result.current.currentStepId).toBe("kyc"));
+    expect(result.current.profileError).toBeUndefined();
+  });
+
+  it("drops the save error once the profile is edited", async () => {
+    (createOnboardingProfile as jest.Mock).mockResolvedValueOnce({
+      success: false,
+      error: "This username is already taken. Please choose another.",
+    });
+    const { result } = renderHook(() => useOnboarding(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    act(() => {
+      result.current.handleProfileSubmit({
+        firstName: "Ada",
+        lastName: "Obi",
+        username: "ada_obi",
+        location: "Nigeria",
+        phone: "+2348034128890",
+        email: "ada@example.com",
+        profilePhoto: null,
+      });
+    });
+    await waitFor(() => expect(result.current.profileError).toBeDefined());
+
+    act(() => {
+      result.current.updateOnboardingData("profile", {
+        ...result.current.onboardingData.profile,
+        username: "ada_obi_2",
+      });
+    });
+
+    await waitFor(() => expect(result.current.profileError).toBeUndefined());
+  });
+
+  it("signs out when the save says the session ended", async () => {
+    (createOnboardingProfile as jest.Mock).mockResolvedValueOnce({
+      success: false,
+      error: "Your session is no longer valid. Please sign in again.",
+      sessionEnded: true,
+    });
+    const { result } = renderHook(() => useOnboarding(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    act(() => {
+      result.current.handleProfileSubmit({
+        firstName: "Ada",
+        lastName: "Obi",
+        username: "ada_obi",
+        location: "Nigeria",
+        phone: "+2348034128890",
+        email: "ada@example.com",
+        profilePhoto: null,
+      });
+    });
+
+    await waitFor(() =>
+      expect(signOut).toHaveBeenCalledWith({
+        redirectTo: "/auth/signin?redirect=%2Fonboarding&reason=session-ended",
+      }),
+    );
+  });
+
+  it.each([
+    [
+      "account type",
+      saveStep1Progress,
+      (state: ReturnType<typeof useOnboarding>) =>
+        state.handleStep1Next("individual"),
+    ],
+    [
+      "gender",
+      saveStep2Progress,
+      (state: ReturnType<typeof useOnboarding>) =>
+        state.handleStep2Next("female"),
+    ],
+  ])(
+    "signs out when the %s step says the session ended",
+    async (_label, action, submit) => {
+      (action as jest.Mock).mockResolvedValueOnce({
+        success: false,
+        error: "Your session is no longer valid. Please sign in again.",
+        sessionEnded: true,
+      });
+      const { result } = renderHook(() => useOnboarding(), { wrapper });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      const stepBefore = result.current.currentStepId;
+
+      act(() => {
+        submit(result.current);
+      });
+
+      await waitFor(() =>
+        expect(signOut).toHaveBeenCalledWith({
+          redirectTo:
+            "/auth/signin?redirect=%2Fonboarding&reason=session-ended",
+        }),
+      );
+      expect(result.current.currentStepId).toBe(stepBefore);
+    },
+  );
+
+  it("shows a step save failure on the step without signing out", async () => {
+    (saveStep2Progress as jest.Mock).mockResolvedValueOnce({
+      success: false,
+      error: "Could not save your gender.",
+    });
+    const { result } = renderHook(() => useOnboarding(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const stepBefore = result.current.currentStepId;
+
+    act(() => {
+      result.current.handleStep2Next("female");
+    });
+
+    await waitFor(() =>
+      expect(result.current.genderError).toBe("Could not save your gender."),
+    );
+    expect(result.current.currentStepId).toBe(stepBefore);
+    expect(signOut).not.toHaveBeenCalled();
   });
 
   it("completes onboarding and goes to the requested redirect", async () => {

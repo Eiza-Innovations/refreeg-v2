@@ -12,7 +12,7 @@ jest.mock("@/actions/admin/role-actions", () => ({
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     cause: { findUnique: jest.fn() },
-    cause_proof_updates: { create: jest.fn() },
+    $transaction: jest.fn(),
   },
 }));
 
@@ -70,5 +70,34 @@ describe("submitProofUpdate with pre-uploaded keys", () => {
   it("rejects a value that isn't an upload descriptor", async () => {
     const result = await submitProofUpdate(form("not json"));
     expect(result).toEqual({ success: false, error: "Invalid upload." });
+  });
+
+  it("saves the receipt and links its milestone in one transaction", async () => {
+    const tx = {
+      campaign_proof_updates: {
+        create: jest.fn().mockResolvedValue({ id: "update-1" }),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      campaign_proof_requirements: {
+        findFirst: jest.fn().mockResolvedValue({ id: "req-1" }),
+        updateMany: jest.fn(),
+      },
+    };
+    (prisma.$transaction as jest.Mock).mockImplementation((run) => run(tx));
+
+    const result = await submitProofUpdate(
+      form(
+        JSON.stringify({
+          key: "uploads/causes/user-1/cause-1/documents/x.pdf",
+          name: "x.pdf",
+        }),
+      ),
+    );
+
+    expect(result).toEqual({ success: true });
+    expect(tx.campaign_proof_requirements.updateMany).toHaveBeenCalledWith({
+      where: { id: "req-1", status: "pending" },
+      data: { status: "submitted", submitted_update_id: "update-1" },
+    });
   });
 });

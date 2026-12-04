@@ -7,11 +7,12 @@ import { Loader2, Timer } from "lucide-react";
 import { AuthLink } from "@/components/auth/AuthLink";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { AuthStepProgress } from "@/components/auth/AuthStepProgress";
-import { Heading, Lead } from "@/components/marketing/Typography";
+import { Heading, Lead, Span } from "@/components/marketing/Typography";
 import { BeatOtpInput } from "@/components/ui/beat-otp-input";
 import { Button } from "@/components/ui/button";
 import { formatCountdown, useVerifyOtp } from "@/hooks/use-verify-otp";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
+import { withQuery } from "@/lib/auth/with-query";
 import { toast } from "sonner";
 
 function VerifyOtpContent() {
@@ -32,9 +33,10 @@ function VerifyOtpContent() {
     email,
     redirect,
   });
-  const restartHref = redirect
-    ? `/auth/signup?redirect=${encodeURIComponent(redirect)}`
-    : "/auth/signup";
+  const signupPath =
+    searchParams.get("type") === "organization"
+      ? "/auth/signup/organization"
+      : "/auth/signup";
 
   const handleVerifySubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -60,8 +62,8 @@ function VerifyOtpContent() {
           Enter your code
         </Heading>
         <Lead className="mt-2 text-sm text-ink/70 md:text-sm">
-          Sent to <span className="font-medium text-ink">{email}</span> ·{" "}
-          <AuthLink href={`/auth/signup?email=${encodeURIComponent(email)}`}>
+          Sent to <Span className="font-medium text-ink">{email}</Span> ·{" "}
+          <AuthLink href={withQuery(signupPath, { email, redirect })}>
             Change email
           </AuthLink>
         </Lead>
@@ -84,7 +86,7 @@ function VerifyOtpContent() {
         {restartRequired ? (
           <Button asChild variant="ink" className="h-12 w-full rounded-md">
             <AuthLink
-              href={restartHref}
+              href={withQuery(signupPath, { redirect })}
               className="font-medium text-ink-foreground no-underline hover:no-underline"
             >
               Start over
@@ -95,7 +97,7 @@ function VerifyOtpContent() {
             <div className="flex items-center gap-2 text-xs text-ink/55">
               <Timer className="h-4 w-4 shrink-0 text-ink/45" />
               {cooldown > 0 ? (
-                <span>Resend code in {formatCountdown(cooldown)}</span>
+                <Span>Resend code in {formatCountdown(cooldown)}</Span>
               ) : (
                 <Button
                   type="button"

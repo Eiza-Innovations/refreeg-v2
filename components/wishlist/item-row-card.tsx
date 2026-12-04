@@ -8,8 +8,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { inputClass, labelClass } from "@/components/wishlist/form-classes";
 import { ItemPhotoField } from "@/components/wishlist/item-photo-field";
+import { formatNaira } from "@/components/giving/format";
 import { formatThousands } from "@/lib/format-number-input";
 import type { ItemRow, RowFieldErrors } from "@/lib/wishlist/item-rows";
+import {
+  previewItemPricing,
+  COMMISSION_COPY,
+} from "@/lib/wishlist/commission-ui";
 import { cn } from "@/lib/utils";
 
 export interface ItemRowCardProps {
@@ -35,6 +40,11 @@ export function ItemRowCard({
   onPickImage,
   onRemoveImage,
 }: ItemRowCardProps) {
+  // Live commission + gross-target preview for the price being typed. The price
+  // input always holds the ORIGINAL price; the target is shown alongside so the
+  // creator sees the 5% markup without it being fed back into the field.
+  const livePreview = previewItemPricing(Number(row.price) || 0);
+
   return (
     <div className="rounded-lg border border-hairline bg-surface p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3">
@@ -58,6 +68,8 @@ export function ItemRowCard({
           index={index}
           imageUrl={row.imageUrl}
           uploading={row.uploading}
+          required
+          error={errors?.image}
           onPick={onPickImage}
           onRemove={onRemoveImage}
         />
@@ -96,6 +108,23 @@ export function ItemRowCard({
           />
           <FieldError message={errors?.price} />
         </div>
+
+        {livePreview.enabled && Number(row.price) > 0 && (
+          <div className="rounded-lg border border-hairline bg-bone/40 p-3 text-[13px] text-ink/75">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-medium text-ink">
+              <span>Funding target:</span>
+              <span className="tabular-nums">
+                {formatNaira(livePreview.fundingTarget)}
+              </span>
+              <span className="font-normal text-ink/50">
+                (incl. {formatNaira(livePreview.commission)} RefreeG commission)
+              </span>
+            </div>
+            <p className="mt-1 text-[12px] leading-5 text-ink/55">
+              {COMMISSION_COPY}
+            </p>
+          </div>
+        )}
 
         <div className="space-y-2">
           <Label htmlFor={`item-note-${index}`} className={labelClass}>

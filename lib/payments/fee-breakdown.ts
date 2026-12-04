@@ -106,27 +106,28 @@ export function grossUpProviderFeeForTarget(
   return Math.min(totalWithFlat - netTarget, PAYSTACK_LOCAL_FEE_CAP_NAIRA);
 }
 
-/**
- * Single authoritative fee and split breakdown shared across web, mobile,
- * provider initializers, and webhook verifiers.
- * Service fees are capped independently of processing fees so campaigns always
- * receive the full `donationAmount` and RefreeG clears `serviceFee + tipAmount`.
- */
+/** Prices checkout and includes wishlist commission in RefreeG's split share. */
 export function calculatePaymentBreakdown({
   amount,
   provider = "paystack",
   tipAmount = 0,
   isInternational = false,
+  commission = 0,
   flutterwaveFeeBearer = resolveFlutterwaveFeeBearer(),
 }: PaymentBreakdownInput): PaymentFeeBreakdown {
   const safeDonation = Number.isFinite(amount) && amount > 0 ? amount : 0;
   const safeTip = Number.isFinite(tipAmount) && tipAmount > 0 ? tipAmount : 0;
+  const safeCommission =
+    Number.isFinite(commission) && commission > 0 ? commission : 0;
   const normalizedIntl = Boolean(isInternational);
   // Flutterwave adds its own fee at checkout when the customer bears it, so we must not gross it up.
   const gatewayAddsFee =
     provider === "flutterwave" && flutterwaveFeeBearer === "customer";
 
   const serviceFee = safeDonation > 0 ? rawServiceFee(safeDonation) : 0;
+  // The provider fee is grossed up on (donation + service + tip). Commission is
+  // settled inside the creator subaccount's reduced share, not added to the
+  // gross-up base, so it does not change the processor fee on a given gift.
   const netTarget = safeDonation + serviceFee + safeTip;
   const providerFee =
     safeDonation > 0 && !gatewayAddsFee
@@ -134,18 +135,15 @@ export function calculatePaymentBreakdown({
       : 0;
 
   const totalCharge = safeDonation + serviceFee + providerFee + safeTip;
-  const platformNetShare = serviceFee + safeTip;
-  // Paystack routes transaction_charge: platformNetShare with bearer: "subaccount"
-  // so gateway fee variance settles from the campaign subaccount; Flutterwave uses
-  // flat transaction_charge: providerSplitCharge (serviceFee + providerFee + tipAmount),
-  // where providerFee is 0 when Flutterwave bills the donor directly.
-  const providerSplitCharge = serviceFee + providerFee + safeTip;
+  const platformNetShare = serviceFee + safeCommission + safeTip;
+  const providerSplitCharge = platformNetShare + providerFee;
 
   return {
     donationAmount: safeDonation,
     serviceFee,
     providerFee,
     tipAmount: safeTip,
+    commission: safeCommission,
     totalCharge,
     platformNetShare,
     providerSplitCharge,
@@ -196,6 +194,7 @@ export function resolveProviderChargeSplit(
     provider,
     tipAmount: input.tipAmount ?? 0,
     isInternational,
+    commission: input.commission,
     flutterwaveFeeBearer: input.flutterwaveFeeBearer,
   });
 
@@ -217,11 +216,11 @@ export function resolveProviderChargeSplit(
   const serviceFee = input.serviceFee ?? defaults.serviceFee;
   const providerFee =
     input.providerFee ?? (hasExplicitFees ? 0 : defaults.providerFee);
-  const tipAmount = defaults.tipAmount;
+  const { tipAmount, commission } = defaults;
   const totalCharge =
     defaults.donationAmount + serviceFee + providerFee + tipAmount;
-  const platformNetShare = serviceFee + tipAmount;
-  const providerSplitCharge = serviceFee + providerFee + tipAmount;
+  const platformNetShare = serviceFee + commission + tipAmount;
+  const providerSplitCharge = platformNetShare + providerFee;
 
   const channels = input.channels?.length
     ? [...input.channels]
@@ -234,6 +233,7 @@ export function resolveProviderChargeSplit(
     serviceFee,
     providerFee,
     tipAmount,
+    commission,
     isInternational,
     channels,
   };

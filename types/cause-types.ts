@@ -44,7 +44,7 @@ export interface Cause {
   faqs?: { question: string; answer: string }[];
   profiles?: {
     full_name: string;
-    email: string;
+    email?: string;
     profile_photo: string | null;
     is_verified?: boolean;
   };
@@ -103,8 +103,6 @@ export interface CauseFormData {
 export interface CauseFilterOptions {
   category?: string;
   categories?: string[];
-  status?: CauseStatus;
-  userId?: string;
   limit?: number;
   offset?: number;
   search?: string;
@@ -224,6 +222,7 @@ export type MyCauseCardProps = {
     | "rejection_reason"
   >;
   hasCryptoDonations?: boolean;
+  pendingMilestones?: number[];
 };
 
 export interface MyCausesListProps {

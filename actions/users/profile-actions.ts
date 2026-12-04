@@ -10,6 +10,7 @@ import {
   completeOnboardingCore,
   createOnboardingProfileCore,
   mapPrismaToProfile,
+  OnboardingValidationError,
   saveStep1ProgressCore,
   saveStep2ProgressCore,
   updateBankDetailsCore,
@@ -21,6 +22,12 @@ import type {
   BankDetailsFormData,
   OnboardingProfileData,
 } from "@/types";
+import { SESSION_ENDED_MESSAGE } from "@/lib/auth/session-ended";
+import type {
+  OnboardingProfileResult,
+  OnboardingWriteResult,
+  Step1Meta,
+} from "@/types/onboarding-types";
 import { KycStatus, KycVerification } from "@/types/kyc-types";
 import {
   kycUserIdSchema,
@@ -33,6 +40,10 @@ async function assertSelf(userId: string): Promise<void> {
   if (!sessionUserId) {
     throw new Error("You need to be signed in.");
   }
+  assertOwnProfile(sessionUserId, userId);
+}
+
+function assertOwnProfile(sessionUserId: string, userId: string): void {
   if (userId !== sessionUserId) {
     throw new Error("You can only manage your own profile.");
   }
@@ -141,21 +152,48 @@ export async function clearBankDetails(userId: string): Promise<Profile> {
   }
 }
 
+/** Runs an onboarding save, returning failures the person needs to see. */
+async function runOnboardingWrite<T>(
+  userId: string,
+  write: () => Promise<T>,
+): Promise<OnboardingWriteResult<T>> {
+  // A deleted account has no session, and a thrown message would be hidden.
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { success: false, error: SESSION_ENDED_MESSAGE, sessionEnded: true };
+  }
+  assertOwnProfile(session.user.id, userId);
+  try {
+    return { success: true, data: await write() };
+  } catch (error) {
+    // Thrown messages are hidden in production, so hand these back instead.
+    if (error instanceof OnboardingValidationError) {
+      return {
+        success: false,
+        error: error.message,
+        ...(error.statusCode === 401 && { sessionEnded: true }),
+      };
+    }
+    throw error;
+  }
+}
+
 export async function createOnboardingProfile(
   userId: string,
   profileData: OnboardingProfileData,
   oauthAvatarUrl?: string | null,
-): Promise<any> {
-  await assertSelf(userId);
-  const data = await createOnboardingProfileCore(
-    userId,
-    profileData,
-    oauthAvatarUrl,
-  );
+): Promise<OnboardingWriteResult<OnboardingProfileResult>> {
+  return runOnboardingWrite(userId, async () => {
+    const data = await createOnboardingProfileCore(
+      userId,
+      profileData,
+      oauthAvatarUrl,
+    );
 
-  revalidatePath("/dashboard");
-  revalidatePath("/");
-  return data;
+    revalidatePath("/dashboard");
+    revalidatePath("/");
+    return data;
+  });
 }
 
 async function hasCompletedOnboardingOrThrow(userId: string): Promise<boolean> {
@@ -375,20 +413,22 @@ export async function getOnboardingData(userId: string): Promise<{
 export async function saveStep1Progress(
   userId: string,
   accountType: string,
-  meta?: { organizationPurpose?: string },
-): Promise<void> {
-  await assertSelf(userId);
-  await saveStep1ProgressCore(userId, accountType, meta);
-  revalidatePath("/onboarding");
+  meta?: Step1Meta,
+): Promise<OnboardingWriteResult> {
+  return runOnboardingWrite(userId, async () => {
+    await saveStep1ProgressCore(userId, accountType, meta);
+    revalidatePath("/onboarding");
+  });
 }
 
 export async function saveStep2Progress(
   userId: string,
   gender: string,
-): Promise<void> {
-  await assertSelf(userId);
-  await saveStep2ProgressCore(userId, gender);
-  revalidatePath("/onboarding");
+): Promise<OnboardingWriteResult> {
+  return runOnboardingWrite(userId, async () => {
+    await saveStep2ProgressCore(userId, gender);
+    revalidatePath("/onboarding");
+  });
 }
 
 export async function checkUsernameAvailability(

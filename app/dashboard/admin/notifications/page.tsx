@@ -3,7 +3,7 @@ import { EmailAdminTabs } from "@/components/admin/email/EmailAdminTabs";
 import { WorkspaceFrame } from "@/components/admin/workspace/workspace-frame";
 import { Heading, P } from "@/components/marketing/Typography";
 
-export const metadata = { title: "Email | RefreeG Admin" };
+export const metadata = { title: "Email" };
 
 export default function AdminNotificationsPage() {
   return (

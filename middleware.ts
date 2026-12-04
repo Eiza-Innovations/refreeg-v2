@@ -35,6 +35,9 @@ const PUBLIC_API_PREFIXES = [
   "/api/funnel",
 ];
 
+// Matched exactly, so nothing nested or similarly named becomes public.
+const PUBLIC_API_ROUTES = ["/api/search"];
+
 function absoluteUrl(path: string, req: Request): URL {
   const host =
     req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
@@ -72,9 +75,9 @@ const handleAuth = auth(async (req) => {
   const user = req.auth?.user;
 
   if (pathname.startsWith("/api")) {
-    const isPublicApi = PUBLIC_API_PREFIXES.some((prefix) =>
-      pathname.startsWith(prefix),
-    );
+    const isPublicApi =
+      PUBLIC_API_ROUTES.includes(pathname) ||
+      PUBLIC_API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
     if (!isPublicApi && !user) {
       return NextResponse.json(

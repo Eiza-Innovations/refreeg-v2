@@ -8,7 +8,7 @@
 const mockCreateDonation = jest.fn();
 const mockVerifyTransactionFull = jest.fn();
 
-jest.mock("@/actions/donations/donation-actions", () => ({
+jest.mock("@/lib/donations/create-donation", () => ({
   createDonation: (...args: any[]) => mockCreateDonation(...args),
 }));
 

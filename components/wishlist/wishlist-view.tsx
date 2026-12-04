@@ -194,8 +194,8 @@ export function WishlistView({
         <Eyebrow className="text-forest">
           {seasonal ? (
             <>
-              The Refreeg holiday{" "}
-              <span className="italic text-brand-blue">wishlist</span>
+              The Refreeg{" "}
+              <span className="italic text-brand-blue">Wishlist</span>
             </>
           ) : (
             <>

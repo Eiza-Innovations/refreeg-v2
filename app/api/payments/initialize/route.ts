@@ -3,7 +3,10 @@ import { initializeTransaction } from "@/services/payment-provider";
 import type { PaymentProviderType, TransactionData } from "@/types";
 import { assertCauseAcceptingDonations } from "@/lib/causes/proof-milestones";
 import { assertWishlistAcceptingGifts } from "@/lib/wishlist/giving";
-import type { WishlistOwnerSnapshot } from "@/types/wishlist-types";
+import type {
+  WishlistGiftQuote,
+  WishlistOwnerSnapshot,
+} from "@/types/wishlist-types";
 import { calculatePaymentBreakdown } from "@/lib/payments/fee-breakdown";
 import {
   isAllowedPlan,
@@ -131,6 +134,7 @@ export async function POST(request: NextRequest) {
     data.tipAmount = parsedTip;
 
     let wishlistOwner: WishlistOwnerSnapshot | null = null;
+    let wishlistQuote: WishlistGiftQuote | null = null;
     if (hasWishlistItemId) {
       try {
         const snapshot = await assertWishlistAcceptingGifts(
@@ -138,6 +142,7 @@ export async function POST(request: NextRequest) {
           numAmount,
         );
         wishlistOwner = snapshot.owner;
+        wishlistQuote = snapshot.quote;
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : "Invalid wishlist";
         return NextResponse.json({ error: message }, { status: 400 });
@@ -157,6 +162,14 @@ export async function POST(request: NextRequest) {
     }
 
     data.isInternational = Boolean(data.isInternational);
+    // Wishlist commission: fold the quoted commission into RefreeG's provider
+    // split share so the creator subaccount receives (gross - commission) = net
+    // directly at settlement. Campaigns leave commission unset (0) and are
+    // byte-for-byte unchanged. The giver's total charge is NOT affected —
+    // commission is carved out of the gross gift, not added on top.
+    const wishlistCommission = wishlistQuote?.commissionTotal || undefined;
+    data.commission = wishlistCommission;
+
     const ownerUser = await loadOwnerUser(data.causeId, wishlistOwner);
     const selection = selectPaymentProvider({
       isInternational: data.isInternational,
@@ -194,6 +207,8 @@ export async function POST(request: NextRequest) {
 
     let response;
     let activeProvider: PaymentProviderType | null = null;
+    let activeBreakdown: ReturnType<typeof calculatePaymentBreakdown> | null =
+      null;
     let lastFailedProvider: PaymentProviderType | null = null;
 
     for (const candidate of candidates) {
@@ -202,6 +217,7 @@ export async function POST(request: NextRequest) {
         provider: candidate,
         tipAmount: parsedTip,
         isInternational: data.isInternational,
+        commission: wishlistCommission,
       });
       const subaccounts = await resolvePayoutSubaccount({
         provider: candidate,
@@ -222,6 +238,7 @@ export async function POST(request: NextRequest) {
       try {
         response = await initializeTransaction(attemptData, candidate);
         activeProvider = candidate;
+        activeBreakdown = breakdown;
         if (candidate === "paystack") {
           recordPaystackSuccess();
         }
@@ -237,7 +254,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (!response || !activeProvider) {
+    if (!response || !activeProvider || !activeBreakdown) {
       if (lastFailedProvider === "paystack" && candidates.length === 1) {
         return PAYSTACK_UNAVAILABLE_RESPONSE(false);
       }
@@ -250,6 +267,26 @@ export async function POST(request: NextRequest) {
     if (data.wishlistItemId) {
       const donorEmail = data.email;
       const recordedProvider = activeProvider;
+      const quoteSnapshot = wishlistQuote
+        ? {
+            wishlistId: wishlistQuote.wishlistId,
+            ownerUserId: wishlistOwner?.id ?? "",
+            creatorNet: wishlistQuote.netTotal,
+            commission: wishlistQuote.commissionTotal,
+            serviceFee: activeBreakdown.serviceFee,
+            quotedProcessorFee: activeBreakdown.providerFee,
+            totalCharged: activeBreakdown.totalCharge,
+            pricingVersion: wishlistQuote.parts.some((p) => p.commission > 0)
+              ? 2
+              : 1,
+            destinationSnapshot:
+              recordedProvider === "paystack"
+                ? (wishlistOwner?.subAccountCode ?? null)
+                : (wishlistOwner?.flutterwaveSubAccountId ??
+                  wishlistOwner?.subAccountCode ??
+                  null),
+          }
+        : undefined;
       import("@/actions/wishlists/wishlist-actions")
         .then(({ createWishlistPaymentIntent }) =>
           createWishlistPaymentIntent(response.reference, {
@@ -261,6 +298,7 @@ export async function POST(request: NextRequest) {
             isAnonymous: Boolean(data.isAnonymous),
             message: data.message || "",
             paymentProvider: recordedProvider,
+            ...(quoteSnapshot ? { quote: quoteSnapshot } : {}),
           }),
         )
         .catch((intentError) => {

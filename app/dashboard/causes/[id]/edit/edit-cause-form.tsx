@@ -12,7 +12,7 @@ import {
   resolveMultimediaForSubmit,
   uploadFileWithPresign,
 } from "@/lib/s3/upload-client";
-import { sendCauseEditedEmail } from "@/services/mail";
+import { sendCauseEditedEmail } from "@/actions/mail/own-account-email-actions";
 import type { Cause } from "@/types";
 import { CauseBasicsStep } from "../../_components/basics-step";
 import { CauseMediaStep } from "../../_components/media-step";

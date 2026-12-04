@@ -393,12 +393,33 @@ describe("cause-actions", () => {
       ).rejects.toThrow("You already have a pending edit");
     });
 
+    it("refuses an edit queued while this one was being prepared", async () => {
+      mockPrisma.cause_edits.findFirst.mockResolvedValue(null);
+      const create = jest.fn();
+      mockPrisma.$transaction.mockImplementation(async (callback) =>
+        callback({
+          $queryRaw: jest.fn(),
+          cause_edits: {
+            findFirst: jest.fn().mockResolvedValue({ id: "edit-1" }),
+            create,
+          },
+        }),
+      );
+
+      await expect(
+        updateCause(VALID_UUID, "owner-1", { title: "Updated" } as any),
+      ).rejects.toThrow("You already have a pending edit");
+      expect(create).not.toHaveBeenCalled();
+    });
+
     it("creates a pending cause edit", async () => {
       mockPrisma.cause_edits.findFirst.mockResolvedValue(null);
       const edit = { id: "edit-1", status: "pending" };
       mockPrisma.$transaction.mockImplementation(async (callback) =>
         callback({
+          $queryRaw: jest.fn(),
           cause_edits: {
+            findFirst: jest.fn().mockResolvedValue(null),
             create: jest.fn().mockResolvedValue(edit),
           },
           cause_edit_sections: { createMany: jest.fn() },
@@ -425,7 +446,9 @@ describe("cause-actions", () => {
       const edit = { id: "edit-2", status: "pending" };
       mockPrisma.$transaction.mockImplementation(async (callback) =>
         callback({
+          $queryRaw: jest.fn(),
           cause_edits: {
+            findFirst: jest.fn().mockResolvedValue(null),
             create: jest.fn().mockImplementation(async ({ data }) => {
               editCreateData = data;
               return edit;

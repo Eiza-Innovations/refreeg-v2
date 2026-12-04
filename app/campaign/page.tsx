@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getCause } from "@/actions/causes/cause-actions";
 import { getSessionUser } from "@/lib/auth/session-user";
 import { getProfile } from "@/actions/users/profile-actions";
-import { listDonationsForCause } from "@/actions/donations/donation-actions";
+import { listDonationsForCause } from "@/lib/donations/donation-queries";
 import { listCommentsForCause } from "@/actions/causes/comment-actions";
 import CampaignQualityLab from "@/app/campaign/_components/campaign-quality-lab";
 
@@ -25,7 +25,6 @@ export default async function CampaignQualityTestPage({
   const comments = await listCommentsForCause(cause.id);
   const user = await getSessionUser();
   const myprofile = user ? await getProfile(user.id) : undefined;
-  const creatorProfile = await getProfile(cause.user_id);
 
   const profile = {
     email: myprofile?.email || "",
@@ -40,7 +39,6 @@ export default async function CampaignQualityTestPage({
       donors={donors}
       comments={comments}
       profile={profile}
-      creatorHasWallet={!!creatorProfile?.solana_wallet}
       currentUserId={user?.id}
     />
   );

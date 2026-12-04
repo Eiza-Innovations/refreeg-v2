@@ -67,6 +67,22 @@ const targetItem = {
   wishlist_id: "w-1",
 };
 
+/** Locked item row shape returned by the FOR UPDATE allocation lock. */
+const lockedTargetRow = {
+  id: "i-1",
+  name: "A new study desk",
+  price: "80000",
+  contributed: "52500",
+  funded_at: null,
+  funding_target: null,
+  commission_amount: "0",
+  net_allocated: "0",
+  commission_collected: "0",
+  pricing_version: 1,
+  sort_order: 0,
+  wishlist_id: "w-1",
+};
+
 const mockSuccessPath = () => {
   (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(targetItem);
   (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([targetItem]);
@@ -79,14 +95,17 @@ const mockSuccessPath = () => {
           findFirst: jest.fn().mockResolvedValue(null),
           findFirstOrThrow: jest.fn().mockResolvedValue(contributionRow),
           create: jest.fn().mockResolvedValue(contributionRow),
+          update: jest.fn().mockResolvedValue(contributionRow),
         },
         wishlist_items: {
           findUnique: jest.fn().mockResolvedValue(targetItem),
           findMany: jest.fn().mockResolvedValue([targetItem]),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
-        $queryRaw: jest
-          .fn()
-          .mockResolvedValue([{ filled: 2500, need_before: 67500 }]),
+        wishlist_allocations: {
+          create: jest.fn().mockResolvedValue({ id: "alloc-1" }),
+        },
+        $queryRaw: jest.fn().mockResolvedValue([lockedTargetRow]),
       };
       return fn(tx);
     },

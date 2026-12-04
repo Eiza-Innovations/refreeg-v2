@@ -15,7 +15,15 @@ import type {
   BankDetailsFormData,
   OnboardingProfileData,
 } from "@/types";
-import { MAX_NAME_LENGTH } from "@/lib/schemas/onboarding-profile.schema";
+import type {
+  OnboardingProfileResult,
+  Step1Meta,
+} from "@/types/onboarding-types";
+import { SESSION_ENDED_MESSAGE } from "@/lib/auth/session-ended";
+import {
+  MAX_NAME_LENGTH,
+  usernameSchema,
+} from "@/lib/schemas/onboarding-profile.schema";
 
 const ALLOWED_ONBOARDING_ACCOUNT_TYPES = new Set([
   "individual",
@@ -26,9 +34,7 @@ const ALLOWED_ONBOARDING_ACCOUNT_TYPES = new Set([
   "developer",
 ]);
 
-const USERNAME_PATTERN = /^[a-z0-9_]{3,30}$/;
-
-const ONBOARDING_USER_SELECT = {
+export const ONBOARDING_USER_SELECT = {
   id: true,
   email: true,
   fullName: true,
@@ -47,10 +53,6 @@ const ONBOARDING_USER_SELECT = {
   updatedAt: true,
 } satisfies Prisma.UserSelect;
 
-export type OnboardingProfileResult = Prisma.UserGetPayload<{
-  select: typeof ONBOARDING_USER_SELECT;
-}>;
-
 export class OnboardingValidationError extends Error {
   statusCode: number;
 
@@ -58,6 +60,13 @@ export class OnboardingValidationError extends Error {
     super(message);
     this.name = "OnboardingValidationError";
     this.statusCode = statusCode;
+  }
+}
+
+/** Prisma P2025 here means the session outlived its account. */
+function throwIfAccountMissing(error: unknown): void {
+  if ((error as { code?: string })?.code === "P2025") {
+    throw new OnboardingValidationError(SESSION_ENDED_MESSAGE, 401);
   }
 }
 
@@ -367,14 +376,14 @@ export async function createOnboardingProfileCore(
   if (profileData.lastName) updateData.lastName = profileData.lastName;
 
   if (typeof profileData.username === "string" && profileData.username.trim()) {
-    const normalizedUsername = profileData.username.trim().toLowerCase();
-    if (!USERNAME_PATTERN.test(normalizedUsername)) {
+    const username = usernameSchema.safeParse(profileData.username);
+    if (!username.success) {
       throw new OnboardingValidationError(
-        "Username must be 3-30 characters using only letters, numbers, and underscores.",
+        username.error.issues[0].message,
         400,
       );
     }
-    updateData.username = normalizedUsername;
+    updateData.username = username.data.toLowerCase();
   }
 
   if (profileData.location) updateData.location = profileData.location;
@@ -421,13 +430,10 @@ export async function createOnboardingProfileCore(
       );
     }
     console.error("Error creating/updating profile:", error);
+    throwIfAccountMissing(error);
     throw new Error("Failed to create profile");
   }
 }
-
-export type Step1Meta = {
-  organizationPurpose?: string;
-};
 
 export async function saveStep1ProgressCore(
   userId: string,
@@ -443,9 +449,11 @@ export async function saveStep1ProgressCore(
           organizationPurpose: meta.organizationPurpose,
         }),
       },
+      select: { id: true },
     });
   } catch (error) {
     console.error("Error in saveStep1ProgressCore:", error);
+    throwIfAccountMissing(error);
     throw error;
   }
 }
@@ -460,9 +468,11 @@ export async function saveStep2ProgressCore(
       data: {
         gender: gender,
       },
+      select: { id: true },
     });
   } catch (error) {
     console.error("Error in saveStep2Progress:", error);
+    throwIfAccountMissing(error);
     throw error;
   }
 }
@@ -500,5 +510,6 @@ export async function completeOnboardingCore(userId: string): Promise<void> {
   await prisma.user.update({
     where: { id: userId },
     data: { onboarding_completed: true },
+    select: { id: true },
   });
 }

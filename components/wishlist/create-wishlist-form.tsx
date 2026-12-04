@@ -16,6 +16,7 @@ import {
   WISHLIST_ITEM_CAP,
   wishlistCreateSchema,
 } from "@/lib/schemas/wishlist.schema";
+import { isRowBlank } from "@/lib/wishlist/item-rows";
 import { saveWishlistWithItems } from "@/lib/wishlist/save-wishlist";
 import { wishlistPublicPath } from "@/lib/wishlist/slug";
 
@@ -70,6 +71,22 @@ export function CreateWishlistForm({
     if (!rows) {
       if (itemRows.isEmpty) {
         setServerError("Add at least one item before creating your wishlist.");
+      } else {
+        // Be specific: count the items the owner actually filled in that are
+        // missing a photo, and say exactly that (singular when there's one),
+        // rather than a generic "some items are missing details" that overlaps
+        // with the per-row "Add a photo for every item." message. The per-row
+        // error already marks the field; this is the action-oriented summary.
+        const photoMissing = itemRows.rows.filter(
+          (row) => !isRowBlank(row) && !row.imageUrl.trim(),
+        ).length;
+        setServerError(
+          photoMissing > 0
+            ? photoMissing === 1
+              ? "Add a photo to your item to continue."
+              : "Add a photo to every item to continue."
+            : "Check the highlighted fields below and try again.",
+        );
       }
       return;
     }

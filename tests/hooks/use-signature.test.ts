@@ -1,20 +1,38 @@
-jest.mock("@/actions/petitions/signature-actions", () => ({
-  createSignature: jest.fn(),
+jest.mock("@/actions/petitions/sign-petition-actions", () => ({
+  signPetitionQuick: jest.fn(),
 }));
 
 jest.mock("@/hooks/use-toast", () => ({
   toast: jest.fn(),
 }));
 
+import { createElement, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, act, waitFor } from "@testing-library/react";
-import { createSignature } from "@/actions/petitions/signature-actions";
+import { signPetitionQuick } from "@/actions/petitions/sign-petition-actions";
 import { toast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { useSignature } from "@/hooks/use-signature";
 
-const mockCreateSignature = createSignature as jest.Mock;
+const mockSign = signPetitionQuick as jest.Mock;
 const mockToast = toast as jest.Mock;
 const mockRefresh = jest.fn();
+
+const input = {
+  petitionId: "petition-1",
+  name: "Jane",
+  email: "jane@example.com",
+  message: "Support",
+  isAnonymous: false,
+};
+
+const renderSignature = () => {
+  const client = new QueryClient();
+  return renderHook(() => useSignature(), {
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children),
+  });
+};
 
 describe("useSignature", () => {
   beforeEach(() => {
@@ -23,37 +41,23 @@ describe("useSignature", () => {
   });
 
   it("returns isLoading and createUserSignature", () => {
-    const { result } = renderHook(() => useSignature());
+    const { result } = renderSignature();
 
     expect(result.current.isLoading).toBe(false);
     expect(typeof result.current.createUserSignature).toBe("function");
   });
 
   it("creates signature, shows success toast, and refreshes router", async () => {
-    mockCreateSignature.mockResolvedValue(undefined);
-    const { result } = renderHook(() => useSignature());
+    mockSign.mockResolvedValue({ data: {}, error: null });
+    const { result } = renderSignature();
 
     let success: boolean | undefined;
     await act(async () => {
-      success = await result.current.createUserSignature(
-        "petition-1",
-        "user-1",
-        {
-          amount: 0,
-          name: "Jane",
-          email: "jane@example.com",
-          message: "Support",
-          isAnonymous: false,
-        },
-      );
+      success = await result.current.createUserSignature(input);
     });
 
     expect(success).toBe(true);
-    expect(mockCreateSignature).toHaveBeenCalledWith(
-      "petition-1",
-      "user-1",
-      expect.objectContaining({ name: "Jane" }),
-    );
+    expect(mockSign.mock.calls[0][0]).toEqual(input);
     expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Thank you for your signature!" }),
     );
@@ -61,29 +65,23 @@ describe("useSignature", () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
   });
 
-  it("shows destructive toast when signature creation fails", async () => {
-    mockCreateSignature.mockRejectedValue(new Error("Server error"));
-    const { result } = renderHook(() => useSignature());
+  it("shows the reason when signing is refused", async () => {
+    mockSign.mockResolvedValue({
+      data: null,
+      error: "You have already signed this petition",
+    });
+    const { result } = renderSignature();
 
     let success: boolean | undefined;
     await act(async () => {
-      success = await result.current.createUserSignature(
-        "petition-1",
-        "user-1",
-        {
-          amount: 0,
-          name: "Jane",
-          email: "jane@example.com",
-          message: "Support",
-          isAnonymous: false,
-        },
-      );
+      success = await result.current.createUserSignature(input);
     });
 
     expect(success).toBe(false);
     expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "Unable to process signature",
+        description: "You have already signed this petition",
         variant: "destructive",
       }),
     );

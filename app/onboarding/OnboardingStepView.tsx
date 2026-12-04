@@ -55,6 +55,7 @@ export function OnboardingStepView({ state, user }: OnboardingStepViewProps) {
             user={user}
             onNext={state.handleStep1Next}
             onboardingData={onboardingData}
+            submitError={state.accountTypeError}
           />
         )}
         {state.currentStepId === "gender" && (
@@ -63,6 +64,7 @@ export function OnboardingStepView({ state, user }: OnboardingStepViewProps) {
             onNext={state.handleStep2Next}
             onboardingData={onboardingData}
             updateOnboardingData={updateOnboardingData}
+            submitError={state.genderError}
           />
         )}
         {state.currentStepId === "profile" && (
@@ -72,6 +74,7 @@ export function OnboardingStepView({ state, user }: OnboardingStepViewProps) {
             onboardingData={onboardingData}
             updateOnboardingData={updateOnboardingData}
             isSubmitting={state.isSubmitting}
+            submitError={state.profileError}
           />
         )}
         {state.currentStepId === "org-details" && (

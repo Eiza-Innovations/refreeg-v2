@@ -9,7 +9,6 @@ import { Heading, P } from "@/components/marketing/Typography";
 import { Icons } from "@/components/layout/Icons";
 import { useSignature } from "@/hooks/use-signature";
 import { usePetitionSignForm } from "@/hooks/use-petition-sign-form";
-import { sendPetitionSignedEmailToUser } from "@/services/mail";
 import { ShareModal } from "@/components/engagement/ShareModal";
 import { getBaseURL } from "@/lib/utils";
 import { SignFormFields } from "@/components/petitions/SignFormFields";
@@ -46,23 +45,7 @@ export function SignatureForm({
     event.preventDefault();
     if (isFormDisabled || !validate()) return;
 
-    const signed = await createUserSignature(petitionId, profile?.id || null, {
-      amount: 1,
-      ...form,
-    });
-    if (!signed) return;
-
-    try {
-      await sendPetitionSignedEmailToUser(
-        form.email,
-        form.isAnonymous ? "Supporter" : form.name,
-        petitionTitle,
-        `${window.location.origin}/petitions/${petitionId}`,
-        form.isAnonymous,
-      );
-    } catch (emailError) {
-      console.error("Failed to send confirmation email:", emailError);
-    }
+    await createUserSignature({ petitionId, ...form });
   };
 
   return (

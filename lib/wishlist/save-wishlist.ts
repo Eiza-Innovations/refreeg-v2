@@ -14,13 +14,21 @@ function partialSaveNotice(added: number, total: number, firstError: string) {
     : `${added} of ${total} items saved. ${firstError} Add the rest below.`;
 }
 
-/** Creates the wishlist, then adds each row. Item failures don't undo it. */
 export async function saveWishlistWithItems(input: {
   title: string;
   message: string;
   isPublic?: boolean;
   rows: ItemRow[];
 }): Promise<SaveResult> {
+  const missingImage = input.rows.find((row) => !row.imageUrl?.trim());
+  if (missingImage) {
+    return {
+      ok: false,
+      error:
+        "Every item needs a photo. Add a photo to each item before creating your wishlist.",
+    };
+  }
+
   const created = await createWishlist({
     title: input.title,
     message: input.message || undefined,

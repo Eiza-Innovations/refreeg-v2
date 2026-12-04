@@ -228,8 +228,7 @@ export async function processFlutterwaveCharge({
     return { ok: false, reason: "amount_mismatch" };
   }
 
-  const { createDonation } =
-    await import("@/actions/donations/donation-actions");
+  const { createDonation } = await import("@/lib/donations/create-donation");
 
   await createDonation(
     String(meta.cause_id),

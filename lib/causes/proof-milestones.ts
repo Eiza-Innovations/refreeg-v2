@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { PROOF_MILESTONES } from "@/lib/causes/proof-constants";
 
-export const PROOF_MILESTONES = [25, 50, 75, 100] as const;
 export const PROOF_GRACE_PERIOD_DAYS = 7;
 
 export async function syncMilestoneRequirements(
@@ -50,6 +50,18 @@ export async function syncMilestoneRequirements(
     });
   } catch (e) {
     console.error("Failed to send proof-update-required email:", e);
+  }
+}
+
+/**
+ * Call once a change to `raised` or `goal` is committed. A failed sync is logged
+ * rather than failing a donation or approval that already happened.
+ */
+export async function syncMilestoneRequirementsSafely(causeId: string) {
+  try {
+    await syncMilestoneRequirements(causeId);
+  } catch (error) {
+    console.error("Error syncing proof milestones:", error);
   }
 }
 

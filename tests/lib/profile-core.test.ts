@@ -456,3 +456,88 @@ describe("createOnboardingProfileCore", () => {
     );
   });
 });
+
+describe("createOnboardingProfileCore username rule", () => {
+  const profile = {
+    firstName: "Amina",
+    lastName: "Bello",
+    location: "Lagos",
+    phone: "",
+    email: "amina@refreeg.com",
+    accountType: "individual",
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockPrisma.user.findUnique.mockResolvedValue({
+      profilePhoto: null,
+      accountType: "individual",
+    });
+    mockPrisma.user.update.mockResolvedValue({ id: "user-1" });
+  });
+
+  it.each([
+    ["2 characters", "ab", "Username must be at least 3 characters"],
+    [
+      "31 characters",
+      "a".repeat(31),
+      "Username must be 30 characters or fewer",
+    ],
+    [
+      "a hyphen",
+      "ada-obi",
+      "Username can only contain letters, numbers, and underscores",
+    ],
+  ])("rejects %s without saving", async (_label, username, message) => {
+    await expect(
+      createOnboardingProfileCore("user-1", { ...profile, username }),
+    ).rejects.toThrow(message);
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("saves 30 characters, trimmed and lowercased", async () => {
+    await createOnboardingProfileCore("user-1", {
+      ...profile,
+      username: ` ${"A".repeat(30)} `,
+    });
+    expect(mockPrisma.user.update.mock.calls[0][0].data.username).toBe(
+      "a".repeat(30),
+    );
+  });
+
+  it("leaves the username alone when it is blank", async () => {
+    await createOnboardingProfileCore("user-1", {
+      ...profile,
+      username: "  ",
+    });
+    expect(
+      mockPrisma.user.update.mock.calls[0][0].data.username,
+    ).toBeUndefined();
+  });
+});
+
+describe("createOnboardingProfileCore with a missing account", () => {
+  it("turns Prisma P2025 into a 401 with a clear message", async () => {
+    const consoleSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+    mockPrisma.user.update.mockRejectedValueOnce({ code: "P2025" });
+
+    await expect(
+      createOnboardingProfileCore("gone", {
+        firstName: "Amina",
+        lastName: "Bello",
+        username: "amina_bello",
+        location: "Lagos",
+        phone: "",
+        email: "amina@refreeg.com",
+        accountType: "individual",
+      }),
+    ).rejects.toMatchObject({
+      message: "Your session is no longer valid. Please sign in again.",
+      statusCode: 401,
+    });
+    consoleSpy.mockRestore();
+  });
+});

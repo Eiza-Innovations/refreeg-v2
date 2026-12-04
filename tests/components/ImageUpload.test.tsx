@@ -45,14 +45,7 @@ describe("ImageUpload required crop", () => {
   it("always opens the recommended crop and removes the original-file bypass", async () => {
     const onUpload = jest.fn();
     const { container } = render(
-      <ImageUpload
-        onUpload={onUpload}
-        maxFiles={1}
-        cropRequired
-        cropAspect={16 / 9}
-        cropOutputWidth={1600}
-        cropOutputHeight={900}
-      />,
+      <ImageUpload onUpload={onUpload} maxFiles={1} cropRequired />,
     );
 
     const input = container.querySelector("input[type='file']");
@@ -76,6 +69,7 @@ describe("ImageUpload required crop", () => {
     expect(
       screen.getByText(/drag the frame to position the crop/i),
     ).toBeVisible();
+    expect(screen.getByAltText("Campaign gallery preview")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Apply" })).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "Use Original" }),
@@ -87,7 +81,6 @@ describe("ImageUpload required crop", () => {
     const drawImage = jest.fn();
     jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
       drawImage,
-      fillRect: jest.fn(),
       save: jest.fn(),
       restore: jest.fn(),
     } as unknown as CanvasRenderingContext2D);
@@ -97,12 +90,7 @@ describe("ImageUpload required crop", () => {
     );
     const onUpload = jest.fn();
     const { container } = render(
-      <ImageUpload
-        onUpload={onUpload}
-        cropRequired
-        cropOutputWidth={1600}
-        cropOutputHeight={900}
-      />,
+      <ImageUpload onUpload={onUpload} cropRequired />,
     );
 
     fireEvent.change(container.querySelector("input[type='file']")!, {
@@ -154,9 +142,6 @@ describe("ImageUpload required crop", () => {
         onUpload={onUpload}
         maxFiles={5}
         enableCrop
-        cropAspect={16 / 9}
-        cropOutputWidth={1600}
-        cropOutputHeight={900}
         accept={{
           "image/jpeg": [".jpg", ".jpeg"],
           "video/mp4": [".mp4"],

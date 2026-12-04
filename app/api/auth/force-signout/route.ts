@@ -1,13 +1,11 @@
 import { NextResponse } from "next/server";
 import { signOut } from "@/lib/auth/auth";
+import { safeRedirect } from "@/lib/auth/safe-redirect";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const requested = url.searchParams.get("redirect") || "";
-
-  const redirectTo = /^\/(?![/\\])[^\x00-\x1f]*$/.test(requested)
-    ? requested
-    : "/auth/signin";
+  const redirectTo =
+    safeRedirect(url.searchParams.get("redirect")) || "/auth/signin";
 
   await signOut({ redirect: false });
 

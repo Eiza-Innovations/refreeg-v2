@@ -1,3 +1,4 @@
+import type { PetitionSignFields } from "@/lib/schemas/petition-sign.schema";
 import type {
   PetitionStatus,
   Category,
@@ -25,7 +26,7 @@ export interface Petition {
   days_active?: number | null;
   profiles?: {
     full_name: string;
-    email: string;
+    email?: string;
     profile_photo?: string | null;
     is_verified?: boolean;
   };
@@ -57,8 +58,6 @@ export interface PetitionFormData {
 export interface PetitionFilterOptions {
   category?: string;
   categories?: string[];
-  status?: PetitionStatus;
-  userId?: string;
   limit?: number;
   offset?: number;
   search?: string;
@@ -189,3 +188,5 @@ export type PetitionStoryProps = {
 };
 
 export type MediaErrors = { coverImage?: string; multimedia?: string };
+
+export type SignPetitionInput = PetitionSignFields & { petitionId: string };

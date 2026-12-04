@@ -46,6 +46,7 @@ jest.mock("@/lib/prisma", () => ({
 
 import { NextRequest } from "next/server";
 import { GET, POST } from "@/app/api/mobile/onboarding/route";
+import { POST as postStep } from "@/app/api/mobile/onboarding/step/route";
 import { POST as postOrganization } from "@/app/api/mobile/onboarding/organization/route";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import {
@@ -349,6 +350,99 @@ describe("Mobile Onboarding API Routes", () => {
 
       expect(unexpectedRes.status).toBe(500);
       expect(unexpectedBody.error).toBe("Internal server error");
+      consoleSpy.mockRestore();
+    });
+  });
+
+  describe("POST /api/mobile/onboarding username rule", () => {
+    it.each([
+      ["2 characters", "ab", "Username must be at least 3 characters"],
+      [
+        "31 characters",
+        "a".repeat(31),
+        "Username must be 30 characters or fewer",
+      ],
+      [
+        "a hyphen",
+        "ada-obi",
+        "Username can only contain letters, numbers, and underscores",
+      ],
+    ])("returns 400 for %s", async (_label, username, message) => {
+      const res = await POST(makeRequest({ profileData: { username } }));
+
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe(message);
+      expect(createOnboardingProfileCore).not.toHaveBeenCalled();
+    });
+
+    it("accepts 30 characters and saves them lowercased", async () => {
+      (checkUsernameAvailability as jest.Mock).mockResolvedValueOnce(true);
+      (createOnboardingProfileCore as jest.Mock).mockResolvedValueOnce({});
+
+      const res = await POST(
+        makeRequest({ profileData: { username: "A".repeat(30) } }),
+      );
+
+      expect(res.status).toBe(200);
+      expect(createOnboardingProfileCore).toHaveBeenCalledWith(
+        "user-1",
+        expect.objectContaining({ username: "a".repeat(30) }),
+        null,
+      );
+    });
+  });
+
+  describe("POST /api/mobile/onboarding with a missing account", () => {
+    it("returns 401 so the app can sign the user out", async () => {
+      (createOnboardingProfileCore as jest.Mock).mockRejectedValueOnce(
+        new OnboardingValidationError(
+          "Your session is no longer valid. Please sign in again.",
+          401,
+        ),
+      );
+
+      const res = await POST(
+        makeRequest({ profileData: { firstName: "Amina" } }),
+      );
+
+      expect(res.status).toBe(401);
+    });
+  });
+
+  describe("POST /api/mobile/onboarding/step with a missing account", () => {
+    it.each([
+      [1, { accountType: "individual" }],
+      [2, { gender: "female" }],
+    ])("returns 401 for step %s", async (step, data) => {
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      (prisma.user.update as jest.Mock).mockRejectedValueOnce({
+        code: "P2025",
+      });
+
+      const res = await postStep(makeRequest({ step, data }));
+
+      expect(res.status).toBe(401);
+      consoleSpy.mockRestore();
+    });
+  });
+
+  describe("POST /api/mobile/onboarding/step failures", () => {
+    it("does not send the database error to the app", async () => {
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      (prisma.user.update as jest.Mock).mockRejectedValueOnce(
+        new Error("Prisma secret connection string error"),
+      );
+
+      const res = await postStep(
+        makeRequest({ step: 2, data: { gender: "female" } }),
+      );
+
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("Failed to save step");
       consoleSpy.mockRestore();
     });
   });

@@ -408,15 +408,8 @@ export const listPetitions = cache(
       where.category = options.category;
     }
 
-    if (options.status) {
-      where.status = options.status;
-    } else if (!options.userId) {
-      where.status = "approved";
-    }
-
-    if (options.userId) {
-      where.user_id = options.userId;
-    }
+    // Callable from the browser: only ever return public petitions.
+    where.status = "approved";
 
     if (options.search && options.search.trim()) {
       const needle = options.search.trim();
@@ -453,7 +446,6 @@ export const listPetitions = cache(
         user: {
           select: {
             fullName: true,
-            email: true,
             profilePhoto: true,
             isVerified: true,
           },
@@ -470,17 +462,13 @@ export const listPetitions = cache(
       profiles: p.user
         ? {
             full_name: p.user.fullName || "",
-            email: p.user.email || "",
             profile_photo: p.user.profilePhoto || null,
             is_verified: !!p.user.isVerified,
           }
         : undefined,
     })) as unknown as Petition[];
 
-    const isOwnerScoped = !!options.userId;
-    return isOwnerScoped
-      ? mapped
-      : mapped.filter((p) => p.status !== ("expired" as any));
+    return mapped.filter((p) => p.status !== ("expired" as any));
   },
 );
 
@@ -495,15 +483,7 @@ async function buildPetitionCountWhere(options: PetitionFilterOptions) {
     where.category = options.category;
   }
 
-  if (options.status) {
-    where.status = options.status;
-  } else if (!options.userId) {
-    where.status = "approved";
-  }
-
-  if (options.userId) {
-    where.user_id = options.userId;
-  }
+  where.status = "approved";
 
   if (options.search && options.search.trim()) {
     const needle = options.search.trim();

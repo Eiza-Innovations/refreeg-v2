@@ -20,7 +20,6 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Icons } from "@/components/layout/Icons";
 import { useAuth } from "@/hooks/use-auth";
-import { useDonation } from "@/hooks/use-donation";
 import { usePayment } from "@/hooks/use-payment";
 import { useProfile } from "@/hooks/use-profile";
 import { cn } from "@/lib/utils";
@@ -29,7 +28,7 @@ import {
   calculateServiceFee,
 } from "@/lib/payments/fee-breakdown";
 import { selectPaymentProvider } from "@/lib/payments/select-provider";
-import { sendUnfinishedDonationEmail } from "@/services/mail";
+import { sendUnfinishedDonationEmail } from "@/actions/mail/own-account-email-actions";
 
 import { MIN_DONATION_AMOUNT } from "@/lib/causes/campaign-constants";
 import type { DonationFormProps } from "@/types/cause-types";

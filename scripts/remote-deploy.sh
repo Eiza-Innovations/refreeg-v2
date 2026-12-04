@@ -118,7 +118,8 @@ done
 
 # Homepage images through Next's optimizer, at every width the page can ask
 # for and in both formats it negotiates (each is cached separately).
-for img in heropage.png routed-funds.jpg trust-with-proof.jpg; do
+# SVGs are served as they are, so only raster images belong in this list.
+for img in routed-funds.jpg; do
   for w in 640 1080 1920; do
     for fmt in image/avif image/webp; do
       curl -fsS -o /dev/null -H "Accept: ${fmt}"         "${APP_URL}/_next/image?url=%2F${img}&w=${w}&q=75"         || echo "Warn: could not warm ${img} at ${w}px (${fmt})"
@@ -129,8 +130,12 @@ echo "Homepage images warmed."
 
 # Cause covers: renders any not already in shared/image-cache, one at a time.
 # Runs in the background so the deploy doesn't wait on it.
-if [[ -n "${AUTH_SECRET:-}" ]]; then
-  WARM_TOKEN=$(printf '%s' "refreeg-cache-warm:${AUTH_SECRET}" | sha256sum | cut -d' ' -f1)
+# The token must come from the secret as the app sees it: ecosystem.config.js
+# keeps quotes around a value, while `source` above strips them.
+APP_AUTH_SECRET=$(node -p 'require(process.argv[1]).apps[0].env.AUTH_SECRET || ""' \
+  "${CURRENT_LINK}/ecosystem.config.js" || true)
+if [[ -n "$APP_AUTH_SECRET" ]]; then
+  WARM_TOKEN=$(printf '%s' "refreeg-cache-warm:${APP_AUTH_SECRET}" | sha256sum | cut -d' ' -f1)
   nohup curl -sS -X POST -H "Authorization: Bearer ${WARM_TOKEN}"     "${APP_URL}/api/cron/warm-cause-images"     > "${SHARED_DIR}/logs/warm-cause-images.log" 2>&1 &
   echo "Cause cover warm-up started (see shared/logs/warm-cause-images.log)."
 fi

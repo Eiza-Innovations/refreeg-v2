@@ -117,7 +117,7 @@ export const faqCategories: FaqCategory[] = [
         id: "fees",
         question: "What fees does Refreeg charge?",
         answer:
-          "Givers pay a 2% platform service fee (capped at ₦10,000) plus the payment provider's processing fee, both shown before you confirm. Creators receive the full amount the giver chooses. The fee policy page lists every fee in full.",
+          "Givers pay a 2% platform service fee (capped at ₦10,000) plus the payment provider's processing fee, both shown before you confirm. Campaign and petition creators receive the full amount the giver chooses. Wishlist items also carry a 5% commission added to the item price: a ₦10,000 item is funded at ₦10,500 and the wishlist owner receives ₦10,000. The fee policy page lists every fee in full.",
       },
       {
         id: "payout-speed",

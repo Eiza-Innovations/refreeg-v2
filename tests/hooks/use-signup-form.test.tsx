@@ -16,7 +16,7 @@ jest.mock("@/hooks/use-toast", () => ({ toast: jest.fn() }));
 
 const copy: SignupCopy = {
   accountType: "individual",
-  prefetchPath: "/auth/signup/organization",
+  switchPath: "/auth/signup/organization",
   creating: { title: "Creating", description: "Setting up" },
   codeSentDescription: "Code sent",
 };
@@ -127,5 +127,33 @@ describe("useSignupForm", () => {
 
     act(() => result.current.setFormFields("email", "other@example.com"));
     expect(result.current.submitError).toBeNull();
+  });
+
+  it("carries the invitation and referral to the other sign-up page", async () => {
+    window.history.pushState(
+      {},
+      "",
+      "/auth/signup?redirect=%2Forganization%2Finvitations%2Fabc&ref_v1=ada",
+    );
+    const { result } = renderHook(() => useSignupForm(copy), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.switchHref).toBe(
+        "/auth/signup/organization?redirect=%2Forganization%2Finvitations%2Fabc&ref_v1=ada",
+      ),
+    );
+  });
+
+  it("drops a redirect that leaves the site", async () => {
+    window.history.pushState(
+      {},
+      "",
+      "/auth/signup?redirect=https%3A%2F%2Fexample.org",
+    );
+    const { result } = renderHook(() => useSignupForm(copy), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.switchHref).toBe("/auth/signup/organization"),
+    );
   });
 });

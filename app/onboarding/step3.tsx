@@ -23,6 +23,7 @@ export default function Step3({
   onboardingData,
   updateOnboardingData,
   isSubmitting,
+  submitError,
 }: Step3Props) {
   const {
     form,
@@ -192,6 +193,7 @@ export default function Step3({
 
       {}
       <div className="border-t border-hairline pt-6 lg:col-span-2">
+        <FieldError message={submitError} className="mb-3 mt-0" />
         <Button
           type="button"
           variant="ink"

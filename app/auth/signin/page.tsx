@@ -17,13 +17,22 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { AuthTrustNote } from "@/components/auth/AuthTrustNote";
 import { SocialSignInButtons } from "@/components/auth/SocialSignInButtons";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
+import {
+  SESSION_ENDED_MESSAGE,
+  SESSION_ENDED_REASON,
+} from "@/lib/auth/session-ended";
 import { signinBrand } from "@/lib/auth/signin-copy";
+import { withQuery } from "@/lib/auth/with-query";
 
 function SignInContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirect");
   const hasShownAuthNotice = useRef(false);
+  const authNotice =
+    searchParams.get("reason") === SESSION_ENDED_REASON
+      ? SESSION_ENDED_MESSAGE
+      : "You need to log in first to continue.";
   const {
     user,
     isLoading,
@@ -49,11 +58,11 @@ function SignInContent() {
     if (redirectTo && !hasShownAuthNotice.current) {
       toast({
         title: "Sign in required",
-        description: "You need to log in first to continue.",
+        description: authNotice,
       });
       hasShownAuthNotice.current = true;
     }
-  }, [redirectTo, user]);
+  }, [authNotice, redirectTo, user]);
 
   if (isLoading) {
     return <div className="min-h-screen w-full bg-cream" />;
@@ -80,13 +89,7 @@ function SignInContent() {
         </Heading>
         <Lead className="mt-2 text-sm text-ink/70 md:text-sm">
           Don&apos;t have an account?{" "}
-          <AuthLink
-            href={
-              redirectTo
-                ? `/auth/signup?redirect=${encodeURIComponent(redirectTo)}`
-                : "/auth/signup"
-            }
-          >
+          <AuthLink href={withQuery("/auth/signup", { redirect: redirectTo })}>
             Sign up
           </AuthLink>
         </Lead>
@@ -99,11 +102,7 @@ function SignInContent() {
       </div>
 
       {redirectTo && (
-        <CalloutBanner
-          variant="gold"
-          title="You need to log in first to continue."
-          className="mb-6"
-        />
+        <CalloutBanner variant="gold" title={authNotice} className="mb-6" />
       )}
 
       <SocialSignInButtons
@@ -178,7 +177,7 @@ function SignInContent() {
           shared.
         </AuthTrustNote>
 
-        <p className="pt-2 text-center text-xs leading-relaxed text-ink/60">
+        <Lead className="pt-2 text-center text-xs leading-relaxed text-ink/60 sm:text-xs md:text-xs">
           By signing in, you agree to our{" "}
           <AuthLink href="/terms" target="_blank" className="text-ink">
             Terms of Service
@@ -188,7 +187,7 @@ function SignInContent() {
             Privacy Policy
           </AuthLink>
           .
-        </p>
+        </Lead>
       </form>
     </AuthShell>
   );

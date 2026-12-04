@@ -5,6 +5,10 @@ jest.mock("@/components/causes/CauseDropdown", () => ({
   CauseDropdown: () => <button>menu</button>,
 }));
 
+jest.mock("@/components/proof/proof-upload-dialog", () => ({
+  ProofUploadDialog: ({ trigger }: { trigger: React.ReactNode }) => trigger,
+}));
+
 const cause: Parameters<typeof MyCauseCard>[0]["cause"] = {
   id: "c1",
   slug: "school-library",
@@ -23,6 +27,10 @@ describe("MyCauseCard", () => {
   it("links an active campaign to its analytics", () => {
     render(<MyCauseCard cause={cause} />);
 
+    expect(
+      screen.getByRole("button", { name: /Post update/ }),
+    ).toBeInTheDocument();
+
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByText("25%")).toBeInTheDocument();
     expect(
@@ -30,11 +38,14 @@ describe("MyCauseCard", () => {
     ).toHaveAttribute("href", "/dashboard/causes/c1/analytics");
   });
 
-  it("shows a suspended notice instead of an action", () => {
+  it("offers only an update post on a suspended campaign", () => {
     render(<MyCauseCard cause={{ ...cause, compliance_paused: true }} />);
 
     expect(screen.getByText("Suspended")).toBeInTheDocument();
     expect(screen.getByText("Campaign suspended")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Post update/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /analytics/ })).toBeNull();
   });
 

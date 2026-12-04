@@ -1,4 +1,4 @@
-import { createDonation } from "@/actions/donations/donation-actions";
+import { createDonation } from "@/lib/donations/create-donation";
 import { recordWishlistContribution } from "@/actions/wishlists/wishlist-actions";
 import {
   processPledgeAuthorizationSuccess,
@@ -22,7 +22,7 @@ jest.mock("next/server", () => ({
   NextRequest: class {},
 }));
 
-jest.mock("@/actions/donations/donation-actions", () => ({
+jest.mock("@/lib/donations/create-donation", () => ({
   createDonation: jest.fn(),
 }));
 

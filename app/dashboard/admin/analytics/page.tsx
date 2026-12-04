@@ -3,7 +3,7 @@ import { getWorkspaceData } from "@/actions/admin/admin-analytics-actions";
 import type { Period } from "@/components/admin/workspace/types";
 
 export const metadata = {
-  title: "Admin analytics",
+  title: "Analytics",
   robots: { index: false, follow: false },
 };
 

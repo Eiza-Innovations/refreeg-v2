@@ -8,6 +8,10 @@ import { formatNaira } from "@/components/giving/format";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import type { WishlistItem } from "@/types";
 import { cn } from "@/lib/utils";
+import {
+  itemEffectiveTarget,
+  isCommissionPricedItem,
+} from "@/lib/wishlist/commission-ui";
 
 export interface WishlistItemCardProps {
   item: WishlistItem;
@@ -21,9 +25,16 @@ export interface WishlistItemCardProps {
 export const wishlistItemProgressPercent = (item: {
   contributed: number;
   price: number;
+  funding_target?: number | null;
 }): number => {
-  if (item.price <= 0) return 0;
-  return Math.min(100, Math.round((item.contributed / item.price) * 100));
+  // Prefer the gross funding target (commission-priced items) so the bar
+  // measures progress toward what is actually needed to fund the item. Legacy
+  // rows without a target fall back to the original price, preserving prior
+  // behaviour and the existing unit tests.
+  const base =
+    Number(item.funding_target) > 0 ? Number(item.funding_target) : item.price;
+  if (base <= 0) return 0;
+  return Math.min(100, Math.round((item.contributed / base) * 100));
 };
 
 const iconButton =
@@ -37,7 +48,9 @@ export function WishlistItemCard({
   onEdit,
   onDelete,
 }: WishlistItemCardProps) {
-  const funded = Boolean(item.funded_at) || item.contributed >= item.price;
+  const target = itemEffectiveTarget(item);
+  const commissioned = isCommissionPricedItem(item);
+  const funded = Boolean(item.funded_at) || item.contributed >= target;
   const percent = wishlistItemProgressPercent(item);
   const image = item.image_url ? getMediaUrl(item.image_url) : null;
 
@@ -71,9 +84,16 @@ export function WishlistItemCard({
                 </p>
               )}
             </div>
-            <p className="shrink-0 text-sm font-semibold text-ink">
-              {formatNaira(item.price)}
-            </p>
+            <div className="shrink-0 text-right">
+              <p className="text-sm font-semibold text-ink">
+                {formatNaira(target)}
+              </p>
+              {/* {commissioned && (
+                <p className="text-[11px] leading-tight text-ink/50">
+                  incl. 5% RefreeG commission
+                </p>
+              )} */}
+            </div>
           </div>
 
           <div className="mt-3 flex items-center gap-3">
@@ -91,8 +111,8 @@ export function WishlistItemCard({
           </div>
           <p className="mt-2 text-[13px] text-ink/55">
             {formatNaira(item.contributed)} contributed
-            {!funded && item.contributed < item.price && (
-              <> · {formatNaira(item.price - item.contributed)} to go</>
+            {!funded && item.contributed < target && (
+              <> · {formatNaira(target - item.contributed)} to go</>
             )}
           </p>
         </div>

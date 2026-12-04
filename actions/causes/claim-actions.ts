@@ -38,7 +38,10 @@ export async function claimCause(causeId: string) {
     return { data: null, error: "Sign in to claim a campaign." };
   }
 
-  const cause = await prisma.cause.findUnique({ where: { id: causeId } });
+  const cause = await prisma.cause.findUnique({
+    where: { id: causeId },
+    select: { reconstructed: true, recovered_owner_email: true },
+  });
   if (!cause) return { data: null, error: "Campaign not found." };
   if (!cause.reconstructed) {
     return {

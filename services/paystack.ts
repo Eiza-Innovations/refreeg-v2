@@ -62,6 +62,7 @@ const Paystack = {
       const primarySubaccount = data.subaccounts
         ?.find((entry) => entry?.subaccount?.trim().length)
         ?.subaccount?.trim();
+      const isWishlist = Boolean(data.wishlistItemId);
 
       const requestData = {
         currency: "NGN",
@@ -75,8 +76,12 @@ const Paystack = {
         ...(primarySubaccount
           ? {
               subaccount: primarySubaccount,
-              bearer: "subaccount",
-              transaction_charge: Math.round(split.platformNetShare * 100),
+              bearer: isWishlist ? "account" : "subaccount",
+              transaction_charge: Math.round(
+                (isWishlist
+                  ? split.providerSplitCharge
+                  : split.platformNetShare) * 100,
+              ),
             }
           : {}),
         ...(data.plan ? { plan: data.plan } : {}),
