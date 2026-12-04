@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Search as SearchIcon, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Command } from "@/components/ui/command";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useDiscoverSearch } from "@/hooks/use-discover-search";
 import { DiscoverSearchResults } from "./discover-search-results";
@@ -54,9 +56,9 @@ export function DiscoverSearch({ compact = false }: { compact?: boolean }) {
       className={cn("relative", compact ? "w-52 xl:w-72" : "w-full max-w-md")}
     >
       <Command shouldFilter={false} className="overflow-visible bg-transparent">
-        <div className="flex h-[42px] items-center gap-2 rounded-full border border-hairline bg-white px-3 transition-colors focus-within:border-ink/25">
+        <div className="flex h-[42px] items-center gap-2 rounded-full border border-hairline bg-surface px-3 transition-colors focus-within:border-ink/25">
           <SearchIcon className="h-[18px] w-[18px] shrink-0 stroke-[1.75] text-ink/60" />
-          <input
+          <Input
             ref={inputRef}
             role="combobox"
             aria-expanded={open}
@@ -68,13 +70,15 @@ export function DiscoverSearch({ compact = false }: { compact?: boolean }) {
             onChange={(e) => search.setQuery(e.target.value)}
             onFocus={() => setOpen(true)}
             onClick={() => setOpen(true)}
-            className="min-w-0 flex-1 truncate bg-transparent text-sm text-ink outline-none placeholder:text-ink/55"
+            className="h-auto min-w-0 flex-1 truncate rounded-none border-0 bg-transparent p-0 text-sm text-ink ring-offset-0 placeholder:text-ink/55 focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
           />
           {search.query ? (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               aria-label="Clear search"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink/50 transition-colors hover:bg-ink/5 hover:text-ink"
+              className="h-6 w-6 shrink-0 rounded-full text-ink/50 hover:bg-ink/5 hover:text-ink"
               onMouseDown={(e) => {
                 e.preventDefault();
                 search.setQuery("");
@@ -82,7 +86,7 @@ export function DiscoverSearch({ compact = false }: { compact?: boolean }) {
               }}
             >
               <X className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           ) : (
             !compact && (
               <kbd className="hidden h-[26px] shrink-0 items-center rounded-full bg-ink/[0.06] px-2.5 font-sans text-[11px] font-medium text-ink/60 sm:inline-flex">
@@ -95,7 +99,7 @@ export function DiscoverSearch({ compact = false }: { compact?: boolean }) {
         {open && search.query.trim() && (
           <div
             className={cn(
-              "absolute top-full z-50 mt-2 rounded-2xl border border-hairline bg-white shadow-subtle",
+              "absolute top-full z-50 mt-2 rounded-2xl border border-hairline bg-surface shadow-subtle",
               compact
                 ? "right-0 w-[min(calc(100vw-2rem),26rem)]"
                 : "left-0 w-full min-w-[16rem]",

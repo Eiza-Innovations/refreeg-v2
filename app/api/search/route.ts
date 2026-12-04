@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchDiscover } from "@/actions/causes/discover-actions";
+import { enforceRateLimit } from "@/lib/api/rate-limit";
+import {
+  DISCOVER_EMPTY_SEARCH,
+  DISCOVER_SEARCH_MAX_LENGTH,
+} from "@/lib/causes/discover-constants";
 
 /**
  * GET /api/search?q=…
@@ -11,22 +16,21 @@ import { searchDiscover } from "@/actions/causes/discover-actions";
  * responses are marked no-store and the endpoint stays lean.
  */
 
-const SEARCH_MAX_LENGTH = 100;
-
-const emptyResponse = {
-  campaigns: [],
-  petitions: [],
-  organizations: [],
-  totalCount: 0,
-};
-
 export async function GET(request: NextRequest) {
+  // Open to signed-out visitors and runs several queries per call.
+  const rateLimited = enforceRateLimit(request, {
+    namespace: "discover-search",
+    limit: 120,
+    windowMs: 60_000,
+  });
+  if (rateLimited) return rateLimited;
+
   const q = (request.nextUrl.searchParams.get("q") ?? "")
     .trim()
-    .slice(0, SEARCH_MAX_LENGTH);
+    .slice(0, DISCOVER_SEARCH_MAX_LENGTH);
 
   if (!q) {
-    return NextResponse.json(emptyResponse, {
+    return NextResponse.json(DISCOVER_EMPTY_SEARCH, {
       headers: { "Cache-Control": "no-store" },
     });
   }
