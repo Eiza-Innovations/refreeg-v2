@@ -10,7 +10,7 @@ import { auth } from "@/lib/auth/auth";
 import { listModerationReports } from "@/lib/moderation/moderation-service";
 import { ModerationReportsClient } from "./ModerationReportsClient";
 
-export const metadata = { title: "Content Reports | RefreeG Admin" };
+export const metadata = { title: "Content Reports" };
 
 export default async function AdminModerationReportsPage({
   searchParams,

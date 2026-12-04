@@ -68,6 +68,8 @@ export function ItemRowCard({
           index={index}
           imageUrl={row.imageUrl}
           uploading={row.uploading}
+          required
+          error={errors?.image}
           onPick={onPickImage}
           onRemove={onRemoveImage}
         />

@@ -33,7 +33,13 @@ export const wishlistItemImageSchema = z
   .or(z.literal(""))
   .or(z.null());
 
-export const wishlistItemSchema = z.object({
+export const wishlistItemImageRequiredSchema = z
+  .string({ required_error: "Add a photo for every item." })
+  .trim()
+  .min(1, "Add a photo for every item.")
+  .max(500, "Image reference is too long.");
+
+const wishlistItemBaseSchema = z.object({
   name: z
     .string()
     .trim()
@@ -63,6 +69,12 @@ export const wishlistItemSchema = z.object({
     .max(WISHLIST_ITEM_CAP - 1)
     .optional(),
 });
+
+export const wishlistItemSchema = wishlistItemBaseSchema.extend({
+  imageUrl: wishlistItemImageRequiredSchema,
+});
+
+export const wishlistItemUpdateSchema = wishlistItemBaseSchema.partial();
 
 export const wishlistItemsSchema = z
   .array(wishlistItemSchema)
