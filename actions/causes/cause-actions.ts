@@ -26,7 +26,7 @@ import { assertOwnUploadOrExisting } from "@/lib/s3/owned-key";
 import { getCreationBlock } from "@/lib/auth/require-kyc";
 import { notifyManagersOfCreation } from "@/lib/organizations/organization-mail";
 import { getCurrentUser } from "../users/auth-actions";
-import { isAdminOrManager } from "../admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import {
   sendCauseSubmissionAdminNotification,
   sendCauseRejectedEmailForUser,

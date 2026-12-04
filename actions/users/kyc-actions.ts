@@ -15,7 +15,7 @@ import {
   PendingReferralRow,
 } from "@/types/kyc-types";
 import { logAdminActivity } from "@/actions/admin/database-actions";
-import { isAdminOrManager } from "../admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { getCurrentUser } from "./auth-actions";
 import {
   sendKycApprovedEmail,

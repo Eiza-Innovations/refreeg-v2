@@ -1,4 +1,4 @@
-import { getAdminEmails } from "@/actions/admin/role-actions";
+import { getAdminEmails } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/prisma";
 import {
   findPrimaryMembership,

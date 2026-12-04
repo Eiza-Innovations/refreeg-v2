@@ -28,7 +28,7 @@ jest.mock("@/lib/organizations/organization-mail", () => ({
   notifyVerificationSubmitted: jest.fn(),
   notifyVerificationReviewed: jest.fn(),
 }));
-jest.mock("@/actions/admin/role-actions", () => ({
+jest.mock("@/lib/auth/admin-auth", () => ({
   isAdminOrManager: jest.fn(),
 }));
 jest.mock("@/actions/admin/database-actions", () => ({
@@ -40,7 +40,7 @@ jest.mock("@/actions/users/kyc-actions", () => ({
 
 import { reviewOrganizationVerification } from "@/actions/admin/admin-organization-actions";
 import { logAdminActivity } from "@/actions/admin/database-actions";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { createOrganizationVerification } from "@/actions/users/organization-actions";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";

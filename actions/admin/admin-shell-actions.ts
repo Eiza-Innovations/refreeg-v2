@@ -2,7 +2,7 @@
 
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { reviewQueueWhere } from "@/lib/admin/review-queues";
 import { runHealthChecks } from "@/lib/health/checks";
 

@@ -1,3 +1,4 @@
+/** @jest-environment node */
 jest.mock("@/lib/auth/auth", () => ({
   auth: jest.fn(),
 }));
@@ -12,21 +13,26 @@ jest.mock("@/lib/prisma", () => ({
     },
     user: {
       findMany: jest.fn(),
+      findUnique: jest.fn(),
+    },
+    role: {
+      findFirst: jest.fn(),
     },
   },
 }));
 
-jest.mock("@/actions/admin/role-actions", () => ({
-  ensureDefaultAdmin: jest.fn(),
+jest.mock("@/lib/auth/admin-auth", () => ({
   isAdminOrManager: jest.fn(),
+}));
+
+jest.mock("@/actions/admin/role-actions", () => ({
+  setUserRole: jest.fn(),
 }));
 
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
-import {
-  ensureDefaultAdmin,
-  isAdminOrManager,
-} from "@/actions/admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
+import { setUserRole } from "@/actions/admin/role-actions";
 import {
   checkTableExists,
   checkDatabaseSetup,
@@ -37,16 +43,17 @@ import {
 } from "@/actions/admin/database-actions";
 
 const mockAuth = auth as jest.Mock;
-const mockEnsureDefaultAdmin = ensureDefaultAdmin as jest.Mock;
+const mockSetUserRole = setUserRole as jest.Mock;
 const mockIsAdminOrManager = isAdminOrManager as jest.Mock;
 const mockPrisma = prisma as unknown as {
   $queryRaw: jest.Mock;
+  role: { findFirst: jest.Mock };
   logs: {
     create: jest.Mock;
     findMany: jest.Mock;
     groupBy: jest.Mock;
   };
-  user: { findMany: jest.Mock };
+  user: { findMany: jest.Mock; findUnique: jest.Mock };
 };
 
 describe("database-actions", () => {
@@ -54,7 +61,6 @@ describe("database-actions", () => {
     jest.clearAllMocks();
     mockAuth.mockResolvedValue({ user: { id: "admin-1" } });
     mockIsAdminOrManager.mockResolvedValue(true);
-    mockEnsureDefaultAdmin.mockResolvedValue(undefined);
     mockPrisma.logs.create.mockResolvedValue({});
   });
 
@@ -80,7 +86,19 @@ describe("database-actions", () => {
 
       expect(result).toEqual({ ready: true, missingTables: [] });
 
-      expect(mockEnsureDefaultAdmin).not.toHaveBeenCalled();
+      expect(mockSetUserRole).not.toHaveBeenCalled();
+    });
+
+    it("promotes the configured default admin", async () => {
+      process.env.DEFAULT_ADMIN_EMAIL = "admin@example.com";
+      mockPrisma.$queryRaw.mockResolvedValue([{ exists: true }]);
+      mockPrisma.user.findUnique.mockResolvedValue({ id: "user-1" });
+      mockPrisma.role.findFirst.mockResolvedValue(null);
+
+      await checkDatabaseSetup();
+      delete process.env.DEFAULT_ADMIN_EMAIL;
+
+      expect(mockSetUserRole).toHaveBeenCalledWith("user-1", "admin");
     });
 
     it("returns missing tables when checks fail", async () => {
@@ -90,7 +108,7 @@ describe("database-actions", () => {
 
       expect(result.ready).toBe(false);
       expect(result.missingTables).toHaveLength(5);
-      expect(mockEnsureDefaultAdmin).not.toHaveBeenCalled();
+      expect(mockSetUserRole).not.toHaveBeenCalled();
     });
   });
 

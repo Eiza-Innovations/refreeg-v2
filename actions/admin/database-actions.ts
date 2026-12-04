@@ -1,7 +1,8 @@
 "use server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth/auth";
-import { ensureDefaultAdmin, isAdminOrManager } from "./role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
+import { setUserRole } from "./role-actions";
 
 export type Action =
   | "approve-cause"
@@ -39,6 +40,23 @@ export async function checkTableExists(tableName: string): Promise<boolean> {
     console.error(`Error checking if table ${tableName} exists:`, error);
     return false;
   }
+}
+
+async function ensureDefaultAdmin(): Promise<void> {
+  const email = process.env.DEFAULT_ADMIN_EMAIL;
+  if (!email) return;
+
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+  if (!user) return;
+
+  const existingRole = await prisma.role.findFirst({
+    where: { user_id: user.id, role: "admin" },
+    select: { id: true },
+  });
+  if (!existingRole) await setUserRole(user.id, "admin");
 }
 
 export async function checkDatabaseSetup(): Promise<{

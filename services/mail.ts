@@ -475,7 +475,7 @@ export async function sendCauseSubmissionAdminNotification(
   causeTitle: string,
   reviewUrl: string,
 ) {
-  const { getAdminEmails } = await import("@/actions/admin/role-actions");
+  const { getAdminEmails } = await import("@/lib/auth/admin-auth");
   const adminEmails = await getAdminEmails();
 
   if (adminEmails.length === 0) {
@@ -526,7 +526,7 @@ export async function sendPetitionSubmissionAdminNotification(
   petitionTitle: string,
   reviewUrl: string,
 ) {
-  const { getAdminEmails } = await import("@/actions/admin/role-actions");
+  const { getAdminEmails } = await import("@/lib/auth/admin-auth");
   const adminEmails = await getAdminEmails();
 
   if (adminEmails.length === 0) {
@@ -945,7 +945,7 @@ export async function sendKycSubmissionAdminNotification(
     rejectionReason?: string;
   },
 ) {
-  const { getAdminEmails } = await import("@/actions/admin/role-actions");
+  const { getAdminEmails } = await import("@/lib/auth/admin-auth");
   const adminEmails = await getAdminEmails();
 
   if (adminEmails.length === 0) {

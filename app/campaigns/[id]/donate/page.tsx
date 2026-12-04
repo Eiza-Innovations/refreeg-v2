@@ -6,7 +6,7 @@ import QuickDonateForm from "./QuickDonateForm";
 import type { Metadata } from "next";
 import { causePublicPath } from "@/lib/causes/slug";
 import { CausePausedNotice } from "@/components/causes/CausePausedNotice";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { FunnelStepBeacon } from "@/components/causes/FunnelStepBeacon";
 import { isUuid } from "@/lib/uuid";
 

@@ -11,7 +11,7 @@ jest.mock("next/server", () => ({
 import type { NextRequest } from "next/server";
 import { GET, POST } from "@/app/api/admin/notifications/broadcast/route";
 import { auth } from "@/lib/auth/auth";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import * as deviceTokenService from "@/lib/notifications/device-token-service";
 import * as fcmService from "@/lib/notifications/fcm-service";
 import * as notificationService from "@/lib/notifications/notification-service";
@@ -26,7 +26,7 @@ jest.mock("@/lib/auth/auth", () => ({
   auth: jest.fn(),
 }));
 
-jest.mock("@/actions/admin/role-actions", () => ({
+jest.mock("@/lib/auth/admin-auth", () => ({
   isAdminOrManager: jest.fn(),
 }));
 

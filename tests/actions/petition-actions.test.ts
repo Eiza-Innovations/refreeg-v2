@@ -47,7 +47,7 @@ jest.mock("@/actions/users/auth-actions", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("@/actions/admin/role-actions", () => ({
+jest.mock("@/lib/auth/admin-auth", () => ({
   isAdminOrManager: jest.fn(),
 }));
 
@@ -72,7 +72,7 @@ import { removePetition } from "@/lib/petitions/remove-petition";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/actions/users/auth-actions";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import {
   sendPetitionApprovedEmailForUser,
   sendPetitionRejectedEmailForUser,

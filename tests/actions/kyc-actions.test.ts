@@ -27,7 +27,7 @@ jest.mock("@/actions/users/auth-actions", () => ({
   getCurrentUser: jest.fn(),
 }));
 
-jest.mock("@/actions/admin/role-actions", () => ({
+jest.mock("@/lib/auth/admin-auth", () => ({
   isAdminOrManager: jest.fn(),
 }));
 
@@ -51,7 +51,7 @@ jest.mock("@/lib/s3/s3-utils", () => ({
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/actions/users/auth-actions";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { logAdminActivity } from "@/actions/admin/database-actions";
 import { sendKycApprovedEmail, sendKycReminderEmail } from "@/services/mail";
 import {

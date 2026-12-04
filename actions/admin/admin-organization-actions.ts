@@ -14,7 +14,7 @@ import { organizationReviewSchema } from "@/lib/schemas/organization-review.sche
 import type { OrganizationReviewInput } from "@/lib/schemas/organization-review.schema";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
-import { isAdminOrManager } from "./role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 
 async function requireAdmin() {
   const session = await auth();

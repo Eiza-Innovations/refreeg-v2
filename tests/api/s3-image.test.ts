@@ -39,7 +39,7 @@ jest.mock("@/lib/auth/session-user", () => ({
 
 const mockIsManager = jest.fn();
 jest.mock("@/lib/auth/admin-auth", () => ({
-  isManager: (userId: string) => mockIsManager(userId),
+  isAdminOrManager: (userId: string) => mockIsManager(userId),
 }));
 
 import { GET } from "@/app/api/s3/image/route";
