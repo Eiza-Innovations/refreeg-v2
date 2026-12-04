@@ -26,9 +26,7 @@ export function useCampaignDonation(initialAmount = 0) {
   );
   const providerFee = useMemo(
     () =>
-      donation > 0
-        ? calculateProviderFee(donation, activeProvider, tip)
-        : 0,
+      donation > 0 ? calculateProviderFee(donation, activeProvider, tip) : 0,
     [donation, tip, activeProvider],
   );
   const totalWithTip = useMemo(

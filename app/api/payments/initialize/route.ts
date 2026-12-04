@@ -180,7 +180,9 @@ export async function POST(request: NextRequest) {
       ownerSubaccounts: ownerUser
         ? {
             hasPaystackSubaccount: Boolean(ownerUser.subAccountCode),
-            hasFlutterwaveSubaccount: Boolean(ownerUser.flutterwaveSubAccountId),
+            hasFlutterwaveSubaccount: Boolean(
+              ownerUser.flutterwaveSubAccountId,
+            ),
             canProvisionFlutterwave: Boolean(
               ownerUser.accountNumber && ownerUser.bankName,
             ),

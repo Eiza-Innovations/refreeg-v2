@@ -74,7 +74,7 @@ export function selectPaymentProvider(
     const paystackReady = Boolean(input.ownerSubaccounts.hasPaystackSubaccount);
     const flutterwaveReady = Boolean(
       input.ownerSubaccounts.hasFlutterwaveSubaccount ||
-        input.ownerSubaccounts.canProvisionFlutterwave,
+      input.ownerSubaccounts.canProvisionFlutterwave,
     );
 
     if (paystackReady && !flutterwaveReady) {

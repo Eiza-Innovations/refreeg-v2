@@ -90,15 +90,16 @@ describe("POST /api/payments/initialize: Paystack and Flutterwave side by side",
     );
   });
 
-  it("accepts Flutterwave while Paystack is healthy", async () => {
+  it("routes international donations to Flutterwave while Paystack is healthy", async () => {
     process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
 
     const res = await post({
       ...basePayload,
-      paymentProvider: "flutterwave",
+      isInternational: true,
     });
 
     expect(res.status).toBe(200);
+    expect(res.body.provider).toBe("flutterwave");
     expect(initializeTransaction).toHaveBeenCalledWith(
       expect.objectContaining({ paymentProvider: "flutterwave" }),
       "flutterwave",
@@ -140,20 +141,21 @@ describe("POST /api/payments/initialize: Paystack and Flutterwave side by side",
     );
   });
 
-  it("refuses a Paystack payment with a fallback offer when unavailable", async () => {
+  it("auto-routes to Flutterwave when Paystack is disabled", async () => {
     process.env.PAYSTACK_DISABLED = "true";
     process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
 
     const res = await post(basePayload);
 
-    expect(res.status).toBe(503);
-    expect(res.body.code).toBe("provider_unavailable");
-    expect(res.body.fallbackAvailable).toBe(true);
-    expect(initializeTransaction).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(res.body.provider).toBe("flutterwave");
+    expect(initializeTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentProvider: "flutterwave" }),
+      "flutterwave",
+    );
   });
 
-  it("counts a thrown Paystack initialization toward the breaker", async () => {
-    process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
+  it("counts a thrown Paystack initialization toward the breaker when no fallback is configured", async () => {
     const timeout = new Error("connect ETIMEDOUT api.paystack.co");
     (initializeTransaction as jest.Mock)
       .mockRejectedValueOnce(timeout)
@@ -168,15 +170,14 @@ describe("POST /api/payments/initialize: Paystack and Flutterwave side by side",
       const res = await post(basePayload);
       expect(res.status).toBe(503);
       expect(res.body.code).toBe("provider_unavailable");
-      expect(res.body.fallbackAvailable).toBe(true);
+      expect(res.body.fallbackAvailable).toBe(false);
     }
 
     expect(isPaystackAvailable()).toBe(false);
-    const fallback = await post({
-      ...basePayload,
-      paymentProvider: "flutterwave",
-    });
+    process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
+    const fallback = await post(basePayload);
     expect(fallback.status).toBe(200);
+    expect(fallback.body.provider).toBe("flutterwave");
     expect(initializeTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ paymentProvider: "flutterwave" }),
       "flutterwave",
@@ -192,14 +193,14 @@ describe("POST /api/payments/initialize: Paystack and Flutterwave side by side",
     expect(initializeTransaction).not.toHaveBeenCalled();
   });
 
-  it("reports an unconfigured Flutterwave instead of failing opaquely", async () => {
-    const res = await post({
-      ...basePayload,
-      paymentProvider: "flutterwave",
-    });
+  it("returns 503 when both Paystack and Flutterwave are unavailable", async () => {
+    process.env.PAYSTACK_DISABLED = "true";
+
+    const res = await post(basePayload);
 
     expect(res.status).toBe(503);
-    expect(res.body.code).toBe("provider_not_configured");
+    expect(res.body.code).toBe("provider_unavailable");
+    expect(res.body.fallbackAvailable).toBe(false);
     expect(initializeTransaction).not.toHaveBeenCalled();
   });
 });
