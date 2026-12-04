@@ -8,6 +8,7 @@ import {
   HydrationBoundary,
   dehydrate,
 } from "@tanstack/react-query";
+import { withQuery } from "@/lib/auth/with-query";
 
 export default async function DashboardLayout({
   children,
@@ -27,7 +28,7 @@ export default async function DashboardLayout({
   ]);
   if (invalidated) {
     redirect(
-      `/api/auth/force-signout?redirect=${encodeURIComponent("/auth/signin")}`,
+      withQuery("/api/auth/force-signout", { redirect: "/auth/signin" }),
     );
   }
 

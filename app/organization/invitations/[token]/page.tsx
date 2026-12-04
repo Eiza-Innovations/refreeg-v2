@@ -5,6 +5,7 @@ import { getOrganizationInvitation } from "@/actions/users/organization-actions"
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AcceptInvitationButton } from "./accept-invitation-button";
+import { withQuery } from "@/lib/auth/with-query";
 
 export default async function OrganizationInvitationPage({
   params,
@@ -70,14 +71,18 @@ export default async function OrganizationInvitationPage({
                   </p>
                   <Button asChild className="w-full">
                     <Link
-                      href={`/auth/signin?redirect=${encodeURIComponent(redirectPath)}`}
+                      href={withQuery("/auth/signin", {
+                        redirect: redirectPath,
+                      })}
                     >
                       Sign in to accept
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="w-full">
                     <Link
-                      href={`/auth/signup?redirect=${encodeURIComponent(redirectPath)}`}
+                      href={withQuery("/auth/signup", {
+                        redirect: redirectPath,
+                      })}
                     >
                       Create an account
                     </Link>

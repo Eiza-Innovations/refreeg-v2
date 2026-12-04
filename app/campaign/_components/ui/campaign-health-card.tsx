@@ -15,6 +15,7 @@ import { SupportErrorCta } from "@/components/engagement/SupportErrorCta";
 import { followCampaign } from "@/actions/causes/cause-actions";
 import type { Donor } from "@/types/campaign-view-types";
 import { fadeUp } from "@/lib/causes/campaign-constants";
+import { withQuery } from "@/lib/auth/with-query";
 
 export function CampaignHealthCard({
   donors,
@@ -148,7 +149,9 @@ export function CampaignHealthCard({
               className="w-full rounded-full"
               onClick={() => {
                 setShowLoginModal(false);
-                window.location.href = `/login?redirect=${encodeURIComponent(causePath)}`;
+                window.location.href = withQuery("/auth/signin", {
+                  redirect: causePath,
+                });
               }}
             >
               Sign in
@@ -158,7 +161,9 @@ export function CampaignHealthCard({
               className="w-full rounded-full"
               onClick={() => {
                 setShowLoginModal(false);
-                window.location.href = `/register?redirect=${encodeURIComponent(causePath)}`;
+                window.location.href = withQuery("/auth/signup", {
+                  redirect: causePath,
+                });
               }}
             >
               Create account

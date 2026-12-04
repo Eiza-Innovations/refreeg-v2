@@ -22,6 +22,7 @@ import {
   SESSION_ENDED_REASON,
 } from "@/lib/auth/session-ended";
 import { signinBrand } from "@/lib/auth/signin-copy";
+import { withQuery } from "@/lib/auth/with-query";
 
 function SignInContent() {
   const router = useRouter();
@@ -88,13 +89,7 @@ function SignInContent() {
         </Heading>
         <Lead className="mt-2 text-sm text-ink/70 md:text-sm">
           Don&apos;t have an account?{" "}
-          <AuthLink
-            href={
-              redirectTo
-                ? `/auth/signup?redirect=${encodeURIComponent(redirectTo)}`
-                : "/auth/signup"
-            }
-          >
+          <AuthLink href={withQuery("/auth/signup", { redirect: redirectTo })}>
             Sign up
           </AuthLink>
         </Lead>
