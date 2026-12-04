@@ -183,6 +183,9 @@
       "browserslist": ">=4.28.7",
       "postcss@8": ">=8.5.18",
       "fast-xml-builder": ">=1.1.7"
+    },
+    "patchedDependencies": {
+      "next@15.5.29": "patches/next@15.5.29.patch"
     }
   }
 }
