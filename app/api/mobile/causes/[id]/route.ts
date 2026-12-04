@@ -7,7 +7,7 @@ import {
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { removeCause } from "@/lib/causes/remove-cause";
 import { listCommentsForCause } from "@/actions/causes/comment-actions";
-import { getApprovedProofUpdates } from "@/actions/causes/proof-update-actions";
+import { listApprovedProofUpdates } from "@/lib/causes/proof-updates";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
 import { getBlockedUserIds } from "@/lib/moderation/moderation-service";
 import { isUuid } from "@/lib/uuid";
@@ -53,7 +53,7 @@ async function buildCauseDetail(causeRow: any) {
       )
       .catch(() => []),
     listCommentsForCause(causeRow.id).catch(() => []),
-    getApprovedProofUpdates(causeRow.id).catch(() => []),
+    listApprovedProofUpdates(causeRow.id).catch(() => []),
     prisma.pledges
       .aggregate({
         where: {

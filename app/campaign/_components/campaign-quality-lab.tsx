@@ -17,6 +17,7 @@ import type {
   CampaignQualityLabProps,
   TabKey,
 } from "@/types/campaign-view-types";
+import { ProofUploadDialog } from "@/components/proof/proof-upload-dialog";
 import { stagger } from "@/lib/causes/campaign-constants";
 import { useCampaignDonation } from "./hooks/use-campaign-donation";
 import { HeroSummary } from "./ui/hero-summary";
@@ -51,6 +52,7 @@ export default function CampaignQualityLab({
   profile,
   currentUserId,
   proofUpdates = [],
+  ownerPendingMilestones,
 }: CampaignQualityLabProps) {
   const {
     donation,
@@ -240,7 +242,18 @@ export default function CampaignQualityLab({
         <div className="order-5 space-y-4 sm:space-y-6 lg:col-start-1 lg:row-start-4">
           <section className="space-y-4 sm:space-y-6">
             <TrustPanel baseUrl={baseUrl} cause={cause} />
-            <ProofTimeline updates={proofUpdates} />
+            <ProofTimeline
+              updates={proofUpdates}
+              action={
+                ownerPendingMilestones && (
+                  <ProofUploadDialog
+                    causeId={cause.id}
+                    causeTitle={cause.title}
+                    pendingMilestones={ownerPendingMilestones}
+                  />
+                )
+              }
+            />
           </section>
 
           <section>

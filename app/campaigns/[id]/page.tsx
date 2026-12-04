@@ -4,7 +4,11 @@ import { auth } from "@/lib/auth/auth";
 import { getProfile } from "@/actions/users/profile-actions";
 import { listDonationsForCause } from "@/actions/donations/donation-actions";
 import { listCommentsForCause } from "@/actions/causes/comment-actions";
-import { getApprovedProofUpdates } from "@/actions/causes/proof-update-actions";
+import { listApprovedProofUpdates } from "@/lib/causes/proof-updates";
+import {
+  listOpenProofRequirements,
+  pendingMilestonesFor,
+} from "@/lib/causes/proof-compliance";
 import CampaignQualityLab from "@/app/campaign/_components/campaign-quality-lab";
 import { causePublicPath } from "@/lib/causes/slug";
 import { CausePausedNotice } from "@/components/causes/CausePausedNotice";
@@ -59,7 +63,7 @@ export default async function CauseDetailPage({
     listDonationsForCause(cause.id),
     listCommentsForCause(cause.id),
     auth(),
-    getApprovedProofUpdates(cause.id),
+    listApprovedProofUpdates(cause.id),
   ]);
 
   const user = session?.user;
@@ -79,6 +83,14 @@ export default async function CauseDetailPage({
       return <CausePausedNotice title={cause.title} />;
     }
   }
+
+  const ownerPendingMilestones =
+    isOwner && cause.status === "approved"
+      ? pendingMilestonesFor(
+          await listOpenProofRequirements(cause.user_id),
+          cause.id,
+        )
+      : undefined;
 
   const [myprofile, creatorProfile] = await Promise.all([
     user ? getProfile(user.id as string) : Promise.resolve(undefined),
@@ -103,6 +115,7 @@ export default async function CauseDetailPage({
         creatorHasWallet={!!creatorProfile?.solana_wallet}
         currentUserId={user?.id}
         proofUpdates={proofUpdates}
+        ownerPendingMilestones={ownerPendingMilestones}
       />
     </>
   );

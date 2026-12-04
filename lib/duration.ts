@@ -15,3 +15,10 @@ export function daysLeft(createdAt: Date | string, daysActive?: number | null) {
   );
   return Math.max(0, daysActive - elapsed);
 }
+
+/** "3 days left" until a deadline; "due now" once it has passed. */
+export function timeLeftLabel(deadline: Date | string) {
+  const days = Math.ceil((new Date(deadline).getTime() - Date.now()) / DAY_MS);
+  if (days <= 0) return "due now";
+  return days === 1 ? "1 day left" : `${days} days left`;
+}

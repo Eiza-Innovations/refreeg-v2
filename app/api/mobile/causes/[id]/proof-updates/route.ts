@@ -3,6 +3,7 @@ import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
 import { isUuid } from "@/lib/uuid";
+import { publicProofUpdateSelect } from "@/lib/causes/proof-updates";
 import { prisma } from "@/lib/prisma";
 
 export async function OPTIONS() {
@@ -36,21 +37,22 @@ export async function GET(
 
     const isOwner = authUserId === cause.userId;
 
-    const updates = await prisma.campaign_proof_updates.findMany({
-      where: {
-        cause_id: id,
-        ...(isOwner ? {} : { status: "approved" }),
-      },
-      orderBy: { created_at: "desc" },
-      include: {
-        user: {
-          select: {
-            fullName: true,
-            profilePhoto: true,
+    const orderBy = { created_at: "desc" } as const;
+
+    // The owner gets the full row, including reviewer notes.
+    const updates = isOwner
+      ? await prisma.campaign_proof_updates.findMany({
+          where: { cause_id: id },
+          orderBy,
+          include: {
+            user: { select: { fullName: true, profilePhoto: true } },
           },
-        },
-      },
-    });
+        })
+      : await prisma.campaign_proof_updates.findMany({
+          where: { cause_id: id, status: "approved" },
+          orderBy,
+          select: publicProofUpdateSelect,
+        });
 
     return apiSuccess(updates);
   } catch (error: any) {

@@ -46,6 +46,8 @@ export type CampaignQualityLabProps = {
   creatorHasWallet: boolean;
   currentUserId?: string;
   proofUpdates?: ProofUpdate[];
+  /** Set only when the viewer owns this live campaign. */
+  ownerPendingMilestones?: number[];
 };
 
 export type PledgeScreenProps = {

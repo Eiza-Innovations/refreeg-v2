@@ -11,6 +11,8 @@ import {
   MAX_PROOF_FILES,
   MAX_PROOF_IMAGE_BYTES,
   MAX_PROOF_VIDEO_BYTES,
+  MIN_PROOF_DESCRIPTION,
+  PROOF_MILESTONES,
   mediaKind,
 } from "@/lib/causes/proof-constants";
 
@@ -60,11 +62,10 @@ export async function submitProofUpdate(formData: FormData) {
       error: "You can only post updates for your own campaign.",
     };
   }
-  if (description.length < 20) {
+  if (description.length < MIN_PROOF_DESCRIPTION) {
     return {
       success: false,
-      error:
-        "Please describe how the funds were used (at least 20 characters).",
+      error: `Please describe how the funds were used (at least ${MIN_PROOF_DESCRIPTION} characters).`,
     };
   }
 
@@ -120,9 +121,7 @@ export async function submitProofUpdate(formData: FormData) {
   }
 
   const milestone =
-    milestoneRaw !== "general" && Number(milestoneRaw) > 0
-      ? Number(milestoneRaw)
-      : null;
+    PROOF_MILESTONES.find((value) => String(value) === milestoneRaw) ?? null;
 
   const details = receiptDetailsSchema.safeParse({
     receiptTitle: String(formData.get("receiptTitle") ?? ""),
@@ -189,27 +188,4 @@ export async function submitProofUpdate(formData: FormData) {
   revalidatePath("/dashboard/causes");
   revalidatePath(`/campaigns/${causeId}`);
   return { success: true };
-}
-
-/** Public timeline: approved updates only. */
-export async function getApprovedProofUpdates(causeId: string) {
-  return prisma.campaign_proof_updates.findMany({
-    where: { cause_id: causeId, status: "approved" },
-    orderBy: { created_at: "desc" },
-    include: { user: { select: { fullName: true, profilePhoto: true } } },
-  });
-}
-
-/** Drives the dashboard banner: open requirements across the creator's causes. */
-export async function getCreatorComplianceStatus(userId: string) {
-  return prisma.campaign_proof_requirements.findMany({
-    where: {
-      status: { in: ["pending", "submitted"] },
-      cause: { userId },
-    },
-    include: {
-      cause: { select: { id: true, title: true, compliance_paused: true } },
-    },
-    orderBy: { deadline: "asc" },
-  });
 }
