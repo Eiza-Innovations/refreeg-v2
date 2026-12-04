@@ -9,6 +9,7 @@ import { reviewOrganizationVerification } from "@/actions/admin/admin-organizati
 import type { OrganizationVerificationRow } from "@/types/organization-types";
 import { verificationColumns } from "./columns";
 import { RejectionDialog } from "./rejection-dialog";
+import { ApprovalDialog } from "./approval-dialog";
 
 export function VerificationReviewClient({
   initialSubmissions,
@@ -18,6 +19,9 @@ export function VerificationReviewClient({
   const [submissions, setSubmissions] =
     useState<OrganizationVerificationRow[]>(initialSubmissions);
   const [rejecting, setRejecting] =
+    useState<OrganizationVerificationRow | null>(null);
+
+  const [approving, setApproving] =
     useState<OrganizationVerificationRow | null>(null);
 
   const reviewMutation = useMutation({
@@ -51,14 +55,12 @@ export function VerificationReviewClient({
   const columns = useMemo(
     () =>
       verificationColumns((id, decision) => {
-        if (decision === "reject") {
-          const row = submissions.find((item) => item.id === id);
-          if (row) setRejecting(row);
-          return;
-        }
-        reviewMutation.mutate({ id, decision: "approve" });
-      }),
-    [submissions, reviewMutation],
+        const row = submissions.find((item) => item.id === id);
+        if (!row) return;
+        if (decision === "reject") setRejecting(row);
+        else setApproving(row);
+      }, reviewMutation.isPending),
+    [submissions, reviewMutation.isPending],
   );
 
   if (!submissions.length) {
@@ -78,11 +80,21 @@ export function VerificationReviewClient({
         pageSize={10}
         pagination
       />
+      <ApprovalDialog
+        submission={approving}
+        onClose={() => setApproving(null)}
+        onConfirm={() => {
+          if (!approving || reviewMutation.isPending) return;
+          reviewMutation.mutate({ id: approving.id, decision: "approve" });
+          setApproving(null);
+        }}
+      />
       <RejectionDialog
+        key={rejecting?.id ?? "closed"}
         submission={rejecting}
         onClose={() => setRejecting(null)}
         onConfirm={(note) => {
-          if (!rejecting) return;
+          if (!rejecting || reviewMutation.isPending) return;
           reviewMutation.mutate({
             id: rejecting.id,
             decision: "reject",

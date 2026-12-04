@@ -21,7 +21,9 @@ export type Action =
   | "undo-kyc-decision"
   | "send-kyc-reminders"
   | "appoint-admin"
-  | "takedown-api-campaign";
+  | "takedown-api-campaign"
+  | "approve-organization"
+  | "reject-organization";
 
 export async function checkTableExists(tableName: string): Promise<boolean> {
   try {

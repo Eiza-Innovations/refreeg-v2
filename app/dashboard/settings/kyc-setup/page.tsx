@@ -16,13 +16,14 @@ export default async function KycSetupPage() {
     getVerificationStatus(user.id),
   ]);
 
+  if (profile?.account_type === "organization") {
+    redirect("/dashboard/settings/kyc");
+  }
+
   const rejectedKyc = status?.status === "rejected" ? status : null;
 
   return (
-    <SettingsShell
-      isOrganization={profile?.account_type === "organization"}
-      isVerified={profile?.is_verified}
-    >
+    <SettingsShell isVerified={profile?.is_verified}>
       <KycSetupClient
         userId={user.id}
         rejectedKyc={rejectedKyc}

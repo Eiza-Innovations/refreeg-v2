@@ -13,18 +13,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-
-interface RejectionDialogProps {
-  submission: { organizationName: string } | null;
-  onClose: () => void;
-  onConfirm: (note: string) => void;
-}
+import type { VerificationRejectionDialogProps } from "@/types/organization-types";
 
 export function RejectionDialog({
   submission,
   onClose,
   onConfirm,
-}: RejectionDialogProps) {
+}: VerificationRejectionDialogProps) {
   const [note, setNote] = useState("");
 
   return (
@@ -43,11 +38,12 @@ export function RejectionDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <Label htmlFor="rejection-note">
-          Note for the organisation (optional)
+          Note for the organisation (required)
         </Label>
         <Textarea
           id="rejection-note"
           rows={3}
+          maxLength={500}
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
@@ -55,6 +51,7 @@ export function RejectionDialog({
           <AlertDialogCancel onClick={onClose}>Cancel</AlertDialogCancel>
           <AlertDialogAction
             className="bg-rust text-white hover:bg-rust/90"
+            disabled={!note.trim()}
             onClick={() => onConfirm(note)}
           >
             Reject submission

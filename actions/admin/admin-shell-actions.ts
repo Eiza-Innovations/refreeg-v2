@@ -14,21 +14,36 @@ export async function getAdminShellSummary() {
     return { success: false, error: "Unauthorized", data: null };
   }
 
-  const [campaigns, kyc, receipts, petitions, wishlists, health] =
-    await Promise.all([
-      prisma.cause.count({ where: reviewQueueWhere.campaigns }),
-      prisma.kyc_verifications.count({ where: reviewQueueWhere.kyc }),
-      prisma.campaign_proof_updates.count({ where: reviewQueueWhere.receipts }),
-      prisma.petitions.count({ where: reviewQueueWhere.petitions }),
-      prisma.wishlists.count({ where: reviewQueueWhere.wishlists }),
-      runHealthChecks(),
-    ]);
+  const [
+    campaigns,
+    kyc,
+    receipts,
+    petitions,
+    wishlists,
+    organizations,
+    health,
+  ] = await Promise.all([
+    prisma.cause.count({ where: reviewQueueWhere.campaigns }),
+    prisma.kyc_verifications.count({ where: reviewQueueWhere.kyc }),
+    prisma.campaign_proof_updates.count({ where: reviewQueueWhere.receipts }),
+    prisma.petitions.count({ where: reviewQueueWhere.petitions }),
+    prisma.wishlists.count({ where: reviewQueueWhere.wishlists }),
+    prisma.organizationVerification.count({ where: { status: "pending" } }),
+    runHealthChecks(),
+  ]);
 
   return {
     success: true,
     error: null,
     data: {
-      counts: { campaigns, kyc, receipts, petitions, wishlists },
+      counts: {
+        campaigns,
+        kyc,
+        receipts,
+        petitions,
+        wishlists,
+        organizations,
+      },
       systemsNormal: health.status === "operational",
     },
   };

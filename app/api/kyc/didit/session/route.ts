@@ -9,6 +9,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const account = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { accountType: true },
+    });
+    if (account?.accountType === "organization") {
+      return NextResponse.json(
+        { error: "Organisations verify with company documents." },
+        { status: 403 },
+      );
+    }
+
     const apiKey =
       process.env.DIDIT_API_KEY || process.env.DIDIT_CLIENT_SECRET || "";
     const origin =

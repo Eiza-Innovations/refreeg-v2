@@ -1,6 +1,12 @@
 /**
  * @jest-environment node
  */
+jest.mock("@/lib/auth/require-kyc", () => ({
+  getCreationBlock: jest.fn().mockResolvedValue(null),
+}));
+jest.mock("@/lib/organizations/organization-mail", () => ({
+  notifyManagersOfCreation: jest.fn(),
+}));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     cause: {

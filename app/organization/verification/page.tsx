@@ -30,6 +30,7 @@ export default async function OrganizationVerificationPage() {
           <VerificationForm
             verificationStatus={result.verificationStatus}
             submission={result.submission}
+            canSubmit={result.canSubmit}
           />
         ) : (
           <Card variant="surface" className="mt-8">

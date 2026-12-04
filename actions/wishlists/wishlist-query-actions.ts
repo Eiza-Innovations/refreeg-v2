@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth/auth";
 import { sortWishlistItemsByProgress } from "@/lib/wishlist/remaining";
 import { resolveOwnerPayoutState } from "@/lib/wishlist/payout";
+import { getOrganizationGate } from "@/lib/organizations/verification-gate";
 import {
   mapPrismaToWishlist,
   mapPrismaToWishlistItem,
@@ -90,7 +91,12 @@ export async function getWishlistCreationReadiness(): Promise<{
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { username: true, isVerified: true, subAccountCode: true },
+    select: {
+      username: true,
+      isVerified: true,
+      subAccountCode: true,
+      accountType: true,
+    },
   });
   if (!user) {
     return {
@@ -102,11 +108,16 @@ export async function getWishlistCreationReadiness(): Promise<{
     };
   }
 
+  const kycVerified =
+    user.accountType === "organization"
+      ? !(await getOrganizationGate(session.user.id, "create")).block
+      : Boolean(user.isVerified);
+
   return {
     signedIn: true,
     username: user.username,
-    payoutState: resolveOwnerPayoutState(user),
-    kycVerified: Boolean(user.isVerified),
+    payoutState: resolveOwnerPayoutState({ ...user, isVerified: kycVerified }),
+    kycVerified,
     bankAdded: Boolean(user.subAccountCode),
   };
 }

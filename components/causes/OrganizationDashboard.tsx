@@ -184,9 +184,20 @@ export function OrganizationDashboard({
                 Workspace status
               </H2>
               <P className="mt-1 text-sm md:text-sm leading-6 text-slate-600">
-                {profile?.is_verified
-                  ? "The workspace owner is verified. Your organisation can access protected fundraising and payout features."
-                  : "Owner verification is still required before the organisation can access fundraising and payouts."}
+                {workspace.verificationStatus === "approved" ? (
+                  "Your organisation is verified. Your team can create campaigns and add payout accounts."
+                ) : (
+                  <>
+                    Company verification is required before your team can create
+                    campaigns or add payout accounts.{" "}
+                    <Link
+                      href="/dashboard/settings/kyc"
+                      className="font-medium text-blue-700 underline"
+                    >
+                      View verification
+                    </Link>
+                  </>
+                )}
               </P>
             </div>
           </div>

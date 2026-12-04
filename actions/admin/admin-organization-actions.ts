@@ -1,6 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { logAdminActivity } from "./database-actions";
+import { issueReferralRewardOnKycApproval } from "@/actions/users/kyc-actions";
+import { notifyVerificationReviewed } from "@/lib/organizations/organization-mail";
+import { organizationReviewSchema } from "@/lib/schemas/organization-review.schema";
+import type { OrganizationReviewInput } from "@/lib/schemas/organization-review.schema";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import { isAdminOrManager } from "./role-actions";
@@ -63,15 +69,18 @@ export async function getOrganizationVerificationQueue() {
   }
 }
 
-export async function reviewOrganizationVerification(input: {
-  id: string;
-  decision: "approve" | "reject";
-  note?: string;
-}) {
+export async function reviewOrganizationVerification(
+  input: OrganizationReviewInput,
+) {
   try {
     const admin = await requireAdmin();
+    const parsed = organizationReviewSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new Error(parsed.error.issues[0]?.message);
+    }
+    const { id, decision, note } = parsed.data;
     const submission = await prisma.organizationVerification.findUnique({
-      where: { id: input.id },
+      where: { id },
       include: {
         organization: { select: { ownerId: true } },
       },
@@ -79,31 +88,50 @@ export async function reviewOrganizationVerification(input: {
     if (!submission) {
       throw new Error("Verification submission not found.");
     }
-    if (submission.status !== "pending") {
-      throw new Error("This submission was already reviewed.");
-    }
+    const approved = decision === "approve";
+    const status = approved ? "approved" : "rejected";
+    const { ownerId } = submission.organization;
 
-    const status = input.decision === "approve" ? "approved" : "rejected";
-
-    await prisma.$transaction([
-      prisma.organizationVerification.update({
-        where: { id: submission.id },
+    await prisma.$transaction(async (tx) => {
+      // Conditional claim, so two reviewers cannot both decide.
+      const claimed = await tx.organizationVerification.updateMany({
+        where: { id, status: "pending" },
         data: {
           status,
-          note: input.note?.trim() || null,
+          note: note || null,
           reviewedById: admin.id,
           reviewedAt: new Date(),
         },
-      }),
-      prisma.organization.update({
+      });
+      if (!claimed.count) {
+        throw new Error("This submission was already reviewed.");
+      }
+      await tx.organization.update({
         where: { id: submission.organizationId },
         data: { verificationStatus: status },
-      }),
-      prisma.user.update({
-        where: { id: submission.organization.ownerId },
-        data: { isVerified: status === "approved" },
-      }),
-    ]);
+      });
+      await tx.user.update({
+        where: { id: ownerId },
+        data: { isVerified: approved },
+      });
+    });
+
+    await logAdminActivity(
+      approved ? "approve-organization" : "reject-organization",
+      admin.id,
+    );
+    after(async () => {
+      await notifyVerificationReviewed(
+        submission.organizationId,
+        approved,
+        note || null,
+      );
+      if (approved) {
+        await issueReferralRewardOnKycApproval(ownerId).catch((error) =>
+          console.error("[Organization] Referral reward failed:", error),
+        );
+      }
+    });
 
     revalidatePath("/dashboard/admin/organizations/verifications");
     revalidatePath("/organization/verification");

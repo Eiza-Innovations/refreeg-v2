@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
+import { resetOrganizationVerification } from "@/lib/organizations/reset-verification";
 import { prisma } from "@/lib/prisma";
 
 export async function OPTIONS() {
@@ -128,6 +129,15 @@ export async function POST(request: NextRequest) {
           preferences: nextPrefs,
         },
       });
+      if (
+        membership.organization.verificationStatus === "approved" &&
+        trimmedName !== membership.organization.name
+      ) {
+        await resetOrganizationVerification(
+          membership.organizationId,
+          membership.organization.ownerId,
+        );
+      }
     } else {
       organization = await prisma.organization.create({
         data: {

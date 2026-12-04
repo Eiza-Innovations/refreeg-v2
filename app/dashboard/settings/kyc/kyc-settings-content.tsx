@@ -33,7 +33,13 @@ export function KycSettingsContent({
     if (isOrganization) {
       if (!errorParam) return;
       hasShownToast.current = true;
-      if (errorParam === "kyc_required") {
+      if (errorParam === "org_viewer") {
+        toast({
+          title: "Viewers cannot create",
+          description: "Ask an organisation admin to change your role.",
+          variant: "destructive",
+        });
+      } else if (errorParam === "kyc_required") {
         toast({
           title: "Company Verification Required",
           description:
@@ -134,6 +140,7 @@ export function KycSettingsContent({
             <VerificationForm
               verificationStatus={orgVerification.verificationStatus}
               submission={orgVerification.submission}
+              canSubmit={orgVerification.canSubmit}
               redirectTo="/dashboard/settings/kyc"
             />
           ) : (

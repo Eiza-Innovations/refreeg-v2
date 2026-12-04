@@ -335,8 +335,12 @@ async function sendDecisionEmail(
 }
 
 async function applyVerificationOutcome(userId: string, approved: boolean) {
-  await prisma.user.update({
-    where: { id: userId },
+  // An organisation's verified flag comes only from its company review.
+  await prisma.user.updateMany({
+    where: {
+      id: userId,
+      OR: [{ accountType: null }, { accountType: { not: "organization" } }],
+    },
     data: { isVerified: approved },
   });
 
@@ -455,6 +459,7 @@ export async function sendKycReminderToUnverifiedUsers(): Promise<{
       where: {
         isVerified: false,
         email: { not: null },
+        OR: [{ accountType: null }, { accountType: { not: "organization" } }],
       },
       select: { id: true, email: true, fullName: true },
     });

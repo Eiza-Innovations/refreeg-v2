@@ -8,6 +8,11 @@ import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import { sendOrganizationInvitationEmail } from "@/services/mail";
 import { normalizeOptionalUrl } from "@/lib/url/normalize-optional-url";
+import { after } from "next/server";
+import { organizationVerificationSchema } from "@/lib/schemas/organization-verification.schema";
+import type { OrganizationVerificationInput } from "@/lib/schemas/organization-verification.schema";
+import { notifyVerificationSubmitted } from "@/lib/organizations/organization-mail";
+import { resetOrganizationVerification } from "@/lib/organizations/reset-verification";
 
 const MANAGER_ROLES = new Set(["owner", "admin"]);
 const INVITATION_ROLES = new Set(["admin", "member", "approver", "viewer"]);
@@ -117,6 +122,7 @@ export async function getOrganizationWorkspace() {
         id: organization.id,
         name: organization.name,
         slug: organization.slug,
+        verificationStatus: organization.verificationStatus,
         adminEmail: organization.adminEmail,
         phone: organization.phone || "",
         address: organization.address || "",
@@ -434,7 +440,9 @@ export async function updateOrganization(input: SaveOrganizationDetailsInput) {
           address: input.address?.trim() || null,
           industry: input.industry?.trim() || null,
           organisationType: input.organisationType?.trim() || null,
-          registrationNumber,
+          ...(input.registrationNumber !== undefined
+            ? { registrationNumber }
+            : {}),
           country: input.country?.trim() || null,
           ...(input.purpose !== undefined
             ? { purpose: input.purpose || null }
@@ -454,6 +462,17 @@ export async function updateOrganization(input: SaveOrganizationDetailsInput) {
             : {}),
         },
       });
+
+      const identityChanged =
+        name !== organization.name ||
+        (input.registrationNumber !== undefined &&
+          registrationNumber !== organization.registrationNumber);
+      if (organization.verificationStatus === "approved" && identityChanged) {
+        await resetOrganizationVerification(
+          organization.id,
+          organization.ownerId,
+        );
+      }
     }
 
     const owner = await prisma.user.findUnique({
@@ -665,6 +684,15 @@ export async function removeOrganizationMember(memberId: string) {
     }
 
     await prisma.organizationMember.delete({ where: { id: member.id } });
+    const remaining = await prisma.organizationMember.count({
+      where: { userId: member.userId },
+    });
+    if (!remaining) {
+      await prisma.user.update({
+        where: { id: member.userId },
+        data: { accountType: "individual" },
+      });
+    }
     revalidatePath("/dashboard/settings/organization");
     return { success: true as const };
   } catch (error) {
@@ -813,9 +841,6 @@ export async function saveCsrSetup(input: {
   }
 }
 
-import { organizationVerificationSchema } from "@/lib/schemas/organization-verification.schema";
-import type { OrganizationVerificationInput } from "@/lib/schemas/organization-verification.schema";
-
 export async function createOrganizationVerification(
   input: OrganizationVerificationInput,
 ) {
@@ -853,8 +878,12 @@ export async function createOrganizationVerification(
       ...directorIdKeys,
     ].filter(Boolean);
 
+    const privatePrefix = `uploads/organizations/${user.id}/documents/`;
     for (const key of allKeys) {
-      if (!isOwnUploadKey(key, "organizations", user.id)) {
+      if (
+        !isOwnUploadKey(key, "organizations", user.id) ||
+        !key.startsWith(privatePrefix)
+      ) {
         throw new Error("Invalid document upload.");
       }
     }
@@ -886,6 +915,7 @@ export async function createOrganizationVerification(
       }),
     ]);
 
+    after(() => notifyVerificationSubmitted(organization.id));
     revalidatePath("/organization/verification");
     revalidatePath("/dashboard/settings/kyc");
     revalidatePath("/onboarding");
@@ -903,7 +933,7 @@ export async function createOrganizationVerification(
 
 export async function getOrganizationVerification() {
   try {
-    const { organization } = await requireOrganizationAccess();
+    const { membership, organization } = await requireOrganizationAccess();
     const latest = await prisma.organizationVerification.findFirst({
       where: { organizationId: organization.id },
       orderBy: { createdAt: "desc" },
@@ -913,6 +943,7 @@ export async function getOrganizationVerification() {
     return {
       success: true as const,
       verificationStatus: organization.verificationStatus,
+      canSubmit: MANAGER_ROLES.has(membership.role),
       submission: latest
         ? {
             status: latest.status,
@@ -925,6 +956,7 @@ export async function getOrganizationVerification() {
     return {
       success: false as const,
       verificationStatus: null,
+      canSubmit: false,
       submission: null,
       error:
         error instanceof Error

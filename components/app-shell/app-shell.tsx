@@ -17,7 +17,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   const isAuthenticated = !!user;
   const { profile } = useProfile(user?.id);
-  const isVerified = !!profile?.is_verified;
+  // Organisations verify from their own dashboard, not with individual KYC.
+  const isVerified =
+    !!profile?.is_verified || profile?.account_type === "organization";
   const totalPoints = profile?.total_points || 0;
   const { data: role } = useUserRole(user?.id);
   const isAdmin = !!role?.isAdmin;

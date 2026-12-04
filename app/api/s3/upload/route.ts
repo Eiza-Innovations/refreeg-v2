@@ -39,10 +39,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: invalid }, { status: 400 });
     }
 
-    const filename = (file.name || "upload.bin").replace(
-      /[^a-zA-Z0-9._-]/g,
-      "_",
-    );
+    const filename = (file.name || "upload.bin")
+      .replace(/[^a-zA-Z0-9._-]/g, "_")
+      .replace(/\.{2,}/g, ".");
     const uniqueId = randomUUID();
     const key = generateS3Key({
       entityType,

@@ -75,6 +75,14 @@ export async function POST(request: NextRequest) {
       body = {};
     }
 
+    const account = await prisma.user.findUnique({
+      where: { id: user!.id },
+      select: { accountType: true },
+    });
+    if (account?.accountType === "organization") {
+      return apiError("Organisations verify with company documents.", 403);
+    }
+
     const existingKyc = await prisma.kyc_verifications.findFirst({
       where: { user_id: user!.id },
       orderBy: { created_at: "desc" },

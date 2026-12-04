@@ -261,8 +261,12 @@ export async function POST(request: Request) {
       },
     });
 
-    await prisma.user.update({
-      where: { id: kyc.user_id },
+    // An organisation's verified flag comes only from its company review.
+    await prisma.user.updateMany({
+      where: {
+        id: kyc.user_id,
+        OR: [{ accountType: null }, { accountType: { not: "organization" } }],
+      },
       data: { isVerified: isApproved },
     });
 

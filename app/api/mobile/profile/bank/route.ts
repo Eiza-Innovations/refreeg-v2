@@ -3,6 +3,7 @@ import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { getProfile } from "@/actions/users/profile-actions";
 import { updateBankDetailsCore } from "@/lib/users/profile-core";
+import { getOrganizationGate } from "@/lib/organizations/verification-gate";
 
 export async function OPTIONS() {
   return handleCorsPreflight();
@@ -49,6 +50,11 @@ export async function PUT(request: NextRequest) {
       accountName: body.accountName,
       sub_account_code: body.sub_account_code,
     };
+
+    const organization = await getOrganizationGate(user!.id, "payout");
+    if (organization.block) {
+      return apiError(organization.block.message, 403);
+    }
 
     const updatedProfile = await updateBankDetailsCore(user!.id, bankData);
 

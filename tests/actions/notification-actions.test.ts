@@ -8,6 +8,7 @@ jest.mock("@/lib/prisma", () => ({
     rewardTransaction: { findMany: jest.fn() },
     bookmark: { findMany: jest.fn() },
     cause: { findMany: jest.fn() },
+    organizationVerification: { findFirst: jest.fn() },
   },
 }));
 jest.mock("@/lib/auth/session-user", () => ({ getSessionUser: jest.fn() }));

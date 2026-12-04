@@ -11,6 +11,7 @@ import { uploadOrganizationLogo } from "@/lib/organization-logo-upload";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { P } from "@/components/marketing/Typography";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { ImageCropDialog } from "@/components/media/ImageCropDialog";
@@ -210,6 +211,11 @@ export function OrganizationSettingsForm({
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
+                {workspace.verificationStatus === "approved" && (
+                  <P className="text-ink/60 sm:col-span-2 md:text-sm">
+                    Changing the name restarts company verification.
+                  </P>
+                )}
                 <Field label="Organization name">
                   <Input
                     value={workspace.name}

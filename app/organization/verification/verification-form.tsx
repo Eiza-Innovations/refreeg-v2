@@ -16,87 +16,13 @@ import { toast } from "@/hooks/use-toast";
 import { organizationVerificationSchema } from "@/lib/schemas/organization-verification.schema";
 import { uploadVerificationDocument } from "@/lib/organization-verification-upload";
 import { createOrganizationVerification } from "@/actions/users/organization-actions";
-
-interface UploadedDoc {
-  key: string;
-  name: string;
-}
-
-interface VerificationFormProps {
-  verificationStatus: string;
-  submission: {
-    status: string;
-    note: string | null;
-    submittedAt: string;
-  } | null;
-  redirectTo?: string;
-}
-
-interface VerificationFormStore {
-  registrationDoc: UploadedDoc | null;
-  statusReportDoc: UploadedDoc | null;
-  memartDoc: UploadedDoc | null;
-  scumlDoc: UploadedDoc | null;
-  tinDoc: UploadedDoc | null;
-  addressProofDoc: UploadedDoc | null;
-  directorDocs: UploadedDoc[];
-}
-
-type SingleDocField =
-  | "registrationDoc"
-  | "statusReportDoc"
-  | "memartDoc"
-  | "scumlDoc"
-  | "tinDoc"
-  | "addressProofDoc";
-
-const COMPANY_DOC_FIELDS: {
-  field: SingleDocField;
-  errorKey?: "registrationDocKey" | "statusReportDocKey";
-  label: string;
-  description: string;
-  required?: boolean;
-}[] = [
-  {
-    field: "registrationDoc",
-    errorKey: "registrationDocKey",
-    label: "CAC Certificate of Incorporation / Registration *",
-    description:
-      "Certificate of Incorporation (RC), Business Name (BN), or Incorporated Trustees (IT). PDF or image, up to 10 MB.",
-    required: true,
-  },
-  {
-    field: "statusReportDoc",
-    errorKey: "statusReportDocKey",
-    label: "CAC Status Report (or Form CAC 2 & 7) *",
-    description:
-      "Shows current directors/trustees, shareholders, and registered address. PDF or image, up to 10 MB.",
-    required: true,
-  },
-  {
-    field: "memartDoc",
-    label: "MEMART / Constitution / Trust Deed (Optional)",
-    description:
-      "Memorandum & Articles of Association for limited companies, or Constitution/Trust Deed for NGOs.",
-  },
-  {
-    field: "scumlDoc",
-    label: "SCUML Certificate (Optional)",
-    description:
-      "Required in Nigeria for NGOs, Foundations, and regulated DNFIs (legal, real estate, accounting, consulting).",
-  },
-  {
-    field: "tinDoc",
-    label: "TIN Certificate (Optional)",
-    description: "FIRS / NRS Tax Identification Number confirmation.",
-  },
-  {
-    field: "addressProofDoc",
-    label: "Proof of Business Address (Optional)",
-    description:
-      "Recent utility bill or tenancy agreement (within 3 months) if not shown on CAC Status Report.",
-  },
-];
+import { companyDocOptions } from "@/lib/options/organization.options";
+import type {
+  UploadedVerificationDoc,
+  VerificationDocField,
+  VerificationFormProps,
+  VerificationFormStore,
+} from "@/types/organization-types";
 
 function DocUploader({
   label,
@@ -111,11 +37,11 @@ function DocUploader({
 }: {
   label: string;
   description: string;
-  docs: UploadedDoc[];
+  docs: UploadedVerificationDoc[];
   multiple: boolean;
   isUploading: boolean;
   setIsUploading: (value: boolean) => void;
-  onAdd: (doc: UploadedDoc) => void;
+  onAdd: (doc: UploadedVerificationDoc) => void;
   onRemove: (key: string) => void;
   inputLabel: string;
 }) {
@@ -173,7 +99,7 @@ function DocUploader({
 
 async function handleDocUpload(
   file: File,
-  onAdd: (doc: UploadedDoc) => void,
+  onAdd: (doc: UploadedVerificationDoc) => void,
   setUploading: (value: boolean) => void,
 ) {
   setUploading(true);
@@ -196,6 +122,7 @@ async function handleDocUpload(
 export function VerificationForm({
   verificationStatus,
   submission,
+  canSubmit,
   redirectTo = "/onboarding",
 }: VerificationFormProps) {
   const router = useRouter();
@@ -267,7 +194,7 @@ export function VerificationForm({
         className="mt-8"
         variant="lime"
         title="This organisation is verified."
-        description="Payouts, fundraising, and CSR giving are unlocked."
+        description="Campaigns, petitions and payout accounts are unlocked."
         action={
           <Link href="/dashboard" className="font-medium underline">
             Go to dashboard
@@ -297,6 +224,17 @@ export function VerificationForm({
 
   const rejected = verificationStatus === "rejected";
 
+  if (!canSubmit) {
+    return (
+      <CalloutBanner
+        className="mt-8"
+        variant="gold"
+        title="Your organisation is not verified yet."
+        description="Ask an organisation owner or admin to submit the company documents."
+      />
+    );
+  }
+
   return (
     <div className="mt-8 space-y-6">
       {rejected ? (
@@ -310,7 +248,7 @@ export function VerificationForm({
         />
       ) : null}
 
-      {COMPANY_DOC_FIELDS.map((item) => {
+      {companyDocOptions.map((item) => {
         const current = formState[item.field];
         return (
           <div key={item.field}>
@@ -344,13 +282,18 @@ export function VerificationForm({
           setIsUploading={setIsUploading}
           inputLabel="Add a director or trustee ID"
           onAdd={(doc) =>
-            setFormField("directorDocs", [...formState.directorDocs, doc])
+            setFormState((prev) => ({
+              ...prev,
+              directorDocs: [...prev.directorDocs, doc],
+            }))
           }
           onRemove={(key) =>
-            setFormField(
-              "directorDocs",
-              formState.directorDocs.filter((item) => item.key !== key),
-            )
+            setFormState((prev) => ({
+              ...prev,
+              directorDocs: prev.directorDocs.filter(
+                (item) => item.key !== key,
+              ),
+            }))
           }
         />
         <FieldError message={errors.directorIdKeys} />

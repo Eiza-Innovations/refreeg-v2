@@ -25,10 +25,9 @@ export async function POST(request: NextRequest) {
     }
 
     const body = (await request.json()) as PresignBody;
-    const filename = (body.filename || "upload.bin").replace(
-      /[^a-zA-Z0-9._-]/g,
-      "_",
-    );
+    const filename = (body.filename || "upload.bin")
+      .replace(/[^a-zA-Z0-9._-]/g, "_")
+      .replace(/\.{2,}/g, ".");
     const contentType = body.contentType || "application/octet-stream";
     const entityType = body.entityType as S3EntityType;
     const mediaType = (body.mediaType || "images") as S3MediaType;

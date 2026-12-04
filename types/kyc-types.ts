@@ -134,6 +134,7 @@ export interface KycTabProps {
 export interface OrgVerificationState {
   success: boolean;
   verificationStatus: string | null;
+  canSubmit: boolean;
   submission: {
     status: string;
     note: string | null;

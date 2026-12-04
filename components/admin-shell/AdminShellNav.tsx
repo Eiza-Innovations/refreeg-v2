@@ -28,7 +28,13 @@ import { useAdminShellSummary } from "@/hooks/use-admin-shell";
 import { EMAIL_ADMIN_PATH } from "@/lib/email/admin-path";
 import { cn } from "@/lib/utils";
 
-type CountKey = "campaigns" | "kyc" | "receipts" | "petitions" | "wishlists";
+type CountKey =
+  | "campaigns"
+  | "kyc"
+  | "receipts"
+  | "petitions"
+  | "wishlists"
+  | "organizations";
 
 type NavItem = {
   title: string;
@@ -110,6 +116,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
         title: "Organizations",
         href: "/dashboard/admin/organizations/verifications",
         icon: Building2,
+        countKey: "organizations",
       },
       {
         title: "Reports",

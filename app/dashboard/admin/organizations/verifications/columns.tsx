@@ -18,6 +18,7 @@ const columnHelper = createColumnHelper<
 
 export const verificationColumns = (
   onReview: (id: string, decision: "approve" | "reject") => void,
+  isReviewing: boolean,
 ) =>
   columnHelper.columns([
     columnHelper.display({
@@ -107,6 +108,7 @@ export const verificationColumns = (
           <Button
             variant="forest"
             size="sm"
+            disabled={isReviewing}
             onClick={() => onReview(row.original.id, "approve")}
           >
             Approve
@@ -114,6 +116,7 @@ export const verificationColumns = (
           <Button
             variant="outline"
             size="sm"
+            disabled={isReviewing}
             onClick={() => onReview(row.original.id, "reject")}
           >
             Reject
