@@ -7,6 +7,7 @@ import { ImageUpload } from "@/components/ui/image-upload";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fieldClass } from "@/components/ui/field-styles";
+import { imageSpaces } from "@/lib/media/image-spaces";
 import { uploadFileWithPresign } from "@/lib/s3/upload-client";
 import { ALT_MAX, URL_MAX } from "@/lib/schemas/email-announcement.schema";
 import { blockErrorKey, blockFieldId } from "@/lib/email/block-field";
@@ -43,6 +44,7 @@ export function ImageBlockField({
       ) : null}
       <ImageUpload
         tone="new"
+        space={imageSpaces.email}
         maxFiles={1}
         accept="image/jpeg,image/png,image/webp,image/gif"
         description={

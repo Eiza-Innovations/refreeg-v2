@@ -11,9 +11,8 @@ import { useObjectUrl } from "@/hooks/use-object-urls";
 import {
   CAUSE_COVER_ACCEPT,
   CAUSE_COVER_DESCRIPTION,
-  CAUSE_COVER_HEIGHT,
-  CAUSE_COVER_WIDTH,
 } from "@/lib/media/cause-cover";
+import { imageSpaces } from "@/lib/media/image-spaces";
 import {
   MAX_VIDEO_BYTES,
   MAX_VIDEO_DURATION_SEC,
@@ -117,11 +116,8 @@ export function CauseMediaStep({
             onUpload={onCoverUpload}
             maxFiles={1}
             accept={CAUSE_COVER_ACCEPT}
-            enableCrop
-            cropAspect={16 / 9}
+            space={imageSpaces.causeCover}
             cropRequired
-            cropOutputWidth={CAUSE_COVER_WIDTH}
-            cropOutputHeight={CAUSE_COVER_HEIGHT}
             description={`${CAUSE_COVER_DESCRIPTION} · up to ${MAX_TOTAL_MEDIA_BYTES / bytesPerMegabyte} MB`}
           />
           <FieldError message={errors.coverImage} />
@@ -146,10 +142,7 @@ export function CauseMediaStep({
               onUpload={onGalleryUpload}
               maxFiles={remainingFiles}
               accept={GALLERY_ACCEPT}
-              enableCrop
-              cropAspect={16 / 9}
-              cropOutputWidth={CAUSE_COVER_WIDTH}
-              cropOutputHeight={CAUSE_COVER_HEIGHT}
+              space={imageSpaces.causeGallery}
             />
           )}
           <FieldError message={errors.multimedia} />

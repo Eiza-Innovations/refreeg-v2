@@ -44,6 +44,26 @@ const fillRow = (index: number, name: string, price: string) => {
   });
 };
 
+// jsdom never loads images or ships ResizeObserver, which the crop step needs.
+beforeAll(() => {
+  global.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  window.Image = class {
+    naturalWidth = 400;
+    naturalHeight = 300;
+    onload: (() => void) | null = null;
+    set src(_value: string) {
+      queueMicrotask(() => this.onload?.());
+    }
+  } as unknown as typeof window.Image;
+});
+
+const skipCrop = async () =>
+  fireEvent.click(await screen.findByRole("button", { name: "Use Original" }));
+
 describe("CreateWishlistForm item rows", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -168,6 +188,7 @@ describe("CreateWishlistForm item rows", () => {
       },
     });
 
+    await skipCrop();
     await waitFor(() =>
       expect(screen.getByAltText("Item 1 photo preview")).toBeInTheDocument(),
     );
@@ -213,6 +234,7 @@ describe("CreateWishlistForm item rows", () => {
     fireEvent.change(screen.getByLabelText("Item photo 1"), {
       target: { files: [new File(["x"], "k.jpg", { type: "image/jpeg" })] },
     });
+    await skipCrop();
     await waitFor(() =>
       expect(screen.getByAltText("Item 1 photo preview")).toBeInTheDocument(),
     );
