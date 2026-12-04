@@ -16,8 +16,8 @@
  * One process halves both the connection-pool count and the restart
  * contention.
  *
- * Memory limit is intentionally conservative given the limited EC2 RAM.
- * Increase `max_memory_restart` if you upgrade the instance.
+ * `max_memory_restart` caps the whole process: the 640 MB old-space heap plus
+ * about 310 MB outside it. Keep it well above that sum on this 3.8 GB box.
  *
  * Docs: https://pm2.keymetrics.io/docs/usage/application-declaration/
  */
@@ -52,9 +52,11 @@ module.exports = {
         PORT: 3000,
 
         HOSTNAME: "0.0.0.0",
+        // Limits memory held by glibc thread arenas
+        MALLOC_ARENA_MAX: 2,
       },
 
-      max_memory_restart: "900M",
+      max_memory_restart: "1400M",
 
       node_args: "--max-old-space-size=640",
       instances: 1,
