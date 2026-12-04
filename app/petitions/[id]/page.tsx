@@ -5,7 +5,7 @@ import { getProfile } from "@/actions/users/profile-actions";
 import {
   listSignaturesForPetition,
   checkUserSignature,
-} from "@/actions/petitions/signature-actions";
+} from "@/lib/petitions/signature-queries";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/uuid";
 import { getBaseURL } from "@/lib/utils";

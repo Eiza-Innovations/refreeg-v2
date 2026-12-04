@@ -1,5 +1,5 @@
-"use server";
-
+// Server only. Never add "use server" here: it would let any browser send mail
+// to any address. Browser requests go through actions/mail.
 import nodemailer from "nodemailer";
 import { headers } from "next/headers";
 import { getClientIp } from "@/lib/api/client-ip";
@@ -883,27 +883,6 @@ export async function sendWelcomeEmailToUser(
     context: {
       userName,
       profileSetupUrl,
-      currentYear: new Date().getFullYear(),
-    },
-  });
-}
-
-export async function sendPetitionSignedEmailToUser(
-  userEmail: string,
-  userName: string,
-  petitionName: string,
-  petitionUrl: string,
-  isAnonymous: boolean = false,
-) {
-  return sendMail({
-    to: userEmail,
-    subject: "Thank you for signing! ✍️",
-    templateName: "petition-signed",
-    context: {
-      userName,
-      petitionName,
-      petitionUrl,
-      isAnonymous,
       currentYear: new Date().getFullYear(),
     },
   });

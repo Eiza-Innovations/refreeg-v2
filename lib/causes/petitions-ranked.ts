@@ -1,7 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { goalPercent } from "@/lib/progress";
 import { listPetitions } from "@/actions/petitions/petition-actions";
-import { getPetitionSignatureTotals } from "@/actions/petitions/signature-actions";
+import { getPetitionSignatureTotals } from "@/lib/petitions/signature-queries";
 import {
   DISCOVER_CACHE_SECONDS,
   DISCOVER_CACHE_TAG,

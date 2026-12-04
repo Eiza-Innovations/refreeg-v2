@@ -1,3 +1,4 @@
+import type { PetitionSignFields } from "@/lib/schemas/petition-sign.schema";
 import type {
   PetitionStatus,
   Category,
@@ -189,3 +190,5 @@ export type PetitionStoryProps = {
 };
 
 export type MediaErrors = { coverImage?: string; multimedia?: string };
+
+export type SignPetitionInput = PetitionSignFields & { petitionId: string };
