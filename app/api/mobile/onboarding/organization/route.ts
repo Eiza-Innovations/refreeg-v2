@@ -6,32 +6,20 @@ import { isOwnUploadKey } from "@/lib/s3/owned-key";
 import { findPrimaryMembership } from "@/lib/organizations/membership";
 import { updateOrganizationDetails } from "@/lib/organizations/update-details";
 import { prisma } from "@/lib/prisma";
+import { createOrganizationSlug } from "@/lib/organizations/slug";
+import { normalizeOptionalUrl } from "@/lib/url/normalize-optional-url";
 
 export async function OPTIONS() {
   return handleCorsPreflight();
 }
 
-function normalizeOptionalUrl(value: string | undefined) {
-  const trimmed = value?.trim();
-  if (!trimmed) return null;
-  const candidate = /^https?:\/\//i.test(trimmed)
-    ? trimmed
-    : `https://${trimmed}`;
+// Mobile saves a blank link instead of rejecting the whole profile.
+function urlOrNull(value: string | undefined) {
   try {
-    const url = new URL(candidate);
-    return url.toString();
+    return normalizeOptionalUrl(value, "website");
   } catch {
     return null;
   }
-}
-
-function createOrganizationSlug(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  const suffix = Math.floor(1000 + Math.random() * 9000).toString();
-  return `${base || "org"}-${suffix}`;
 }
 
 export async function POST(request: NextRequest) {
@@ -115,11 +103,11 @@ export async function POST(request: NextRequest) {
         industry: effectiveIndustry,
         ...(validLogoUrl ? { logoUrl: validLogoUrl } : {}),
         bio: bio?.trim() || null,
-        websiteUrl: normalizeOptionalUrl(websiteUrl),
-        instagramUrl: normalizeOptionalUrl(instagramUrl),
-        twitterUrl: normalizeOptionalUrl(twitterUrl),
-        tiktokUrl: normalizeOptionalUrl(tiktokUrl),
-        facebookUrl: normalizeOptionalUrl(facebookUrl),
+        websiteUrl: urlOrNull(websiteUrl),
+        instagramUrl: urlOrNull(instagramUrl),
+        twitterUrl: urlOrNull(twitterUrl),
+        tiktokUrl: urlOrNull(tiktokUrl),
+        facebookUrl: urlOrNull(facebookUrl),
         whatsappNumber: whatsappNumber?.trim() || null,
         preferences: nextPrefs,
       });
@@ -134,11 +122,11 @@ export async function POST(request: NextRequest) {
           industry: effectiveIndustry,
           ...(validLogoUrl ? { logoUrl: validLogoUrl } : {}),
           bio: bio?.trim() || null,
-          websiteUrl: normalizeOptionalUrl(websiteUrl),
-          instagramUrl: normalizeOptionalUrl(instagramUrl),
-          twitterUrl: normalizeOptionalUrl(twitterUrl),
-          tiktokUrl: normalizeOptionalUrl(tiktokUrl),
-          facebookUrl: normalizeOptionalUrl(facebookUrl),
+          websiteUrl: urlOrNull(websiteUrl),
+          instagramUrl: urlOrNull(instagramUrl),
+          twitterUrl: urlOrNull(twitterUrl),
+          tiktokUrl: urlOrNull(tiktokUrl),
+          facebookUrl: urlOrNull(facebookUrl),
           whatsappNumber: whatsappNumber?.trim() || null,
           ownerId: user!.id,
           preferences: {

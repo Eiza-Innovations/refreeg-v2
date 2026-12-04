@@ -8,7 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { P, Small, Span } from "@/components/marketing/Typography";
 import { toast } from "@/hooks/use-toast";
-import { uploadVerificationDocument } from "@/lib/organization-verification-upload";
+import {
+  uploadVerificationDocument,
+  VERIFICATION_DOC_TYPES,
+} from "@/lib/organization-verification-upload";
 import type { DocUploaderProps } from "@/types/organization-types";
 
 export function DocUploader({
@@ -79,7 +82,7 @@ export function DocUploader({
           <Input
             type="file"
             className="hidden"
-            accept=".pdf,image/jpeg,image/png,image/webp"
+            accept={VERIFICATION_DOC_TYPES.join(",")}
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (file) handleUpload(file);

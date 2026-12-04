@@ -19,14 +19,11 @@ import {
 } from "@/lib/organizations/membership";
 import { actionErrorMessage } from "@/lib/api/action-error";
 import { updateOrganizationDetails } from "@/lib/organizations/update-details";
+import { createOrganizationSlug } from "@/lib/organizations/slug";
+import type { SaveOrganizationDetailsInput } from "@/types/organization-types";
+import type { OrganizationPreferences } from "@/types/profile-types";
 
 const INVITATION_ROLES = new Set(["admin", "member", "approver", "viewer"]);
-
-type OrganizationPreferences = {
-  donationNotifications: boolean;
-  teamDigest: boolean;
-  publicProfile: boolean;
-};
 
 const DEFAULT_PREFERENCES: OrganizationPreferences = {
   donationNotifications: true,
@@ -259,41 +256,6 @@ export async function searchOrganizations(query: string, limit = 4) {
     isVerified: org.verificationStatus === "approved",
   }));
 }
-
-function createOrganizationSlug(name: string) {
-  const base = name
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 60);
-
-  return `${base || "organization"}-${crypto.randomUUID().slice(0, 8)}`;
-}
-
-export type SaveOrganizationDetailsInput = {
-  name: string;
-  adminEmail: string;
-  organisationType?: string;
-  registrationNumber?: string;
-  country?: string;
-  purpose?: string;
-  contactName?: string;
-  contactRole?: string;
-  phone?: string;
-  address?: string;
-  industry?: string;
-  bio?: string;
-  websiteUrl?: string;
-  instagramUrl?: string;
-  twitterUrl?: string;
-  tiktokUrl?: string;
-  facebookUrl?: string;
-  whatsappNumber?: string;
-  username?: string;
-  preferences?: OrganizationPreferences;
-};
 
 const ORGANIZATION_PURPOSES = new Set(["fundraising", "csr", "both"]);
 

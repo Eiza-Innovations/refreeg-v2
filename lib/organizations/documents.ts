@@ -5,15 +5,9 @@ export const companyDocKeys = companyDocOptions.map(
   ({ field }) => `${field}Key` as const,
 );
 
-export const companyDocSelect = {
-  registrationDocKey: true,
-  statusReportDocKey: true,
-  memartDocKey: true,
-  scumlDocKey: true,
-  tinDocKey: true,
-  addressProofDocKey: true,
-  directorIdKeys: true,
-} satisfies Record<keyof CompanyDocKeys | "directorIdKeys", true>;
+export const companyDocSelect = Object.fromEntries(
+  [...companyDocKeys, "directorIdKeys"].map((key) => [key, true]),
+) as Record<keyof CompanyDocKeys | "directorIdKeys", true>;
 
 /** The company document columns of a submission, empty ones as null. */
 export function pickCompanyDocKeys(

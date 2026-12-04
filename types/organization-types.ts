@@ -1,3 +1,5 @@
+import type { companyDocOptions } from "@/lib/options/organization.options";
+import type { OrganizationPreferences } from "@/types/profile-types";
 export type OrganizationOnboardingSummary = {
   name: string;
   registrationNumber: string;
@@ -72,13 +74,7 @@ export type VerificationFormProps = {
   redirectTo?: string;
 };
 
-export type VerificationDocField =
-  | "registrationDoc"
-  | "statusReportDoc"
-  | "memartDoc"
-  | "scumlDoc"
-  | "tinDoc"
-  | "addressProofDoc";
+export type VerificationDocField = (typeof companyDocOptions)[number]["field"];
 
 export type VerificationFormStore = Record<
   VerificationDocField,
@@ -103,9 +99,32 @@ export type DocUploaderProps = {
 };
 
 export type CompanyDocOption = {
-  field: VerificationDocField;
+  field: `${string}Doc`;
   shortLabel: string;
   label: string;
   description: string;
   required: boolean;
+};
+
+export type SaveOrganizationDetailsInput = {
+  name: string;
+  adminEmail: string;
+  organisationType?: string;
+  registrationNumber?: string;
+  country?: string;
+  purpose?: string;
+  contactName?: string;
+  contactRole?: string;
+  phone?: string;
+  address?: string;
+  industry?: string;
+  bio?: string;
+  websiteUrl?: string;
+  instagramUrl?: string;
+  twitterUrl?: string;
+  tiktokUrl?: string;
+  facebookUrl?: string;
+  whatsappNumber?: string;
+  username?: string;
+  preferences?: OrganizationPreferences;
 };
