@@ -3,7 +3,16 @@ import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
 import { isUuid } from "@/lib/uuid";
-import { publicProofUpdateSelect } from "@/lib/causes/proof-updates";
+import {
+  proofUpdateAuthorSelect,
+  publicProofUpdateSelect,
+} from "@/lib/causes/proof-updates";
+import {
+  MAX_PROOF_FILES,
+  MIN_PROOF_DESCRIPTION,
+  toProofMedia,
+} from "@/lib/causes/proof-constants";
+import type { ProofMediaEntry } from "@/types/proof-types";
 import { prisma } from "@/lib/prisma";
 
 export async function OPTIONS() {
@@ -44,9 +53,7 @@ export async function GET(
       ? await prisma.campaign_proof_updates.findMany({
           where: { cause_id: id },
           orderBy,
-          include: {
-            user: { select: { fullName: true, profilePhoto: true } },
-          },
+          include: { user: proofUpdateAuthorSelect },
         })
       : await prisma.campaign_proof_updates.findMany({
           where: { cause_id: id, status: "approved" },
@@ -89,9 +96,9 @@ export async function POST(
     }
 
     const description = String(body.description || "").trim();
-    if (description.length < 20) {
+    if (description.length < MIN_PROOF_DESCRIPTION) {
       return apiError(
-        "Please describe how the funds were used (at least 20 characters).",
+        `Please describe how the funds were used (at least ${MIN_PROOF_DESCRIPTION} characters).`,
         400,
       );
     }
@@ -101,11 +108,11 @@ export async function POST(
       return apiError("Attach at least one photo, video, or document.", 400);
     }
 
-    if (media.length > 10) {
-      return apiError("Maximum 10 files allowed.", 400);
+    if (media.length > MAX_PROOF_FILES) {
+      return apiError(`Maximum ${MAX_PROOF_FILES} files allowed.`, 400);
     }
 
-    const normalizedMedia: { type: string; url: string; name: string }[] = [];
+    const normalizedMedia: ProofMediaEntry[] = [];
     for (const item of media) {
       const key = typeof item === "string" ? item : item?.key;
       if (!isOwnUploadKey(key, "causes", user!.id)) {
@@ -119,21 +126,7 @@ export async function POST(
       ) {
         return apiError("Invalid proof media URL.", 400);
       }
-      const folder = key.split("/")[4];
-      const kind =
-        folder === "videos"
-          ? "video"
-          : folder === "documents"
-            ? "document"
-            : "image";
-      const name =
-        typeof item === "object" &&
-        item !== null &&
-        typeof item.name === "string" &&
-        item.name
-          ? item.name
-          : (key.split("/").pop() ?? "file");
-      normalizedMedia.push({ type: kind, url: key, name });
+      normalizedMedia.push(toProofMedia(key, item?.name));
     }
 
     const milestoneRaw = body.milestone;

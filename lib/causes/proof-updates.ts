@@ -1,6 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
+export const proofUpdateAuthorSelect = {
+  select: { fullName: true, profilePhoto: true },
+} satisfies Prisma.UserDefaultArgs;
+
 /**
  * What anyone may see of a fund-use update. Receipt details, verified amounts
  * and reviewer notes stay between the creator and the reviewers.
@@ -15,7 +19,7 @@ export const publicProofUpdateSelect = {
   status: true,
   created_at: true,
   reviewed_at: true,
-  user: { select: { fullName: true, profilePhoto: true } },
+  user: proofUpdateAuthorSelect,
 } satisfies Prisma.campaign_proof_updatesSelect;
 
 /** Public timeline: approved updates only. */

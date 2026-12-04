@@ -1,5 +1,6 @@
 import { FileText, X } from "lucide-react";
 import { Span } from "@/components/marketing/Typography";
+import { Button } from "@/components/ui/button";
 import { mediaKind } from "@/lib/causes/proof-constants";
 import type { ProofFilePreviewProps } from "@/types/proof-types";
 
@@ -34,14 +35,16 @@ export function ProofFilePreview({
           </Span>
         </div>
       )}
-      <button
+      <Button
         type="button"
+        variant="ink"
+        size="bare"
         onClick={onRemove}
         aria-label={`Remove ${file.name}`}
-        className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink/70 text-cream"
+        className="absolute right-1 top-1 h-5 w-5 rounded-full"
       >
         <X className="h-3 w-3" />
-      </button>
+      </Button>
     </div>
   );
 }

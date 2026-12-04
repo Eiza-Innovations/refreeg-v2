@@ -13,6 +13,7 @@ import {
   MAX_PROOF_IMAGE_BYTES,
   MAX_PROOF_VIDEO_BYTES,
   mediaKind,
+  PROOF_MEDIA_FOLDER,
 } from "@/lib/causes/proof-constants";
 import { uploadFileWithPresign } from "@/lib/s3/upload-client";
 import {
@@ -26,11 +27,6 @@ const MAX_BYTES = {
   document: MAX_PROOF_DOC_BYTES,
   video: MAX_PROOF_VIDEO_BYTES,
 };
-const MEDIA_FOLDER = {
-  image: "images",
-  document: "documents",
-  video: "videos",
-} as const;
 
 /** Form state, file picking and submit flow for a fund-use update. */
 export function useProofUpdateForm({
@@ -97,7 +93,7 @@ export function useProofUpdateForm({
         const { key } = await uploadFileWithPresign(file, {
           entityType: "causes",
           entityId: causeId,
-          mediaType: MEDIA_FOLDER[mediaKind(file.type) ?? "image"],
+          mediaType: PROOF_MEDIA_FOLDER[mediaKind(file.type) ?? "image"],
         });
         data.append("media", JSON.stringify({ key, name: file.name }));
       }

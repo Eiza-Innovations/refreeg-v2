@@ -14,6 +14,8 @@ import { goalPercent } from "@/lib/progress";
 import { CAUSE_STATUS_VARIANT } from "@/lib/causes/campaign-constants";
 import type { CauseStatusKey, MyCauseCardProps } from "@/types/cause-types";
 
+const actionClass = "h-10 w-full rounded-xl";
+
 function statusKey(cause: MyCauseCardProps["cause"]): CauseStatusKey {
   if (cause.compliance_paused) return "suspended";
   return cause.status in CAUSE_STATUS_VARIANT
@@ -50,7 +52,7 @@ function postUpdate({ cause, pendingMilestones }: MyCauseCardProps) {
       causeTitle={cause.title}
       pendingMilestones={pendingMilestones}
       trigger={
-        <Button variant="surface" className="h-10 w-full rounded-xl">
+        <Button variant="surface" className={actionClass}>
           <Upload className="mr-2 h-4 w-4" />
           Post update
         </Button>
@@ -65,7 +67,7 @@ function causeAction(status: CauseStatusKey, props: MyCauseCardProps) {
   if (status === "approved") {
     return (
       <div className="space-y-2">
-        <Button asChild variant="ink" className="h-10 w-full rounded-xl">
+        <Button asChild variant="ink" className={actionClass}>
           <Link href={`/dashboard/causes/${causeId}/analytics`}>
             <BarChart3 className="mr-2 h-4 w-4" />
             View analytics
@@ -73,7 +75,7 @@ function causeAction(status: CauseStatusKey, props: MyCauseCardProps) {
         </Button>
         {postUpdate(props)}
         {props.hasCryptoDonations && (
-          <Button asChild variant="surface" className="h-10 w-full rounded-xl">
+          <Button asChild variant="surface" className={actionClass}>
             <Link href={`/dashboard/causes/crypto?cause=${causeId}`}>
               <Wallet className="mr-2 h-4 w-4" />
               Crypto payouts
@@ -92,7 +94,7 @@ function causeAction(status: CauseStatusKey, props: MyCauseCardProps) {
   }
   if (status === "rejected") {
     return (
-      <Button asChild variant="surface" className="h-10 w-full rounded-xl">
+      <Button asChild variant="surface" className={actionClass}>
         <Link href={`/dashboard/causes/${causeId}/edit`}>
           <PencilLine className="mr-2 h-4 w-4" />
           Revise and resubmit

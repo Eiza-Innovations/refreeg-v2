@@ -7,6 +7,7 @@ import type { ProofRequirementCalloutProps } from "@/types/proof-types";
 import { ProofUploadDialog } from "./proof-upload-dialog";
 
 const rowClass = "flex-col sm:flex-row sm:items-center";
+const iconClass = "h-5 w-5 shrink-0";
 const percentList = (milestones: number[]) =>
   milestones.map((m) => `${m}%`).join(" and ");
 
@@ -22,7 +23,7 @@ export function ProofRequirementCallout({
     return (
       <CalloutBanner
         variant="blue"
-        icon={<Clock className="h-5 w-5 shrink-0" />}
+        icon={<Clock className={iconClass} />}
         title={`Update under review: “${title}”`}
         description={`Your ${percentList(requirements.map((r) => r.milestone))} fund-use update is with our team. We'll email you when it's approved.${paused ? " The campaign stays suspended until then." : ""}`}
       />
@@ -42,7 +43,7 @@ export function ProofRequirementCallout({
       <CalloutBanner
         variant="rust"
         className={rowClass}
-        icon={<PauseCircle className="h-5 w-5 shrink-0 text-rust" />}
+        icon={<PauseCircle className={`${iconClass} text-rust`} />}
         title={`“${title}” is suspended`}
         description="It's hidden from the platform and not accepting donations. Submit your fund-use update. The campaign goes live again once it's approved."
         action={upload}
@@ -57,7 +58,7 @@ export function ProofRequirementCallout({
     <CalloutBanner
       variant="gold"
       className={rowClass}
-      icon={<AlertTriangle className="h-5 w-5 shrink-0" />}
+      icon={<AlertTriangle className={iconClass} />}
       title={`Action needed: “${title}” crossed ${percentList(pending)} (${timeLeftLabel(deadline)})`}
       description={`Post a fund-use update by ${formatDate(deadline)} or the campaign will be paused and hidden.`}
       action={upload}
