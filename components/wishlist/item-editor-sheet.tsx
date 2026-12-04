@@ -51,6 +51,7 @@ export function ItemEditorSheet({
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", price: "", note: "" });
   const [imageUrl, setImageUrl] = useState("");
 
@@ -73,6 +74,7 @@ export function ItemEditorSheet({
     if (!open) return;
 
     setServerError(null);
+    setPhotoError(null);
     setForm({
       name: item?.name ?? "",
       price: item ? String(item.price) : "",
@@ -81,13 +83,21 @@ export function ItemEditorSheet({
     setImageUrl(item?.image_url ?? "");
   }, [open, item]);
 
+  // Validate name/price/note with the schema. The photo is checked separately
+  // in save() because the requirement is conditional: a brand-new item always
+  // needs a photo; an existing item that already has one can't be cleared
+  // without a replacement; a legacy item without a photo may still be edited
+  // (and have a photo added any time). Validating imageUrl through the schema
+  // would flag a legacy no-image item the moment the sheet opens, so it is
+  // omitted here and enforced by the runtime check below.
+  const itemFieldsSchema = wishlistItemSchema.omit({ imageUrl: true });
   const { errors, validate, clearError } = useValidator({
     store: {
       name: form.name,
       price: Number(form.price) || 0,
       note: form.note,
     },
-    schema: wishlistItemSchema,
+    schema: itemFieldsSchema,
   });
 
   const handleFile = async (file: File) => {
@@ -105,6 +115,7 @@ export function ItemEditorSheet({
       }
 
       setImageUrl(result.key);
+      setPhotoError(null);
     } catch {
       toast({ title: "Upload failed. Please try again." });
     } finally {
@@ -116,6 +127,24 @@ export function ItemEditorSheet({
     setServerError(null);
 
     if (!validate()) return;
+
+    // Photo requirement, conditional on the item's state:
+    //   - new item: a photo is always required;
+    //   - existing item that already has a photo: can't be cleared without a
+    //     replacement (matches the backend "no clear without replacement" rule);
+    //   - legacy existing item without a photo: may be saved with name/price/
+    //     note edits — the owner can add a photo any time.
+    const hadImage = Boolean(item?.image_url);
+    const requiresImage = !editing || hadImage;
+    if (requiresImage && !imageUrl.trim()) {
+      setPhotoError(
+        hadImage
+          ? "Add a replacement photo before removing this item's image."
+          : "Add a photo for every item.",
+      );
+      return;
+    }
+    setPhotoError(null);
 
     setSaving(true);
 
@@ -198,8 +227,25 @@ export function ItemEditorSheet({
               index={0}
               imageUrl={imageUrl}
               uploading={uploading}
+              required={!editing || Boolean(item?.image_url)}
+              error={photoError ?? undefined}
               onPick={handleFile}
-              onRemove={() => setImageUrl("")}
+              onRemove={() => {
+                setImageUrl("");
+                // A new item, or an existing item that had a photo, needs a
+                // replacement before it can be saved — surface that the moment
+                // the photo is removed. A legacy no-image item has nothing to
+                // remove, so clear any stale error.
+                if (!editing) {
+                  setPhotoError("Add a photo for every item.");
+                } else if (item?.image_url) {
+                  setPhotoError(
+                    "Add a replacement photo before removing this item's image.",
+                  );
+                } else {
+                  setPhotoError(null);
+                }
+              }}
             />
           </div>
 
@@ -279,14 +325,14 @@ export function ItemEditorSheet({
                   </span>
                 )}
               </div>
-              <Link
+              {/* <Link
                 href="/crowdfund/fees"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-2 inline-block text-[12px] font-medium text-blue-accent underline underline-offset-2"
               >
                 See our fee policy
-              </Link>
+              </Link> */}
             </div>
           )}
 

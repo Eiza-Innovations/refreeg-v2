@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import {
   wishlistItemSchema,
+  wishlistItemUpdateSchema,
   WISHLIST_ITEM_CAP,
 } from "@/lib/schemas/wishlist.schema";
 import { revalidateSharePath } from "@/lib/wishlist/payout.server";
@@ -32,6 +33,15 @@ export async function addWishlistItem(
 ): Promise<ItemActionResult> {
   const session = await requireSession();
   if (!session) return { success: false, error: "Not authenticated" };
+
+  // Every wishlist item must have a photo. The schema enforces a non-empty
+  // imageUrl, but check first so a null/empty value gets a friendly message
+  // instead of a zod "Expected string, received null" one. This is the single
+  // backend chokepoint that blocks new items without images — it covers both
+  // the create-wishlist flow and adding items to an existing wishlist.
+  if (!input.imageUrl || !input.imageUrl.trim()) {
+    return { success: false, error: "Add a photo for every item." };
+  }
 
   const parsed = wishlistItemSchema.safeParse(input);
   if (!parsed.success) {
@@ -109,7 +119,7 @@ export async function updateWishlistItem(
   const session = await requireSession();
   if (!session) return { success: false, error: "Not authenticated" };
 
-  const parsed = wishlistItemSchema.partial().safeParse(input);
+  const parsed = wishlistItemUpdateSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message };
   }
@@ -117,6 +127,21 @@ export async function updateWishlistItem(
   try {
     const item = await requireOwnedItem(itemId, session.user.id);
     if (!item) return { success: false, error: "Item not found" };
+
+    // An existing item image cannot be removed without a replacement. If the
+    // item currently has a photo and this patch would clear it (empty/null),
+    // reject. Legacy items without a photo are left editable and may receive a
+    // photo here — they are not forced to add one on every edit.
+    if (
+      item.image_url &&
+      parsed.data.imageUrl !== undefined &&
+      !parsed.data.imageUrl
+    ) {
+      return {
+        success: false,
+        error: "Add a replacement photo before removing this item's image.",
+      };
+    }
 
     // Price is locked once funding begins: any contribution (pending intent or
     // completed gift), a funded_at stamp, or any allocation row blocks edits.

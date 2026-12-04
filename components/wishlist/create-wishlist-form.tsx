@@ -70,6 +70,10 @@ export function CreateWishlistForm({
     if (!rows) {
       if (itemRows.isEmpty) {
         setServerError("Add at least one item before creating your wishlist.");
+      } else {
+        setServerError(
+          "Some items are missing details. Add a photo to every item and check the highlighted fields below.",
+        );
       }
       return;
     }

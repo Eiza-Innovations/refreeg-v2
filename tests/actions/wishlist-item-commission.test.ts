@@ -70,6 +70,7 @@ describe("addWishlistItem / updateWishlistItem — commission pricing", () => {
     const result = await addWishlistItem("w-1", {
       name: "Desk",
       price: 100000,
+      imageUrl: "uploads/wishlist-items/desk.jpg",
     });
 
     expect(result.success).toBe(true);
@@ -89,7 +90,11 @@ describe("addWishlistItem / updateWishlistItem — commission pricing", () => {
     );
 
     // The action input shape has no commission field; only name/price/note/image.
-    await addWishlistItem("w-1", { name: "Desk", price: 200000 });
+    await addWishlistItem("w-1", {
+      name: "Desk",
+      price: 200000,
+      imageUrl: "uploads/wishlist-items/desk.jpg",
+    });
 
     const created = (prisma.wishlist_items.create as jest.Mock).mock.calls[0][0]
       .data;
