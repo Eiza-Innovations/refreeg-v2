@@ -1,4 +1,5 @@
 import { createDonation } from "@/lib/donations/create-donation";
+import { revalidateLiveAnnouncements } from "@/lib/causes/live-announcements";
 import { verifyTransactionFull } from "@/services/payment-provider";
 import { calculateLegacyCheckoutTotals } from "@/lib/payments/legacy-fees";
 import {
@@ -109,6 +110,7 @@ export async function processSuccessfulCharge(
     const summary = await getWishlistGiftByReference?.(reference)?.catch(
       () => null,
     );
+    revalidateLiveAnnouncements();
 
     return {
       ok: true,
@@ -153,6 +155,7 @@ export async function processSuccessfulCharge(
       const summary = await getWishlistGiftByReference?.(reference)?.catch(
         () => null,
       );
+      revalidateLiveAnnouncements();
 
       return {
         ok: true,
@@ -193,6 +196,7 @@ export async function processSuccessfulCharge(
     "paystack",
     meta.ref_v1 ? String(meta.ref_v1) : undefined,
   );
+  revalidateLiveAnnouncements();
 
   return { ok: true, reason: "donation_created" };
 }

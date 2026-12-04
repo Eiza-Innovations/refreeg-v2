@@ -5,20 +5,11 @@ import {
   mapLiveRecordsToAnnouncementItems,
 } from "@/lib/causes/announcement-feed";
 import { cn } from "@/lib/utils";
-import {
+import type {
   AnnouncementItem,
+  AnnouncementMarqueeProps,
   AnnouncementStatus,
-  LiveAnnouncementRecord,
 } from "@/types/announcement";
-
-interface AnnouncementMarqueeProps {
-  items?: AnnouncementItem[];
-  liveRecords?: LiveAnnouncementRecord[];
-  speedSeconds?: number;
-  className?: string;
-  ariaLabel?: string;
-  usePlaceholderWhenEmpty?: boolean;
-}
 
 const statusLabels: Record<AnnouncementStatus, string> = {
   live: "LIVE",

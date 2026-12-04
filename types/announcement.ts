@@ -22,3 +22,17 @@ export interface LiveAnnouncementRecord {
   txReference?: string | null;
   href?: string | null;
 }
+
+export interface AnnouncementMarqueeProps {
+  items?: AnnouncementItem[];
+  liveRecords?: LiveAnnouncementRecord[];
+  speedSeconds?: number;
+  className?: string;
+  ariaLabel?: string;
+  usePlaceholderWhenEmpty?: boolean;
+}
+
+export interface TimedAnnouncementRecord {
+  sortAtMs: number;
+  record: LiveAnnouncementRecord;
+}
