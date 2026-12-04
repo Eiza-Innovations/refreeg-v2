@@ -5,18 +5,12 @@ jest.mock("@/lib/auth/auth", () => ({
 
 jest.mock("@/lib/prisma", () => ({
   prisma: {
-    $queryRaw: jest.fn(),
     logs: {
-      create: jest.fn(),
       findMany: jest.fn(),
       groupBy: jest.fn(),
     },
     user: {
       findMany: jest.fn(),
-      findUnique: jest.fn(),
-    },
-    role: {
-      findFirst: jest.fn(),
     },
   },
 }));
@@ -25,35 +19,21 @@ jest.mock("@/lib/auth/admin-auth", () => ({
   isAdminOrManager: jest.fn(),
 }));
 
-jest.mock("@/actions/admin/role-actions", () => ({
-  setUserRole: jest.fn(),
-}));
-
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import { isAdminOrManager } from "@/lib/auth/admin-auth";
-import { setUserRole } from "@/actions/admin/role-actions";
-import {
-  checkTableExists,
-  checkDatabaseSetup,
-  logAdminActivity,
-  listAdminLogs,
-  getRecentAdminActions,
-  getAdminActionStats,
-} from "@/actions/admin/database-actions";
+import * as databaseActions from "@/actions/admin/database-actions";
 
+const { listAdminLogs, getRecentAdminActions, getAdminActionStats } =
+  databaseActions;
 const mockAuth = auth as jest.Mock;
-const mockSetUserRole = setUserRole as jest.Mock;
 const mockIsAdminOrManager = isAdminOrManager as jest.Mock;
 const mockPrisma = prisma as unknown as {
-  $queryRaw: jest.Mock;
-  role: { findFirst: jest.Mock };
   logs: {
-    create: jest.Mock;
     findMany: jest.Mock;
     groupBy: jest.Mock;
   };
-  user: { findMany: jest.Mock; findUnique: jest.Mock };
+  user: { findMany: jest.Mock };
 };
 
 describe("database-actions", () => {
@@ -61,77 +41,14 @@ describe("database-actions", () => {
     jest.clearAllMocks();
     mockAuth.mockResolvedValue({ user: { id: "admin-1" } });
     mockIsAdminOrManager.mockResolvedValue(true);
-    mockPrisma.logs.create.mockResolvedValue({});
   });
 
-  describe("checkTableExists", () => {
-    it("returns true when the table exists", async () => {
-      mockPrisma.$queryRaw.mockResolvedValue([{ exists: true }]);
-
-      expect(await checkTableExists("users")).toBe(true);
-    });
-
-    it("returns false when the query fails", async () => {
-      mockPrisma.$queryRaw.mockRejectedValue(new Error("db error"));
-
-      expect(await checkTableExists("users")).toBe(false);
-    });
-  });
-
-  describe("checkDatabaseSetup", () => {
-    it("returns ready when all required tables exist", async () => {
-      mockPrisma.$queryRaw.mockResolvedValue([{ exists: true }]);
-
-      const result = await checkDatabaseSetup();
-
-      expect(result).toEqual({ ready: true, missingTables: [] });
-
-      expect(mockSetUserRole).not.toHaveBeenCalled();
-    });
-
-    it("promotes the configured default admin", async () => {
-      process.env.DEFAULT_ADMIN_EMAIL = "admin@example.com";
-      mockPrisma.$queryRaw.mockResolvedValue([{ exists: true }]);
-      mockPrisma.user.findUnique.mockResolvedValue({ id: "user-1" });
-      mockPrisma.role.findFirst.mockResolvedValue(null);
-
-      await checkDatabaseSetup();
-      delete process.env.DEFAULT_ADMIN_EMAIL;
-
-      expect(mockSetUserRole).toHaveBeenCalledWith("user-1", "admin");
-    });
-
-    it("returns missing tables when checks fail", async () => {
-      mockPrisma.$queryRaw.mockResolvedValue([{ exists: false }]);
-
-      const result = await checkDatabaseSetup();
-
-      expect(result.ready).toBe(false);
-      expect(result.missingTables).toHaveLength(5);
-      expect(mockSetUserRole).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("logAdminActivity", () => {
-    it("creates a log entry", async () => {
-      await logAdminActivity("block-user", "admin-1");
-
-      expect(mockPrisma.logs.create).toHaveBeenCalledWith({
-        data: {
-          action: "block-user",
-          admin_id: "admin-1",
-          created_at: expect.any(Date),
-        },
-      });
-    });
-
-    it("does not throw when logging fails", async () => {
-      mockPrisma.logs.create.mockRejectedValue(new Error("db error"));
-
-      await expect(
-        logAdminActivity("block-user", "admin-1"),
-      ).resolves.toBeUndefined();
-    });
+  it("exports only the authenticated log readers", () => {
+    expect(Object.keys(databaseActions).sort()).toEqual([
+      "getAdminActionStats",
+      "getRecentAdminActions",
+      "listAdminLogs",
+    ]);
   });
 
   describe("listAdminLogs", () => {

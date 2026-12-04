@@ -20,10 +20,6 @@ jest.mock("@/actions/admin/admin-petition-actions", () => ({
   getPetitionEdits: jest.fn(),
 }));
 
-jest.mock("@/actions/admin/database-actions", () => ({
-  logAdminActivity: jest.fn(),
-}));
-
 jest.mock("@/hooks/use-toast", () => ({
   toast: jest.fn(),
 }));
@@ -41,7 +37,6 @@ import {
   listAdminPetitions,
   getPetitionEdits,
 } from "@/actions/admin/admin-petition-actions";
-import { logAdminActivity } from "@/actions/admin/database-actions";
 import { toast } from "@/hooks/use-toast";
 import { useAdmin } from "@/hooks/use-admin";
 
@@ -52,7 +47,6 @@ const mockListAdminCauses = listAdminCauses as jest.Mock;
 const mockGetCauseEdits = getCauseEdits as jest.Mock;
 const mockListAdminPetitions = listAdminPetitions as jest.Mock;
 const mockGetPetitionEdits = getPetitionEdits as jest.Mock;
-const mockLogAdminActivity = logAdminActivity as jest.Mock;
 const mockToast = toast as jest.Mock;
 
 const createWrapper = () => {
@@ -152,10 +146,6 @@ describe("useAdmin", () => {
 
     expect(success).toBe(true);
     expect(mockSetUserRole).toHaveBeenCalledWith("target-user", "manager");
-    expect(mockLogAdminActivity).toHaveBeenCalledWith(
-      "appoint-manager",
-      "admin-1",
-    );
     expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Manager appointed" }),
     );

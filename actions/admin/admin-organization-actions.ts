@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { logAdminActivity } from "./database-actions";
+import { logAdminActivity } from "@/lib/admin/activity-log";
 import { issueReferralRewardOnKycApproval } from "@/actions/users/kyc-actions";
 import { actionErrorMessage } from "@/lib/api/action-error";
 import {

@@ -30,7 +30,7 @@ jest.mock("@/services/mail", () => ({
   sendKycSubmittedEmail: jest.fn(),
 }));
 
-jest.mock("@/actions/admin/database-actions", () => ({
+jest.mock("@/lib/admin/activity-log", () => ({
   logAdminActivity: jest.fn(),
 }));
 

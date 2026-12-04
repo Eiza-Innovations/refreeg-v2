@@ -14,7 +14,7 @@ import {
   KycVerification,
   PendingReferralRow,
 } from "@/types/kyc-types";
-import { logAdminActivity } from "@/actions/admin/database-actions";
+import { logAdminActivity } from "@/lib/admin/activity-log";
 import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { getCurrentUser } from "./auth-actions";
 import {
