@@ -3,14 +3,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   allocatePartnerCreditsAction,
+  requestPartnerTopUpAction,
+} from "@/actions/partners/partner-credit-actions";
+import {
   approvePartnerCreditRequestAction,
+  rejectPartnerCreditRequestAction,
+} from "@/actions/partners/partner-review-actions";
+import {
   getAdminPartnerCreditsDashboard,
   getPartnerCreditsDashboard,
-  onboardPartnerAction,
-  rejectPartnerCreditRequestAction,
-  requestPartnerTopUpAction,
-  updatePartnerAccountAction,
-} from "@/actions/partners/partner-credit-actions";
+} from "@/actions/partners/partner-dashboard-actions";
+import { onboardPartnerAction } from "@/actions/partners/partner-onboarding-actions";
+import { updatePartnerAccountAction } from "@/actions/partners/partner-account-actions";
 import type {
   AdminPartnerCreditsDashboardData,
   PartnerActionResult,

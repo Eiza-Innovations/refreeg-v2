@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getCause } from "@/actions/causes/cause-actions";
 import { auth } from "@/lib/auth/auth";
 import { getProfile } from "@/actions/users/profile-actions";
-import { listDonationsForCause } from "@/actions/donations/donation-actions";
+import { listDonationsForCause } from "@/lib/donations/donation-queries";
 import { listCommentsForCause } from "@/actions/causes/comment-actions";
 import { listApprovedProofUpdates } from "@/lib/causes/proof-updates";
 import {

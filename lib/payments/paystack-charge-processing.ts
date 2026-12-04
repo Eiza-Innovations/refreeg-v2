@@ -1,4 +1,4 @@
-import { createDonation } from "@/actions/donations/donation-actions";
+import { createDonation } from "@/lib/donations/create-donation";
 import { verifyTransactionFull } from "@/services/payment-provider";
 import { calculateLegacyCheckoutTotals } from "@/lib/payments/legacy-fees";
 import {

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getPartnerCreditsDashboard } from "@/actions/partners/partner-credit-actions";
+import { getPartnerCreditsDashboard } from "@/actions/partners/partner-dashboard-actions";
 import {
   Card,
   CardDescription,

@@ -21,7 +21,6 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Icons } from "@/components/layout/Icons";
 import { useAuth } from "@/hooks/use-auth";
-import { useDonation } from "@/hooks/use-donation";
 import { useProfile } from "@/hooks/use-profile";
 import { cn } from "@/lib/utils";
 import {

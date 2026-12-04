@@ -1,6 +1,6 @@
 import { POST } from "@/app/api/payments/verify/route";
 import Flutterwave from "@/services/flutterwave";
-import { createDonation } from "@/actions/donations/donation-actions";
+import { createDonation } from "@/lib/donations/create-donation";
 import {
   calculateProviderFee,
   calculateServiceFee,
@@ -41,7 +41,7 @@ jest.mock("@/lib/payments/paystack-charge-processing", () => ({
   processSuccessfulCharge: jest.fn(),
 }));
 
-jest.mock("@/actions/donations/donation-actions", () => ({
+jest.mock("@/lib/donations/create-donation", () => ({
   createDonation: jest.fn(),
 }));
 
