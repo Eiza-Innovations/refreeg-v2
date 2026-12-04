@@ -65,19 +65,13 @@ export function ShareModal({
       if (entityType === "cause") {
         setShortUrl(baseUrlWithRef);
         setIsLoadingShortUrl(false);
-        createShortUrl(entityId, entityType, baseUrlWithRef).catch(
-          () => undefined,
-        );
+        createShortUrl(entityId, entityType).catch(() => undefined);
         return;
       }
 
       try {
-        const shortened = await createShortUrl(
-          entityId,
-          entityType,
-          baseUrlWithRef,
-        );
-        setShortUrl(shortened);
+        const result = await createShortUrl(entityId, entityType);
+        setShortUrl(result.success ? result.shortUrl : baseUrlWithRef);
       } catch {
         setShortUrl(baseUrlWithRef);
       } finally {

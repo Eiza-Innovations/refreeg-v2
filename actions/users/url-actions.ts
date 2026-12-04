@@ -1,105 +1,48 @@
 "use server";
 
+import { randomBytes } from "crypto";
+import { getSessionUser } from "@/lib/auth/session-user";
 import { prisma } from "@/lib/prisma";
+import { shortLinkSchema } from "@/lib/schemas/short-link.schema";
+import { entityPublicPath } from "@/lib/short-links";
 import { getBaseURL } from "@/lib/utils";
-
-function generateShortCode(): string {
-  const chars =
-    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-  let code = "";
-  for (let i = 0; i < 6; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return code;
-}
+import type { ShortLinkResult } from "@/types/short-link-types";
 
 export async function createShortUrl(
   entityId: string,
   entityType: "cause" | "petition",
-  originalUrl: string,
-): Promise<string> {
-  const baseUrl = getBaseURL();
+): Promise<ShortLinkResult> {
+  if (!(await getSessionUser())) {
+    return { success: false, error: "You need to be signed in." };
+  }
 
+  const target = shortLinkSchema.safeParse({ entityId, entityType });
+  if (!target.success) {
+    return { success: false, error: "Invalid share link request." };
+  }
+
+  const baseUrl = getBaseURL();
   const existing = await prisma.short_urls.findFirst({
     where: { entity_id: entityId, entity_type: entityType },
     select: { short_code: true },
   });
-
   if (existing) {
-    return `${baseUrl}/s/${existing.short_code}`;
+    return { success: true, shortUrl: `${baseUrl}/s/${existing.short_code}` };
   }
 
-  let shortCode = generateShortCode();
-  let attempts = 0;
-  const maxAttempts = 10;
+  const path = await entityPublicPath(target.data);
+  if (!path) return { success: false, error: "This page no longer exists." };
 
-  while (attempts < maxAttempts) {
-    const collision = await prisma.short_urls.findUnique({
-      where: { short_code: shortCode },
-      select: { short_code: true },
-    });
-
-    if (!collision) {
-      break;
-    }
-
-    shortCode = generateShortCode();
-    attempts++;
-  }
-
-  if (attempts === maxAttempts) {
-    throw new Error("Failed to generate unique short code");
-  }
-
+  // 48 random bits: a collision is rejected by the unique index.
+  const shortCode = randomBytes(6).toString("base64url");
   await prisma.short_urls.create({
     data: {
       short_code: shortCode,
       entity_id: entityId,
       entity_type: entityType,
-      original_url: originalUrl,
-      clicks: 0,
+      original_url: `${baseUrl}${path}`,
     },
+    select: { id: true },
   });
-
-  return `${baseUrl}/s/${shortCode}`;
-}
-
-export async function getOriginalUrl(
-  shortCode: string,
-): Promise<string | null> {
-  const data = await prisma.short_urls.findUnique({
-    where: { short_code: shortCode },
-  });
-
-  if (!data) {
-    return null;
-  }
-
-  await prisma.short_urls.update({
-    where: { short_code: shortCode },
-    data: { clicks: { increment: 1 } },
-  });
-
-  return data.original_url;
-}
-
-export async function getShortUrlAnalytics(
-  entityId: string,
-  entityType: "cause" | "petition",
-): Promise<{ clicks: number; shortUrl: string } | null> {
-  const baseUrl = getBaseURL();
-
-  const data = await prisma.short_urls.findFirst({
-    where: { entity_id: entityId, entity_type: entityType },
-    select: { short_code: true, clicks: true },
-  });
-
-  if (!data) {
-    return null;
-  }
-
-  return {
-    clicks: data.clicks || 0,
-    shortUrl: `${baseUrl}/s/${data.short_code}`,
-  };
+  return { success: true, shortUrl: `${baseUrl}/s/${shortCode}` };
 }
