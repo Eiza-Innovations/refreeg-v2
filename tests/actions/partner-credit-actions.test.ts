@@ -2,6 +2,10 @@ jest.mock("next/cache", () => ({
   revalidatePath: jest.fn(),
 }));
 
+jest.mock("@/lib/causes/proof-milestones", () => ({
+  syncMilestonesAfterFunding: jest.fn(),
+}));
+
 jest.mock("@/lib/auth/auth", () => ({
   auth: jest.fn(),
 }));
@@ -69,6 +73,7 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { auth } from "@/lib/auth/auth";
+import { syncMilestonesAfterFunding } from "@/lib/causes/proof-milestones";
 import { getUserRole } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { sendPartnerCreditsIssuedEmail } from "@/services/mail";
@@ -425,6 +430,7 @@ describe("partner-credit-actions", () => {
       success: false,
       error: "Insufficient partner credits available.",
     });
+    expect(syncMilestonesAfterFunding).not.toHaveBeenCalled();
   });
 
   it("allocatePartnerCreditsAction deducts atomically, records Donation, increments Cause.raised even with expired warning", async () => {
@@ -477,6 +483,7 @@ describe("partner-credit-actions", () => {
     });
 
     expect(res).toEqual({ success: true });
+    expect(syncMilestonesAfterFunding).toHaveBeenCalledWith(CAUSE_EDU_UUID);
     expect(mockTx.donation.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({

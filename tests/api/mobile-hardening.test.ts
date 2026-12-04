@@ -52,7 +52,7 @@ jest.mock("@/actions/donations/crypto-actions", () => ({
 }));
 
 jest.mock("@/lib/causes/proof-milestones", () => ({
-  syncMilestoneRequirements: jest.fn(),
+  syncMilestonesAfterFunding: jest.fn(),
 }));
 
 jest.mock("@/lib/payments/breet-prepare-checkout", () => ({

@@ -93,3 +93,13 @@ export interface PartnerCreditsDashboardData {
 
 export type PartnerActionResult<T = undefined> =
   { success: true; data?: T } | { success: false; error: string };
+
+export type LockedPartnerRow = {
+  id: string;
+  name: string;
+  contact_email: string;
+  user_id: string | null;
+  status: string;
+  eligible_categories: string[];
+  max_per_campaign: unknown;
+};

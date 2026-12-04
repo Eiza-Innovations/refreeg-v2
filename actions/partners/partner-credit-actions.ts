@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auth } from "@/lib/auth/auth";
 import { getUserRole } from "@/lib/auth/admin-auth";
+import { syncMilestonesAfterFunding } from "@/lib/causes/proof-milestones";
 import { prisma } from "@/lib/prisma";
 import { partnerCategoryOptions } from "@/lib/options/partner-credits.options";
 import {
@@ -17,6 +18,7 @@ import {
 import { sendPartnerCreditsIssuedEmail } from "@/services/mail";
 import type {
   AdminPartnerCreditsDashboardData,
+  LockedPartnerRow,
   PartnerAccountSummary,
   PartnerActionResult,
   PartnerCreditRequestItem,
@@ -826,16 +828,6 @@ export async function getPartnerCreditsDashboard(): Promise<
   };
 }
 
-interface LockedPartnerRow {
-  id: string;
-  name: string;
-  contact_email: string;
-  user_id: string | null;
-  status: string;
-  eligible_categories: string[];
-  max_per_campaign: unknown;
-}
-
 export async function allocatePartnerCreditsAction(
   input: unknown,
 ): Promise<PartnerActionResult> {
@@ -998,6 +990,7 @@ export async function allocatePartnerCreditsAction(
     return { success: false, error: "Could not allocate credits." };
   }
 
+  await syncMilestonesAfterFunding(causeId);
   revalidatePartnerViews(causeId);
   return { success: true };
 }

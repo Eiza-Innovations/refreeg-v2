@@ -3,6 +3,7 @@
  */
 import {
   syncMilestoneRequirements,
+  syncMilestonesAfterFunding,
   assertCauseAcceptingDonations,
 } from "@/lib/causes/proof-milestones";
 
@@ -148,5 +149,19 @@ describe("assertCauseAcceptingDonations", () => {
     await expect(
       assertCauseAcceptingDonations("cause-1"),
     ).resolves.not.toThrow();
+  });
+});
+
+describe("syncMilestonesAfterFunding", () => {
+  it("logs a failed sync instead of failing the payment", async () => {
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+    mockPrisma.cause.findUnique.mockRejectedValue(new Error("db down"));
+
+    await expect(
+      syncMilestonesAfterFunding("cause-1"),
+    ).resolves.toBeUndefined();
+
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 });

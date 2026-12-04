@@ -12,7 +12,7 @@ import { recordEventCore as recordEvent } from "@/lib/rewards/reward-core";
 import { internalApiHeaders } from "@/lib/api/internal-api";
 import { resolvePublicDisplayName } from "@/lib/users/display-name";
 import { sendCauseDonationEmails } from "@/lib/payments/cause-donation-emails";
-import { syncMilestoneRequirements } from "@/lib/causes/proof-milestones";
+import { syncMilestonesAfterFunding } from "@/lib/causes/proof-milestones";
 import {
   cryptoGivingSummary,
   listCryptoDonationsForCause,
@@ -113,11 +113,7 @@ export async function createDonation(
 
       return donation;
     });
-    try {
-      await syncMilestoneRequirements(causeId);
-    } catch (e) {
-      console.error("Error syncing proof milestones:", e);
-    }
+    await syncMilestonesAfterFunding(causeId);
   } catch (error) {
     const prismaCode = (error as { code?: string } | null)?.code;
     if (prismaCode === "P2002" && paystackReference) {

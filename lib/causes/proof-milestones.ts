@@ -54,6 +54,18 @@ export async function syncMilestoneRequirements(
 }
 
 /**
+ * Every path that adds to `raised` calls this once the money is committed, so a
+ * failed sync is logged rather than failing a donation that already happened.
+ */
+export async function syncMilestonesAfterFunding(causeId: string) {
+  try {
+    await syncMilestoneRequirements(causeId);
+  } catch (error) {
+    console.error("Error syncing proof milestones:", error);
+  }
+}
+
+/**
  * Guard for donation entry points. Throws when a cause does not exist, was
  * soft-deleted, is not approved, or is paused for compliance.
  */
