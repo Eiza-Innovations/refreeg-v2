@@ -156,3 +156,9 @@ export interface KycStatusCardProps {
   context?: "overview" | "setup";
   isPolling?: boolean;
 }
+
+export interface DiditWebhookProcessResult {
+  ok: boolean;
+  statusCode: number;
+  body: Record<string, unknown>;
+}

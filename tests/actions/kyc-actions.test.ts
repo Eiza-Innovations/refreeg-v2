@@ -47,12 +47,17 @@ jest.mock("@/lib/s3/s3-utils", () => ({
   generateS3Key: jest.fn(() => "kyc/user-1/doc.pdf"),
 }));
 
+jest.mock("@/lib/didit-processing", () => ({
+  processDiditDecisionPayload: jest.fn(),
+}));
+
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/actions/users/auth-actions";
 import { isAdminOrManager } from "@/actions/admin/role-actions";
 import { logAdminActivity } from "@/actions/admin/database-actions";
 import { sendKycApprovedEmail, sendKycReminderEmail } from "@/services/mail";
+import { processDiditDecisionPayload } from "@/lib/didit-processing";
 import {
   getVerificationStatus,
   updateVerificationStatus,
@@ -139,6 +144,79 @@ describe("kyc-actions", () => {
       );
     });
 
+    it("keeps pending status when Didit decision API reports pending", async () => {
+      mockPrisma.kyc_verifications.findFirst.mockResolvedValue({
+        id: "kyc-2",
+        user_id: "user-1",
+        status: "pending",
+        document_type: "didit",
+        document_url:
+          "sess-123:::https://verification.didit.me/v3/session/sess-123",
+      });
+
+      const originalFetch = global.fetch;
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ status: "Pending" }),
+      }) as unknown as typeof fetch;
+
+      try {
+        const result = await getVerificationStatus("user-1");
+
+        expect(result.error).toBeNull();
+        expect(result.status?.status).toBe("pending");
+        expect(mockPrisma.kyc_verifications.update).not.toHaveBeenCalled();
+      } finally {
+        global.fetch = originalFetch;
+      }
+    });
+
+    it("syncs completed Didit decisions directly via processDiditDecisionPayload", async () => {
+      mockPrisma.kyc_verifications.findFirst.mockResolvedValue({
+        id: "kyc-3",
+        user_id: "user-1",
+        status: "pending",
+        document_type: "didit",
+        document_url:
+          "sess-456:::https://verification.didit.me/v3/session/sess-456",
+      });
+      (processDiditDecisionPayload as jest.Mock).mockResolvedValue({
+        ok: true,
+        statusCode: 200,
+        body: { success: true },
+      });
+      mockPrisma.kyc_verifications.findUnique.mockResolvedValue({
+        id: "kyc-3",
+        user_id: "user-1",
+        status: "approved",
+        document_type: "didit",
+        document_url:
+          "sess-456:::https://verification.didit.me/v3/session/sess-456",
+      });
+
+      const originalFetch = global.fetch;
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ session_id: "sess-456", status: "Approved" }),
+      }) as unknown as typeof fetch;
+
+      try {
+        const result = await getVerificationStatus("user-1");
+
+        expect(processDiditDecisionPayload).toHaveBeenCalledWith(
+          expect.objectContaining({
+            session_id: "sess-456",
+            status: "Approved",
+            vendor_data: "user-1",
+          }),
+        );
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        expect(result.status?.status).toBe("approved");
+      } finally {
+        global.fetch = originalFetch;
+      }
+    });
+
     it("fetches Didit API and webhook for valid Didit sessions with UUID", async () => {
       mockPrisma.kyc_verifications.findFirst.mockResolvedValue({
         id: "kyc-1",
@@ -163,6 +241,12 @@ describe("kyc-actions", () => {
         return Promise.reject(new Error("Unknown URL"));
       }) as jest.Mock;
 
+      (processDiditDecisionPayload as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        statusCode: 200,
+        body: { success: true },
+      });
+
       mockPrisma.kyc_verifications.findUnique.mockResolvedValue({
         id: "kyc-1",
         status: "approved",
@@ -171,7 +255,14 @@ describe("kyc-actions", () => {
 
       const result = await getVerificationStatus("user-1");
 
-      expect(global.fetch).toHaveBeenCalledTimes(2);
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(processDiditDecisionPayload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          session_id: "uuid-123",
+          status: "Approved",
+          vendor_data: "user-1",
+        }),
+      );
       expect(result.status?.status).toBe("approved");
       expect(result.status?.document_url).toBe(
         "https://verify.didit.me/session/shortURL",
@@ -204,6 +295,12 @@ describe("kyc-actions", () => {
         return Promise.reject(new Error("Unknown URL"));
       }) as jest.Mock;
 
+      (processDiditDecisionPayload as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        statusCode: 200,
+        body: { success: true },
+      });
+
       mockPrisma.kyc_verifications.findUnique.mockResolvedValue({
         id: "kyc-1",
         status: "approved",
@@ -213,7 +310,14 @@ describe("kyc-actions", () => {
 
       const result = await getVerificationStatus("user-1");
 
-      expect(global.fetch).toHaveBeenCalledTimes(2);
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(processDiditDecisionPayload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          session_id: "uuid-123",
+          status: "Approved",
+          vendor_data: "user-1",
+        }),
+      );
       expect(result.status?.status).toBe("approved");
 
       global.fetch = originalFetch;

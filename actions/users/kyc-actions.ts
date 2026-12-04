@@ -68,18 +68,15 @@ async function syncManualDiditApproval(kyc: {
     const sessionData = await diditRes.json();
     if (sessionData.status?.toLowerCase() !== "approved") return false;
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-    const webhookRes = await fetch(`${appUrl}/api/webhooks/didit`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...sessionData,
-        session_id: sessionData.session_id || sessionData.id || sessionId,
-        vendor_data:
-          sessionData.vendor_data || sessionData.vendorData || kyc.user_id,
-      }),
+    const { processDiditDecisionPayload } =
+      await import("@/lib/didit-processing");
+    const syncResult = await processDiditDecisionPayload({
+      ...sessionData,
+      session_id: sessionData.session_id || sessionData.id || sessionId,
+      vendor_data:
+        sessionData.vendor_data || sessionData.vendorData || kyc.user_id,
     });
-    return webhookRes.ok;
+    return syncResult.ok;
   } catch (syncError) {
     console.error(
       "[KYC Sync] Error syncing rejected Didit session:",
@@ -143,15 +140,18 @@ export async function getVerificationStatus(
 
               if (
                 sessionStatus &&
-                !["not started", "in progress", "pending"].includes(
-                  sessionStatus,
-                )
+                ![
+                  "not started",
+                  "in progress",
+                  "pending",
+                  "in review",
+                ].includes(sessionStatus)
               ) {
                 console.log(
-                  `[KYC Sync] Found updated Didit session ${sessionId} with status ${sessionStatus}, forwarding to webhook...`,
+                  `[KYC Sync] Found updated Didit session ${sessionId} with status ${sessionStatus}, syncing directly...`,
                 );
-                const appUrl =
-                  process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+                const { processDiditDecisionPayload } =
+                  await import("@/lib/didit-processing");
 
                 const webhookPayload = {
                   ...sessionData,
@@ -163,14 +163,10 @@ export async function getVerificationStatus(
                     data.user_id,
                 };
 
-                const webhookRes = await fetch(`${appUrl}/api/webhooks/didit`, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify(webhookPayload),
-                });
+                const syncResult =
+                  await processDiditDecisionPayload(webhookPayload);
 
-                if (webhookRes.ok) {
-                  await new Promise((r) => setTimeout(r, 500));
+                if (syncResult.ok) {
                   const updated = await prisma.kyc_verifications.findUnique({
                     where: { id: data.id },
                   });
@@ -180,9 +176,7 @@ export async function getVerificationStatus(
                 }
               } else if (
                 sessionStatus &&
-                ["not started", "in progress", "pending"].includes(
-                  sessionStatus,
-                )
+                ["not started", "in progress"].includes(sessionStatus)
               ) {
                 if (data.id && data.status !== "in_progress") {
                   await prisma.kyc_verifications.update({
@@ -190,7 +184,18 @@ export async function getVerificationStatus(
                     data: { status: "in_progress" },
                   });
                 }
-                data.status = "in_progress" as any;
+                data.status = "in_progress";
+              } else if (
+                sessionStatus === "pending" ||
+                sessionStatus === "in review"
+              ) {
+                if (data.id && data.status !== "pending") {
+                  await prisma.kyc_verifications.update({
+                    where: { id: data.id },
+                    data: { status: "pending" },
+                  });
+                }
+                data.status = "pending";
               }
             }
           }
