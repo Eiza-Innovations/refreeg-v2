@@ -44,7 +44,7 @@ module.exports = {
         CAUSE_IMAGE_CACHE_DIR: "/opt/refreeg/shared/image-cache",
       },
 
-      max_memory_restart: "900M",
+      max_memory_restart: "1400M",
       node_args: "--max-old-space-size=640",
       instances: 1,
       exec_mode: "fork",
@@ -73,7 +73,7 @@ module.exports = {
         CAUSE_IMAGE_CACHE_DIR: "/opt/refreeg/shared/image-cache",
       },
 
-      max_memory_restart: "900M",
+      max_memory_restart: "1400M",
       node_args: "--max-old-space-size=640",
       instances: 1,
       exec_mode: "fork",
