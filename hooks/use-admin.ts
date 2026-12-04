@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getUserRoleInfo, setUserRole } from "@/actions/admin/role-actions";
+import { setUserRole } from "@/actions/admin/role-actions";
 import { blockUser, unblockUser } from "@/actions/admin/admin-user-actions";
 import {
   updateCauseStatus,
@@ -15,6 +15,7 @@ import {
 } from "@/actions/admin/admin-petition-actions";
 import { logAdminActivity } from "@/actions/admin/database-actions";
 import { toast } from "@/hooks/use-toast";
+import { useUserRole } from "@/hooks/use-user-role";
 import type { CauseStatus, UserRole, UserWithRole } from "@/types";
 
 async function changeRole(userId: string, role: UserRole) {
@@ -31,17 +32,7 @@ export function useAdmin(
 ) {
   const queryClient = useQueryClient();
 
-  const {
-    data: roleInfo,
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey: ["userRole", userId],
-    queryFn: () => (userId ? getUserRoleInfo(userId) : null),
-    enabled: !!userId,
-    staleTime: 1000 * 60 * 5,
-    refetchOnWindowFocus: false,
-  });
+  const { data: roleInfo, isLoading, error } = useUserRole(userId);
 
   const isAdminUser = roleInfo?.isAdmin ?? false;
   const isManagerUser = roleInfo?.isManager ?? false;

@@ -1,123 +1,87 @@
 jest.mock("@/lib/prisma", () => ({
   prisma: {
-    short_urls: {
-      findFirst: jest.fn(),
-      findUnique: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-    },
+    short_urls: { findFirst: jest.fn(), create: jest.fn() },
+    cause: { findUnique: jest.fn() },
+    petitions: { findUnique: jest.fn() },
   },
 }));
-
+jest.mock("@/lib/auth/session-user", () => ({ getSessionUser: jest.fn() }));
 jest.mock("@/lib/utils", () => ({
   getBaseURL: jest.fn(() => "https://apps.refreeg.com"),
 }));
 
+import { createShortUrl } from "@/actions/users/url-actions";
+import { getSessionUser } from "@/lib/auth/session-user";
 import { prisma } from "@/lib/prisma";
-import {
-  createShortUrl,
-  getOriginalUrl,
-  getShortUrlAnalytics,
-} from "@/actions/users/url-actions";
 
-const mockPrisma = prisma as unknown as {
-  short_urls: {
-    findFirst: jest.Mock;
-    findUnique: jest.Mock;
-    create: jest.Mock;
-    update: jest.Mock;
-  };
-};
+const findLink = prisma.short_urls.findFirst as jest.Mock;
+const createLink = prisma.short_urls.create as jest.Mock;
+const findCause = prisma.cause.findUnique as jest.Mock;
+const findPetition = prisma.petitions.findUnique as jest.Mock;
+const sessionUser = getSessionUser as jest.Mock;
 
-describe("url-actions", () => {
+const id = "7f00a7db-bbec-4aa1-aa3b-f3d0868ed0ab";
+
+describe("createShortUrl", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    sessionUser.mockResolvedValue({ id: "user-1" });
+    findLink.mockResolvedValue(null);
   });
 
-  describe("createShortUrl", () => {
-    it("returns an existing short url when one already exists", async () => {
-      mockPrisma.short_urls.findFirst.mockResolvedValue({
-        short_code: "abc123",
-      });
+  it("refuses a visitor who is not signed in", async () => {
+    sessionUser.mockResolvedValue(null);
 
-      const result = await createShortUrl(
-        "entity-1",
-        "cause",
-        "https://example.com/cause/1",
-      );
-
-      expect(result).toBe("https://apps.refreeg.com/s/abc123");
-      expect(mockPrisma.short_urls.create).not.toHaveBeenCalled();
+    expect(await createShortUrl(id, "cause")).toEqual({
+      success: false,
+      error: "You need to be signed in.",
     });
-
-    it("creates a new short url when none exists", async () => {
-      mockPrisma.short_urls.findFirst.mockResolvedValue(null);
-      mockPrisma.short_urls.findUnique.mockResolvedValue(null);
-      mockPrisma.short_urls.create.mockResolvedValue({});
-
-      const result = await createShortUrl(
-        "entity-1",
-        "petition",
-        "https://example.com/petition/1",
-      );
-
-      expect(result).toMatch(
-        /^https:\/\/apps\.refreeg\.com\/s\/[A-Za-z0-9]{6}$/,
-      );
-      expect(mockPrisma.short_urls.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          entity_id: "entity-1",
-          entity_type: "petition",
-          original_url: "https://example.com/petition/1",
-          clicks: 0,
-        }),
-      });
-    });
+    expect(findLink).not.toHaveBeenCalled();
+    expect(createLink).not.toHaveBeenCalled();
   });
 
-  describe("getOriginalUrl", () => {
-    it("returns the original url and increments clicks", async () => {
-      mockPrisma.short_urls.findUnique.mockResolvedValue({
-        original_url: "https://example.com/cause/1",
-      });
-      mockPrisma.short_urls.update.mockResolvedValue({});
+  it.each([
+    ["not-a-uuid", "cause"],
+    [id, "wishlist"],
+  ])("rejects id %s with type %s", async (entityId, entityType) => {
+    const result = await createShortUrl(entityId, entityType as "cause");
 
-      const result = await getOriginalUrl("abc123");
-
-      expect(result).toBe("https://example.com/cause/1");
-      expect(mockPrisma.short_urls.update).toHaveBeenCalledWith({
-        where: { short_code: "abc123" },
-        data: { clicks: { increment: 1 } },
-      });
-    });
-
-    it("returns null when short code is not found", async () => {
-      mockPrisma.short_urls.findUnique.mockResolvedValue(null);
-
-      expect(await getOriginalUrl("missing")).toBeNull();
-      expect(mockPrisma.short_urls.update).not.toHaveBeenCalled();
-    });
+    expect(result.success).toBe(false);
+    expect(createLink).not.toHaveBeenCalled();
   });
 
-  describe("getShortUrlAnalytics", () => {
-    it("returns analytics for an existing short url", async () => {
-      mockPrisma.short_urls.findFirst.mockResolvedValue({
-        short_code: "abc123",
-        clicks: 5,
-      });
+  it("returns the existing link", async () => {
+    findLink.mockResolvedValue({ short_code: "abc123" });
 
-      const result = await getShortUrlAnalytics("entity-1", "cause");
-
-      expect(result).toEqual({
-        clicks: 5,
-        shortUrl: "https://apps.refreeg.com/s/abc123",
-      });
+    expect(await createShortUrl(id, "cause")).toEqual({
+      success: true,
+      shortUrl: "https://apps.refreeg.com/s/abc123",
     });
+    expect(createLink).not.toHaveBeenCalled();
+  });
 
-    it("returns null when no short url exists", async () => {
-      mockPrisma.short_urls.findFirst.mockResolvedValue(null);
+  it("does not create a link for a missing page", async () => {
+    findPetition.mockResolvedValue(null);
 
-      expect(await getShortUrlAnalytics("entity-1", "cause")).toBeNull();
+    const result = await createShortUrl(id, "petition");
+
+    expect(result.success).toBe(false);
+    expect(createLink).not.toHaveBeenCalled();
+  });
+
+  it("builds the destination on the server", async () => {
+    findCause.mockResolvedValue({ id, slug: "kidney-transplant" });
+
+    const result = await createShortUrl(id, "cause");
+
+    const { data } = createLink.mock.calls[0][0];
+    expect(data.original_url).toBe(
+      "https://apps.refreeg.com/campaigns/kidney-transplant",
+    );
+    expect(data.short_code).toMatch(/^[\w-]{8}$/);
+    expect(result).toEqual({
+      success: true,
+      shortUrl: `https://apps.refreeg.com/s/${data.short_code}`,
     });
   });
 });

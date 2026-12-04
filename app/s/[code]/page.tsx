@@ -1,18 +1,13 @@
-import { getOriginalUrl } from "@/actions/users/url-actions";
-import { redirect, notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { openShortLink } from "@/lib/short-links";
 
 export default async function ShortUrlRedirect({
   params,
 }: {
-  params: { code: string };
+  params: Promise<{ code: string }>;
 }) {
-  const myparams = await params;
-  const originalUrl = await getOriginalUrl(myparams.code);
-
-  if (!originalUrl) {
-    notFound();
-  }
-
-  const url = new URL(originalUrl);
-  redirect(url.pathname);
+  const { code } = await params;
+  const path = await openShortLink(code);
+  if (!path) notFound();
+  redirect(path);
 }
