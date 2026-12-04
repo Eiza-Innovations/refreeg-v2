@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { isThirdPartyNoise } from "@/lib/errors/third-party-noise";
 
 Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
@@ -15,19 +16,8 @@ Sentry.init({
     const error = hint?.originalException as { message?: string } | undefined;
     const message = `${error?.message ?? ""} ${event.message ?? ""}`;
     const frames = event.exception?.values?.[0]?.stacktrace?.frames ?? [];
-    const fromExtension = frames.some((frame) =>
-      /extension|chrome-extension|moz-extension|__firefox__/.test(
-        frame.filename ?? "",
-      ),
-    );
-    if (
-      /__firefox__|chrome\.runtime|extension context invalidated/i.test(
-        message,
-      ) ||
-      fromExtension
-    ) {
-      return null;
-    }
+    const sources = frames.map((frame) => frame.filename ?? "").join("\n");
+    if (isThirdPartyNoise(message, sources)) return null;
     return event;
   },
 });
