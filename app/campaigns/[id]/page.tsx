@@ -92,10 +92,7 @@ export default async function CauseDetailPage({
         )
       : undefined;
 
-  const [myprofile, creatorProfile] = await Promise.all([
-    user ? getProfile(user.id as string) : Promise.resolve(undefined),
-    getProfile(cause.user_id),
-  ]);
+  const myprofile = user ? await getProfile(user.id as string) : undefined;
 
   const profile = {
     email: myprofile?.email || "",
@@ -112,7 +109,6 @@ export default async function CauseDetailPage({
         donors={donors}
         comments={comments}
         profile={profile}
-        creatorHasWallet={!!creatorProfile?.solana_wallet}
         currentUserId={user?.id}
         proofUpdates={proofUpdates}
         ownerPendingMilestones={ownerPendingMilestones}
