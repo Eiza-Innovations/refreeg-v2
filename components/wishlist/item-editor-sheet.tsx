@@ -51,6 +51,7 @@ export function ItemEditorSheet({
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", price: "", note: "" });
   const [imageUrl, setImageUrl] = useState("");
 
@@ -73,6 +74,7 @@ export function ItemEditorSheet({
     if (!open) return;
 
     setServerError(null);
+    setPhotoError(null);
     setForm({
       name: item?.name ?? "",
       price: item ? String(item.price) : "",
@@ -81,13 +83,18 @@ export function ItemEditorSheet({
     setImageUrl(item?.image_url ?? "");
   }, [open, item]);
 
+  // Validate name/price/note with the schema. The photo is checked separately
+  // in save() (always required) rather than through the schema so that opening
+  // the sheet on a legacy no-image item doesn't flag the photo field before the
+  // owner has a chance to add one — the block fires only on Save.
+  const itemFieldsSchema = wishlistItemSchema.omit({ imageUrl: true });
   const { errors, validate, clearError } = useValidator({
     store: {
       name: form.name,
       price: Number(form.price) || 0,
       note: form.note,
     },
-    schema: wishlistItemSchema,
+    schema: itemFieldsSchema,
   });
 
   const handleFile = async (file: File) => {
@@ -105,6 +112,7 @@ export function ItemEditorSheet({
       }
 
       setImageUrl(result.key);
+      setPhotoError(null);
     } catch {
       toast({ title: "Upload failed. Please try again." });
     } finally {
@@ -116,6 +124,15 @@ export function ItemEditorSheet({
     setServerError(null);
 
     if (!validate()) return;
+
+    // Every item must have a photo to be saved — new items and existing ones
+    // alike. This matches the backend, which rejects any update that would
+    // leave the item without an image. There is no "optional" path here.
+    if (!imageUrl.trim()) {
+      setPhotoError("Add a photo to save this item.");
+      return;
+    }
+    setPhotoError(null);
 
     setSaving(true);
 
@@ -198,8 +215,15 @@ export function ItemEditorSheet({
               index={0}
               imageUrl={imageUrl}
               uploading={uploading}
+              required
+              error={photoError ?? undefined}
               onPick={handleFile}
-              onRemove={() => setImageUrl("")}
+              onRemove={() => {
+                setImageUrl("");
+                // A photo is always required to save, so removing it must
+                // surface the replacement prompt immediately.
+                setPhotoError("Add a photo to save this item.");
+              }}
             />
           </div>
 
@@ -279,14 +303,14 @@ export function ItemEditorSheet({
                   </span>
                 )}
               </div>
-              <Link
+              {/* <Link
                 href="/crowdfund/fees"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-2 inline-block text-[12px] font-medium text-blue-accent underline underline-offset-2"
               >
                 See our fee policy
-              </Link>
+              </Link> */}
             </div>
           )}
 

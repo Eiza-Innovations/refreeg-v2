@@ -4,7 +4,7 @@ import { getUserRole } from "@/lib/auth/admin-auth";
 import { getAdminWishlistQueue } from "@/actions/admin/admin-wishlist-actions";
 import { WishlistQueueClient } from "./wishlist-queue-client";
 
-export const metadata = { title: "Wishlists - Admin" };
+export const metadata = { title: "Wishlists" };
 
 export default async function AdminWishlistsPage() {
   const session = await auth();

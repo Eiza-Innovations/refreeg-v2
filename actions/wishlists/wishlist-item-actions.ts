@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import {
   wishlistItemSchema,
+  wishlistItemUpdateSchema,
   WISHLIST_ITEM_CAP,
 } from "@/lib/schemas/wishlist.schema";
 import { revalidateSharePath } from "@/lib/wishlist/payout.server";
@@ -32,6 +33,15 @@ export async function addWishlistItem(
 ): Promise<ItemActionResult> {
   const session = await requireSession();
   if (!session) return { success: false, error: "Not authenticated" };
+
+  // Every wishlist item must have a photo. The schema enforces a non-empty
+  // imageUrl, but check first so a null/empty value gets a friendly message
+  // instead of a zod "Expected string, received null" one. This is the single
+  // backend chokepoint that blocks new items without images — it covers both
+  // the create-wishlist flow and adding items to an existing wishlist.
+  if (!input.imageUrl || !input.imageUrl.trim()) {
+    return { success: false, error: "Add a photo for every item." };
+  }
 
   const parsed = wishlistItemSchema.safeParse(input);
   if (!parsed.success) {
@@ -109,7 +119,7 @@ export async function updateWishlistItem(
   const session = await requireSession();
   if (!session) return { success: false, error: "Not authenticated" };
 
-  const parsed = wishlistItemSchema.partial().safeParse(input);
+  const parsed = wishlistItemUpdateSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message };
   }
@@ -133,6 +143,20 @@ export async function updateWishlistItem(
         success: false,
         error: "This item has contributions, so its price is locked",
       };
+    }
+
+    // Every saved item must end up with a photo. `imageUrl` is optional in the
+    // update schema, so a patch that doesn't touch the photo keeps the item's
+    // current image_url; a patch that sets it (to a key or to empty/null)
+    // overrides it. This single check blocks both clearing an existing image
+    // without a replacement and saving a legacy no-image item without adding
+    // one — the strict "mandatory photo on every save" rule.
+    const nextImageUrl =
+      parsed.data.imageUrl !== undefined
+        ? parsed.data.imageUrl || null
+        : item.image_url;
+    if (!nextImageUrl) {
+      return { success: false, error: "Add a photo to save this item." };
     }
 
     // Recompute commission from the (possibly new) original price on unfunded
