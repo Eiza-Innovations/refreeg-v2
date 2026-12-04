@@ -55,10 +55,10 @@ export const organizationPurposeOptions = [
   { label: "Both", value: "both" },
 ] as const satisfies readonly Option[];
 
-export const companyDocOptions: CompanyDocOption[] = [
+export const companyDocOptions = [
   {
     field: "registrationDoc",
-    errorKey: "registrationDocKey",
+    shortLabel: "CAC Cert",
     label: "CAC Certificate of Incorporation / Registration *",
     description:
       "Certificate of Incorporation (RC), Business Name (BN), or Incorporated Trustees (IT). PDF or image, up to 10 MB.",
@@ -66,7 +66,7 @@ export const companyDocOptions: CompanyDocOption[] = [
   },
   {
     field: "statusReportDoc",
-    errorKey: "statusReportDocKey",
+    shortLabel: "Status Report",
     label: "CAC Status Report (or Form CAC 2 & 7) *",
     description:
       "Shows current directors/trustees, shareholders, and registered address. PDF or image, up to 10 MB.",
@@ -74,25 +74,33 @@ export const companyDocOptions: CompanyDocOption[] = [
   },
   {
     field: "memartDoc",
+    shortLabel: "MEMART",
+    required: false,
     label: "MEMART / Constitution / Trust Deed (Optional)",
     description:
       "Memorandum & Articles of Association for limited companies, or Constitution/Trust Deed for NGOs.",
   },
   {
     field: "scumlDoc",
+    shortLabel: "SCUML",
+    required: false,
     label: "SCUML Certificate (Optional)",
     description:
       "Required in Nigeria for NGOs, Foundations, and regulated DNFIs (legal, real estate, accounting, consulting).",
   },
   {
     field: "tinDoc",
+    shortLabel: "TIN",
+    required: false,
     label: "TIN Certificate (Optional)",
     description: "FIRS / NRS Tax Identification Number confirmation.",
   },
   {
     field: "addressProofDoc",
+    shortLabel: "Address",
+    required: false,
     label: "Proof of Business Address (Optional)",
     description:
       "Recent utility bill or tenancy agreement (within 3 months) if not shown on CAC Status Report.",
   },
-];
+] as const satisfies readonly CompanyDocOption[];

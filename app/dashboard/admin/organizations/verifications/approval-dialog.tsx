@@ -10,10 +10,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { FieldError } from "@/components/ui/field-error";
 import type { VerificationApprovalDialogProps } from "@/types/organization-types";
 
 export function ApprovalDialog({
   submission,
+  isPending,
+  error,
   onClose,
   onConfirm,
 }: VerificationApprovalDialogProps) {
@@ -32,9 +35,17 @@ export function ApprovalDialog({
             add payout accounts.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <FieldError message={error} />
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>
+          <AlertDialogAction
+            disabled={isPending}
+            onClick={(event) => {
+              // Stays open until the review succeeds.
+              event.preventDefault();
+              onConfirm();
+            }}
+          >
             Approve organisation
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -1,4 +1,7 @@
-import { prisma } from "@/lib/prisma";
+import {
+  findPrimaryMembership,
+  isOrganizationAccount,
+} from "@/lib/organizations/membership";
 import type { OrganizationGate } from "@/types/organization-types";
 
 const KYC_PATH = "/dashboard/settings/kyc";
@@ -13,22 +16,11 @@ export async function getOrganizationGate(
   userId: string,
   action: "create" | "payout",
 ): Promise<OrganizationGate> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { accountType: true },
-  });
-  if (user?.accountType !== "organization") {
+  if (!(await isOrganizationAccount(userId))) {
     return { isOrganization: false, block: null };
   }
 
-  const membership = await prisma.organizationMember.findFirst({
-    where: { userId },
-    select: {
-      role: true,
-      organization: { select: { verificationStatus: true } },
-    },
-    orderBy: { joinedAt: "asc" },
-  });
+  const membership = await findPrimaryMembership(userId);
   if (!membership) {
     return blocked("/onboarding", "Finish setting up your organisation first.");
   }

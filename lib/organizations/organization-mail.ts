@@ -1,24 +1,16 @@
+import { getAdminEmails } from "@/actions/admin/role-actions";
 import { prisma } from "@/lib/prisma";
+import {
+  findPrimaryMembership,
+  MANAGER_ROLES,
+} from "@/lib/organizations/membership";
+import { appUrl } from "@/lib/email/announcement-content";
 import { sendMail } from "@/services/mail";
-
-const appUrl = (path: string) =>
-  `${(
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.AUTH_URL ||
-    process.env.NEXTAUTH_URL ||
-    "http://localhost:3000"
-  ).replace(/\/$/, "")}${path}`;
+import type { OrganizationMailContent } from "@/types/organization-types";
 
 async function sendUpdate(
   recipients: (string | null | undefined)[],
-  content: {
-    subject: string;
-    heading: string;
-    message: string;
-    note?: string | null;
-    ctaLabel: string;
-    path: string;
-  },
+  content: OrganizationMailContent,
 ) {
   const { subject, path, ...context } = content;
   const emails = [
@@ -32,7 +24,7 @@ async function sendUpdate(
         templateName: "organization-update",
         context: {
           ...context,
-          ctaUrl: appUrl(path),
+          ctaUrl: `${appUrl()}${path}`,
           currentYear: new Date().getFullYear(),
         },
       }),
@@ -40,8 +32,8 @@ async function sendUpdate(
   );
 }
 
-function findOrganizationContacts(organizationId: string) {
-  return prisma.organization.findUnique({
+async function findOrganizationContacts(organizationId: string) {
+  const organization = await prisma.organization.findUnique({
     where: { id: organizationId },
     select: {
       name: true,
@@ -49,6 +41,12 @@ function findOrganizationContacts(organizationId: string) {
       owner: { select: { email: true } },
     },
   });
+  return (
+    organization && {
+      name: organization.name,
+      emails: [organization.adminEmail, organization.owner.email],
+    }
+  );
 }
 
 export async function notifyVerificationSubmitted(organizationId: string) {
@@ -56,7 +54,7 @@ export async function notifyVerificationSubmitted(organizationId: string) {
     const organization = await findOrganizationContacts(organizationId);
     if (!organization) return;
 
-    await sendUpdate([organization.adminEmail, organization.owner.email], {
+    await sendUpdate(organization.emails, {
       subject: "We received your organisation documents - RefreeG",
       heading: "Your documents are under review",
       message: `We received the verification documents for ${organization.name}. Review takes about 2 working days.`,
@@ -64,24 +62,13 @@ export async function notifyVerificationSubmitted(organizationId: string) {
       path: "/dashboard/settings/kyc",
     });
 
-    const admins = await prisma.role.findMany({
-      where: { role: "admin" },
-      select: { user_id: true },
+    await sendUpdate(await getAdminEmails(), {
+      subject: "Organisation verification needs review - RefreeG",
+      heading: "New organisation verification",
+      message: `${organization.name} submitted documents for review.`,
+      ctaLabel: "Open review queue",
+      path: "/dashboard/admin/organizations/verifications",
     });
-    const reviewers = await prisma.user.findMany({
-      where: { id: { in: admins.map((admin) => admin.user_id) } },
-      select: { email: true },
-    });
-    await sendUpdate(
-      reviewers.map((reviewer) => reviewer.email),
-      {
-        subject: "Organisation verification needs review - RefreeG",
-        heading: "New organisation verification",
-        message: `${organization.name} submitted documents for review.`,
-        ctaLabel: "Open review queue",
-        path: "/dashboard/admin/organizations/verifications",
-      },
-    );
   } catch (error) {
     console.error("[OrganizationMail] Submission notice failed:", error);
   }
@@ -96,7 +83,7 @@ export async function notifyVerificationReviewed(
     const organization = await findOrganizationContacts(organizationId);
     if (!organization) return;
 
-    await sendUpdate([organization.adminEmail, organization.owner.email], {
+    await sendUpdate(organization.emails, {
       subject: approved
         ? "Your organisation is verified - RefreeG"
         : "Your organisation verification was not approved - RefreeG",
@@ -128,21 +115,13 @@ export async function notifyManagersOfCreation(
     });
     if (creator?.accountType !== "organization") return;
 
-    const membership = await prisma.organizationMember.findFirst({
-      where: { userId: creatorId },
-      select: {
-        role: true,
-        organizationId: true,
-        organization: { select: { name: true } },
-      },
-      orderBy: { joinedAt: "asc" },
-    });
+    const membership = await findPrimaryMembership(creatorId);
     if (!membership || membership.role === "owner") return;
 
     const managers = await prisma.organizationMember.findMany({
       where: {
         organizationId: membership.organizationId,
-        role: { in: ["owner", "admin"] },
+        role: { in: MANAGER_ROLES },
         userId: { not: creatorId },
       },
       select: { user: { select: { email: true } } },

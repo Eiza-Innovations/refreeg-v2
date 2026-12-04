@@ -3,7 +3,8 @@ import { Prisma } from "@prisma/client";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
-import { resetOrganizationVerification } from "@/lib/organizations/reset-verification";
+import { findPrimaryMembership } from "@/lib/organizations/membership";
+import { updateOrganizationDetails } from "@/lib/organizations/update-details";
 import { prisma } from "@/lib/prisma";
 
 export async function OPTIONS() {
@@ -82,11 +83,7 @@ export async function POST(request: NextRequest) {
       adminEmail?.trim() || user!.email
     ).toLowerCase();
 
-    const membership = await prisma.organizationMember.findFirst({
-      where: { userId: user!.id },
-      include: { organization: true },
-      orderBy: { joinedAt: "asc" },
-    });
+    const membership = await findPrimaryMembership(user!.id);
 
     let organization;
 
@@ -110,34 +107,22 @@ export async function POST(request: NextRequest) {
           : {}),
         ...(effectiveOwnerRole ? { ownerRole: effectiveOwnerRole } : {}),
       };
-      organization = await prisma.organization.update({
-        where: { id: membership.organizationId },
-        data: {
-          name: trimmedName,
-          adminEmail: effectiveAdminEmail,
-          phone: phone?.trim() || null,
-          address: address?.trim() || null,
-          industry: effectiveIndustry,
-          ...(validLogoUrl ? { logoUrl: validLogoUrl } : {}),
-          bio: bio?.trim() || null,
-          websiteUrl: normalizeOptionalUrl(websiteUrl),
-          instagramUrl: normalizeOptionalUrl(instagramUrl),
-          twitterUrl: normalizeOptionalUrl(twitterUrl),
-          tiktokUrl: normalizeOptionalUrl(tiktokUrl),
-          facebookUrl: normalizeOptionalUrl(facebookUrl),
-          whatsappNumber: whatsappNumber?.trim() || null,
-          preferences: nextPrefs,
-        },
+      organization = await updateOrganizationDetails(membership.organization, {
+        name: trimmedName,
+        adminEmail: effectiveAdminEmail,
+        phone: phone?.trim() || null,
+        address: address?.trim() || null,
+        industry: effectiveIndustry,
+        ...(validLogoUrl ? { logoUrl: validLogoUrl } : {}),
+        bio: bio?.trim() || null,
+        websiteUrl: normalizeOptionalUrl(websiteUrl),
+        instagramUrl: normalizeOptionalUrl(instagramUrl),
+        twitterUrl: normalizeOptionalUrl(twitterUrl),
+        tiktokUrl: normalizeOptionalUrl(tiktokUrl),
+        facebookUrl: normalizeOptionalUrl(facebookUrl),
+        whatsappNumber: whatsappNumber?.trim() || null,
+        preferences: nextPrefs,
       });
-      if (
-        membership.organization.verificationStatus === "approved" &&
-        trimmedName !== membership.organization.name
-      ) {
-        await resetOrganizationVerification(
-          membership.organizationId,
-          membership.organization.ownerId,
-        );
-      }
     } else {
       organization = await prisma.organization.create({
         data: {

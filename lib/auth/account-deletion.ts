@@ -7,6 +7,10 @@ import {
 import { getDiditApiKey, parseDiditSessionId } from "@/lib/didit";
 import { deleteS3Object, deleteUserPersonalS3Files } from "@/lib/s3/s3-utils";
 import { isUuid } from "@/lib/uuid";
+import {
+  companyDocSelect,
+  pickCompanyDocKeys,
+} from "@/lib/organizations/documents";
 
 export interface AccountDeletionResult {
   success: boolean;
@@ -194,17 +198,7 @@ export async function executeUserAccountDeletion(
             where: { ownerId: userId },
             select: {
               logoUrl: true,
-              verifications: {
-                select: {
-                  registrationDocKey: true,
-                  statusReportDocKey: true,
-                  memartDocKey: true,
-                  scumlDocKey: true,
-                  tinDocKey: true,
-                  addressProofDocKey: true,
-                  directorIdKeys: true,
-                },
-              },
+              verifications: { select: companyDocSelect },
             },
           }),
           tx.api_webhooks.findMany({
@@ -288,10 +282,11 @@ export async function executeUserAccountDeletion(
         // Company documents go with the organisation, whoever uploaded them.
         const organizationDocKeys = (
           ownedOrganization?.verifications ?? []
-        ).flatMap(({ directorIdKeys, ...docs }) =>
-          [...Object.values(docs), ...directorIdKeys].filter(
-            (key): key is string => !!key,
-          ),
+        ).flatMap((submission) =>
+          [
+            ...Object.values(pickCompanyDocKeys(submission)),
+            ...submission.directorIdKeys,
+          ].filter((key): key is string => !!key),
         );
 
         const deletableCauseIds: string[] = [];

@@ -12,6 +12,7 @@ export async function getCreationBlock(
   const kycVerification = await prisma.kyc_verifications.findFirst({
     where: { user_id: userId },
     orderBy: { created_at: "desc" },
+    select: { status: true },
   });
 
   if (!kycVerification || kycVerification.status !== "approved") {

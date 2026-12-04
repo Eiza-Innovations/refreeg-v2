@@ -1,7 +1,7 @@
 import { getOrganizationVerificationQueue } from "@/actions/admin/admin-organization-actions";
 import { WorkspaceFrame } from "@/components/admin/workspace/workspace-frame";
 import { Heading, P } from "@/components/marketing/Typography";
-import { Card, CardContent } from "@/components/ui/card";
+import { CalloutBanner } from "@/components/ui/callout-banner";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { VerificationReviewClient } from "./verification-review-client";
 
@@ -24,11 +24,11 @@ export default async function OrganizationVerificationsPage() {
       {result.success ? (
         <VerificationReviewClient initialSubmissions={result.submissions} />
       ) : (
-        <Card>
-          <CardContent className="p-6">
-            <P className="text-rust md:text-sm">{result.error}</P>
-          </CardContent>
-        </Card>
+        <CalloutBanner
+          variant="rust"
+          title="Couldn't load the review queue"
+          description={result.error}
+        />
       )}
     </WorkspaceFrame>
   );

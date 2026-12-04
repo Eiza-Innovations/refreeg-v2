@@ -7,7 +7,7 @@ import {
 } from "@/lib/schemas/wishlist.schema";
 import { slugifyWishlistTitle } from "@/lib/wishlist/slug";
 import { resolveOwnerPayoutState } from "@/lib/wishlist/payout";
-import { getOrganizationGate } from "@/lib/organizations/verification-gate";
+import { getWishlistOwnerVerification } from "@/lib/wishlist/owner-verification";
 import { revalidateSharePath } from "@/lib/wishlist/payout.server";
 import { mapPrismaToWishlist } from "@/lib/wishlist/mappers";
 import type { Wishlist } from "@/types";
@@ -49,15 +49,13 @@ export async function createWishlist(input: {
       };
     }
 
-    if (owner.accountType === "organization") {
-      const { block } = await getOrganizationGate(session.user.id, "create");
-      if (block) return { success: false, error: block.message };
-    }
+    const { isVerified, block } = await getWishlistOwnerVerification(
+      session.user.id,
+      owner,
+    );
+    if (block) return { success: false, error: block.message };
 
-    const payoutState = resolveOwnerPayoutState({
-      ...owner,
-      isVerified: owner.accountType === "organization" || owner.isVerified,
-    });
+    const payoutState = resolveOwnerPayoutState({ ...owner, isVerified });
     if (payoutState !== "ready") {
       return {
         success: false,

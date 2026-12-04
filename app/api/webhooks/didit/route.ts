@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { notOrganizationAccount } from "@/lib/organizations/membership";
 import { prisma } from "@/lib/prisma";
 import { extractCachedDecisionFields } from "@/lib/didit";
 import { issueReferralRewardOnKycApproval } from "@/actions/users/kyc-actions";
@@ -265,7 +266,7 @@ export async function POST(request: Request) {
     await prisma.user.updateMany({
       where: {
         id: kyc.user_id,
-        OR: [{ accountType: null }, { accountType: { not: "organization" } }],
+        ...notOrganizationAccount,
       },
       data: { isVerified: isApproved },
     });

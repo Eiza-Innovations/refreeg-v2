@@ -3,7 +3,7 @@ import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { getProfile } from "@/actions/users/profile-actions";
 import { updateBankDetailsCore } from "@/lib/users/profile-core";
-import { getOrganizationGate } from "@/lib/organizations/verification-gate";
+import { OrganizationBlockedError } from "@/lib/organizations/blocked-error";
 
 export async function OPTIONS() {
   return handleCorsPreflight();
@@ -51,11 +51,6 @@ export async function PUT(request: NextRequest) {
       sub_account_code: body.sub_account_code,
     };
 
-    const organization = await getOrganizationGate(user!.id, "payout");
-    if (organization.block) {
-      return apiError(organization.block.message, 403);
-    }
-
     const updatedProfile = await updateBankDetailsCore(user!.id, bankData);
 
     try {
@@ -85,6 +80,9 @@ export async function PUT(request: NextRequest) {
 
     return apiSuccess(updatedProfile);
   } catch (error: any) {
+    if (error instanceof OrganizationBlockedError) {
+      return apiError(error.message, 403);
+    }
     console.error("Mobile API Update Bank Details Error:", error);
     return apiError("Internal server error", 500);
   }

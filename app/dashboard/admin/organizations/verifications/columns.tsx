@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { createColumnHelper } from "@tanstack/react-table";
+import { companyDocOptions } from "@/lib/options/organization.options";
 import { Button } from "@/components/ui/button";
 import { Small, Span } from "@/components/marketing/Typography";
 import { getMediaUrl } from "@/lib/s3/media";
@@ -9,6 +11,7 @@ import {
   features,
   type DataTableFeatures,
 } from "@/components/ui/data-table-features";
+import type { OrganizationReviewInput } from "@/lib/schemas/organization-review.schema";
 import type { OrganizationVerificationRow } from "@/types/organization-types";
 
 const columnHelper = createColumnHelper<
@@ -17,8 +20,7 @@ const columnHelper = createColumnHelper<
 >();
 
 export const verificationColumns = (
-  onReview: (id: string, decision: "approve" | "reject") => void,
-  isReviewing: boolean,
+  onReview: (id: string, decision: OrganizationReviewInput["decision"]) => void,
 ) =>
   columnHelper.columns([
     columnHelper.display({
@@ -55,48 +57,46 @@ export const verificationColumns = (
       id: "documents",
       header: "Documents",
       cell: ({ row }) => {
-        const companyDocs = [
-          { label: "CAC Cert", key: row.original.registrationDocKey },
-          { label: "Status Report", key: row.original.statusReportDocKey },
-          { label: "MEMART", key: row.original.memartDocKey },
-          { label: "SCUML", key: row.original.scumlDocKey },
-          { label: "TIN", key: row.original.tinDocKey },
-          { label: "Address", key: row.original.addressProofDocKey },
-        ].filter((doc): doc is { label: string; key: string } =>
-          Boolean(doc.key),
+        const companyDocs = companyDocOptions.flatMap(
+          ({ field, shortLabel }) => {
+            const key = row.original[`${field}Key`];
+            return key ? [{ label: shortLabel, key }] : [];
+          },
         );
 
         return (
-          <span className="flex flex-col gap-1 text-sm">
-            <span className="flex flex-wrap gap-x-2 gap-y-0.5">
+          <Span className="flex flex-col gap-1 text-sm">
+            <Span className="flex flex-wrap gap-x-2 gap-y-0.5">
               {companyDocs.map((doc) => (
-                <a
+                <Link
                   key={doc.label}
                   className="font-medium text-blue-accent hover:underline"
                   href={getMediaUrl(doc.key)}
                   target="_blank"
                   rel="noreferrer"
+                  prefetch={false}
                 >
                   {doc.label}
-                </a>
+                </Link>
               ))}
-            </span>
+            </Span>
             <Small className="text-ink/50">
               {row.original.directorIdKeys.length} director{" "}
               {row.original.directorIdKeys.length === 1 ? "ID" : "IDs"}:{" "}
               {row.original.directorIdKeys.map((key, index) => (
-                <a
+                <Link
                   key={key}
                   className="mr-1.5 text-blue-accent hover:underline"
                   href={getMediaUrl(key)}
                   target="_blank"
                   rel="noreferrer"
+                  prefetch={false}
                 >
                   {index + 1}
-                </a>
+                </Link>
               ))}
             </Small>
-          </span>
+          </Span>
         );
       },
     }),
@@ -104,11 +104,10 @@ export const verificationColumns = (
       id: "actions",
       header: "Review",
       cell: ({ row }) => (
-        <span className="flex gap-2">
+        <Span className="flex gap-2">
           <Button
             variant="forest"
             size="sm"
-            disabled={isReviewing}
             onClick={() => onReview(row.original.id, "approve")}
           >
             Approve
@@ -116,12 +115,11 @@ export const verificationColumns = (
           <Button
             variant="outline"
             size="sm"
-            disabled={isReviewing}
             onClick={() => onReview(row.original.id, "reject")}
           >
             Reject
           </Button>
-        </span>
+        </Span>
       ),
     }),
   ]);

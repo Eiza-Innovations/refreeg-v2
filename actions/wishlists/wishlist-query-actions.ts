@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth/auth";
 import { sortWishlistItemsByProgress } from "@/lib/wishlist/remaining";
 import { resolveOwnerPayoutState } from "@/lib/wishlist/payout";
-import { getOrganizationGate } from "@/lib/organizations/verification-gate";
+import { getWishlistOwnerVerification } from "@/lib/wishlist/owner-verification";
 import {
   mapPrismaToWishlist,
   mapPrismaToWishlistItem,
@@ -108,10 +108,10 @@ export async function getWishlistCreationReadiness(): Promise<{
     };
   }
 
-  const kycVerified =
-    user.accountType === "organization"
-      ? !(await getOrganizationGate(session.user.id, "create")).block
-      : Boolean(user.isVerified);
+  const { isVerified: kycVerified } = await getWishlistOwnerVerification(
+    session.user.id,
+    user,
+  );
 
   return {
     signedIn: true,

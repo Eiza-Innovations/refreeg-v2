@@ -4,6 +4,11 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { logAdminActivity } from "./database-actions";
 import { issueReferralRewardOnKycApproval } from "@/actions/users/kyc-actions";
+import { actionErrorMessage } from "@/lib/api/action-error";
+import {
+  companyDocSelect,
+  pickCompanyDocKeys,
+} from "@/lib/organizations/documents";
 import { notifyVerificationReviewed } from "@/lib/organizations/organization-mail";
 import { organizationReviewSchema } from "@/lib/schemas/organization-review.schema";
 import type { OrganizationReviewInput } from "@/lib/schemas/organization-review.schema";
@@ -26,7 +31,10 @@ export async function getOrganizationVerificationQueue() {
     await requireAdmin();
     const submissions = await prisma.organizationVerification.findMany({
       where: { status: "pending" },
-      include: {
+      select: {
+        ...companyDocSelect,
+        id: true,
+        createdAt: true,
         organization: {
           select: {
             name: true,
@@ -47,12 +55,7 @@ export async function getOrganizationVerificationQueue() {
         registrationNumber: submission.organization.registrationNumber || "",
         adminEmail: submission.organization.adminEmail,
         country: submission.organization.country || "",
-        registrationDocKey: submission.registrationDocKey,
-        statusReportDocKey: submission.statusReportDocKey,
-        memartDocKey: submission.memartDocKey,
-        scumlDocKey: submission.scumlDocKey,
-        tinDocKey: submission.tinDocKey,
-        addressProofDocKey: submission.addressProofDocKey,
+        ...pickCompanyDocKeys(submission),
         directorIdKeys: submission.directorIdKeys,
         submittedAt: submission.createdAt.toISOString(),
       })),
@@ -61,10 +64,7 @@ export async function getOrganizationVerificationQueue() {
     return {
       success: false as const,
       submissions: [],
-      error:
-        error instanceof Error
-          ? error.message
-          : "Unable to load the verification queue.",
+      error: actionErrorMessage(error),
     };
   }
 }
@@ -81,7 +81,8 @@ export async function reviewOrganizationVerification(
     const { id, decision, note } = parsed.data;
     const submission = await prisma.organizationVerification.findUnique({
       where: { id },
-      include: {
+      select: {
+        organizationId: true,
         organization: { select: { ownerId: true } },
       },
     });
@@ -141,10 +142,7 @@ export async function reviewOrganizationVerification(
   } catch (error) {
     return {
       success: false as const,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Unable to review the submission.",
+      error: actionErrorMessage(error),
     };
   }
 }

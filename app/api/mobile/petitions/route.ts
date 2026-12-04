@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
 import {
   apiSuccess,
   apiError,
@@ -224,7 +224,7 @@ export async function POST(request: NextRequest) {
       })(),
     ]);
 
-    await notifyManagersOfCreation(user!.id, "petition", body.title);
+    after(() => notifyManagersOfCreation(user!.id, "petition", body.title));
     invalidateMobileCachePrefix("petitions:");
     return apiSuccess(petition, 201);
   } catch (error: any) {

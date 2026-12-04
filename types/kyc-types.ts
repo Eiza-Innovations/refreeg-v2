@@ -1,4 +1,5 @@
 import type { Profile } from "@/types";
+import type { OrganizationSubmission } from "@/types/organization-types";
 import type { DecisionSummary, RecordCheckRow } from "@/lib/didit";
 
 export type KycStatus =
@@ -135,11 +136,7 @@ export interface OrgVerificationState {
   success: boolean;
   verificationStatus: string | null;
   canSubmit: boolean;
-  submission: {
-    status: string;
-    note: string | null;
-    submittedAt: string;
-  } | null;
+  submission: OrganizationSubmission | null;
   error?: string;
 }
 
@@ -168,4 +165,8 @@ export interface KycStatusCardProps {
   kycData: KycVerification;
   context?: "overview" | "setup";
   isPolling?: boolean;
+}
+
+export interface OrganizationVerificationSectionProps {
+  orgVerification?: OrgVerificationState | null;
 }

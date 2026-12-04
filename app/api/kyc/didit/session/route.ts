@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/session-user";
 import { prisma } from "@/lib/prisma";
+import {
+  isOrganizationAccount,
+  ORGANIZATION_KYC_MESSAGE,
+} from "@/lib/organizations/membership";
 
 export async function POST(request: Request) {
   try {
@@ -9,13 +13,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const account = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { accountType: true },
-    });
-    if (account?.accountType === "organization") {
+    if (await isOrganizationAccount(user.id)) {
       return NextResponse.json(
-        { error: "Organisations verify with company documents." },
+        { error: ORGANIZATION_KYC_MESSAGE },
         { status: 403 },
       );
     }

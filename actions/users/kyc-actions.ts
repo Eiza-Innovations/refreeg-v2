@@ -1,5 +1,6 @@
 "use server";
 
+import { notOrganizationAccount } from "@/lib/organizations/membership";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
@@ -339,7 +340,7 @@ async function applyVerificationOutcome(userId: string, approved: boolean) {
   await prisma.user.updateMany({
     where: {
       id: userId,
-      OR: [{ accountType: null }, { accountType: { not: "organization" } }],
+      ...notOrganizationAccount,
     },
     data: { isVerified: approved },
   });
@@ -459,7 +460,7 @@ export async function sendKycReminderToUnverifiedUsers(): Promise<{
       where: {
         isVerified: false,
         email: { not: null },
-        OR: [{ accountType: null }, { accountType: { not: "organization" } }],
+        ...notOrganizationAccount,
       },
       select: { id: true, email: true, fullName: true },
     });

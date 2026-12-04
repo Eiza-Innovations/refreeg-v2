@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/auth";
 import { getOrganizationVerification } from "@/actions/users/organization-actions";
-import { Card, CardContent } from "@/components/ui/card";
+import { CalloutBanner } from "@/components/ui/callout-banner";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { Heading, P } from "@/components/marketing/Typography";
-import { VerificationForm } from "./verification-form";
+import { VerificationForm } from "@/components/organizations/VerificationForm";
 
 export default async function OrganizationVerificationPage() {
   const session = await auth();
@@ -33,11 +33,12 @@ export default async function OrganizationVerificationPage() {
             canSubmit={result.canSubmit}
           />
         ) : (
-          <Card variant="surface" className="mt-8">
-            <CardContent className="p-6">
-              <P className="text-ink/70 md:text-sm">{result.error}</P>
-            </CardContent>
-          </Card>
+          <CalloutBanner
+            className="mt-8"
+            variant="rust"
+            title="Couldn't load your organisation"
+            description={result.error}
+          />
         )}
       </div>
     </div>

@@ -192,7 +192,7 @@ export function OrganizationDashboard({
                     campaigns or add payout accounts.{" "}
                     <Link
                       href="/dashboard/settings/kyc"
-                      className="font-medium text-blue-700 underline"
+                      className="font-medium text-blue-accent underline"
                     >
                       View verification
                     </Link>

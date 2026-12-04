@@ -4,7 +4,7 @@
 jest.mock("@/lib/prisma", () => {
   const prisma: any = {
     user: { update: jest.fn() },
-    organization: { update: jest.fn() },
+    organization: { update: jest.fn(), updateMany: jest.fn() },
     organizationMember: { findFirst: jest.fn() },
     organizationVerification: {
       findFirst: jest.fn(),
@@ -64,7 +64,7 @@ describe("createOrganizationVerification", () => {
       role: "owner",
       organization: { id: "org-1", verificationStatus: "unverified" },
     });
-    db.organizationVerification.findFirst.mockResolvedValue(null);
+    db.organization.updateMany.mockResolvedValue({ count: 1 });
   });
 
   it("stores private documents and marks the organisation pending", async () => {
@@ -72,10 +72,22 @@ describe("createOrganizationVerification", () => {
 
     expect(result.success).toBe(true);
     expect(db.organizationVerification.create).toHaveBeenCalled();
-    expect(db.organization.update).toHaveBeenCalledWith({
-      where: { id: "org-1" },
+    expect(db.organization.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "org-1",
+        verificationStatus: { notIn: ["pending", "approved"] },
+      },
       data: { verificationStatus: "pending" },
     });
+  });
+
+  it("creates nothing when a review is already pending", async () => {
+    db.organization.updateMany.mockResolvedValue({ count: 0 });
+
+    const result = await createOrganizationVerification(submission as any);
+
+    expect(result.success).toBe(false);
+    expect(db.organizationVerification.create).not.toHaveBeenCalled();
   });
 
   it("refuses a document uploaded to the public images folder", async () => {

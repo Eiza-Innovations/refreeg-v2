@@ -277,6 +277,7 @@ model OrganizationVerification {
   organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, status])
+  @@index([status, createdAt])
   @@map("organization_verifications")
 }
 
