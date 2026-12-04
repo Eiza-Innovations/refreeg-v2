@@ -61,35 +61,28 @@ export class GlobalSupportBoundary extends React.Component<
     };
   }
 
-  private handleWindowError = (event: ErrorEvent) => {
-    if (!event.error && /^script error\.?$/i.test(event.message)) return;
-    if (reloadOnceForStaleChunk(event.error || event.message)) return;
-    const message = getErrorMessage(event.error || event.message);
-    reportClientError(event.error || event.message, { type: "window" });
-    console.error(`[Window Error] ${message}`, {
+  // These come from event handlers, background requests and other people's
+  // scripts. The page still works, so report them and leave it on screen.
+  private reportBackgroundError(
+    error: unknown,
+    type: "window" | "unhandled-rejection",
+  ) {
+    if (reloadOnceForStaleChunk(error)) return;
+    reportClientError(error, { type });
+    console.error(`[Background Error] ${getErrorMessage(error)}`, {
       url: window.location.href,
       timestamp: new Date().toISOString(),
-      error: event.error,
+      error,
     });
-    this.setState({
-      hasError: true,
-      errorMessage: message,
-    });
+  }
+
+  private handleWindowError = (event: ErrorEvent) => {
+    if (!event.error && /^script error\.?$/i.test(event.message)) return;
+    this.reportBackgroundError(event.error || event.message, "window");
   };
 
   private handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-    if (reloadOnceForStaleChunk(event.reason)) return;
-    const message = getErrorMessage(event.reason);
-    reportClientError(event.reason, { type: "unhandled-rejection" });
-    console.error(`[Unhandled Rejection] ${message}`, {
-      url: window.location.href,
-      timestamp: new Date().toISOString(),
-      reason: event.reason,
-    });
-    this.setState({
-      hasError: true,
-      errorMessage: message,
-    });
+    this.reportBackgroundError(event.reason, "unhandled-rejection");
   };
 
   componentDidCatch(error: unknown, errorInfo: React.ErrorInfo) {
