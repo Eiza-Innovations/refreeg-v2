@@ -1,8 +1,9 @@
+import type { Prisma } from "@prisma/client";
 import type { LucideIcon } from "lucide-react";
 import type { Session } from "next-auth";
 import type { ComponentType, ReactNode } from "react";
 import type { useOnboarding } from "@/hooks/use-onboarding";
-import type { OnboardingProfileResult } from "@/lib/users/profile-core";
+import type { ONBOARDING_USER_SELECT } from "@/lib/users/profile-core";
 import type { OnboardingProfileData } from "@/types/profile-types";
 
 export type StepId =
@@ -36,9 +37,17 @@ export type ProfileSubmission = Pick<
   "firstName" | "lastName" | "username" | "location" | "phone" | "email"
 > & { profilePhoto: string | null };
 
-export type CreateOnboardingProfileResult =
-  | { success: true; data: OnboardingProfileResult }
-  | { success: false; error: string };
+export type OnboardingProfileResult = Prisma.UserGetPayload<{
+  select: typeof ONBOARDING_USER_SELECT;
+}>;
+
+export type Step1Meta = {
+  organizationPurpose?: string;
+};
+
+export type OnboardingWriteResult<T = void> =
+  | { success: true; data: T }
+  | { success: false; error: string; sessionEnded?: boolean };
 
 export type OnboardingData = {
   accountType: string;
@@ -63,13 +72,15 @@ type StepBase = {
 export type Step1Props = StepBase & {
   onNext: (
     accountType: "individual" | "organization",
-    meta?: { organizationPurpose?: string },
+    meta?: Step1Meta,
   ) => void;
+  submitError?: string;
 };
 
 export type Step2Props = StepBase & {
   onNext: (gender: string) => void;
   updateOnboardingData: UpdateOnboardingData;
+  submitError?: string;
 };
 
 export type Step3Props = StepBase & {
