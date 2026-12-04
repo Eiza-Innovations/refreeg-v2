@@ -58,6 +58,8 @@ import {
   getOrganizationOnboardingData,
   getOnboardingProgress,
   createOnboardingProfile,
+  saveStep1Progress,
+  saveStep2Progress,
 } from "@/actions/users/profile-actions";
 
 const mockPrisma = prisma as unknown as {
@@ -576,10 +578,68 @@ describe("profile-actions", () => {
       consoleSpy.mockRestore();
     });
 
+    it("flags an ended session when the account row is gone", async () => {
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      mockPrisma.user.update.mockRejectedValueOnce({ code: "P2025" });
+      await expect(createOnboardingProfile("user-1", profile)).resolves.toEqual(
+        {
+          success: false,
+          error: "Your session is no longer valid. Please sign in again.",
+          sessionEnded: true,
+        },
+      );
+      consoleSpy.mockRestore();
+    });
+
+    it("flags an ended session when there is no session", async () => {
+      (auth as jest.Mock).mockResolvedValueOnce(null);
+      await expect(createOnboardingProfile("user-1", profile)).resolves.toEqual(
+        {
+          success: false,
+          error: "Your session is no longer valid. Please sign in again.",
+          sessionEnded: true,
+        },
+      );
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    });
+
     it("refuses to write another person's profile", async () => {
       await expect(createOnboardingProfile("user-2", profile)).rejects.toThrow(
         "You can only manage your own profile.",
       );
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe.each([
+    ["saveStep1Progress", () => saveStep1Progress("user-1", "individual")],
+    ["saveStep2Progress", () => saveStep2Progress("user-1", "female")],
+  ])("%s", (_name, save) => {
+    const ended = {
+      success: false,
+      error: "Your session is no longer valid. Please sign in again.",
+      sessionEnded: true,
+    };
+
+    it("reports success", async () => {
+      mockPrisma.user.update.mockResolvedValueOnce(baseUser);
+      await expect(save()).resolves.toEqual({ success: true });
+    });
+
+    it("flags an ended session when the account row is gone", async () => {
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      mockPrisma.user.update.mockRejectedValueOnce({ code: "P2025" });
+      await expect(save()).resolves.toEqual(ended);
+      consoleSpy.mockRestore();
+    });
+
+    it("flags an ended session when there is no session", async () => {
+      (auth as jest.Mock).mockResolvedValueOnce(null);
+      await expect(save()).resolves.toEqual(ended);
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
   });

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "nextjs-toploader/app";
-import { useSession } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import {
   completeOnboarding,
   createOnboardingProfile,
@@ -14,6 +14,7 @@ import {
 } from "@/actions/users/profile-actions";
 import { toast } from "@/hooks/use-toast";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
+import { SESSION_ENDED_SIGNIN_URL } from "@/lib/auth/session-ended";
 import { hardNavigate } from "@/lib/hard-navigate";
 import {
   clearOnboardingStorage,
@@ -29,6 +30,7 @@ import {
 import type {
   OnboardingData,
   OnboardingUser,
+  OnboardingWriteResult,
   ProfileSubmission,
   StepId,
   UpdateOnboardingData,
@@ -186,15 +188,30 @@ export function useOnboarding() {
   const showSaveError = (title: string) => (error: Error) =>
     toast({ title, description: error.message, variant: "destructive" });
 
+  const leaveIfSessionEnded = (result: OnboardingWriteResult<unknown>) => {
+    if (!result.success && result.sessionEnded) {
+      clearOnboardingStorage();
+      signOut({ redirectTo: SESSION_ENDED_SIGNIN_URL });
+    }
+  };
+
+  const saveError = (result?: OnboardingWriteResult<unknown>) =>
+    result?.success === false ? result.error : undefined;
+
   const accountTypeStep = useMutation({
     mutationFn: async (input: {
       accountType: "individual" | "organization";
       meta: { organizationPurpose?: string };
     }) => {
-      await saveStep1Progress(user!.id, input.accountType, input.meta);
-      return input;
+      const result = await saveStep1Progress(
+        user!.id,
+        input.accountType,
+        input.meta,
+      );
+      return { ...input, result };
     },
-    onSuccess: ({ accountType, meta }) => {
+    onSuccess: ({ accountType, meta, result }) => {
+      if (!result.success) return leaveIfSessionEnded(result);
       markStep1Confirmed();
       updateOnboardingData("accountType", accountType);
       if (meta.organizationPurpose) {
@@ -207,10 +224,10 @@ export function useOnboarding() {
 
   const genderStep = useMutation({
     mutationFn: async (gender: string) => {
-      await saveStep2Progress(user!.id, gender);
-      return gender;
+      return { gender, result: await saveStep2Progress(user!.id, gender) };
     },
-    onSuccess: (gender) => {
+    onSuccess: ({ gender, result }) => {
+      if (!result.success) return leaveIfSessionEnded(result);
       updateOnboardingData("gender", gender);
       goToStep("profile");
     },
@@ -230,7 +247,7 @@ export function useOnboarding() {
         user!.image,
       ),
     onSuccess: (result, submitted) => {
-      if (!result.success) return;
+      if (!result.success) return leaveIfSessionEnded(result);
       updateOnboardingData("profile", {
         ...onboardingData.profile,
         firstName: submitted.firstName,
@@ -281,8 +298,9 @@ export function useOnboarding() {
       : null,
     retryLoad: () => progress.refetch(),
     isSubmitting: profileStep.isPending || completion.isPending,
-    profileError:
-      profileStep.data?.success === false ? profileStep.data.error : undefined,
+    accountTypeError: saveError(accountTypeStep.data?.result),
+    genderError: saveError(genderStep.data?.result),
+    profileError: saveError(profileStep.data),
     isOrg,
     currentStepId,
     currentStepIndex,

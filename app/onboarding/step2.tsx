@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CircleHelp, User, UserRound } from "lucide-react";
 import { ChoiceCard } from "@/components/onboarding/ChoiceCard";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { genderOptions } from "@/lib/options/profile.options";
 import type { Step2Props } from "@/types/onboarding-types";
 import { onboardingSplitClass } from "@/components/onboarding/split-layout";
@@ -18,6 +19,7 @@ export default function Step2({
   onNext,
   onboardingData,
   updateOnboardingData,
+  submitError,
 }: Step2Props) {
   const [selected, setSelected] = useState(onboardingData.gender);
 
@@ -49,8 +51,8 @@ export default function Step2({
         </div>
       </div>
 
-      {}
-      <div className="flex gap-3 lg:col-span-2">
+      <div className="flex flex-col items-start gap-3 lg:col-span-2">
+        <FieldError message={submitError} className="mt-0" />
         <Button
           type="button"
           variant="ink"
