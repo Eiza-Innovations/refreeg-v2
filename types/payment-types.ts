@@ -162,6 +162,37 @@ export interface GeoRegionResponse {
   isInternational: boolean | null;
 }
 
+export type ProviderSelectionReason =
+  | "no_provider_available"
+  | "paystack_unavailable"
+  | "flutterwave_unavailable"
+  | "channel_locked"
+  | "split_readiness"
+  | "international_pricing"
+  | "local_pricing";
+
+export interface OwnerSplitReadiness {
+  hasPaystackSubaccount?: boolean;
+  hasFlutterwaveSubaccount?: boolean;
+  canProvisionFlutterwave?: boolean;
+}
+
+export interface SelectPaymentProviderInput {
+  isInternational?: boolean;
+  currency?: string | null;
+  channel?: string | null;
+  isRecurringPledge?: boolean;
+  paystackAvailable?: boolean;
+  flutterwaveConfigured?: boolean;
+  ownerSubaccounts?: OwnerSplitReadiness;
+}
+
+export interface SelectPaymentProviderResult {
+  primaryProvider: PaymentProviderType | null;
+  fallbackProvider: PaymentProviderType | null;
+  reason: ProviderSelectionReason;
+}
+
 export interface PaystackChargeAuthorizationInput {
   authorizationCode: string;
   email: string;
@@ -180,6 +211,7 @@ export interface ResolvePayoutSubaccountInput {
   amountNaira: number;
   causeId?: string;
   wishlistOwner: WishlistOwnerSnapshot | null;
+  ownerUser?: WishlistOwnerSnapshot | null;
 }
 
 export interface ProvisionFlutterwaveSubaccountOptions {
@@ -206,4 +238,12 @@ export interface FlutterwaveApiErrorShape {
     };
   };
   message?: string;
+}
+
+export interface VerifyDonationPaymentInput {
+  reference: string | null;
+  txRef: string | null;
+  transactionId: string | null;
+  providerQuery: string | null;
+  paymentStatus: string | null;
 }

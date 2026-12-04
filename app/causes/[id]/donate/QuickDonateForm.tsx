@@ -14,6 +14,7 @@ import {
   calculateProviderFee,
   calculateServiceFee,
 } from "@/lib/payments/fee-breakdown";
+import { selectPaymentProvider } from "@/lib/payments/select-provider";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { FieldError } from "@/components/ui/field-error";
 import { usePayment } from "@/hooks/use-payment";
@@ -72,12 +73,22 @@ export default function QuickDonateForm({
     if (key !== "message") clearError(key as Exclude<typeof key, "message">);
   };
 
-  const serviceFee = useMemo(
-    () => calculateServiceFee(donationAmount, "paystack"),
-    [donationAmount],
+  const activeProvider = useMemo(
+    () =>
+      selectPaymentProvider({
+        ownerSubaccounts: subaccount
+          ? { hasPaystackSubaccount: true }
+          : undefined,
+      }).primaryProvider ?? "paystack",
+    [subaccount],
   );
 
-  const processingFee = calculateProviderFee(donationAmount, "paystack");
+  const serviceFee = useMemo(
+    () => calculateServiceFee(donationAmount, activeProvider),
+    [donationAmount, activeProvider],
+  );
+
+  const processingFee = calculateProviderFee(donationAmount, activeProvider);
   const total = donationAmount + serviceFee + processingFee;
   const percent = goalPercent(raised, goal);
 

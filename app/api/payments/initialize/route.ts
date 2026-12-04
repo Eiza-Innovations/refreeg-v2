@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { initializeTransaction } from "@/services/payment-provider";
-import type { TransactionData } from "@/types";
+import type { PaymentProviderType, TransactionData } from "@/types";
 import { assertCauseAcceptingDonations } from "@/lib/causes/proof-milestones";
 import { assertWishlistAcceptingGifts } from "@/lib/wishlist/giving";
 import type { WishlistOwnerSnapshot } from "@/types/wishlist-types";
 import { calculatePaymentBreakdown } from "@/lib/payments/fee-breakdown";
 import {
   isAllowedPlan,
+  loadOwnerUser,
   normalizeCallbackUrl,
   resolvePayoutSubaccount,
 } from "@/lib/payments/initialize-helpers";
+import { selectPaymentProvider } from "@/lib/payments/select-provider";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { parseJsonObjectBody } from "@/lib/api/response";
 import {
@@ -68,24 +70,6 @@ export async function POST(request: NextRequest) {
 
     if (!isAllowedPlan(data.plan)) {
       return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
-    }
-
-    const provider =
-      data.paymentProvider === "flutterwave" ? "flutterwave" : "paystack";
-    data.paymentProvider = provider;
-
-    if (provider === "paystack" && !isPaystackAvailable()) {
-      return PAYSTACK_UNAVAILABLE_RESPONSE(isFlutterwaveConfigured());
-    }
-    if (provider === "flutterwave" && !isFlutterwaveConfigured()) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Flutterwave is not available right now.",
-          code: "provider_not_configured",
-        },
-        { status: 503 },
-      );
     }
 
     const hasCauseId =
@@ -173,43 +157,99 @@ export async function POST(request: NextRequest) {
     }
 
     data.isInternational = Boolean(data.isInternational);
-    const breakdown = calculatePaymentBreakdown({
-      amount: numAmount,
-      provider,
-      tipAmount: parsedTip,
+    const ownerUser = await loadOwnerUser(data.causeId, wishlistOwner);
+    const selection = selectPaymentProvider({
       isInternational: data.isInternational,
-    });
-    data.serviceFee = breakdown.serviceFee;
-    data.providerFee = breakdown.providerFee;
-    data.subaccounts = await resolvePayoutSubaccount({
-      provider,
-      amountNaira: numAmount,
-      causeId: data.causeId,
-      wishlistOwner,
+      currency: data.currency,
+      isRecurringPledge: Boolean(data.plan),
+      paystackAvailable: isPaystackAvailable(),
+      flutterwaveConfigured: isFlutterwaveConfigured(),
+      ownerSubaccounts: ownerUser
+        ? {
+            hasPaystackSubaccount: Boolean(ownerUser.subAccountCode),
+            hasFlutterwaveSubaccount: Boolean(ownerUser.flutterwaveSubAccountId),
+            canProvisionFlutterwave: Boolean(
+              ownerUser.accountNumber && ownerUser.bankName,
+            ),
+          }
+        : undefined,
     });
 
+    const candidates = [
+      selection.primaryProvider,
+      selection.fallbackProvider,
+    ].filter((p): p is PaymentProviderType => p !== null);
+
+    if (candidates.length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "No payment provider is available right now.",
+          code: "provider_unavailable",
+          fallbackAvailable: false,
+        },
+        { status: 503 },
+      );
+    }
+
     let response;
-    try {
-      response = await initializeTransaction(data, provider);
-    } catch (providerError: unknown) {
-      if (provider === "paystack") {
-        recordPaystackFailure();
-        console.error("Paystack initialization failed:", providerError);
-        return PAYSTACK_UNAVAILABLE_RESPONSE(isFlutterwaveConfigured());
+    let activeProvider: PaymentProviderType | null = null;
+    let lastFailedProvider: PaymentProviderType | null = null;
+
+    for (const candidate of candidates) {
+      const breakdown = calculatePaymentBreakdown({
+        amount: numAmount,
+        provider: candidate,
+        tipAmount: parsedTip,
+        isInternational: data.isInternational,
+      });
+      const subaccounts = await resolvePayoutSubaccount({
+        provider: candidate,
+        amountNaira: numAmount,
+        causeId: data.causeId,
+        wishlistOwner,
+        ownerUser,
+      });
+
+      const attemptData: TransactionData = {
+        ...data,
+        paymentProvider: candidate,
+        serviceFee: breakdown.serviceFee,
+        providerFee: breakdown.providerFee,
+        subaccounts,
+      };
+
+      try {
+        response = await initializeTransaction(attemptData, candidate);
+        activeProvider = candidate;
+        if (candidate === "paystack") {
+          recordPaystackSuccess();
+        }
+        break;
+      } catch (providerError: unknown) {
+        lastFailedProvider = candidate;
+        if (candidate === "paystack") {
+          recordPaystackFailure();
+          console.error("Paystack initialization failed:", providerError);
+        } else {
+          console.error("Flutterwave initialization failed:", providerError);
+        }
       }
-      console.error("Flutterwave initialization failed:", providerError);
+    }
+
+    if (!response || !activeProvider) {
+      if (lastFailedProvider === "paystack" && candidates.length === 1) {
+        return PAYSTACK_UNAVAILABLE_RESPONSE(false);
+      }
       return NextResponse.json(
         { success: false, error: "Failed to initialize payment" },
         { status: 502 },
       );
     }
 
-    if (provider === "paystack") {
-      recordPaystackSuccess();
-    }
-
     if (data.wishlistItemId) {
       const donorEmail = data.email;
+      const recordedProvider = activeProvider;
       import("@/actions/wishlists/wishlist-actions")
         .then(({ createWishlistPaymentIntent }) =>
           createWishlistPaymentIntent(response.reference, {
@@ -220,7 +260,7 @@ export async function POST(request: NextRequest) {
             email: donorEmail,
             isAnonymous: Boolean(data.isAnonymous),
             message: data.message || "",
-            paymentProvider: provider,
+            paymentProvider: recordedProvider,
           }),
         )
         .catch((intentError) => {
@@ -228,7 +268,11 @@ export async function POST(request: NextRequest) {
         });
     }
 
-    return NextResponse.json({ success: true, data: response });
+    return NextResponse.json({
+      success: true,
+      provider: activeProvider,
+      data: response,
+    });
   } catch (error: unknown) {
     console.error("Payment initialization error:", error);
     const message =

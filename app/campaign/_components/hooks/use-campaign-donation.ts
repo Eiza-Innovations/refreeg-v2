@@ -3,6 +3,7 @@ import {
   calculateProviderFee,
   calculateServiceFee,
 } from "@/lib/payments/fee-breakdown";
+import { selectPaymentProvider } from "@/lib/payments/select-provider";
 
 export function useCampaignDonation(initialAmount = 0) {
   const [donation, setDonation] = useState(initialAmount);
@@ -11,13 +12,24 @@ export function useCampaignDonation(initialAmount = 0) {
     "one_time",
   );
 
+  const activeProvider = useMemo(
+    () =>
+      selectPaymentProvider({
+        isRecurringPledge: recurring !== "one_time",
+      }).primaryProvider ?? "paystack",
+    [recurring],
+  );
+
   const serviceFee = useMemo(
-    () => calculateServiceFee(donation, "paystack"),
-    [donation],
+    () => calculateServiceFee(donation, activeProvider),
+    [donation, activeProvider],
   );
   const providerFee = useMemo(
-    () => (donation > 0 ? calculateProviderFee(donation, "paystack", tip) : 0),
-    [donation, tip],
+    () =>
+      donation > 0
+        ? calculateProviderFee(donation, activeProvider, tip)
+        : 0,
+    [donation, tip, activeProvider],
   );
   const totalWithTip = useMemo(
     () => donation + tip + serviceFee + providerFee,
