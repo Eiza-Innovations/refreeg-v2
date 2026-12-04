@@ -1,19 +1,14 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Menu } from "lucide-react";
 import { Logo } from "@/components/layout/Logo";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/hooks/use-auth";
-import { getProfile } from "@/actions/users/profile-actions";
-import { listBookmarkedIds } from "@/actions/users/saved-actions";
-import { getUserRoleInfo } from "@/actions/admin/role-actions";
-import {
-  getSavedCount,
-  setSavedCount,
-  subscribeSavedCount,
-} from "@/lib/saved/saved-count";
+import { useProfile } from "@/hooks/use-profile";
+import { useSavedCount } from "@/hooks/use-saved-count";
+import { useUserRole } from "@/hooks/use-user-role";
 import { AppShellNav } from "./app-shell-nav";
 import { AppShellHeader } from "./app-shell-header";
 import { SidebarCtaCard } from "./sidebar-cta-card";
@@ -21,46 +16,13 @@ import { SidebarCtaCard } from "./sidebar-cta-card";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   const isAuthenticated = !!user;
-  const [isVerified, setIsVerified] = useState(false);
-  const [totalPoints, setTotalPoints] = useState(0);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const { profile } = useProfile(user?.id);
+  const isVerified = !!profile?.is_verified;
+  const totalPoints = profile?.total_points || 0;
+  const { data: role } = useUserRole(user?.id);
+  const isAdmin = !!role?.isAdmin;
+  const savedCount = useSavedCount(user?.id);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const savedCount = useSyncExternalStore(
-    subscribeSavedCount,
-    getSavedCount,
-    () => null,
-  );
-
-  useEffect(() => {
-    if (!user?.id) {
-      setIsVerified(false);
-      setTotalPoints(0);
-      setIsAdmin(false);
-      setSavedCount(null);
-      return;
-    }
-    let cancelled = false;
-    getProfile(user.id).then((profile) => {
-      if (cancelled) return;
-      setIsVerified(!!profile?.is_verified);
-      setTotalPoints(profile?.total_points || 0);
-    });
-    getUserRoleInfo(user.id)
-      .then((info) => {
-        if (cancelled) return;
-        setIsAdmin(info.isAdmin);
-      })
-      .catch(() => {});
-    listBookmarkedIds()
-      .then((bookmarks) => {
-        if (cancelled) return;
-        setSavedCount(bookmarks.length);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id]);
 
   return (
     <div className="flex min-h-screen bg-cream">
