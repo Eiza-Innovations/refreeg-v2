@@ -1,6 +1,10 @@
 import { Megaphone } from "lucide-react";
 import { MyItemsEmptyState } from "@/components/dashboard/MyItemsEmptyState";
 import { MyCauseCard } from "@/components/causes/MyCauseCard";
+import {
+  listOpenProofRequirements,
+  pendingMilestonesFor,
+} from "@/lib/causes/proof-compliance";
 import { listUserCausesWithStatus } from "@/lib/causes/user-causes";
 import { causeIdsWithCryptoDonations } from "@/lib/payments/breet-organizer-report";
 import type { MyCausesListProps } from "@/types/cause-types";
@@ -15,12 +19,13 @@ const emptyCopy: Record<string, string> = {
 };
 
 export async function MyCausesList({ status, userId }: MyCausesListProps) {
-  const [causes, cryptoCauseIds] = await Promise.all([
+  const [causes, cryptoCauseIds, requirements] = await Promise.all([
     listUserCausesWithStatus(
       userId,
       status === "suspended" ? "approved" : status,
     ),
     causeIdsWithCryptoDonations(userId),
+    listOpenProofRequirements(userId),
   ]);
   const shown =
     status === "all"
@@ -48,6 +53,7 @@ export async function MyCausesList({ status, userId }: MyCausesListProps) {
           key={cause.id}
           cause={cause}
           hasCryptoDonations={cryptoCauseIds.has(cause.id)}
+          pendingMilestones={pendingMilestonesFor(requirements, cause.id)}
         />
       ))}
     </div>

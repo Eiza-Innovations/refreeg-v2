@@ -2,6 +2,10 @@
 
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
+import {
+  createIfNoPendingEdit,
+  hasPendingCauseEdit,
+} from "@/lib/causes/pending-cause-edit";
 import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { after } from "next/server";
 import { warmCauseImage } from "@/lib/media/cause-image-render";
@@ -437,16 +441,9 @@ export async function updateCause(
 
   const location = await resolveCampaignLocation(causeData.location);
 
-  const existingEdit = await prisma.cause_edits.findFirst({
-    where: { original_cause_id: causeId, status: "pending" },
-    select: { id: true },
-  });
-
-  if (existingEdit) {
-    throw new Error(
-      "You already have a pending edit for this cause. Please wait for it to be reviewed before making another change.",
-    );
-  }
+  const pendingEditMessage =
+    "You already have a pending edit for this cause. Please wait for it to be reviewed before making another change.";
+  if (await hasPendingCauseEdit(causeId)) throw new Error(pendingEditMessage);
 
   let coverImageUrl: string | null = null;
   if (causeData.coverImage) {
@@ -526,7 +523,7 @@ export async function updateCause(
   }
 
   try {
-    const editData = await prisma.$transaction(async (tx: any) => {
+    const editData = await createIfNoPendingEdit(causeId, async (tx) => {
       const edit = await tx.cause_edits.create({
         data: {
           original_cause_id: causeId,
@@ -563,6 +560,7 @@ export async function updateCause(
 
       return edit;
     });
+    if (!editData) throw new Error(pendingEditMessage);
 
     try {
       const profile = await prisma.user.findUnique({

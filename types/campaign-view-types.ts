@@ -43,12 +43,32 @@ export type CampaignQualityLabProps = {
   donors: Donor[];
   comments: Comment[];
   profile: ProfileSummary;
-  creatorHasWallet: boolean;
   currentUserId?: string;
   proofUpdates?: ProofUpdate[];
+  /** Set only when the viewer owns this live campaign. */
+  ownerPendingMilestones?: number[];
 };
 
 export type PledgeScreenProps = {
   cause: CauseDetail;
   profile: ProfileSummary;
+};
+
+export type CampaignCauseProps = { cause: CauseDetail };
+
+export type CampaignStoryProps = {
+  cause: CauseDetail;
+  formattedDate: string;
+};
+
+export type CampaignUpdatesProps = {
+  cause: CauseDetail;
+  updates: ProofUpdate[];
+  /** Set only when the viewer owns this live campaign. */
+  ownerPendingMilestones?: number[];
+};
+
+export type MobileDonateBarProps = {
+  raised: number;
+  onDonate: () => void;
 };

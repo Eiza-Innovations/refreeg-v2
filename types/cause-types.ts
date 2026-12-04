@@ -222,6 +222,7 @@ export type MyCauseCardProps = {
     | "rejection_reason"
   >;
   hasCryptoDonations?: boolean;
+  pendingMilestones?: number[];
 };
 
 export interface MyCausesListProps {

@@ -25,7 +25,6 @@ export default async function CampaignQualityTestPage({
   const comments = await listCommentsForCause(cause.id);
   const user = await getSessionUser();
   const myprofile = user ? await getProfile(user.id) : undefined;
-  const creatorProfile = await getProfile(cause.user_id);
 
   const profile = {
     email: myprofile?.email || "",
@@ -40,7 +39,6 @@ export default async function CampaignQualityTestPage({
       donors={donors}
       comments={comments}
       profile={profile}
-      creatorHasWallet={!!creatorProfile?.solana_wallet}
       currentUserId={user?.id}
     />
   );

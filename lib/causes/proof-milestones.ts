@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { PROOF_MILESTONES } from "@/lib/causes/proof-constants";
 
-export const PROOF_MILESTONES = [25, 50, 75, 100] as const;
 export const PROOF_GRACE_PERIOD_DAYS = 7;
 
 export async function syncMilestoneRequirements(
