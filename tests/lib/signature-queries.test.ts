@@ -24,15 +24,12 @@ jest.mock("@/services/mail", () => ({
   sendPetitionGoalReachedEmail: jest.fn(),
 }));
 
-import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import {
   checkUserSignature,
-  createSignature,
   listSignaturesForPetition,
-  listUserSignatures,
   getPetitionSignatureTotals,
-} from "@/actions/petitions/signature-actions";
+} from "@/lib/petitions/signature-queries";
 
 const mockPrisma = prisma as unknown as {
   signatures: {
@@ -60,7 +57,7 @@ const signatureRecord = {
   created_at: new Date("2026-01-15T10:00:00.000Z"),
 };
 
-describe("signature-actions", () => {
+describe("signature-queries", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -80,77 +77,6 @@ describe("signature-actions", () => {
       const result = await checkUserSignature("petition-1", "user-1");
 
       expect(result).toBe(false);
-    });
-  });
-
-  describe("createSignature", () => {
-    it("throws when logged-in user has already signed", async () => {
-      mockPrisma.signatures.findFirst.mockResolvedValue({ id: "sig-1" });
-
-      await expect(
-        createSignature("petition-1", "user-1", {
-          name: "Jane Doe",
-          email: "jane@test.com",
-          isAnonymous: false,
-        }),
-      ).rejects.toThrow("You have already signed this petition");
-    });
-
-    it("creates signature and revalidates paths", async () => {
-      mockPrisma.signatures.findFirst.mockResolvedValue(null);
-      mockPrisma.$transaction.mockImplementation(async (callback) =>
-        callback({
-          signatures: {
-            findFirst: jest.fn().mockResolvedValue(null),
-            create: jest.fn().mockResolvedValue(signatureRecord),
-          },
-        }),
-      );
-      mockPrisma.petitions.findUnique.mockResolvedValue({
-        id: "petition-1",
-        goal: 100,
-        user_id: "owner-1",
-        title: "Save Park",
-      });
-      mockPrisma.signatures.aggregate.mockResolvedValue({
-        _sum: { amount: 10 },
-      });
-      mockPrisma.user.findUnique.mockResolvedValue({
-        email: "owner@test.com",
-        fullName: "Owner",
-      });
-
-      const result = await createSignature("petition-1", "user-1", {
-        name: "Jane Doe",
-        email: "jane@test.com",
-        isAnonymous: false,
-        message: "Support!",
-      });
-
-      expect(result.id).toBe("sig-1");
-      expect(result.created_at).toBe("2026-01-15T10:00:00.000Z");
-      expect(revalidatePath).toHaveBeenCalledWith("/petitions/petition-1");
-      expect(revalidatePath).toHaveBeenCalledWith("/dashboard/signatures");
-    });
-
-    it("throws when duplicate name and email exists in transaction", async () => {
-      mockPrisma.signatures.findFirst.mockResolvedValue(null);
-      mockPrisma.$transaction.mockImplementation(async (callback) =>
-        callback({
-          signatures: {
-            findFirst: jest.fn().mockResolvedValue({ id: "existing" }),
-            create: jest.fn(),
-          },
-        }),
-      );
-
-      await expect(
-        createSignature("petition-1", null, {
-          name: "Jane Doe",
-          email: "jane@test.com",
-          isAnonymous: false,
-        }),
-      ).rejects.toThrow("already been recorded");
     });
   });
 
@@ -176,6 +102,9 @@ describe("signature-actions", () => {
       expect(result).toHaveLength(1);
       expect(result[0].amount).toBe(1);
       expect(result[0].created_at).toBe("2026-01-15T10:00:00.000Z");
+      const { select } = mockPrisma.signatures.findMany.mock.calls[0][0];
+      expect(select.email).toBeUndefined();
+      expect(select.receipt_url).toBeUndefined();
     });
   });
 
@@ -207,24 +136,6 @@ describe("signature-actions", () => {
     it("skips the query when there are no petitions", async () => {
       expect(await getPetitionSignatureTotals([])).toEqual({});
       expect(mockPrisma.signatures.groupBy).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("listUserSignatures", () => {
-    it("returns user signatures with petition info", async () => {
-      mockPrisma.signatures.findMany.mockResolvedValue([
-        {
-          ...signatureRecord,
-          petition: { title: "Save Park", category: "environment" },
-        },
-      ]);
-
-      const result = await listUserSignatures("user-1");
-
-      expect(result[0].petition).toEqual({
-        title: "Save Park",
-        category: "environment",
-      });
     });
   });
 });

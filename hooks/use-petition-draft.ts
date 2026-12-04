@@ -3,7 +3,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import { useFormDraft } from "@/hooks/use-form-draft";
 import type { PetitionFormFields } from "@/lib/schemas/petition.schema";
-import { sendIncompletePetitionDraftEmail } from "@/services/mail";
+import { sendIncompletePetitionDraftEmail } from "@/actions/mail/own-account-email-actions";
 
 const reminder = {
   continueUrl: "/dashboard/petitions/create",

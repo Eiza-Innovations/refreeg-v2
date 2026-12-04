@@ -2,7 +2,7 @@ import { FileSignature } from "lucide-react";
 import { MyItemsEmptyState } from "@/components/dashboard/MyItemsEmptyState";
 import { MyPetitionCard } from "@/components/petitions/MyPetitionCard";
 import { listUserPetitionsWithStatus } from "@/lib/petitions/user-petitions";
-import { getPetitionSignatureTotals } from "@/actions/petitions/signature-actions";
+import { getPetitionSignatureTotals } from "@/lib/petitions/signature-queries";
 
 const emptyCopy: Record<string, string> = {
   all: "You haven't created any petitions yet.",

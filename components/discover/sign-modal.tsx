@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Dialog, DialogTitle } from "@/components/ui/dialog";
 import { ResponsiveDialogContent } from "@/components/ui/responsive-dialog-content";
 import { Button } from "@/components/ui/button";
+import { CalloutBanner } from "@/components/ui/callout-banner";
 import { FieldError } from "@/components/ui/field-error";
 import { P } from "@/components/marketing/Typography";
 import { signPetitionQuick } from "@/actions/petitions/sign-petition-actions";
@@ -49,9 +50,10 @@ export function SignModal({
         </P>
 
         {signed ? (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            Thanks for signing! Your voice has been added.
-          </div>
+          <CalloutBanner
+            variant="lime"
+            title="Thanks for signing! Your voice has been added."
+          />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <SignFormFields

@@ -5,13 +5,13 @@ jest.mock("@/actions/petitions/petition-actions", () => ({
   listPetitions: jest.fn(),
 }));
 
-jest.mock("@/actions/petitions/signature-actions", () => ({
+jest.mock("@/lib/petitions/signature-queries", () => ({
   getPetitionSignatureTotals: jest.fn(),
 }));
 
 import { getRankedPetitions } from "@/lib/causes/petitions-ranked";
 import { listPetitions } from "@/actions/petitions/petition-actions";
-import { getPetitionSignatureTotals } from "@/actions/petitions/signature-actions";
+import { getPetitionSignatureTotals } from "@/lib/petitions/signature-queries";
 
 const mockList = listPetitions as jest.Mock;
 const mockTotals = getPetitionSignatureTotals as jest.Mock;

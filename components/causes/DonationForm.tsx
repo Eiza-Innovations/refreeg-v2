@@ -28,7 +28,7 @@ import {
   calculateProviderFee,
   calculateServiceFee,
 } from "@/lib/payments/fee-breakdown";
-import { sendUnfinishedDonationEmail } from "@/services/mail";
+import { sendUnfinishedDonationEmail } from "@/actions/mail/own-account-email-actions";
 
 import { MIN_DONATION_AMOUNT } from "@/lib/causes/campaign-constants";
 import type { DonationFormProps } from "@/types/cause-types";

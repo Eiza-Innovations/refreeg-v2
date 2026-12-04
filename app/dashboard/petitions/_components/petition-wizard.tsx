@@ -13,7 +13,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { usePetition } from "@/hooks/use-petition";
 import { usePetitionDraft } from "@/hooks/use-petition-draft";
 import { LAST_PETITION_STEP, usePetitionForm } from "@/hooks/use-petition-form";
-import { sendPetitionUnderReviewEmail } from "@/services/mail";
+import { sendPetitionUnderReviewEmail } from "@/actions/mail/own-account-email-actions";
 import {
   emptyPetitionValues,
   petitionToFormValues,
