@@ -2,7 +2,8 @@ import { NextRequest } from "next/server";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
-import { createSignature } from "@/actions/petitions/signature-actions";
+import { createSignature } from "@/lib/petitions/create-signature";
+import { SignatureRejectedError } from "@/lib/petitions/signature-rejected-error";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
 
@@ -73,10 +74,13 @@ export async function POST(request: NextRequest) {
       email: normalizedEmail,
       message: typeof body.comment === "string" ? body.comment : "",
       isAnonymous: Boolean(body.isAnonymous),
-    } as any);
+    });
 
     return apiSuccess(result, 201);
-  } catch (error: any) {
+  } catch (error) {
+    if (error instanceof SignatureRejectedError) {
+      return apiError(error.message, error.status);
+    }
     console.error("Mobile API Create Signature Error:", error);
     return apiError("Internal server error", 500);
   }

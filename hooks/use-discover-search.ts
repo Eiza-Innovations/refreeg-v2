@@ -1,43 +1,40 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "nextjs-toploader/app";
 import { useDebounce } from "@/hooks/use-debounce";
-import type { DiscoverItem } from "@/types/discover-types";
+import { DISCOVER_SEARCH_MAX_LENGTH } from "@/lib/causes/discover-constants";
+import {
+  causeToDiscoverItem,
+  petitionToDiscoverItem,
+} from "@/lib/causes/discover-helpers";
+import type {
+  DiscoverSearchRecords,
+  DiscoverSearchResponse,
+  OrgResult,
+} from "@/types/discover-types";
 
 const SEARCH_DEBOUNCE_MS = 300;
-const SEARCH_MAX_LENGTH = 100;
-
-export type OrgResult = {
-  id: string;
-  name: string;
-  logoUrl: string | null;
-  username: string | null;
-  isVerified: boolean;
-};
-
-export type DiscoverSearchResponse = {
-  campaigns: DiscoverItem[];
-  petitions: DiscoverItem[];
-  organizations: OrgResult[];
-  totalCount: number;
-};
 
 async function fetchSearch(
   query: string,
   signal: AbortSignal,
-): Promise<DiscoverSearchResponse> {
-  const trimmed = query.trim();
-  const res = await fetch(
-    `/api/search?q=${encodeURIComponent(trimmed.slice(0, SEARCH_MAX_LENGTH))}`,
-    { signal },
-  );
-  if (!res.ok) throw new Error(`search failed: ${res.status}`);
-  return res.json();
+): Promise<DiscoverSearchRecords> {
+  const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {
+    signal,
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error);
+  return body;
 }
 
-function isAbort(error: unknown): boolean {
-  return error instanceof DOMException
-    ? error.name === "AbortError"
-    : (error as { name?: string })?.name === "AbortError";
+function toSearchResults(
+  records: DiscoverSearchRecords,
+): DiscoverSearchResponse {
+  return {
+    ...records,
+    campaigns: records.campaigns.map(causeToDiscoverItem),
+    petitions: records.petitions.map(petitionToDiscoverItem),
+  };
 }
 
 export function useDiscoverSearch({
@@ -47,35 +44,19 @@ export function useDiscoverSearch({
 } = {}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<DiscoverSearchResponse | null>(null);
   const debouncedQuery = useDebounce(query, SEARCH_DEBOUNCE_MS);
+  const term = debouncedQuery.trim().slice(0, DISCOVER_SEARCH_MAX_LENGTH);
 
-  useEffect(() => {
-    if (!debouncedQuery.trim()) {
-      setResults(null);
-      setLoading(false);
-      return;
-    }
-    const controller = new AbortController();
-    setLoading(true);
-    fetchSearch(debouncedQuery, controller.signal)
-      .then((data) => {
-        setResults(data);
-        setLoading(false);
-      })
-      .catch((error) => {
-        if (isAbort(error)) return;
-        setResults({
-          campaigns: [],
-          petitions: [],
-          organizations: [],
-          totalCount: 0,
-        });
-        setLoading(false);
-      });
-    return () => controller.abort();
-  }, [debouncedQuery]);
+  // Not cached: results are only shown while the user is typing.
+  const search = useQuery({
+    queryKey: ["discover-search", term],
+    queryFn: ({ signal }) => fetchSearch(term, signal),
+    select: toSearchResults,
+    enabled: !!term,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
 
   const goToFullResults = (q: string) => {
     onNavigate?.();
@@ -100,8 +81,9 @@ export function useDiscoverSearch({
   return {
     query,
     setQuery,
-    loading,
-    results,
+    loading: search.isFetching,
+    results: search.data ?? null,
+    error: search.error?.message,
     goToFullResults,
     selectCause,
     selectPetition,

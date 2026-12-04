@@ -15,7 +15,7 @@ import {
   resolveMultimediaForSubmit,
   uploadFileWithPresign,
 } from "@/lib/s3/upload-client";
-import { sendCauseUnderReviewEmail } from "@/services/mail";
+import { sendCauseUnderReviewEmail } from "@/actions/mail/own-account-email-actions";
 import { CauseBasicsStep } from "../_components/basics-step";
 import { CauseMediaStep } from "../_components/media-step";
 import { CauseReviewStep } from "../_components/review-step";

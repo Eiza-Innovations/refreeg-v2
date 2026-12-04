@@ -14,9 +14,20 @@ export interface Signature {
   created_at: string;
 }
 
-export interface SignatureWithPetition extends Signature {
-  petition: {
-    title: string;
-    category: string;
-  };
+/** What the public petition page may know about a signature. */
+export type PublicSignature = Pick<
+  Signature,
+  | "id"
+  | "user_id"
+  | "amount"
+  | "name"
+  | "message"
+  | "is_anonymous"
+  | "created_at"
+>;
+
+export interface SignersListProps {
+  signers: PublicSignature[];
+  petitionTitle: string;
+  goal: number;
 }

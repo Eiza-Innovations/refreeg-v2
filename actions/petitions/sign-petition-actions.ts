@@ -1,28 +1,49 @@
 "use server";
 
-import { auth } from "@/lib/auth/auth";
-import { createSignature } from "./signature-actions";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { after } from "next/server";
+import { checkRateLimit } from "@/lib/api/rate-limit";
+import { sendPetitionSignedEmail } from "@/lib/petitions/signed-email";
+import { auth } from "@/lib/auth/auth";
+import { createSignature } from "@/lib/petitions/create-signature";
+import { petitionSignSchema } from "@/lib/schemas/petition-sign.schema";
+import type { SignPetitionInput } from "@/types/petition-types";
 
-export async function signPetitionQuick(input: {
-  petitionId: string;
-  name: string;
-  email: string;
-  message?: string;
-  isAnonymous?: boolean;
-}) {
+export async function signPetitionQuick({
+  petitionId,
+  ...fields
+}: SignPetitionInput) {
   const session = await auth();
   const userId = session?.user?.id ?? null;
 
+  const { limited } = checkRateLimit(
+    { headers: await headers() },
+    { namespace: "petition-sign", limit: 15, windowMs: 60_000 },
+  );
+  if (limited) {
+    return {
+      data: null,
+      error: "Too many requests. Please try again shortly.",
+    };
+  }
+
+  const parsed = petitionSignSchema.safeParse(fields);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0].message };
+  }
+
   try {
-    const signature = await createSignature(input.petitionId, userId, {
+    const signature = await createSignature(petitionId, userId, {
       amount: 1,
-      name: input.name,
-      email: input.email,
-      message: input.message || "",
-      isAnonymous: !!input.isAnonymous,
+      ...parsed.data,
     });
     revalidatePath("/causes");
+    after(() =>
+      sendPetitionSignedEmail(petitionId, parsed.data).catch((error) =>
+        console.error("Failed to send confirmation email:", error),
+      ),
+    );
     return { data: signature, error: null };
   } catch (error) {
     return {

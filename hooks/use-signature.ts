@@ -1,51 +1,39 @@
 "use client";
 
-import { useState } from "react";
-import { createSignature } from "@/actions/petitions/signature-actions";
-import type { SignatureFormData } from "@/types";
-import { toast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { signPetitionQuick } from "@/actions/petitions/sign-petition-actions";
+import { toast } from "@/hooks/use-toast";
+import type { SignPetitionInput } from "@/types/petition-types";
 
 export function useSignature() {
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
-
-  const createUserSignature = async (
-    petitionId: string,
-    userId: string | null,
-    signatureData: SignatureFormData,
-  ) => {
-    setIsLoading(true);
-
-    try {
-      await createSignature(petitionId, userId, signatureData);
-
+  const mutation = useMutation({
+    mutationFn: async (input: SignPetitionInput) => {
+      const { error } = await signPetitionQuick(input);
+      if (error) throw new Error(error);
+    },
+    onSuccess: () => {
       toast({
         title: "Thank you for your signature!",
         description: "Your contribution will make a difference.",
       });
-
       router.refresh();
-      return true;
-    } catch (error: any) {
-      const description =
-        error?.message === "You have already signed this petition"
-          ? "You've already signed this petition. Share to support the cause."
-          : error?.message || "Something went wrong. Please try again.";
+    },
+    onError: (error) => {
       toast({
         title: "Unable to process signature",
-        description,
+        description: error.message,
         variant: "destructive",
       });
-      return false;
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    },
+  });
 
-  return {
-    isLoading,
-    createUserSignature: createUserSignature,
-  };
+  const createUserSignature = (input: SignPetitionInput) =>
+    mutation.mutateAsync(input).then(
+      () => true,
+      () => false,
+    );
+
+  return { isLoading: mutation.isPending, createUserSignature };
 }

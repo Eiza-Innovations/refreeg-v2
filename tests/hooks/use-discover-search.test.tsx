@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { useDiscoverSearch } from "@/hooks/use-discover-search";
 
@@ -12,6 +14,15 @@ const searchResponse = (overrides: Record<string, unknown> = {}) => ({
   totalCount: 0,
   ...overrides,
 });
+
+function renderSearch() {
+  const client = new QueryClient();
+  return renderHook(() => useDiscoverSearch(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+}
 
 const jsonResponse = (body: unknown, ok = true) => ({
   ok,
@@ -34,7 +45,10 @@ describe("useDiscoverSearch (GET /api/search)", () => {
     global.fetch = originalFetch;
   });
 
-  const flush = () => act(async () => {});
+  const flush = () =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(1);
+    });
 
   const typeQuery = async (
     result: { current: { setQuery: (v: string) => void } },
@@ -52,7 +66,7 @@ describe("useDiscoverSearch (GET /api/search)", () => {
       jsonResponse(searchResponse({ totalCount: 3 })),
     );
 
-    const { result } = renderHook(() => useDiscoverSearch());
+    const { result } = renderSearch();
 
     await typeQuery(result, "water");
 
@@ -73,7 +87,7 @@ describe("useDiscoverSearch (GET /api/search)", () => {
         }),
     );
 
-    const { result } = renderHook(() => useDiscoverSearch());
+    const { result } = renderSearch();
 
     await typeQuery(result, "wa");
     const searchCalls = () =>
@@ -87,20 +101,39 @@ describe("useDiscoverSearch (GET /api/search)", () => {
     expect(result.current.results).toBeNull();
   });
 
-  it("ignores AbortError but degrades real failures to empty results", async () => {
-    fetchMock.mockRejectedValueOnce(new Error("boom"));
+  it("shows the server's error instead of empty results", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ error: "Search failed" }, false),
+    );
 
-    const { result } = renderHook(() => useDiscoverSearch());
+    const { result } = renderSearch();
 
     await typeQuery(result, "water");
 
-    expect(result.current.results).toEqual({
-      campaigns: [],
-      petitions: [],
-      organizations: [],
-      totalCount: 0,
-    });
+    expect(result.current.error).toBe("Search failed");
+    expect(result.current.results).toBeNull();
     expect(result.current.loading).toBe(false);
+  });
+
+  it("shapes the returned records for display", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(
+        searchResponse({
+          campaigns: [{ id: "c1", title: "Water", goal: 200, raised: 50 }],
+          totalCount: 1,
+        }),
+      ),
+    );
+
+    const { result } = renderSearch();
+
+    await typeQuery(result, "water");
+
+    expect(result.current.results?.campaigns[0]).toMatchObject({
+      id: "c1",
+      type: "campaign",
+      percent: 25,
+    });
   });
 
   it("clears results and loading when the query is emptied", async () => {
@@ -108,7 +141,7 @@ describe("useDiscoverSearch (GET /api/search)", () => {
       jsonResponse(searchResponse({ totalCount: 2 })),
     );
 
-    const { result } = renderHook(() => useDiscoverSearch());
+    const { result } = renderSearch();
 
     await typeQuery(result, "water");
     expect(result.current.results?.totalCount).toBe(2);

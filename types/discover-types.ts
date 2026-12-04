@@ -1,6 +1,9 @@
+import type { Cause } from "@/types/cause-types";
+import type { Petition } from "@/types/petition-types";
+import type { FilterChip } from "@/lib/causes/discover-summary";
+import type { useDiscoverSearch } from "@/hooks/use-discover-search";
 import type { DISCOVER_TABS } from "@/lib/causes/discover-constants";
 import type { getQuickDonateProps } from "@/actions/causes/cause-actions";
-import type { explainNoResults } from "@/actions/causes/discover-actions";
 
 export type DiscoverTab = (typeof DISCOVER_TABS)[number]["id"];
 
@@ -55,12 +58,70 @@ export type DiscoverCardProps = {
   onSignClick?: () => void;
 };
 
-export type DiscoverEmptyExplanation = Awaited<
-  ReturnType<typeof explainNoResults>
->;
+export type DiscoverEmptyExplanation = {
+  suggestion: (FilterChip & { count: number }) | null;
+  causeOnlyCount: number | null;
+};
 
 export type QuickDonateModalProps = NonNullable<
   Awaited<ReturnType<typeof getQuickDonateProps>>
 >;
 
 export type GivePaymentProvider = "paystack" | "flutterwave";
+
+export type OrgResult = {
+  id: string;
+  name: string;
+  logoUrl: string | null;
+  username: string | null;
+  isVerified: boolean;
+};
+
+export type SearchResultRowProps = {
+  item: DiscoverItem;
+  query: string;
+  onSelect: () => void;
+};
+
+export type SearchOrganizationRowProps = {
+  org: OrgResult;
+  query: string;
+  onSelect: () => void;
+};
+
+export type DiscoverQueryFilters = Pick<
+  DiscoverFilters,
+  | "categories"
+  | "location"
+  | "urgentOnly"
+  | "verifiedOnly"
+  | "claimedOnly"
+  | "minAmountNeeded"
+  | "maxAmountNeeded"
+  | "includeType"
+  | "search"
+>;
+
+export type DiscoverSearchResultsProps = {
+  search: ReturnType<typeof useDiscoverSearch>;
+  inputPlaceholder?: string;
+  autoFocus?: boolean;
+  listClassName?: string;
+  /** Set when the caller renders its own input (inline combobox header). */
+  hideInput?: boolean;
+};
+
+/** What `/api/search` sends; the search hook shapes it for display. */
+export type DiscoverSearchRecords = {
+  campaigns: Cause[];
+  petitions: Petition[];
+  organizations: OrgResult[];
+  totalCount: number;
+};
+
+export type DiscoverSearchResponse = {
+  campaigns: DiscoverItem[];
+  petitions: DiscoverItem[];
+  organizations: OrgResult[];
+  totalCount: number;
+};

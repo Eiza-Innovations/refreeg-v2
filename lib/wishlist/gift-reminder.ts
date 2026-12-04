@@ -46,7 +46,7 @@ export function scheduleWishlistGiftReminder() {
 
   window.setTimeout(() => {
     scheduled = false;
-    import("@/services/mail")
+    import("@/actions/mail/gift-reminder-actions")
       .then(({ sendWishlistGiftReminderEmail }) =>
         sendWishlistGiftReminderEmail(attempt),
       )

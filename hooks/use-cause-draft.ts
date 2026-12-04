@@ -4,7 +4,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { addDays, isAfter, isBefore, startOfDay } from "date-fns";
 import { useFormDraft } from "@/hooks/use-form-draft";
 import type { CauseFormValues } from "@/lib/schemas/cause.schema";
-import { sendIncompleteCauseSetupEmail } from "@/services/mail";
+import { sendIncompleteCauseSetupEmail } from "@/actions/mail/own-account-email-actions";
 
 const reminder = {
   continueUrl: "/dashboard/causes/create",

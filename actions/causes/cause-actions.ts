@@ -613,20 +613,10 @@ async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
     whereClause.category = options.category;
   }
 
-  if (options.status) {
-    whereClause.status = options.status;
-  } else {
-    if (!options.userId) {
-      whereClause.status = "approved";
-    }
-  }
-
-  if (options.userId) {
-    whereClause.userId = options.userId;
-  } else {
-    whereClause.compliance_paused = false;
-    whereClause.paused = false;
-  }
+  // Callable from the browser: only ever return public campaigns.
+  whereClause.status = "approved";
+  whereClause.compliance_paused = false;
+  whereClause.paused = false;
 
   if (options.search && options.search.trim()) {
     const needle = options.search.trim();
@@ -692,7 +682,6 @@ async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
         user: {
           select: {
             fullName: true,
-            email: true,
             profilePhoto: true,
             isVerified: true,
           },
@@ -708,7 +697,6 @@ async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
       profiles: d.user
         ? {
             full_name: d.user.fullName,
-            email: d.user.email,
             profile_photo: d.user.profilePhoto,
             is_verified: !!d.user.isVerified,
           }
@@ -728,15 +716,12 @@ async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
       causes = causes.slice(offset, offset + (options.limit || causes.length));
     }
 
-    const isOwnerScoped = !!options.userId;
-    const result = isOwnerScoped
-      ? causes
-      : causes.filter((c) => {
-          if (c.status === "expired") return false;
-          const now = new Date();
-          if (c.end_date && new Date(c.end_date) < now) return false;
-          return true;
-        });
+    const result = causes.filter((c) => {
+      if (c.status === "expired") return false;
+      const now = new Date();
+      if (c.end_date && new Date(c.end_date) < now) return false;
+      return true;
+    });
 
     return result;
   } catch (error) {
@@ -751,7 +736,7 @@ const listCausesCached = unstable_cache(queryCauses, ["public-causes"], {
 });
 
 export const listCauses = cache(async (options: CauseFilterOptions = {}) => {
-  if (options.userId || options.search?.trim()) return queryCauses(options);
+  if (options.search?.trim()) return queryCauses(options);
   return listCausesCached(options);
 });
 
@@ -763,21 +748,10 @@ async function buildCauseCountWhere(options: CauseFilterOptions) {
 
   whereClause.deleted_at = null;
 
-  if (!options.userId) {
-    whereClause.OR = [{ end_date: null }, { end_date: { gt: new Date() } }];
-    if (!options.status) {
-      whereClause.status = "approved";
-    } else {
-      whereClause.status = options.status;
-    }
-
-    whereClause.compliance_paused = false;
-    whereClause.paused = false;
-  } else {
-    if (options.status) {
-      whereClause.status = options.status;
-    }
-  }
+  whereClause.OR = [{ end_date: null }, { end_date: { gt: new Date() } }];
+  whereClause.status = "approved";
+  whereClause.compliance_paused = false;
+  whereClause.paused = false;
 
   if (options.categories && options.categories.length > 0) {
     whereClause.category = { in: options.categories };
@@ -785,17 +759,17 @@ async function buildCauseCountWhere(options: CauseFilterOptions) {
     whereClause.category = options.category;
   }
 
-  if (options.userId) {
-    whereClause.userId = options.userId;
-  }
-
   if (options.search && options.search.trim()) {
     const needle = options.search.trim();
     const ftsIds = await ftsCauseIds(needle);
-    whereClause.OR = [
-      { title: { contains: needle, mode: "insensitive" } },
-      { description: { contains: needle, mode: "insensitive" } },
-      ...(ftsIds ? [{ id: { in: ftsIds } }] : []),
+    whereClause.AND = [
+      {
+        OR: [
+          { title: { contains: needle, mode: "insensitive" } },
+          { description: { contains: needle, mode: "insensitive" } },
+          ...(ftsIds ? [{ id: { in: ftsIds } }] : []),
+        ],
+      },
     ];
   }
 

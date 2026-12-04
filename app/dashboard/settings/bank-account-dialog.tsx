@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/popover";
 import { Icons } from "@/components/layout/Icons";
 import { useBank } from "@/hooks/use-bank";
-import { sendBankAccountAddedEmail } from "@/services/mail";
+import { sendBankAccountAddedEmail } from "@/actions/mail/own-account-email-actions";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {

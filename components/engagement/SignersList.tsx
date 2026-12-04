@@ -3,13 +3,7 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import { Progress } from "@/components/ui/progress";
 import { Heading, P } from "@/components/marketing/Typography";
 import { goalPercent } from "@/lib/progress";
-import type { Signature } from "@/types";
-
-interface SignersListProps {
-  signers: Signature[];
-  petitionTitle: string;
-  goal: number;
-}
+import type { SignersListProps } from "@/types";
 
 export function SignersList({
   signers,
