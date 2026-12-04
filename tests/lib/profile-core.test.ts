@@ -515,3 +515,29 @@ describe("createOnboardingProfileCore username rule", () => {
     ).toBeUndefined();
   });
 });
+
+describe("createOnboardingProfileCore with a missing account", () => {
+  it("turns Prisma P2025 into a 401 with a clear message", async () => {
+    const consoleSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+    mockPrisma.user.update.mockRejectedValueOnce({ code: "P2025" });
+
+    await expect(
+      createOnboardingProfileCore("gone", {
+        firstName: "Amina",
+        lastName: "Bello",
+        username: "amina_bello",
+        location: "Lagos",
+        phone: "",
+        email: "amina@refreeg.com",
+        accountType: "individual",
+      }),
+    ).rejects.toMatchObject({
+      message: "Your session is no longer valid. Please sign in again.",
+      statusCode: 401,
+    });
+    consoleSpy.mockRestore();
+  });
+});

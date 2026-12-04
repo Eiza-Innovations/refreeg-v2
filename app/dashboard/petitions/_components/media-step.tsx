@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useObjectUrl } from "@/hooks/use-object-urls";
+import { imageSpaces } from "@/lib/media/image-spaces";
 import { isProxyMediaUrl } from "@/lib/s3/media";
 import { MAX_PETITION_FILES } from "@/lib/schemas/petition.schema";
 import { FieldError } from "@/components/ui/field-error";
@@ -52,7 +53,12 @@ export function PetitionMediaStep({
         <div className="space-y-4">
           <Label className="block">Cover image</Label>
           <Card variant="surface" className="p-6">
-            <ImageUpload onUpload={uploadCover} maxFiles={1} tone="new" />
+            <ImageUpload
+              onUpload={uploadCover}
+              maxFiles={1}
+              space={imageSpaces.petitionCover}
+              tone="new"
+            />
             {coverSrc && (
               <div className="group relative mt-4 aspect-video overflow-hidden rounded-xl border border-hairline">
                 <Image
@@ -92,6 +98,7 @@ export function PetitionMediaStep({
           <Card variant="surface" className="p-6">
             <ImageUpload
               tone="new"
+              space={imageSpaces.petitionGallery}
               onUpload={uploadGallery}
               maxFiles={MAX_PETITION_FILES - form.multimedia.length}
               description={`Upload up to ${MAX_PETITION_FILES} files`}

@@ -2,7 +2,7 @@ import { AdminOverview } from "@/components/admin/overview/admin-overview";
 import { auth } from "@/lib/auth/auth";
 
 export const metadata = {
-  title: "Overview | RefreeG Admin",
+  title: { absolute: "Overview - RefreeG Admin" },
   robots: { index: false, follow: false },
 };
 

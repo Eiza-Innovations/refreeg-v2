@@ -44,11 +44,48 @@ const fillRow = (index: number, name: string, price: string) => {
   });
 };
 
+// jsdom never loads images or ships ResizeObserver, which the crop step needs.
+beforeAll(() => {
+  global.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  window.Image = class {
+    naturalWidth = 400;
+    naturalHeight = 300;
+    onload: (() => void) | null = null;
+    set src(_value: string) {
+      queueMicrotask(() => this.onload?.());
+    }
+  } as unknown as typeof window.Image;
+});
+
+const skipCrop = async () =>
+  fireEvent.click(await screen.findByRole("button", { name: "Use Original" }));
+
+const pickPhoto = async (index: number) => {
+  fireEvent.change(screen.getByLabelText(`Item photo ${index}`), {
+    target: {
+      files: [new File(["x"], "photo.jpg", { type: "image/jpeg" })],
+    },
+  });
+  await skipCrop();
+  await waitFor(() =>
+    expect(
+      screen.getByAltText(`Item ${index} photo preview`),
+    ).toBeInTheDocument(),
+  );
+};
+
 describe("CreateWishlistForm item rows", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (createWishlist as jest.Mock).mockResolvedValue(createdWishlist);
     (addWishlistItem as jest.Mock).mockResolvedValue({ success: true });
+    (uploadFileWithPresign as jest.Mock).mockResolvedValue({
+      key: "photo.jpg",
+    });
   });
 
   const goToStep2 = () => {
@@ -92,6 +129,7 @@ describe("CreateWishlistForm item rows", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Add another item/ }));
     fillRow(2, "A new study desk", "80000");
+    await pickPhoto(2);
 
     fireEvent.click(screen.getByRole("button", { name: "Create wishlist" }));
 
@@ -101,6 +139,7 @@ describe("CreateWishlistForm item rows", () => {
       name: "A new study desk",
       price: 80000,
       note: undefined,
+      imageUrl: "photo.jpg",
     });
     expect(push).toHaveBeenCalledWith("/nomso/w/nomsos-wishlist");
   });
@@ -118,14 +157,34 @@ describe("CreateWishlistForm item rows", () => {
     ).toBeInTheDocument();
   });
 
+  it("refuses to create when an item has no photo", async () => {
+    render(<CreateWishlistForm seasonal={false} username="nomso" />);
+    goToStep2();
+
+    fillRow(1, "A new study desk", "80000");
+    // No photo picked for the row.
+    fireEvent.click(screen.getByRole("button", { name: "Create wishlist" }));
+
+    expect(createWishlist).not.toHaveBeenCalled();
+    expect(addWishlistItem).not.toHaveBeenCalled();
+    // Per-row photo error.
+    expect(screen.getByText("Add a photo for every item.")).toBeInTheDocument();
+    // Top-level guidance: specific and singular for one missing photo.
+    expect(
+      screen.getByText("Add a photo to your item to continue."),
+    ).toBeInTheDocument();
+  });
+
   it("adds every valid row in order", async () => {
     render(<CreateWishlistForm seasonal={false} username="nomso" />);
     goToStep2();
 
     fireEvent.click(screen.getByRole("button", { name: /Add another item/ }));
     fillRow(2, "A new study desk", "80000");
+    await pickPhoto(2);
     fireEvent.click(screen.getByRole("button", { name: /Add another item/ }));
     fillRow(3, "Noise-cancelling headphones", "40000");
+    await pickPhoto(3);
 
     fireEvent.click(screen.getByRole("button", { name: "Create wishlist" }));
 
@@ -134,11 +193,13 @@ describe("CreateWishlistForm item rows", () => {
       name: "A new study desk",
       price: 80000,
       note: undefined,
+      imageUrl: "photo.jpg",
     });
     expect(addWishlistItem).toHaveBeenNthCalledWith(2, "w-1", {
       name: "Noise-cancelling headphones",
       price: 40000,
       note: undefined,
+      imageUrl: "photo.jpg",
     });
   });
 
@@ -168,6 +229,7 @@ describe("CreateWishlistForm item rows", () => {
       },
     });
 
+    await skipCrop();
     await waitFor(() =>
       expect(screen.getByAltText("Item 1 photo preview")).toBeInTheDocument(),
     );
@@ -213,6 +275,7 @@ describe("CreateWishlistForm item rows", () => {
     fireEvent.change(screen.getByLabelText("Item photo 1"), {
       target: { files: [new File(["x"], "k.jpg", { type: "image/jpeg" })] },
     });
+    await skipCrop();
     await waitFor(() =>
       expect(screen.getByAltText("Item 1 photo preview")).toBeInTheDocument(),
     );

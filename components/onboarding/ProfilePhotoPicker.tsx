@@ -1,8 +1,13 @@
+"use client";
+
 import Image from "next/image";
 import { Loader2, Upload } from "lucide-react";
 import { Small, Span } from "@/components/marketing/Typography";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
+import { ImageCropDialog } from "@/components/media/ImageCropDialog";
+import { useImageCrop } from "@/hooks/use-image-crop";
+import { imageSpaces } from "@/lib/media/image-spaces";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { cn } from "@/lib/utils";
 import type { ProfilePhotoPickerProps } from "@/types/onboarding-types";
@@ -14,6 +19,7 @@ export function ProfilePhotoPicker({
   isUploading = false,
   onPick,
 }: ProfilePhotoPickerProps) {
+  const crop = useImageCrop({ onComplete: ([file]) => onPick(file) });
   const src = photoUrl
     ? getMediaUrl(photoUrl) || "/placeholder-user.jpg"
     : null;
@@ -79,10 +85,11 @@ export function ProfilePhotoPicker({
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
-          if (file) onPick(file);
+          if (file) void crop.cropFiles([file]);
         }}
       />
       <FieldError message={error} />
+      <ImageCropDialog {...crop.dialogProps} space={imageSpaces.avatar} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { Building2, Heart, Info } from "lucide-react";
 import { motion } from "framer-motion";
 import { ChoiceCard } from "@/components/onboarding/ChoiceCard";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { cn } from "@/lib/utils";
 import { organizationPurposeOptions } from "@/lib/options/organization.options";
 import type { AccountTypeKey, Step1Props } from "@/types/onboarding-types";
@@ -27,7 +28,11 @@ const accountOptions = [
   },
 ] as const;
 
-export default function Step1({ onNext, onboardingData }: Step1Props) {
+export default function Step1({
+  onNext,
+  onboardingData,
+  submitError,
+}: Step1Props) {
   const [selected, setSelected] = useState<AccountTypeKey>(
     onboardingData.accountType === "organization"
       ? "organization"
@@ -119,7 +124,8 @@ export default function Step1({ onNext, onboardingData }: Step1Props) {
         ) : null}
       </div>
 
-      <div className="flex gap-3 lg:col-span-2">
+      <div className="flex flex-col items-start gap-3 lg:col-span-2">
+        <FieldError message={submitError} className="mt-0" />
         <Button
           type="button"
           onClick={handleNext}

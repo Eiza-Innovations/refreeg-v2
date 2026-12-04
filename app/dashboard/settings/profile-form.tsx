@@ -11,6 +11,9 @@ import { Icons } from "@/components/layout/Icons";
 import type { ProfileFormData } from "@/types";
 import { useProfile } from "@/hooks/use-profile";
 import { compressImage } from "@/utils/image-compression";
+import { ImageCropDialog } from "@/components/media/ImageCropDialog";
+import { useImageCrop } from "@/hooks/use-image-crop";
+import { imageSpaces } from "@/lib/media/image-spaces";
 import { getMediaUrl } from "@/lib/s3/media";
 import { deriveShortDisplayName } from "@/lib/users/display-name";
 import { cn } from "@/lib/utils";
@@ -214,11 +217,7 @@ export function ProfileForm({ profile, user }: ProfileFormProps) {
 
   const handlePhotoClick = () => fileInputRef.current?.click();
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-
+  const uploadPhoto = async (file: File) => {
     let uploadFile = file;
     try {
       uploadFile = await compressImage(file, 800, 0.7);
@@ -229,6 +228,16 @@ export function ProfileForm({ profile, user }: ProfileFormProps) {
     try {
       await updateProfilePhoto(uploadFile);
     } catch {}
+  };
+
+  const photoCrop = useImageCrop({
+    onComplete: ([file]) => void uploadPhoto(file),
+  });
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) void photoCrop.cropFiles([file]);
   };
 
   const getInitials = () => {
@@ -548,6 +557,8 @@ export function ProfileForm({ profile, user }: ProfileFormProps) {
           </CardContent>
         </Card>
       </div>
+
+      <ImageCropDialog {...photoCrop.dialogProps} space={imageSpaces.avatar} />
 
       <ChangeEmailModal
         open={emailModalOpen}

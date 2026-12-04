@@ -15,6 +15,11 @@ import type {
   BankDetailsFormData,
   OnboardingProfileData,
 } from "@/types";
+import type {
+  OnboardingProfileResult,
+  Step1Meta,
+} from "@/types/onboarding-types";
+import { SESSION_ENDED_MESSAGE } from "@/lib/auth/session-ended";
 import {
   MAX_NAME_LENGTH,
   usernameSchema,
@@ -29,7 +34,7 @@ const ALLOWED_ONBOARDING_ACCOUNT_TYPES = new Set([
   "developer",
 ]);
 
-const ONBOARDING_USER_SELECT = {
+export const ONBOARDING_USER_SELECT = {
   id: true,
   email: true,
   fullName: true,
@@ -48,10 +53,6 @@ const ONBOARDING_USER_SELECT = {
   updatedAt: true,
 } satisfies Prisma.UserSelect;
 
-export type OnboardingProfileResult = Prisma.UserGetPayload<{
-  select: typeof ONBOARDING_USER_SELECT;
-}>;
-
 export class OnboardingValidationError extends Error {
   statusCode: number;
 
@@ -59,6 +60,13 @@ export class OnboardingValidationError extends Error {
     super(message);
     this.name = "OnboardingValidationError";
     this.statusCode = statusCode;
+  }
+}
+
+/** Prisma P2025 here means the session outlived its account. */
+function throwIfAccountMissing(error: unknown): void {
+  if ((error as { code?: string })?.code === "P2025") {
+    throw new OnboardingValidationError(SESSION_ENDED_MESSAGE, 401);
   }
 }
 
@@ -422,13 +430,10 @@ export async function createOnboardingProfileCore(
       );
     }
     console.error("Error creating/updating profile:", error);
+    throwIfAccountMissing(error);
     throw new Error("Failed to create profile");
   }
 }
-
-export type Step1Meta = {
-  organizationPurpose?: string;
-};
 
 export async function saveStep1ProgressCore(
   userId: string,
@@ -444,9 +449,11 @@ export async function saveStep1ProgressCore(
           organizationPurpose: meta.organizationPurpose,
         }),
       },
+      select: { id: true },
     });
   } catch (error) {
     console.error("Error in saveStep1ProgressCore:", error);
+    throwIfAccountMissing(error);
     throw error;
   }
 }
@@ -461,9 +468,11 @@ export async function saveStep2ProgressCore(
       data: {
         gender: gender,
       },
+      select: { id: true },
     });
   } catch (error) {
     console.error("Error in saveStep2Progress:", error);
+    throwIfAccountMissing(error);
     throw error;
   }
 }
@@ -501,5 +510,6 @@ export async function completeOnboardingCore(userId: string): Promise<void> {
   await prisma.user.update({
     where: { id: userId },
     data: { onboarding_completed: true },
+    select: { id: true },
   });
 }

@@ -6,7 +6,9 @@ export type ItemRow = {
   uploading: boolean;
 };
 
-export type RowFieldErrors = Partial<Record<"name" | "price", string>>;
+export type RowFieldErrors = Partial<
+  Record<"name" | "price" | "image", string>
+>;
 export type RowErrors = Record<number, RowFieldErrors>;
 
 export const emptyRow = (): ItemRow => ({
@@ -41,10 +43,19 @@ export function rowErrorsFromIssues(
     const position = issue.path[0];
     const field = issue.path[1];
     if (typeof position !== "number") continue;
-    if (field !== "name" && field !== "price") continue;
+
+    const rowField =
+      field === "name"
+        ? "name"
+        : field === "price"
+          ? "price"
+          : field === "imageUrl"
+            ? "image"
+            : null;
+    if (!rowField) continue;
     const rowIndex = rowIndexes[position];
     if (rowIndex === undefined) continue;
-    errors[rowIndex] = { ...errors[rowIndex], [field]: issue.message };
+    errors[rowIndex] = { ...errors[rowIndex], [rowField]: issue.message };
   }
   return errors;
 }

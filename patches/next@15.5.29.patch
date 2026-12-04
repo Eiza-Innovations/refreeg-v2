@@ -1,0 +1,13 @@
+diff --git a/dist/server/image-optimizer.js b/dist/server/image-optimizer.js
+index e8f594382b5b66e25ca2859e00fdd0cf2d33327e..334b697d3e2f184e8cbe37e14a6fa3d3962ae606 100644
+--- a/dist/server/image-optimizer.js
++++ b/dist/server/image-optimizer.js
+@@ -329,6 +329,8 @@ async function readFromCacheDir(cacheDir, cacheKey) {
+     const [maxAgeSt, expireAtSt, etag, upstreamEtag, extension] = file.split('.', 5);
+     const filePath = (0, _path.join)(/* turbopackIgnore: true */ dir, file);
+     const buffer = await _fs.promises.readFile(/* turbopackIgnore: true */ filePath);
++    // Patched (vercel/next.js#93757): an empty file would disable the whole disk cache.
++    if (buffer.byteLength === 0) throw new Error(`Empty image cache entry "${cacheKey}"`);
+     const expireAt = Number(expireAtSt);
+     const maxAge = Number(maxAgeSt);
+     return {

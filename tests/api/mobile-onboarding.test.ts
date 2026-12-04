@@ -46,6 +46,7 @@ jest.mock("@/lib/prisma", () => ({
 
 import { NextRequest } from "next/server";
 import { GET, POST } from "@/app/api/mobile/onboarding/route";
+import { POST as postStep } from "@/app/api/mobile/onboarding/step/route";
 import { POST as postOrganization } from "@/app/api/mobile/onboarding/organization/route";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import {
@@ -388,6 +389,61 @@ describe("Mobile Onboarding API Routes", () => {
         expect.objectContaining({ username: "a".repeat(30) }),
         null,
       );
+    });
+  });
+
+  describe("POST /api/mobile/onboarding with a missing account", () => {
+    it("returns 401 so the app can sign the user out", async () => {
+      (createOnboardingProfileCore as jest.Mock).mockRejectedValueOnce(
+        new OnboardingValidationError(
+          "Your session is no longer valid. Please sign in again.",
+          401,
+        ),
+      );
+
+      const res = await POST(
+        makeRequest({ profileData: { firstName: "Amina" } }),
+      );
+
+      expect(res.status).toBe(401);
+    });
+  });
+
+  describe("POST /api/mobile/onboarding/step with a missing account", () => {
+    it.each([
+      [1, { accountType: "individual" }],
+      [2, { gender: "female" }],
+    ])("returns 401 for step %s", async (step, data) => {
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      (prisma.user.update as jest.Mock).mockRejectedValueOnce({
+        code: "P2025",
+      });
+
+      const res = await postStep(makeRequest({ step, data }));
+
+      expect(res.status).toBe(401);
+      consoleSpy.mockRestore();
+    });
+  });
+
+  describe("POST /api/mobile/onboarding/step failures", () => {
+    it("does not send the database error to the app", async () => {
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      (prisma.user.update as jest.Mock).mockRejectedValueOnce(
+        new Error("Prisma secret connection string error"),
+      );
+
+      const res = await postStep(
+        makeRequest({ step: 2, data: { gender: "female" } }),
+      );
+
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("Failed to save step");
+      consoleSpy.mockRestore();
     });
   });
 

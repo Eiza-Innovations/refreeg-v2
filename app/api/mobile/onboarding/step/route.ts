@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import {
+  OnboardingValidationError,
   saveStep1ProgressCore,
   saveStep2ProgressCore,
 } from "@/lib/users/profile-core";
@@ -33,8 +34,11 @@ export async function POST(request: NextRequest) {
     return apiSuccess({
       message: `Step ${step} saved successfully`,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Mobile API Save Onboarding Step Error:", error);
-    return apiError(error?.message || "Failed to save step", 400);
+    if (error instanceof OnboardingValidationError) {
+      return apiError(error.message, error.statusCode);
+    }
+    return apiError("Failed to save step", 400);
   }
 }

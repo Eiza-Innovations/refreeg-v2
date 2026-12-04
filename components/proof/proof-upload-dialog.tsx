@@ -15,6 +15,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { ImageCropDialog } from "@/components/media/ImageCropDialog";
+import { useImageCrop } from "@/hooks/use-image-crop";
+import { imageSpaces } from "@/lib/media/image-spaces";
 import { useToast } from "@/hooks/use-toast";
 import { useValidator } from "@/hooks/use-validator";
 import { receiptDetailsSchema } from "@/lib/schemas/proof-update.schema";
@@ -67,10 +70,8 @@ export function ProofUploadDialog({
   const inputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  const addFiles = (list: FileList | null) => {
-    if (!list) return;
+  const addFiles = (incoming: File[]) => {
     setError(null);
-    const incoming = Array.from(list);
     const next = [...files];
     for (const file of incoming) {
       if (next.length >= MAX_FILES) {
@@ -97,6 +98,8 @@ export function ProofUploadDialog({
     }
     setFiles(next);
   };
+
+  const crop = useImageCrop({ onComplete: addFiles });
 
   const reset = () => {
     setForm(initialForm);
@@ -263,7 +266,11 @@ export function ProofUploadDialog({
               multiple
               accept={ACCEPT}
               className="hidden"
-              onChange={(e) => addFiles(e.target.files)}
+              onChange={(e) => {
+                const picked = Array.from(e.target.files ?? []);
+                e.target.value = "";
+                void crop.cropFiles(picked);
+              }}
             />
 
             {files.length > 0 && (
@@ -347,6 +354,7 @@ export function ProofUploadDialog({
             team.
           </p>
         </div>
+        <ImageCropDialog {...crop.dialogProps} space={imageSpaces.proof} />
       </DialogContent>
     </Dialog>
   );
