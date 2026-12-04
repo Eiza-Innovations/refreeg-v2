@@ -1,6 +1,7 @@
 "use client";
 
 import * as Sentry from "@sentry/nextjs";
+import { isThirdPartyNoise } from "@/lib/errors/third-party-noise";
 
 type ClientErrorContext = {
   type: "window" | "unhandled-rejection" | "react";
@@ -27,6 +28,7 @@ export function reportClientError(error: unknown, context: ClientErrorContext) {
   if (typeof window === "undefined") return;
 
   const report = details(error);
+  if (isThirdPartyNoise(report.message, report.stack)) return;
   const path = window.location.pathname;
   const dedupeKey = `${report.name}:${report.message}:${path}`;
   const now = Date.now();
