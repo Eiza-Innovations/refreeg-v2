@@ -64,7 +64,7 @@ export default async function CreateWishlistPage() {
               description="Tell us where the gifts should land; each funded item splits straight to this account."
               action={
                 <Button asChild variant="ink" size="sm" className="shrink-0">
-                  <Link href="/dashboard/settings/bank">Add bank details</Link>
+                  <Link href="/dashboard/payouts">Add bank details</Link>
                 </Button>
               }
             />
