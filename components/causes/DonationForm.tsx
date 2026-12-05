@@ -5,7 +5,6 @@ import type React from "react";
 import { P, Small } from "@/components/marketing/Typography";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "nextjs-toploader/app";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,12 +20,14 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Icons } from "@/components/layout/Icons";
 import { useAuth } from "@/hooks/use-auth";
+import { usePayment } from "@/hooks/use-payment";
 import { useProfile } from "@/hooks/use-profile";
 import { cn } from "@/lib/utils";
 import {
   calculateProviderFee,
   calculateServiceFee,
 } from "@/lib/payments/fee-breakdown";
+import { selectPaymentProvider } from "@/lib/payments/select-provider";
 import { sendUnfinishedDonationEmail } from "@/actions/mail/own-account-email-actions";
 
 import { MIN_DONATION_AMOUNT } from "@/lib/causes/campaign-constants";
@@ -56,7 +57,7 @@ export function DonationForm({
   optionalFieldsExtra,
   stickySubmit = false,
 }: DonationFormProps) {
-  const router = useRouter();
+  const { initializePayment } = usePayment();
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [formData, setFormData] = useState({
     amount: "",
@@ -211,7 +212,7 @@ export function DonationForm({
     try {
       setIsRedirecting(true);
 
-      const paymentData = {
+      await initializePayment({
         email: formData.email,
         amount: Number(formData.amount),
         causeId: causeId,
@@ -221,24 +222,9 @@ export function DonationForm({
         providerFee: providerFee,
         tipAmount: tipAmount,
         plan: plan,
-        subaccounts: [
-          {
-            subaccount: subaccount || "",
-            share: Number(formData.amount) * 100,
-          },
-        ],
-
-        _flutterwaveSubAccountId: flutterwaveSubAccountId || "",
         message: formData.message,
         isAnonymous: formData.isAnonymous,
-      };
-
-      sessionStorage.setItem(
-        "pending_payment_data",
-        JSON.stringify(paymentData),
-      );
-
-      router.push(`/causes/${causeId}/payment/select`);
+      });
     } catch (error) {
       setIsRedirecting(false);
       setSubmitError(
@@ -250,11 +236,22 @@ export function DonationForm({
   };
 
   const donationAmount = Number(formData.amount) || 0;
-  const serviceFee = calculateServiceFee(donationAmount, "paystack");
+  const activeProvider =
+    selectPaymentProvider({
+      isRecurringPledge: recurring !== "one_time",
+      ownerSubaccounts:
+        subaccount || flutterwaveSubAccountId
+          ? {
+              hasPaystackSubaccount: Boolean(subaccount),
+              hasFlutterwaveSubaccount: Boolean(flutterwaveSubAccountId),
+            }
+          : undefined,
+    }).primaryProvider ?? "paystack";
+  const serviceFee = calculateServiceFee(donationAmount, activeProvider);
 
   const providerFee =
     donationAmount > 0
-      ? calculateProviderFee(donationAmount, "paystack", tipAmount)
+      ? calculateProviderFee(donationAmount, activeProvider, tipAmount)
       : 0;
   const totalAmount = donationAmount + serviceFee + tipAmount + providerFee;
 

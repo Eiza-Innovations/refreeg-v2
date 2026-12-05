@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { logAdminActivity } from "@/actions/admin/database-actions";
+import { logAdminActivity } from "@/lib/admin/activity-log";
 import { getUserRole } from "@/lib/auth/admin-auth";
 import { executeUserAccountDeletion } from "@/lib/auth/account-deletion";
 import { auth } from "@/lib/auth/auth";

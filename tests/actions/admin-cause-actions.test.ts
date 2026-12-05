@@ -5,7 +5,7 @@ jest.mock("@/lib/auth/auth", () => ({
   auth: jest.fn(),
 }));
 
-jest.mock("@/actions/admin/role-actions", () => ({
+jest.mock("@/lib/auth/admin-auth", () => ({
   isAdminOrManager: jest.fn(),
 }));
 
@@ -31,16 +31,21 @@ jest.mock("@/services/mail", () => ({
   sendCauseRejectedEmailForUser: jest.fn(),
 }));
 
+jest.mock("@/lib/admin/activity-log", () => ({
+  logAdminActivity: jest.fn(),
+}));
+
 jest.mock("@/lib/admin/review-decisions", () => ({
   recordReviewDecision: jest.fn(),
 }));
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth/auth";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { sendCauseRejectedEmailForUser } from "@/services/mail";
 import { recordReviewDecision } from "@/lib/admin/review-decisions";
+import { logAdminActivity } from "@/lib/admin/activity-log";
 import {
   listAdminCauses,
   getCauseEdits,
@@ -188,6 +193,7 @@ describe("admin-cause-actions", () => {
         editReview: false,
       });
       expect(revalidatePath).toHaveBeenCalledWith("/dashboard/admin/causes");
+      expect(logAdminActivity).toHaveBeenCalledWith("approve-cause", "admin-1");
     });
 
     it("rejects cause and sends rejection email", async () => {
@@ -210,6 +216,7 @@ describe("admin-cause-actions", () => {
         dashboardUrl:
           "https://www.refreeg.com/dashboard/causes?status=rejected",
       });
+      expect(logAdminActivity).toHaveBeenCalledWith("reject-cause", "admin-1");
     });
   });
 });

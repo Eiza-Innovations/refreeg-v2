@@ -2,7 +2,7 @@ import Image from "next/image";
 import { Metadata } from "next";
 
 import Accountability from "@/components/home/Accountability";
-import { AnnouncementMarquee } from "@/components/ui/announcement-marquee";
+import { LiveAnnouncementMarquee } from "@/components/ui/live-announcement-marquee";
 
 import { AboutHero } from "./_components/AboutHero";
 import { AboutMission } from "./_components/AboutMission";
@@ -33,7 +33,7 @@ export default function AboutPage() {
         </div>
       </div>
 
-      <AnnouncementMarquee />
+      <LiveAnnouncementMarquee />
 
       <AboutMission />
 

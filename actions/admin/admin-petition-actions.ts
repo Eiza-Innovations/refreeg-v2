@@ -3,13 +3,14 @@
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth/auth";
-import { isAdminOrManager } from "./role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { DISCOVER_CACHE_TAG } from "@/lib/causes/discover-constants";
 import {
   sendPetitionApprovedEmailForUser,
   sendPetitionRejectedEmailForUser,
 } from "@/services/mail";
+import { logAdminActivity } from "@/lib/admin/activity-log";
 import { recordReviewDecision } from "@/lib/admin/review-decisions";
 import type { PetitionStatus } from "@/types/common-types";
 
@@ -318,6 +319,11 @@ export async function updatePetitionStatus(
     decision: status,
     editReview: pendingEdit.length > 0,
   });
+
+  await logAdminActivity(
+    status === "approved" ? "approve-petition" : "reject-petition",
+    session.user.id,
+  );
 
   revalidatePath("/dashboard/admin/petitions");
   revalidateTag(DISCOVER_CACHE_TAG);

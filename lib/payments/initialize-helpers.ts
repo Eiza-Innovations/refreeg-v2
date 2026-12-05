@@ -1,4 +1,4 @@
-import type { PaymentProviderType, TransactionData } from "@/types";
+import type { TransactionData } from "@/types";
 import type {
   FlutterwaveApiErrorShape,
   ProvisionFlutterwaveSubaccountOptions,
@@ -66,7 +66,11 @@ export function normalizeCallbackUrl(
 
   const { allowedOrigins, primaryBase } = getAllowedCallbackOrigins();
 
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+  if (
+    trimmed.startsWith("/") &&
+    !trimmed.startsWith("//") &&
+    !trimmed.startsWith("/\\")
+  ) {
     return `${primaryBase}${trimmed}`;
   }
 
@@ -172,7 +176,7 @@ export async function provisionFlutterwaveSubaccount(
   }
 }
 
-async function loadOwnerUser(
+export async function loadOwnerUser(
   causeId: string | undefined,
   wishlistOwner: WishlistOwnerSnapshot | null,
 ): Promise<WishlistOwnerSnapshot | null> {
@@ -205,7 +209,10 @@ async function loadOwnerUser(
 export async function resolvePayoutSubaccount(
   params: ResolvePayoutSubaccountInput,
 ): Promise<TransactionData["subaccounts"]> {
-  const ownerUser = await loadOwnerUser(params.causeId, params.wishlistOwner);
+  const ownerUser =
+    params.ownerUser !== undefined
+      ? params.ownerUser
+      : await loadOwnerUser(params.causeId, params.wishlistOwner);
   if (!ownerUser) return [];
 
   if (params.provider === "paystack") {

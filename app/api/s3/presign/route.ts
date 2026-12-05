@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/auth";
 import { generatePresignedPutUrl, generateS3Key } from "@/lib/s3/s3-utils";
 import type { S3EntityType, S3MediaType } from "@/types/s3-types";
+import { sanitizeFilename } from "@/lib/s3/sanitize-filename";
 import { validateUpload } from "@/lib/s3/upload-policy";
 
 export const dynamic = "force-dynamic";
@@ -25,10 +26,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = (await request.json()) as PresignBody;
-    const filename = (body.filename || "upload.bin").replace(
-      /[^a-zA-Z0-9._-]/g,
-      "_",
-    );
+    const filename = sanitizeFilename(body.filename || "upload.bin");
     const contentType = body.contentType || "application/octet-stream";
     const entityType = body.entityType as S3EntityType;
     const mediaType = (body.mediaType || "images") as S3MediaType;

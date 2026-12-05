@@ -3,33 +3,23 @@ import { Prisma } from "@prisma/client";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
+import { findPrimaryMembership } from "@/lib/organizations/membership";
+import { updateOrganizationDetails } from "@/lib/organizations/update-details";
 import { prisma } from "@/lib/prisma";
+import { createOrganizationSlug } from "@/lib/organizations/slug";
+import { normalizeOptionalUrl } from "@/lib/url/normalize-optional-url";
 
 export async function OPTIONS() {
   return handleCorsPreflight();
 }
 
-function normalizeOptionalUrl(value: string | undefined) {
-  const trimmed = value?.trim();
-  if (!trimmed) return null;
-  const candidate = /^https?:\/\//i.test(trimmed)
-    ? trimmed
-    : `https://${trimmed}`;
+// Mobile saves a blank link instead of rejecting the whole profile.
+function urlOrNull(value: string | undefined) {
   try {
-    const url = new URL(candidate);
-    return url.toString();
+    return normalizeOptionalUrl(value, "website");
   } catch {
     return null;
   }
-}
-
-function createOrganizationSlug(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  const suffix = Math.floor(1000 + Math.random() * 9000).toString();
-  return `${base || "org"}-${suffix}`;
 }
 
 export async function POST(request: NextRequest) {
@@ -81,11 +71,7 @@ export async function POST(request: NextRequest) {
       adminEmail?.trim() || user!.email
     ).toLowerCase();
 
-    const membership = await prisma.organizationMember.findFirst({
-      where: { userId: user!.id },
-      include: { organization: true },
-      orderBy: { joinedAt: "asc" },
-    });
+    const membership = await findPrimaryMembership(user!.id);
 
     let organization;
 
@@ -109,24 +95,21 @@ export async function POST(request: NextRequest) {
           : {}),
         ...(effectiveOwnerRole ? { ownerRole: effectiveOwnerRole } : {}),
       };
-      organization = await prisma.organization.update({
-        where: { id: membership.organizationId },
-        data: {
-          name: trimmedName,
-          adminEmail: effectiveAdminEmail,
-          phone: phone?.trim() || null,
-          address: address?.trim() || null,
-          industry: effectiveIndustry,
-          ...(validLogoUrl ? { logoUrl: validLogoUrl } : {}),
-          bio: bio?.trim() || null,
-          websiteUrl: normalizeOptionalUrl(websiteUrl),
-          instagramUrl: normalizeOptionalUrl(instagramUrl),
-          twitterUrl: normalizeOptionalUrl(twitterUrl),
-          tiktokUrl: normalizeOptionalUrl(tiktokUrl),
-          facebookUrl: normalizeOptionalUrl(facebookUrl),
-          whatsappNumber: whatsappNumber?.trim() || null,
-          preferences: nextPrefs,
-        },
+      organization = await updateOrganizationDetails(membership.organization, {
+        name: trimmedName,
+        adminEmail: effectiveAdminEmail,
+        phone: phone?.trim() || null,
+        address: address?.trim() || null,
+        industry: effectiveIndustry,
+        ...(validLogoUrl ? { logoUrl: validLogoUrl } : {}),
+        bio: bio?.trim() || null,
+        websiteUrl: urlOrNull(websiteUrl),
+        instagramUrl: urlOrNull(instagramUrl),
+        twitterUrl: urlOrNull(twitterUrl),
+        tiktokUrl: urlOrNull(tiktokUrl),
+        facebookUrl: urlOrNull(facebookUrl),
+        whatsappNumber: whatsappNumber?.trim() || null,
+        preferences: nextPrefs,
       });
     } else {
       organization = await prisma.organization.create({
@@ -139,11 +122,11 @@ export async function POST(request: NextRequest) {
           industry: effectiveIndustry,
           ...(validLogoUrl ? { logoUrl: validLogoUrl } : {}),
           bio: bio?.trim() || null,
-          websiteUrl: normalizeOptionalUrl(websiteUrl),
-          instagramUrl: normalizeOptionalUrl(instagramUrl),
-          twitterUrl: normalizeOptionalUrl(twitterUrl),
-          tiktokUrl: normalizeOptionalUrl(tiktokUrl),
-          facebookUrl: normalizeOptionalUrl(facebookUrl),
+          websiteUrl: urlOrNull(websiteUrl),
+          instagramUrl: urlOrNull(instagramUrl),
+          twitterUrl: urlOrNull(twitterUrl),
+          tiktokUrl: urlOrNull(tiktokUrl),
+          facebookUrl: urlOrNull(facebookUrl),
           whatsappNumber: whatsappNumber?.trim() || null,
           ownerId: user!.id,
           preferences: {

@@ -4,7 +4,7 @@ import { Metadata } from "next";
 
 import Accountability from "@/components/home/Accountability";
 import { ContractsBand } from "@/components/home/ContractsBand";
-import { AnnouncementMarquee } from "@/components/ui/announcement-marquee";
+import { LiveAnnouncementMarquee } from "@/components/ui/live-announcement-marquee";
 
 import { CrowdfundHero } from "./_components/CrowdfundHero";
 import { UseCaseNav } from "./_components/UseCaseNav";
@@ -30,7 +30,7 @@ export default function CrowdfundPage() {
       ))}
 
       <ContractsBand />
-      <AnnouncementMarquee />
+      <LiveAnnouncementMarquee />
 
       <div className="mx-4 sm:mx-8">
         <Accountability

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { getOrganizationVerification } from "@/actions/users/organization-actions";
 import { getVerificationStatus } from "@/actions/users/kyc-actions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { auth } from "@/lib/auth/auth";
@@ -15,6 +16,10 @@ export default async function KycSettingsPage() {
     getCachedProfile(session.user.id).catch(() => null),
     getVerificationStatus(session.user.id),
   ]);
+  const orgVerification =
+    profile?.account_type === "organization"
+      ? await getOrganizationVerification()
+      : null;
 
   return (
     <Suspense
@@ -32,6 +37,7 @@ export default async function KycSettingsPage() {
         userId={session.user.id}
         initialKyc={kycResult.status}
         initialError={kycResult.error}
+        orgVerification={orgVerification}
       />
     </Suspense>
   );

@@ -3,6 +3,7 @@ import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { getProfile } from "@/actions/users/profile-actions";
 import { updateBankDetailsCore } from "@/lib/users/profile-core";
+import { OrganizationBlockedError } from "@/lib/organizations/blocked-error";
 
 export async function OPTIONS() {
   return handleCorsPreflight();
@@ -79,6 +80,9 @@ export async function PUT(request: NextRequest) {
 
     return apiSuccess(updatedProfile);
   } catch (error: any) {
+    if (error instanceof OrganizationBlockedError) {
+      return apiError(error.message, 403);
+    }
     console.error("Mobile API Update Bank Details Error:", error);
     return apiError("Internal server error", 500);
   }

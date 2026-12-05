@@ -1,4 +1,5 @@
 import { createDonation } from "@/lib/donations/create-donation";
+import { revalidateLiveAnnouncements } from "@/lib/causes/live-announcements";
 import { prisma } from "@/lib/prisma";
 import { verifyTransactionFull } from "@/services/payment-provider";
 import Paystack from "@/services/paystack";
@@ -194,6 +195,8 @@ export async function processPledgeScheduledChargeSuccess(
       last_charge_error: null,
     },
   });
+
+  revalidateLiveAnnouncements();
 
   return { ok: true as const, reason: "donation_created" };
 }

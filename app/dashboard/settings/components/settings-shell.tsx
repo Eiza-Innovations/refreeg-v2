@@ -28,13 +28,15 @@ export function SettingsShell({
         className,
       )}
     >
-      <Link
-        href="/dashboard/settings"
-        className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-ink/60 transition-colors hover:text-ink lg:hidden"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        All settings
-      </Link>
+      {!hideNav && (
+        <Link
+          href="/dashboard/settings"
+          className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-ink/60 transition-colors hover:text-ink lg:hidden"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          All settings
+        </Link>
+      )}
 
       <div
         className={cn(

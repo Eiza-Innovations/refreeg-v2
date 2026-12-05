@@ -8,13 +8,13 @@ import { UPLOAD_ALLOWED_ENTITY_TYPES } from "@/lib/s3/read-policy";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
-const ALLOWED_TYPES: Record<S3MediaType, readonly string[]> = {
+export const ALLOWED_TYPES: Record<S3MediaType, readonly string[]> = {
   images: IMAGE_TYPES,
   documents: ["application/pdf", ...IMAGE_TYPES],
   videos: ALLOWED_VIDEO_MIME_TYPES,
 };
 
-const MAX_BYTES: Record<S3MediaType, number> = {
+export const MAX_BYTES: Record<S3MediaType, number> = {
   images: 10 * 1024 * 1024,
   documents: 10 * 1024 * 1024,
   videos: MAX_VIDEO_BYTES,

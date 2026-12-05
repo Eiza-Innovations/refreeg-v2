@@ -13,7 +13,6 @@ import {
   listAdminPetitions,
   getPetitionEdits,
 } from "@/actions/admin/admin-petition-actions";
-import { logAdminActivity } from "@/actions/admin/database-actions";
 import { toast } from "@/hooks/use-toast";
 import { useUserRole } from "@/hooks/use-user-role";
 import type { CauseStatus, UserRole, UserWithRole } from "@/types";
@@ -41,7 +40,6 @@ export function useAdmin(
   const appointManagerMutation = useMutation({
     mutationFn: (targetUserId: string) => changeRole(targetUserId, "manager"),
     onSuccess: (_, targetUserId) => {
-      logAdminActivity("appoint-manager", userId!);
       queryClient.invalidateQueries({ queryKey: ["userRole", targetUserId] });
       toast({
         title: "Manager appointed",
@@ -60,7 +58,6 @@ export function useAdmin(
   const removeManagerMutation = useMutation({
     mutationFn: (targetUserId: string) => changeRole(targetUserId, "user"),
     onSuccess: (_, targetUserId) => {
-      logAdminActivity("remove-manager", userId!);
       queryClient.invalidateQueries({ queryKey: ["userRole", targetUserId] });
       toast({
         title: "Manager removed",
@@ -79,7 +76,6 @@ export function useAdmin(
   const blockUserMutation = useMutation({
     mutationFn: blockUser,
     onSuccess: () => {
-      logAdminActivity("block-user", userId!);
       toast({
         title: "User blocked",
         description: "User has been blocked successfully",
@@ -97,7 +93,6 @@ export function useAdmin(
   const unblockUserMutation = useMutation({
     mutationFn: unblockUser,
     onSuccess: () => {
-      logAdminActivity("unblock-user", userId!);
       toast({
         title: "User unblocked",
         description: "User has been unblocked successfully",
@@ -118,7 +113,6 @@ export function useAdmin(
       return true;
     },
     onSuccess: () => {
-      logAdminActivity("approve-cause", userId!);
       queryClient.invalidateQueries({ queryKey: ["adminCauses"] });
       queryClient.invalidateQueries({ queryKey: ["adminCauseEdits"] });
       toast({
@@ -147,7 +141,6 @@ export function useAdmin(
       return true;
     },
     onSuccess: () => {
-      logAdminActivity("reject-cause", userId!);
       queryClient.invalidateQueries({ queryKey: ["adminCauses"] });
       queryClient.invalidateQueries({ queryKey: ["adminCauseEdits"] });
       toast({
@@ -170,7 +163,6 @@ export function useAdmin(
       return true;
     },
     onSuccess: () => {
-      logAdminActivity("approve-petition", userId!);
       queryClient.invalidateQueries({ queryKey: ["adminPetitions"] });
       queryClient.invalidateQueries({ queryKey: ["adminPetitionEdits"] });
       toast({
@@ -199,7 +191,6 @@ export function useAdmin(
       return true;
     },
     onSuccess: () => {
-      logAdminActivity("reject-petition", userId!);
       queryClient.invalidateQueries({ queryKey: ["adminPetitions"] });
       queryClient.invalidateQueries({ queryKey: ["adminPetitionEdits"] });
       toast({

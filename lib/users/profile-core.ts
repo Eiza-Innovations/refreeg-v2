@@ -2,6 +2,8 @@ import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
+import { OrganizationBlockedError } from "@/lib/organizations/blocked-error";
+import { getOrganizationGate } from "@/lib/organizations/verification-gate";
 import { extractS3Key } from "@/lib/s3/s3-utils";
 import { validateUpload } from "@/lib/s3/upload-policy";
 import {
@@ -239,6 +241,11 @@ export async function updateBankDetailsCore(
   userId: string,
   bankData: BankDetailsFormData,
 ): Promise<Profile> {
+  const organization = await getOrganizationGate(userId, "payout");
+  if (organization.block) {
+    throw new OrganizationBlockedError(organization.block.message);
+  }
+
   if (
     process.env.BREET_APP_ID &&
     process.env.BREET_APP_SECRET &&

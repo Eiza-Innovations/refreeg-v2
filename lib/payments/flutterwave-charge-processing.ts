@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import Flutterwave from "@/services/flutterwave";
+import { revalidateLiveAnnouncements } from "@/lib/causes/live-announcements";
 import {
   calculateLegacyCheckoutTotals,
   grossUpLegacyFlutterwaveFee,
@@ -203,6 +204,7 @@ export async function processFlutterwaveCharge({
       txRef,
       "flutterwave",
     );
+    revalidateLiveAnnouncements();
 
     return { ok: true, reason: "wishlist_contribution_created" };
   }
@@ -246,6 +248,7 @@ export async function processFlutterwaveCharge({
     "flutterwave",
     meta.ref_v1 ? String(meta.ref_v1) : undefined,
   );
+  revalidateLiveAnnouncements();
 
   return { ok: true, reason: "donation_created" };
 }

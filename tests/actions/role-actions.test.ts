@@ -35,12 +35,10 @@ import { getUserRole } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/prisma";
 import {
   getUserRoleInfo,
-  isAdminOrManager,
   setUserRole,
   listUsersWithRoles,
   listUsersWithRolesPage,
   getPendingKycSummary,
-  getAdminEmails,
 } from "@/actions/admin/role-actions";
 
 const mockAuth = auth as jest.Mock;
@@ -73,7 +71,7 @@ describe("role-actions", () => {
     it("returns role flags for an admin", async () => {
       mockGetUserRole.mockResolvedValue("admin");
 
-      expect(await getUserRoleInfo("user-1")).toEqual({
+      expect(await getUserRoleInfo()).toEqual({
         isAdmin: true,
         isManager: true,
         role: "admin",
@@ -83,7 +81,7 @@ describe("role-actions", () => {
     it("returns manager flags for a manager", async () => {
       mockGetUserRole.mockResolvedValue("manager");
 
-      expect(await getUserRoleInfo("user-1")).toEqual({
+      expect(await getUserRoleInfo()).toEqual({
         isAdmin: false,
         isManager: true,
         role: "manager",
@@ -91,17 +89,16 @@ describe("role-actions", () => {
     });
   });
 
-  describe("isAdminOrManager", () => {
-    it("returns true for managers", async () => {
-      mockGetUserRole.mockResolvedValue("manager");
+  describe("getUserRoleInfo without a session", () => {
+    it("reports a regular user and reads no role", async () => {
+      mockAuth.mockResolvedValue(null);
 
-      expect(await isAdminOrManager("user-1")).toBe(true);
-    });
-
-    it("returns false for regular users", async () => {
-      mockGetUserRole.mockResolvedValue("user");
-
-      expect(await isAdminOrManager("user-1")).toBe(false);
+      expect(await getUserRoleInfo()).toEqual({
+        isAdmin: false,
+        isManager: false,
+        role: "user",
+      });
+      expect(mockGetUserRole).not.toHaveBeenCalled();
     });
   });
 
@@ -146,6 +143,15 @@ describe("role-actions", () => {
           updated_at: expect.any(Date),
         },
       });
+    });
+
+    it("rejects an unknown role", async () => {
+      expect(await setUserRole("user-2", "owner" as never)).toEqual({
+        success: false,
+        error: "Choose a valid role.",
+      });
+      expect(mockPrisma.role.update).not.toHaveBeenCalled();
+      expect(mockPrisma.role.create).not.toHaveBeenCalled();
     });
 
     it("returns an error when caller is not admin", async () => {
@@ -446,24 +452,6 @@ describe("role-actions", () => {
         firstUserId: null,
       });
       expect(mockPrisma.kyc_verifications.groupBy).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("getAdminEmails", () => {
-    it("returns admin emails", async () => {
-      mockPrisma.role.findMany.mockResolvedValue([{ user_id: "admin-1" }]);
-      mockPrisma.user.findMany.mockResolvedValue([
-        { email: "admin@example.com" },
-      ]);
-
-      expect(await getAdminEmails()).toEqual(["admin@example.com"]);
-    });
-
-    it("returns an empty array when no admins exist", async () => {
-      mockPrisma.role.findMany.mockResolvedValue([]);
-
-      expect(await getAdminEmails()).toEqual([]);
-      expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
     });
   });
 });

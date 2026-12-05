@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { extractCachedDecisionFields } from "@/lib/didit";
+import { notOrganizationAccount } from "@/lib/organizations/membership";
 import {
   sendKycSubmittedEmail,
   sendKycApprovedEmail,
@@ -323,8 +324,12 @@ export async function processDiditDecisionPayload(
         ...(phone && { phone }),
       },
     }),
-    prisma.user.update({
-      where: { id: kyc.user_id },
+    // An organisation's verified flag comes only from its company review.
+    prisma.user.updateMany({
+      where: {
+        id: kyc.user_id,
+        ...notOrganizationAccount,
+      },
       data: { isVerified: isApproved },
     }),
   ]);

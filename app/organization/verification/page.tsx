@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/auth";
 import { getOrganizationVerification } from "@/actions/users/organization-actions";
-import { Card, CardContent } from "@/components/ui/card";
-import { Eyebrow } from "@/components/ui/eyebrow";
-import { VerificationForm } from "./verification-form";
+import { CalloutBanner } from "@/components/ui/callout-banner";
+import { VerificationForm } from "@/components/organizations/VerificationForm";
+import { VerificationIntro } from "@/components/organizations/VerificationIntro";
 
 export default async function OrganizationVerificationPage() {
   const session = await auth();
@@ -16,26 +16,21 @@ export default async function OrganizationVerificationPage() {
   return (
     <div className="min-h-screen w-full bg-cream">
       <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
-        <Eyebrow>Organisation verification</Eyebrow>
-        <h1 className="mt-2 font-fraunces text-3xl font-medium text-ink sm:text-4xl">
-          Verify your organisation
-        </h1>
-        <p className="mt-3 text-base leading-7 text-ink/70">
-          Upload your registration documents and director IDs. Reviews take
-          about 2 working days.
-        </p>
+        <VerificationIntro />
 
         {result.success ? (
           <VerificationForm
             verificationStatus={result.verificationStatus}
             submission={result.submission}
+            canSubmit={result.canSubmit}
           />
         ) : (
-          <Card variant="surface" className="mt-8">
-            <CardContent className="p-6 text-sm text-ink/70">
-              {result.error}
-            </CardContent>
-          </Card>
+          <CalloutBanner
+            className="mt-8"
+            variant="rust"
+            title="Couldn't load your organisation"
+            description={result.error}
+          />
         )}
       </div>
     </div>
