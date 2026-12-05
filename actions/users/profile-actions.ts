@@ -125,7 +125,7 @@ export async function updateBankDetails(
   const profile = await updateBankDetailsCore(userId, bankData);
 
   revalidatePath("/dashboard/settings");
-  revalidatePath("/dashboard/settings/bank");
+  revalidatePath("/dashboard/payouts");
   return profile;
 }
 
@@ -144,7 +144,7 @@ export async function clearBankDetails(userId: string): Promise<Profile> {
     });
 
     revalidatePath("/dashboard/settings");
-    revalidatePath("/dashboard/settings/bank");
+    revalidatePath("/dashboard/payouts");
     return mapPrismaToProfile(data);
   } catch (error) {
     console.error("Error clearing bank details:", error);

@@ -43,7 +43,7 @@ export default async function CreateCausePage() {
             description="Donations are paid out to this account, so it has to be in place before your cause goes live."
             action={
               <Button asChild variant="ink" size="sm" className="shrink-0">
-                <Link href="/dashboard/settings/bank">Add bank details</Link>
+                <Link href="/dashboard/payouts">Add bank details</Link>
               </Button>
             }
           />
