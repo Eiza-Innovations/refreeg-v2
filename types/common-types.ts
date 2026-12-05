@@ -23,6 +23,7 @@ export interface ProfileFormData {
   bio: string;
   location?: string | null;
   display_name?: string | null;
+  gender?: string | null;
   donation_preference?: "named" | "anonymous" | null;
   interests?: string[];
   account_type?:
@@ -73,13 +74,7 @@ export interface TransactionData extends Partial<
   serviceFee: number;
   providerFee?: number;
   tipAmount?: number;
-  /**
-   * Wishlist commission total (naira) folded into RefreeG's provider split share.
-   * Wishlist routes set this; campaigns/pledges/tips leave it undefined (= 0) so
-   * their settlement is unchanged. The creator subaccount receives amount - commission.
-   */
   commission?: number;
-  /** Cause donations carry causeId; wishlist charges carry wishlistItemId. */
   causeId?: string;
   wishlistItemId?: string;
   message?: string;
@@ -94,17 +89,12 @@ export interface TransactionData extends Partial<
     subaccount: string;
     share: number;
   }[];
-  /** Paystack: save card for future pledge charge */
   pledgeFlow?: "authorization";
   pledgeId?: string;
   pledgeFutureAmount?: number;
   reminderDate?: string;
   _flutterwaveSubAccountId?: string;
   referrer_code?: string;
-  /**
-   * Overflow gifting: set after the giver confirms the proposed split (the
-   * route only charges once this flag is present for an overflow quote).
-   */
   confirmSplit?: boolean;
 }
 

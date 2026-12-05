@@ -1,6 +1,3 @@
-/**
- * @jest-environment node
- */
 jest.mock("@/lib/donations/crypto-donations", () => ({
   listCryptoDonationsForCause: () => Promise.resolve([]),
   listCryptoDonationsForUser: () => Promise.resolve([]),
@@ -190,8 +187,9 @@ describe("profile-actions", () => {
       });
 
       expect(result.full_name).toBe("Test User");
-      expect(revalidatePath).toHaveBeenCalledWith("/dashboard/settings");
-      expect(revalidatePath).toHaveBeenCalledWith("/profile/user-1");
+      expect(revalidatePath).toHaveBeenCalledWith("/dashboard/profile");
+      expect(revalidatePath).toHaveBeenCalledWith("/dashboard/profile/edit");
+      expect(revalidatePath).toHaveBeenCalledWith("/testuser");
     });
   });
 

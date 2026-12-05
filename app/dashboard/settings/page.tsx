@@ -4,12 +4,12 @@ import { getCachedProfile } from "@/lib/profile-cache";
 import { SettingsItem } from "./components/settings-item";
 import { SettingsNav } from "./components/settings-nav";
 import {
-  User,
   CreditCard,
   Shield,
   Bell,
   Trash2,
   Building2,
+  Mail,
 } from "lucide-react";
 
 export default async function SettingsPage() {
@@ -51,7 +51,7 @@ export default async function SettingsPage() {
         />
         <div className="rounded-xl border-2 border-ink/10 bg-white p-6">
           <p className="text-sm text-ink/60">
-            Choose a section from the left to update your profile, payments,
+            Choose a section from the left to update your payments,
             notifications, or verification.
           </p>
         </div>
@@ -59,10 +59,10 @@ export default async function SettingsPage() {
 
       <div className="space-y-2 lg:hidden">
         <SettingsItem
-          title="Profile"
-          description="Update your personal information and how you appear when you give"
-          href="/dashboard/settings/profile"
-          icon={<User className="h-5 w-5" />}
+          title="Email address"
+          description="Change the email on your account with a confirmation link"
+          href="/dashboard/settings/account"
+          icon={<Mail className="h-5 w-5" />}
         />
         {isOrganization && (
           <SettingsItem

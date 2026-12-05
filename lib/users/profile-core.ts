@@ -65,7 +65,6 @@ export class OnboardingValidationError extends Error {
   }
 }
 
-/** Prisma P2025 here means the session outlived its account. */
 function throwIfAccountMissing(error: unknown): void {
   if ((error as { code?: string })?.code === "P2025") {
     throw new OnboardingValidationError(SESSION_ENDED_MESSAGE, 401);
@@ -185,6 +184,13 @@ export async function updateProfileCore(
     if (profileData.display_name !== undefined) {
       updateData.displayName = profileData.display_name || null;
     }
+    if (profileData.gender !== undefined) {
+      const gender = profileData.gender;
+      if (gender && !["male", "female", "other"].includes(gender)) {
+        throw new OnboardingValidationError("Invalid gender value", 400);
+      }
+      updateData.gender = gender || null;
+    }
     if (profileData.donation_preference !== undefined) {
       updateData.donationPreference =
         profileData.donation_preference || "named";
@@ -232,6 +238,13 @@ export async function updateProfileCore(
 
     return mapPrismaToProfile(data);
   } catch (error) {
+    if ((error as { code?: string })?.code === "P2002") {
+      const usernameError: Error & { code?: string } = new Error(
+        "This username is already taken. Please choose another.",
+      );
+      usernameError.code = "P2002";
+      throw usernameError;
+    }
     console.error("Error updating profile:", error);
     throw error;
   }

@@ -32,7 +32,7 @@ export default async function ConfirmEmailChangePage({
               variant="lime"
               className="mt-8 h-11 rounded-full px-6"
             >
-              <Link href="/dashboard/settings/profile">Back to profile</Link>
+              <Link href="/dashboard/profile">Back to profile</Link>
             </Button>
           </>
         ) : (
@@ -49,7 +49,7 @@ export default async function ConfirmEmailChangePage({
               variant="outline"
               className="mt-8 h-11 rounded-full px-6"
             >
-              <Link href="/dashboard/settings/profile">Back to profile</Link>
+              <Link href="/dashboard/profile">Back to profile</Link>
             </Button>
           </>
         )}

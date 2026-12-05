@@ -171,7 +171,6 @@ export async function getUserDonorGivingStats(
   }
 }
 
-/** Platform-wide donation total for the last 7 days, for the dashboard's "Delivered this week" card. */
 export async function getPlatformWeeklyDelivered(): Promise<number> {
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
@@ -452,6 +451,17 @@ export async function getCauseAnalytics(causeId: string) {
   }
 }
 
+export async function getPetitionsSignedCount(userId: string): Promise<number> {
+  try {
+    return await prisma.signatures.count({
+      where: { user_id: userId, status: "completed" },
+    });
+  } catch (error) {
+    console.error("Error counting petition signatures:", error);
+    return 0;
+  }
+}
+
 export async function getPetitionDashboardStats(userId: string) {
   try {
     const { petitions: allPetitions, stats } =
@@ -654,7 +664,6 @@ export async function getPetitionAnalytics(petitionId: string) {
   }
 }
 
-/** Number of completed donations per cause, for the dashboard cards' "N gave". */
 export async function getCauseGiftCounts(
   causeIds: string[],
 ): Promise<Record<string, number>> {

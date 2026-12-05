@@ -36,10 +36,10 @@ export function OrganizationDashboard({
     Number(petitionStats?.activePetitions ?? 0);
   const publicProfileHref = profile?.username
     ? `/${profile.username}`
-    : "/dashboard/settings/profile";
+    : "/dashboard/profile/edit";
   const personalProfileHref = profile?.username
     ? `/${profile.username}?view=personal`
-    : "/dashboard/settings/profile";
+    : "/dashboard/profile";
   const trendData = donationTrends.map((item) => ({
     date: item.month,
     amount: Number(item.amount ?? 0),
