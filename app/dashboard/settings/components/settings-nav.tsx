@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { Eyebrow } from "@/components/ui/eyebrow";
 
 const NAV_ITEMS = [
-  { title: "Profile", href: "/dashboard/settings/profile" },
   { title: "Notifications", href: "/dashboard/settings/notifications" },
   { title: "Payments", href: "/dashboard/settings/bank" },
   {

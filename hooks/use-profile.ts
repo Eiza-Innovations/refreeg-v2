@@ -108,6 +108,7 @@ export function useProfile(userId: string | undefined) {
     profile,
     isLoading,
     isUploading: updateProfilePhotoMutation.isPending,
+    isUpdating: updateProfileMutation.isPending,
     error: error as string | null,
     updateProfile: updateProfileMutation.mutateAsync,
     updateProfilePhoto: updateProfilePhotoMutation.mutateAsync,

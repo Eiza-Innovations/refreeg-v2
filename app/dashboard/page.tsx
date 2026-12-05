@@ -163,7 +163,7 @@ export default async function DashboardPage() {
           id: "number-confirmed",
           label: "Confirm phone number",
           done: false,
-          href: "/dashboard/settings/profile",
+          href: "/dashboard/profile/edit",
         },
     {
       id: "payment-method",

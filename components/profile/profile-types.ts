@@ -39,3 +39,19 @@ export interface PublicProfileProps {
   username: string;
   isOwner: boolean;
 }
+
+export type ActivityStat = {
+  label: string;
+  value: string;
+  available: boolean;
+};
+
+export type VerificationCardData = {
+  status: "approved" | "pending" | "in_progress" | "rejected" | "resubmitted";
+  notes: string | null;
+} | null;
+
+export interface OrganizationVerificationCardData {
+  verificationStatus: string | null;
+  note: string | null;
+}

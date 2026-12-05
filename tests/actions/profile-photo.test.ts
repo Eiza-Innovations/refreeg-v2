@@ -1,6 +1,3 @@
-/**
- * @jest-environment node
- */
 jest.mock("@/lib/auth/auth", () => ({
   auth: jest.fn(),
 }));
@@ -35,6 +32,7 @@ describe("setProfilePhoto", () => {
     expect(mockUpdate).toHaveBeenCalledWith({
       where: { id: "user-1" },
       data: { profilePhoto: key },
+      select: { username: true },
     });
   });
 

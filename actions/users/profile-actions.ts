@@ -91,10 +91,14 @@ export async function updateProfile(
   await assertSelf(userId);
   const profile = await updateProfileCore(userId, profileData);
 
-  revalidatePath("/dashboard/settings");
-  revalidatePath("/dashboard/settings/profile");
-  revalidatePath(`/profile/${userId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/profile");
+  revalidatePath("/dashboard/profile/edit");
+  if (profile.username) {
+    revalidatePath(`/${profile.username}`);
+  }
   revalidatePath("/");
+  revalidatePath("/dashboard/settings");
 
   return profile;
 }
@@ -107,12 +111,17 @@ export async function setProfilePhoto(s3Key: string): Promise<string> {
     throw new Error("Invalid photo upload.");
   }
 
-  await prisma.user.update({
+  const updated = await prisma.user.update({
     where: { id: userId },
     data: { profilePhoto: s3Key },
+    select: { username: true },
   });
 
-  revalidatePath("/dashboard/settings");
+  revalidatePath("/dashboard/profile");
+  revalidatePath("/dashboard/profile/edit");
+  if (updated?.username) {
+    revalidatePath(`/${updated.username}`);
+  }
   revalidatePath("/");
   return s3Key;
 }
@@ -152,12 +161,10 @@ export async function clearBankDetails(userId: string): Promise<Profile> {
   }
 }
 
-/** Runs an onboarding save, returning failures the person needs to see. */
 async function runOnboardingWrite<T>(
   userId: string,
   write: () => Promise<T>,
 ): Promise<OnboardingWriteResult<T>> {
-  // A deleted account has no session, and a thrown message would be hidden.
   const session = await auth();
   if (!session?.user?.id) {
     return { success: false, error: SESSION_ENDED_MESSAGE, sessionEnded: true };
@@ -166,7 +173,6 @@ async function runOnboardingWrite<T>(
   try {
     return { success: true, data: await write() };
   } catch (error) {
-    // Thrown messages are hidden in production, so hand these back instead.
     if (error instanceof OnboardingValidationError) {
       return {
         success: false,
@@ -459,9 +465,6 @@ export async function checkUsernameAvailability(
   }
 }
 
-/**
- * Fetch the organization onboarding data for the owner to pre-fill Step 3B.
- */
 export async function getOrganizationOnboardingData(userId: string) {
   try {
     const org = await prisma.organization.findFirst({
@@ -658,14 +661,6 @@ export async function getProfileByUsername(
   }
 }
 
-/**
- * Where the onboarding wizard should start, for one signed-in person.
- *
- * Unlike the three helpers it is built from, this does not hide a database
- * failure behind a default ("step 1", "not finished", "no data"): a dropped
- * connection must not send someone who is half way through back to the start,
- * where they could pick a different account type.
- */
 export async function getOnboardingProgress(userId: string) {
   await assertSelf(userId);
   if (await hasCompletedOnboardingOrThrow(userId)) {
