@@ -18,18 +18,25 @@ export const deviceFrom = (userAgent: string | null) => {
   return "desktop";
 };
 
-/** Paystack verify payload → why a gift didn't complete. */
+const DECLINE_PATTERN =
+  /decline|insufficient|invalid|do_not honour|do_not_honor|blocked|expired|limit|pickup|stolen|lost|security|3ds|auth/i;
+
 export const failureReason = (data: {
   status?: string;
   channel?: string;
   gateway_response?: string;
 }) => {
-  if (/time(d)? ?out/i.test(data.gateway_response ?? "")) return "timeout";
+  const gateway = data.gateway_response ?? "";
+  if (/time(d)? ?out/i.test(gateway)) return "timeout";
   if (["bank_transfer", "bank", "ussd"].includes(data.channel ?? "")) {
     return "transfer_incomplete";
   }
-  return data.status === "abandoned" ? "abandoned" : "card_declined";
+  if (data.status === "abandoned") return "abandoned";
+  if (DECLINE_PATTERN.test(gateway)) return "card_declined";
+  return "unknown";
 };
+
+const SEGMENT_MIN_SAMPLE = 5;
 
 const segmentMatchers: Record<
   (typeof funnelSegmentOptions)[number]["value"],
@@ -50,14 +57,19 @@ const totals = (rows: SegmentRow[]) =>
     ]),
   ) as SegmentCounts;
 
-/** Worst step for each segment, as change in step conversion vs everyone. */
 export function worstSteps(rows: SegmentRow[]): FunnelSegmentRow[] {
   const all = totals(rows);
   return funnelSegmentOptions.flatMap(({ label, value }) => {
     const seg = totals(rows.filter(segmentMatchers[value]));
     const drops = steps.slice(1).flatMap((step, index) => {
       const before = steps[index];
-      if (!seg[before] || !all[before] || !all[step]) return [];
+      if (
+        seg[before] < SEGMENT_MIN_SAMPLE ||
+        all[before] < SEGMENT_MIN_SAMPLE
+      ) {
+        return [];
+      }
+      if (!all[before] || !all[step]) return [];
       const rate = seg[step] / seg[before];
       const base = all[step] / all[before];
       return [{ step, drop: (rate - base) / base }];

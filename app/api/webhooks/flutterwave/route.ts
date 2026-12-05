@@ -4,6 +4,7 @@ import {
   verifyFlutterwaveWebhookHash,
 } from "@/lib/payments/flutterwave-charge-processing";
 import { webhookStatusForCharge } from "@/lib/payments/webhook-outcomes";
+import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";
 import type { FlutterwaveWebhookPayload } from "@/types/payment-types";
 
 export async function POST(request: NextRequest) {
@@ -64,6 +65,10 @@ export async function POST(request: NextRequest) {
             { status: 400 },
           );
         }
+
+        await recordPaymentOutcome(txRef, { status: "successful" }).catch(
+          (error) => console.error("Funnel outcome not recorded:", error),
+        );
 
         const result = await processFlutterwaveCharge({
           txRef,

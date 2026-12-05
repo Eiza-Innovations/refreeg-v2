@@ -20,7 +20,7 @@ import { TakeDownCampaignDialog } from "@/components/admin/campaign-analytics/Ta
 import { useToast } from "@/hooks/use-toast";
 import { useRefreshCampaignAnalytics } from "@/hooks/use-campaign-analytics";
 import { setCampaignRiskState } from "@/actions/admin/campaign-moderation-actions";
-import { formatNairaShort } from "@/lib/causes/discover-summary";
+import { formatNaira } from "@/lib/admin-workspace";
 import { formatRelativeTime } from "@/lib/format-date";
 import { RISK_HIGH } from "@/lib/campaign-analytics/risk-levels";
 import { cn } from "@/lib/utils";
@@ -45,7 +45,7 @@ export function RiskDetailSheet({
       toast({
         title:
           action === "freeze"
-            ? `${campaign!.title} frozen · donations paused`
+            ? `${campaign!.title} paused · donations stopped`
             : `${campaign!.title} cleared · hidden from this list for 30 days`,
       });
       refreshAnalytics();
@@ -58,13 +58,13 @@ export function RiskDetailSheet({
     ? [
         {
           label: "Raised",
-          value: `${formatNairaShort(campaign.raised)} · ${campaign.donors} donors`,
+          value: `${formatNaira(campaign.raised, { exact: true })} · ${campaign.donors} donors`,
         },
         {
           label: "Donations",
           value: campaign.frozen
-            ? `Frozen · ${formatRelativeTime(campaign.frozenAt)}`
-            : "Open",
+            ? `Paused · ${formatRelativeTime(campaign.frozenAt)}`
+            : "Accepting donations",
         },
       ]
     : [];
@@ -132,9 +132,17 @@ export function RiskDetailSheet({
               </div>
             </dl>
 
+            {campaign.frozen && (
+              <Small className="block text-ink/50">
+                A pause may come from fraud review or an overdue proof update.
+                Clearing risk hides the campaign here; it stays paused if a
+                proof update is overdue.
+              </Small>
+            )}
+
             <FieldError message={actionError} />
 
-            <SheetFooter className="mt-auto flex-wrap gap-2 sm:justify-start sm:space-x-0">
+            <SheetFooter className="mt-auto flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-start sm:space-x-0">
               <Button variant="rust" onClick={() => setTakedownOpen(true)}>
                 <X className="mr-2 h-4 w-4" />
                 Take down campaign
@@ -154,7 +162,7 @@ export function RiskDetailSheet({
                 disabled={stateMutation.isPending}
                 onClick={() => stateMutation.mutate("clear")}
               >
-                {campaign.frozen ? "Clear and unfreeze" : "Clear"}
+                Clear risk
               </Button>
             </SheetFooter>
 

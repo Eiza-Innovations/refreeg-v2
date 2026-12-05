@@ -107,6 +107,10 @@ export async function POST(request: NextRequest) {
     if (provider === "flutterwave") {
       const full = await verifyFlutterwaveTransaction(reference, transactionId);
 
+      await recordPaymentOutcome(reference, { status: full?.status }).catch(
+        (error) => console.error("Funnel outcome not recorded:", error),
+      );
+
       if (!full || full.status !== "successful") {
         return NextResponse.json({ success: true, verified: false });
       }

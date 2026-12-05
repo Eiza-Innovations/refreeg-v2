@@ -35,6 +35,12 @@ export function OverviewKpis({
     daysToGoal.value != null && daysToGoal.previous != null
       ? Math.round(daysToGoal.value - daysToGoal.previous)
       : null;
+  const daysChip =
+    daysDelta == null
+      ? "median"
+      : daysDelta === 0
+        ? "0 days"
+        : `${daysDelta > 0 ? "+" : "−"}${Math.abs(daysDelta)} days`;
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -59,11 +65,7 @@ export function OverviewKpis({
       <KpiCard
         label="Time to goal"
         value={show(daysToGoal, (value) => `${Math.round(value)} days`)}
-        chip={
-          daysDelta == null
-            ? "median"
-            : `${daysDelta > 0 ? "+" : "−"}${Math.abs(daysDelta)} days`
-        }
+        chip={daysChip}
         chipVariant={daysDelta != null && daysDelta > 0 ? "critical" : "forest"}
         change={changeOf(daysToGoal)}
         lowerIsBetter

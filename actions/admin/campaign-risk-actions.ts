@@ -13,8 +13,11 @@ import { formatNairaShort } from "@/lib/causes/discover-summary";
 import {
   AUDIT_CLEARED,
   AUDIT_TAKEN_DOWN,
+  countConfirmedFraud,
   RISK_HIGH,
   RISK_MEDIUM,
+  RISK_REVIEW,
+  RISK_TAKE_DOWN,
 } from "@/lib/campaign-analytics/risk-levels";
 import type {
   FraudRiskReport,
@@ -30,11 +33,11 @@ const STORY_MIN_LENGTH = 120;
 const STORY_WINDOW_DAYS = 365;
 
 const suggestionFor = (score: number): RiskSuggestion =>
-  score >= 80
+  score >= RISK_TAKE_DOWN
     ? "take-down"
     : score >= RISK_HIGH
       ? "freeze"
-      : score >= 50
+      : score >= RISK_REVIEW
         ? "review"
         : "watch";
 
@@ -95,11 +98,12 @@ async function loadFraudRisk(): Promise<FraudRiskReport> {
     imageMatches,
     recentDescriptions,
     donations,
+    cryptoDonations,
     approvedKyc,
     rejectedReceipts,
     pastRemovals,
     audits,
-    takenDown,
+    takenDownAudits,
   ] = await Promise.all([
     images.length > 0
       ? prisma.cause.findMany({
@@ -117,7 +121,26 @@ async function loadFraudRisk(): Promise<FraudRiskReport> {
     ids.length > 0
       ? prisma.donation.findMany({
           where: { causeId: { in: ids }, status: "completed" },
-          select: { causeId: true, email: true, amount: true, createdAt: true },
+          select: {
+            causeId: true,
+            userId: true,
+            email: true,
+            amount: true,
+            createdAt: true,
+          },
+        })
+      : [],
+    ids.length > 0
+      ? prisma.crypto_donations.findMany({
+          where: { cause_id: { in: ids }, status: "completed" },
+          select: {
+            cause_id: true,
+            user_id: true,
+            donor_wallet_address: true,
+            amount_in_naira: true,
+            created_at: true,
+            tx_signature: true,
+          },
         })
       : [],
     userIds.length > 0
@@ -151,8 +174,9 @@ async function loadFraudRisk(): Promise<FraudRiskReport> {
           select: { target_id: true },
         })
       : [],
-    prisma.admin_audit_entries.count({
+    prisma.admin_audit_entries.findMany({
       where: { action: AUDIT_TAKEN_DOWN, created_at: { gte: monthStart } },
+      select: { metadata: true },
     }),
   ]);
 
@@ -217,6 +241,12 @@ async function loadFraudRisk(): Promise<FraudRiskReport> {
     list.push(d);
     donationsByCause.set(d.causeId, list);
   }
+  const cryptoByCause = new Map<string, typeof cryptoDonations>();
+  for (const cd of cryptoDonations) {
+    const list = cryptoByCause.get(cd.cause_id) ?? [];
+    list.push(cd);
+    cryptoByCause.set(cd.cause_id, list);
+  }
 
   const kycUsers = new Set(approvedKyc.map((row) => row.user_id));
   const receiptsById = new Map(
@@ -242,13 +272,34 @@ async function loadFraudRisk(): Promise<FraudRiskReport> {
     let total = 0;
     let creatorTotal = 0;
     let firstTwoDays = 0;
+
     for (const d of donationsByCause.get(cause.id) ?? []) {
       const amount = Number(d.amount);
       const email = d.email.toLowerCase();
+      const key = d.userId ? `user:${d.userId}` : `email:${email}`;
       total += amount;
-      perDonor.set(email, (perDonor.get(email) ?? 0) + amount);
-      if (creatorEmail && email === creatorEmail) creatorTotal += amount;
+      perDonor.set(key, (perDonor.get(key) ?? 0) + amount);
+      if (
+        d.userId === cause.userId ||
+        (creatorEmail && email === creatorEmail)
+      ) {
+        creatorTotal += amount;
+      }
       if (d.createdAt && d.createdAt.getTime() < twoDaysAfterLaunch) {
+        firstTwoDays += amount;
+      }
+    }
+    for (const cd of cryptoByCause.get(cause.id) ?? []) {
+      const amount = Number(cd.amount_in_naira);
+      const key = cd.user_id
+        ? `user:${cd.user_id}`
+        : `wallet:${cd.donor_wallet_address ?? cd.tx_signature}`;
+      total += amount;
+      perDonor.set(key, (perDonor.get(key) ?? 0) + amount);
+      if (cd.user_id === cause.userId) {
+        creatorTotal += amount;
+      }
+      if (cd.created_at && cd.created_at.getTime() < twoDaysAfterLaunch) {
         firstTwoDays += amount;
       }
     }
@@ -296,13 +347,13 @@ async function loadFraudRisk(): Promise<FraudRiskReport> {
           key: "donor_concentration",
           label: "One donor dominates",
           weight: 20,
-          detail: `${Math.round(topShare * 100)}% of the money came from one email`,
+          detail: `${Math.round(topShare * 100)}% of the money came from one donor`,
         },
       creatorTotal > 0 && {
         key: "self_donation",
         label: "Creator donated",
         weight: 18,
-        detail: `${formatNairaShort(creatorTotal)} came from the creator's own email`,
+        detail: `${formatNairaShort(creatorTotal)} came from the creator's own account`,
       },
       Boolean(cause.user.accountName) &&
         !nameShared && {
@@ -365,7 +416,7 @@ async function loadFraudRisk(): Promise<FraudRiskReport> {
   return {
     rows: rows.sort((a, b) => b.score - a.score),
     scored: causes.length,
-    confirmedThisMonth: takenDown,
+    confirmedThisMonth: countConfirmedFraud(takenDownAudits),
   };
 }
 

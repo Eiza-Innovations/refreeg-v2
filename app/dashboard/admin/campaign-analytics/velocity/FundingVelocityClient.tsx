@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Skeleton } from "@/components/ui/skeleton";
 import { AnalyticsHeader } from "@/components/admin/campaign-analytics/AnalyticsHeader";
+import { SkeletonTableBody } from "@/components/admin/campaign-analytics/CampaignAnalyticsSkeleton";
 import {
   VelocityFilters,
   type VelocityFilterState,
@@ -121,8 +121,12 @@ export function FundingVelocityClient() {
       <AnalyticsHeader
         crumb="Velocity"
         title="Funding velocity"
-        description="Campaigns ranked by how fast they're raising in this period."
-        onExport={filtered.length ? handleExport : undefined}
+        description="Approved campaigns ranked by funding velocity this period. Ended campaigns appear for the last 90 days."
+        onExport={
+          filtered.length && !velocity.isPlaceholderData
+            ? handleExport
+            : undefined
+        }
       />
 
       <VelocityFilters
@@ -133,8 +137,8 @@ export function FundingVelocityClient() {
 
       <Card variant="surface" className="overflow-hidden py-0">
         <CardContent className="p-0">
-          {velocity.isLoading ? (
-            <Skeleton className="m-4 h-64" />
+          {velocity.isLoading && !velocity.data ? (
+            <SkeletonTableBody columns={6} rows={8} />
           ) : filtered.length === 0 ? (
             <EmptyState variant="page" className="py-16" {...emptyState} />
           ) : (
