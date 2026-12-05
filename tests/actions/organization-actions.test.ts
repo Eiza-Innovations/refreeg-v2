@@ -3,6 +3,7 @@
  */
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    $transaction: jest.fn((operations) => Promise.all(operations)),
     user: {
       findUnique: jest.fn(),
       update: jest.fn(),

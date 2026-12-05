@@ -93,6 +93,7 @@ jest.mock("react", () => {
 
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    user: { findUnique: jest.fn() },
     kyc_verifications: {
       findFirst: jest.fn(),
       updateMany: jest.fn(),

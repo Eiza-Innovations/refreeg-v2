@@ -17,22 +17,18 @@ import type {
   UsersWithRolesPage,
 } from "@/types/role-types";
 
-export async function getUserRoleInfo(userId: string): Promise<{
+export async function getUserRoleInfo(): Promise<{
   isAdmin: boolean;
   isManager: boolean;
   role: UserRole;
 }> {
-  const role = await getUserRole(userId);
+  const session = await auth();
+  const role = session?.user?.id ? await getUserRole(session.user.id) : "user";
   return {
     isAdmin: role === "admin",
     isManager: role === "manager" || role === "admin",
     role,
   };
-}
-
-export async function isAdminOrManager(userId: string): Promise<boolean> {
-  const role = await getUserRole(userId);
-  return role === "admin" || role === "manager";
 }
 
 export async function setUserRole(
@@ -47,6 +43,10 @@ export async function setUserRole(
   const currentUserRole = await getUserRole(session.user.id);
   if (currentUserRole !== "admin") {
     return { success: false, error: "Only admins can change roles." };
+  }
+
+  if (!["admin", "manager", "user"].includes(role)) {
+    return { success: false, error: "Choose a valid role." };
   }
 
   try {
@@ -335,48 +335,4 @@ export async function listUsersWithRoles(): Promise<UserWithRole[]> {
   }
 
   return all;
-}
-
-export async function getAllUsers() {
-  return await listUsersWithRoles();
-}
-
-export async function getAdminEmails(): Promise<string[]> {
-  const admins = await prisma.role.findMany({
-    where: { role: "admin" },
-    select: { user_id: true },
-  });
-
-  if (admins.length === 0) return [];
-
-  const userIds = admins.map((a) => a.user_id);
-
-  const users = await prisma.user.findMany({
-    where: { id: { in: userIds } },
-    select: { email: true },
-  });
-
-  return users.map((u) => u.email).filter((email): email is string => !!email);
-}
-
-export async function ensureDefaultAdmin(): Promise<void> {
-  const DEFAULT_ADMIN_EMAIL = process.env.DEFAULT_ADMIN_EMAIL;
-
-  if (!DEFAULT_ADMIN_EMAIL) {
-    return;
-  }
-
-  const user = await prisma.user.findUnique({
-    where: { email: DEFAULT_ADMIN_EMAIL },
-  });
-
-  if (user) {
-    const existingRole = await prisma.role.findFirst({
-      where: { user_id: user.id, role: "admin" },
-    });
-
-    if (!existingRole) {
-      await setUserRole(user.id, "admin");
-    }
-  }
 }

@@ -5,8 +5,12 @@ import {
   DATA_RETENTION_POLICY,
 } from "@/lib/config/retention";
 import { getDiditApiKey, parseDiditSessionId } from "@/lib/didit";
-import { deleteUserPersonalS3Files } from "@/lib/s3/s3-utils";
+import { deleteS3Object, deleteUserPersonalS3Files } from "@/lib/s3/s3-utils";
 import { isUuid } from "@/lib/uuid";
+import {
+  companyDocSelect,
+  pickCompanyDocKeys,
+} from "@/lib/organizations/documents";
 
 export interface AccountDeletionResult {
   success: boolean;
@@ -54,6 +58,7 @@ type TxPrepOutcome =
       ok: true;
       diditSessionIds: string[];
       extraS3Keys: (string | null | undefined)[];
+      organizationDocKeys: string[];
     };
 
 /**
@@ -191,7 +196,10 @@ export async function executeUserAccountDeletion(
           }),
           tx.organization.findUnique({
             where: { ownerId: userId },
-            select: { logoUrl: true },
+            select: {
+              logoUrl: true,
+              verifications: { select: companyDocSelect },
+            },
           }),
           tx.api_webhooks.findMany({
             where: { user_id: userId },
@@ -270,6 +278,16 @@ export async function executeUserAccountDeletion(
             extraS3Keys.push(kyc.document_url);
           }
         }
+
+        // Company documents go with the organisation, whoever uploaded them.
+        const organizationDocKeys = (
+          ownedOrganization?.verifications ?? []
+        ).flatMap((submission) =>
+          [
+            ...Object.values(pickCompanyDocKeys(submission)),
+            ...submission.directorIdKeys,
+          ].filter((key): key is string => !!key),
+        );
 
         const deletableCauseIds: string[] = [];
         const historicalFundedCauseIds: string[] = [];
@@ -739,6 +757,7 @@ export async function executeUserAccountDeletion(
           ok: true,
           diditSessionIds,
           extraS3Keys,
+          organizationDocKeys,
         };
       },
       { maxWait: 10_000, timeout: 20_000 },
@@ -751,6 +770,7 @@ export async function executeUserAccountDeletion(
     await Promise.allSettled([
       deleteDiditSessions(outcome.diditSessionIds),
       deleteUserPersonalS3Files(userId, outcome.extraS3Keys),
+      ...outcome.organizationDocKeys.map((key) => deleteS3Object(key)),
     ]);
 
     return {

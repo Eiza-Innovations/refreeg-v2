@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth/auth";
-import { isAdminOrManager } from "./role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { revalidatePath } from "next/cache";
 import { dispatchWebhook } from "@/utils/api-bot/webhook-utils";
 

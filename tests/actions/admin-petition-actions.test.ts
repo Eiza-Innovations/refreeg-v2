@@ -5,7 +5,7 @@ jest.mock("@/lib/auth/auth", () => ({
   auth: jest.fn(),
 }));
 
-jest.mock("@/actions/admin/role-actions", () => ({
+jest.mock("@/lib/auth/admin-auth", () => ({
   isAdminOrManager: jest.fn(),
 }));
 
@@ -21,18 +21,23 @@ jest.mock("@/services/mail", () => ({
   sendPetitionRejectedEmailForUser: jest.fn(),
 }));
 
+jest.mock("@/lib/admin/activity-log", () => ({
+  logAdminActivity: jest.fn(),
+}));
+
 jest.mock("@/lib/admin/review-decisions", () => ({
   recordReviewDecision: jest.fn(),
 }));
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth/auth";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/prisma";
 import {
   sendPetitionApprovedEmailForUser,
   sendPetitionRejectedEmailForUser,
 } from "@/services/mail";
+import { logAdminActivity } from "@/lib/admin/activity-log";
 import {
   listAdminPetitions,
   getPetitionEdits,
@@ -160,6 +165,10 @@ describe("admin-petition-actions", () => {
         petitionName: "Save Park",
       });
       expect(revalidatePath).toHaveBeenCalledWith("/dashboard/admin/petitions");
+      expect(logAdminActivity).toHaveBeenCalledWith(
+        "approve-petition",
+        "admin-1",
+      );
     });
 
     it("rejects petition and sends rejection email", async () => {
@@ -178,6 +187,10 @@ describe("admin-petition-actions", () => {
         petitionName: "Save Park",
         rejectionReason: "Incomplete",
       });
+      expect(logAdminActivity).toHaveBeenCalledWith(
+        "reject-petition",
+        "admin-1",
+      );
     });
   });
 });

@@ -23,8 +23,10 @@ import type {
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/auth";
 import { assertOwnUploadOrExisting } from "@/lib/s3/owned-key";
+import { getCreationBlock } from "@/lib/auth/require-kyc";
+import { notifyManagersOfCreation } from "@/lib/organizations/organization-mail";
 import { getCurrentUser } from "../users/auth-actions";
-import { isAdminOrManager } from "../admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import {
   sendCauseSubmissionAdminNotification,
   sendCauseRejectedEmailForUser,
@@ -254,6 +256,8 @@ export async function createCause(
   if (!sessionUserId || sessionUserId !== userId) {
     throw new Error("You need to be signed in to create a campaign.");
   }
+  const block = await getCreationBlock(sessionUserId);
+  if (block) throw new Error(block.message);
 
   const location = causeData.location?.trim();
   if (!location) throw new Error("Campaign location is required");
@@ -396,6 +400,9 @@ export async function createCause(
       warmCauseImage(coverImageUrl).catch((err) =>
         console.error("Cause cover warm failed:", err),
       ),
+    );
+    after(() =>
+      notifyManagersOfCreation(sessionUserId, "campaign", causeData.title),
     );
 
     revalidatePath("/dashboard/causes");

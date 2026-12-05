@@ -42,7 +42,7 @@ export async function getNotifications(): Promise<{
   if (!user) return null;
 
   const now = new Date();
-  const [profile, kyc, rewards, savedCauses] = await Promise.all([
+  const [profile, kyc, rewards, savedCauses, review] = await Promise.all([
     prisma.user.findUnique({
       where: { id: user.id },
       select: { notifications_read_at: true },
@@ -66,6 +66,14 @@ export async function getNotifications(): Promise<{
     prisma.bookmark.findMany({
       where: { user_id: user.id, target_type: "cause" },
       select: { target_id: true, created_at: true },
+    }),
+    prisma.organizationVerification.findFirst({
+      where: {
+        organization: { ownerId: user.id },
+        reviewedAt: { not: null },
+      },
+      select: { id: true, status: true, reviewedAt: true },
+      orderBy: { reviewedAt: "desc" },
     }),
   ]);
 
@@ -93,6 +101,18 @@ export async function getNotifications(): Promise<{
       text: "Your account is verified. You can give any amount.",
       href: "/dashboard/settings/kyc",
       at: (kyc.updated_at ?? kyc.created_at ?? now).toISOString(),
+    });
+  }
+
+  if (review?.reviewedAt) {
+    items.push({
+      id: `org-review-${review.id}`,
+      text:
+        review.status === "approved"
+          ? "Your organisation is verified."
+          : "Your organisation verification was not approved. Review the note and resubmit.",
+      href: "/dashboard/settings/kyc",
+      at: review.reviewedAt.toISOString(),
     });
   }
 

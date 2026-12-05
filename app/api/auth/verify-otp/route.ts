@@ -4,6 +4,7 @@ import { createReferralRecord } from "@/lib/referrals/referral-utils";
 import { otpMatches } from "@/lib/auth/otp";
 import { deriveFullNameFromEmail } from "@/lib/auth/registration";
 import { runPostSignupActions } from "@/lib/auth/welcome";
+import { createOrganizationSlug } from "@/lib/organizations/slug";
 
 /**
  * Sign-up writes several rows over the network, so Prisma's 5s default
@@ -14,18 +15,6 @@ import { runPostSignupActions } from "@/lib/auth/welcome";
 const VERIFY_TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 30_000 };
 
 const SIGNUP_EIZA_BONUS = 150;
-
-function createOrganizationSlug(name: string) {
-  const base = name
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 60);
-
-  return `${base || "organization"}-${crypto.randomUUID().slice(0, 8)}`;
-}
 
 export async function POST(req: Request) {
   try {

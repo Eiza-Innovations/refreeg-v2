@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "nextjs-toploader/app";
+import { OrganizationVerificationSection } from "@/components/organizations/OrganizationVerificationSection";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { ToastAction } from "@/components/ui/toast";
 import { toast } from "@/hooks/use-toast";
@@ -14,16 +15,22 @@ export function KycSettingsContent({
   profile,
   initialKyc,
   initialError,
+  orgVerification,
 }: KycSettingsContentProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const hasShownToast = useRef(false);
+  const isOrganization = profile?.account_type === "organization";
 
   useEffect(() => {
     if (hasShownToast.current) return;
 
-    const kycStatus = initialKyc?.status;
     const errorParam = searchParams.get("error");
+
+    // Organisations get their own notices in OrganizationVerificationSection.
+    if (isOrganization) return;
+
+    const kycStatus = initialKyc?.status;
 
     if (errorParam === "kyc_required") {
       hasShownToast.current = true;
@@ -66,7 +73,7 @@ export function KycSettingsContent({
         ),
       });
     }
-  }, [initialKyc?.status, searchParams, router]);
+  }, [isOrganization, initialKyc?.status, searchParams, router]);
 
   if (!profile) {
     return (
@@ -80,11 +87,20 @@ export function KycSettingsContent({
     );
   }
 
+  if (isOrganization) {
+    const approved = orgVerification?.verificationStatus === "approved";
+    return (
+      <SettingsShell
+        isOrganization
+        isVerified={profile.is_verified || approved}
+      >
+        <OrganizationVerificationSection orgVerification={orgVerification} />
+      </SettingsShell>
+    );
+  }
+
   return (
-    <SettingsShell
-      isOrganization={profile.account_type === "organization"}
-      isVerified={profile.is_verified}
-    >
+    <SettingsShell isVerified={profile.is_verified}>
       <KycTab
         profile={profile}
         initialKyc={initialKyc}

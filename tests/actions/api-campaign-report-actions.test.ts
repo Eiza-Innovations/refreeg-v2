@@ -5,7 +5,7 @@ jest.mock("@/lib/auth/auth", () => ({
   auth: jest.fn(),
 }));
 
-jest.mock("@/actions/admin/role-actions", () => ({
+jest.mock("@/lib/auth/admin-auth", () => ({
   isAdminOrManager: jest.fn(),
 }));
 
@@ -30,7 +30,7 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { auth } from "@/lib/auth/auth";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { dispatchWebhook } from "@/utils/api-bot/webhook-utils";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";

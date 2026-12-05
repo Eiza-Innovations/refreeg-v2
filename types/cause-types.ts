@@ -237,6 +237,7 @@ export type OrganizationDashboardProps = {
     address: string;
     logoUrl: string;
     currentUserRole: string;
+    verificationStatus: string;
     members: Array<unknown>;
     invitations: Array<unknown>;
   };

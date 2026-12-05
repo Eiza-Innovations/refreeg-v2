@@ -7,6 +7,7 @@ import {
 } from "@/lib/schemas/wishlist.schema";
 import { slugifyWishlistTitle } from "@/lib/wishlist/slug";
 import { resolveOwnerPayoutState } from "@/lib/wishlist/payout";
+import { getWishlistOwnerVerification } from "@/lib/wishlist/owner-verification";
 import { revalidateSharePath } from "@/lib/wishlist/payout.server";
 import { mapPrismaToWishlist } from "@/lib/wishlist/mappers";
 import type { Wishlist } from "@/types";
@@ -34,7 +35,12 @@ export async function createWishlist(input: {
   try {
     const owner = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { username: true, isVerified: true, subAccountCode: true },
+      select: {
+        username: true,
+        isVerified: true,
+        subAccountCode: true,
+        accountType: true,
+      },
     });
     if (!owner?.username) {
       return {
@@ -43,7 +49,13 @@ export async function createWishlist(input: {
       };
     }
 
-    const payoutState = resolveOwnerPayoutState(owner);
+    const { isVerified, block } = await getWishlistOwnerVerification(
+      session.user.id,
+      owner,
+    );
+    if (block) return { success: false, error: block.message };
+
+    const payoutState = resolveOwnerPayoutState({ ...owner, isVerified });
     if (payoutState !== "ready") {
       return {
         success: false,

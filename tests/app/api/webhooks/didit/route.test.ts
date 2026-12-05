@@ -15,6 +15,7 @@ jest.mock("@/lib/prisma", () => ({
     },
     user: {
       findUnique: jest.fn(),
+      updateMany: jest.fn(),
       update: jest.fn(),
     },
     $transaction: jest.fn(),
@@ -29,7 +30,7 @@ jest.mock("@/services/mail", () => ({
   sendKycSubmittedEmail: jest.fn(),
 }));
 
-jest.mock("@/actions/admin/database-actions", () => ({
+jest.mock("@/lib/admin/activity-log", () => ({
   logAdminActivity: jest.fn(),
 }));
 
@@ -39,7 +40,7 @@ jest.mock("@/actions/users/kyc-actions", () => ({
 
 const mockPrisma = prisma as unknown as {
   kyc_verifications: { findFirst: jest.Mock; update: jest.Mock };
-  user: { findUnique: jest.Mock; update: jest.Mock };
+  user: { findUnique: jest.Mock; update: jest.Mock; updateMany: jest.Mock };
 };
 
 const SECRET = "test-didit-secret";
@@ -293,8 +294,11 @@ describe("Didit Webhook POST", () => {
         data: expect.objectContaining({ status: "approved" }),
       }),
     );
-    expect(mockPrisma.user.update).toHaveBeenCalledWith({
-      where: { id: "user-1" },
+    expect(mockPrisma.user.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "user-1",
+        OR: [{ accountType: null }, { accountType: { not: "organization" } }],
+      },
       data: { isVerified: true },
     });
     expect(sendKycApprovedEmail).toHaveBeenCalledWith(

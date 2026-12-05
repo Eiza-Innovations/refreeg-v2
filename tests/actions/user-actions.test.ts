@@ -15,7 +15,7 @@ jest.mock("@/lib/auth/admin-auth", () => ({
   getUserRole: jest.fn(),
 }));
 
-jest.mock("@/actions/admin/database-actions", () => ({
+jest.mock("@/lib/admin/activity-log", () => ({
   logAdminActivity: jest.fn(),
 }));
 
@@ -27,7 +27,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import { getUserRole } from "@/lib/auth/admin-auth";
-import { logAdminActivity } from "@/actions/admin/database-actions";
+import { logAdminActivity } from "@/lib/admin/activity-log";
 import { executeUserAccountDeletion } from "@/lib/auth/account-deletion";
 import {
   blockUser,

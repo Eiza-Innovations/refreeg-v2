@@ -1,6 +1,12 @@
 /**
  * @jest-environment node
  */
+jest.mock("@/lib/auth/require-kyc", () => ({
+  getCreationBlock: jest.fn().mockResolvedValue(null),
+}));
+jest.mock("@/lib/organizations/organization-mail", () => ({
+  notifyManagersOfCreation: jest.fn(),
+}));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     cause: {
@@ -40,7 +46,7 @@ jest.mock("@/lib/auth/auth", () => ({
   auth: jest.fn(),
 }));
 
-jest.mock("@/actions/admin/role-actions", () => ({
+jest.mock("@/lib/auth/admin-auth", () => ({
   isAdminOrManager: jest.fn(),
 }));
 
@@ -73,7 +79,7 @@ jest.mock("@/lib/locations/campaign-location", () => ({
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth/auth";
 import { getCurrentUser } from "@/actions/users/auth-actions";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { sendCauseRejectedEmailForUser } from "@/services/mail";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";

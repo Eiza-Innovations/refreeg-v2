@@ -1,4 +1,5 @@
 import type { Profile } from "@/types";
+import type { OrganizationSubmission } from "@/types/organization-types";
 import type { DecisionSummary, RecordCheckRow } from "@/lib/didit";
 
 export type KycStatus =
@@ -131,11 +132,20 @@ export interface KycTabProps {
   initialError: string | null;
 }
 
+export interface OrgVerificationState {
+  success: boolean;
+  verificationStatus: string | null;
+  canSubmit: boolean;
+  submission: OrganizationSubmission | null;
+  error?: string;
+}
+
 export interface KycSettingsContentProps {
   profile: Profile | null;
   userId: string;
   initialKyc: KycVerification | null;
   initialError: string | null;
+  orgVerification?: OrgVerificationState | null;
 }
 
 export interface KycSetupClientProps {
@@ -155,4 +165,8 @@ export interface KycStatusCardProps {
   kycData: KycVerification;
   context?: "overview" | "setup";
   isPolling?: boolean;
+}
+
+export interface OrganizationVerificationSectionProps {
+  orgVerification?: OrgVerificationState | null;
 }

@@ -14,8 +14,11 @@ import type {
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/auth";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
+import { after } from "next/server";
+import { getCreationBlock } from "@/lib/auth/require-kyc";
+import { notifyManagersOfCreation } from "@/lib/organizations/organization-mail";
 import { getCurrentUser } from "../users/auth-actions";
-import { isAdminOrManager } from "../admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import {
   sendPetitionApprovedEmailForUser,
   sendPetitionRejectedEmailForUser,
@@ -150,6 +153,8 @@ export async function createPetition(
   if (!sessionUserId || sessionUserId !== userId) {
     throw new Error("You need to be signed in to create a petition.");
   }
+  const block = await getCreationBlock(sessionUserId);
+  if (block) throw new Error(block.message);
 
   const petitionId = crypto.randomUUID();
   let coverImageUrl = null;
@@ -250,6 +255,9 @@ export async function createPetition(
     console.error("Error sending petition admin notification:", error);
   }
 
+  after(() =>
+    notifyManagersOfCreation(sessionUserId, "petition", petitionData.title),
+  );
   revalidatePath("/dashboard/petitions");
 
   return {
