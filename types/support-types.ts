@@ -23,3 +23,13 @@ export type SupportBoundaryState = {
   hasError: boolean;
   errorMessage: string | null;
 };
+
+export type PageErrorScreenProps = {
+  title?: string;
+  errorMessage?: string | null;
+  fullScreen?: boolean;
+};
+
+export type RouteErrorProps = {
+  error: Error & { digest?: string };
+};
