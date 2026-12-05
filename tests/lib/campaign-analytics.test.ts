@@ -1,13 +1,35 @@
 /**
  * @jest-environment node
  */
-jest.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
+import { AsyncLocalStorage } from "node:async_hooks";
+
+const mockCacheScope = new AsyncLocalStorage<boolean>();
+
+jest.mock("next/cache", () => ({
+  unstable_cache:
+    (load: (...args: unknown[]) => unknown) =>
+    (...args: unknown[]) =>
+      mockCacheScope.run(true, () => load(...args)),
+}));
+jest.mock("@/lib/auth/admin-auth", () => ({
+  requireAdminOrManager: jest.fn(async () => {
+    if (mockCacheScope.getStore()) {
+      throw new Error("headers called inside unstable_cache");
+    }
+  }),
+}));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    cause: { findMany: jest.fn().mockResolvedValue([]) },
+    donation: { findMany: jest.fn().mockResolvedValue([]) },
+    crypto_donations: { findMany: jest.fn().mockResolvedValue([]) },
+    admin_audit_entries: { count: jest.fn().mockResolvedValue(0) },
     campaign_funnel_events: { findFirst: jest.fn(), create: jest.fn() },
   },
 }));
 
+import { getCampaignOverview } from "@/actions/admin/campaign-analytics-actions";
+import { requireAdminOrManager } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { reportingWindow } from "@/lib/campaign-analytics/period";
 import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";
@@ -15,6 +37,32 @@ import { failureReason, worstSteps } from "@/lib/campaign-analytics/funnel";
 import type { SegmentRow } from "@/types/campaign-analytics-types";
 
 const mockPrisma = prisma as any;
+
+describe("getCampaignOverview", () => {
+  it("loads the overview and risk count with authentication outside the cache", async () => {
+    await expect(getCampaignOverview("month")).resolves.toMatchObject({
+      success: true,
+      data: { highRiskCount: 0 },
+    });
+  });
+
+  it("rejects unauthorized requests before reading campaign data", async () => {
+    jest.clearAllMocks();
+    jest
+      .mocked(requireAdminOrManager)
+      .mockRejectedValueOnce(new Error("Admin access required"));
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(getCampaignOverview("month")).resolves.toMatchObject({
+        success: false,
+        data: null,
+      });
+      expect(prisma.cause.findMany).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
 
 describe("reportingWindow", () => {
   const now = new Date("2026-11-15T09:00:00Z");

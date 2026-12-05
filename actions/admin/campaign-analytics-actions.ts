@@ -75,7 +75,7 @@ async function completedGifts(from: Date, to: Date) {
 
 async function loadOverview(
   period: AnalyticsPeriod,
-): Promise<CampaignOverview> {
+): Promise<Omit<CampaignOverview, "highRiskCount">> {
   const w = reportingWindow(period);
   const now = Date.now();
   const yearBefore = new Date(w.from.getTime() - 365 * DAY_MS);
@@ -83,7 +83,7 @@ async function loadOverview(
     Math.min(yearBefore.getTime(), w.previousFrom.getTime()),
   );
 
-  const [causes, gifts, risk] = await Promise.all([
+  const [causes, gifts] = await Promise.all([
     prisma.cause.findMany({
       where: { status: "approved", goal: { gt: 0 } },
       select: {
@@ -96,7 +96,6 @@ async function loadOverview(
       },
     }),
     completedGifts(earliest, w.to),
-    getFraudRiskData(),
   ]);
 
   let curEnded = 0;
@@ -199,7 +198,6 @@ async function loadOverview(
       value: median(daysCur),
       previous: median(daysPrev),
     },
-    highRiskCount: risk.rows.filter((row) => row.score >= RISK_HIGH).length,
     curve: curveBuckets
       .map((b, day) => ({
         day: day + 1,
@@ -444,9 +442,16 @@ const getDropOffData = unstable_cache(
 );
 
 export async function getCampaignOverview(period: AnalyticsPeriod) {
-  return runReport("Campaign analytics", period, () =>
-    getCampaignOverviewData(period),
-  );
+  return runReport("Campaign analytics", period, async () => {
+    const [overview, risk] = await Promise.all([
+      getCampaignOverviewData(period),
+      getFraudRiskData(),
+    ]);
+    return {
+      ...overview,
+      highRiskCount: risk.rows.filter((row) => row.score >= RISK_HIGH).length,
+    };
+  });
 }
 
 export async function getFundingVelocity(period: AnalyticsPeriod) {
