@@ -1,20 +1,195 @@
-/**
- * @jest-environment node
- */
-jest.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
+import { AsyncLocalStorage } from "node:async_hooks";
+
+const mockCacheScope = new AsyncLocalStorage<boolean>();
+
+jest.mock("next/cache", () => ({
+  unstable_cache:
+    (load: (...args: unknown[]) => unknown) =>
+    (...args: unknown[]) =>
+      mockCacheScope.run(true, () => load(...args)),
+}));
+jest.mock("@/lib/auth/admin-auth", () => ({
+  requireAdminOrManager: jest.fn(async () => {
+    if (mockCacheScope.getStore()) {
+      throw new Error("headers called inside unstable_cache");
+    }
+  }),
+}));
+
+jest.mock("@/actions/admin/campaign-risk-actions", () => ({
+  getFraudRiskData: jest.fn(async () => ({
+    rows: [],
+    scored: 0,
+    confirmedThisMonth: 0,
+  })),
+}));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    cause: { findMany: jest.fn().mockResolvedValue([]) },
+    donation: { findMany: jest.fn().mockResolvedValue([]) },
+    crypto_donations: { findMany: jest.fn().mockResolvedValue([]) },
+    admin_audit_entries: {
+      count: jest.fn().mockResolvedValue(0),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     campaign_funnel_events: { findFirst: jest.fn(), create: jest.fn() },
   },
 }));
 
+import {
+  getCampaignOverview,
+  getFundingVelocity,
+} from "@/actions/admin/campaign-analytics-actions";
+import { requireAdminOrManager } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { reportingWindow } from "@/lib/campaign-analytics/period";
 import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";
 import { failureReason, worstSteps } from "@/lib/campaign-analytics/funnel";
+import { liveDaysIn, forecastFor } from "@/lib/campaign-analytics/velocity";
+import { countConfirmedFraud } from "@/lib/campaign-analytics/risk-levels";
+import {
+  formatCount,
+  formatNairaCompact,
+} from "@/lib/campaign-analytics/format";
 import type { SegmentRow } from "@/types/campaign-analytics-types";
 
-const mockPrisma = prisma as any;
+const mockPrisma = prisma as unknown as {
+  cause: { findMany: jest.Mock };
+  donation: { findMany: jest.Mock };
+  crypto_donations: { findMany: jest.Mock };
+  campaign_funnel_events: {
+    findFirst: jest.Mock;
+    create: jest.Mock;
+  };
+};
+
+const owner = {
+  displayName: null,
+  fullName: null,
+  firstName: null,
+  lastName: null,
+  email: null,
+};
+
+describe("getCampaignOverview", () => {
+  it("loads the overview and risk count with authentication outside the cache", async () => {
+    await expect(getCampaignOverview("month")).resolves.toMatchObject({
+      success: true,
+      data: { highRiskCount: 0 },
+    });
+  });
+
+  it("rejects unauthorized requests before reading campaign data", async () => {
+    jest.clearAllMocks();
+    jest
+      .mocked(requireAdminOrManager)
+      .mockRejectedValueOnce(new Error("Admin access required"));
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(getCampaignOverview("month")).resolves.toMatchObject({
+        success: false,
+        data: null,
+      });
+      expect(prisma.cause.findMany).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  describe("success rate", () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+      jest.useFakeTimers().setSystemTime(new Date("2026-11-15T09:00:00Z"));
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it("judges success at the end date, not the present raised total", async () => {
+      mockPrisma.cause.findMany.mockResolvedValue([
+        {
+          id: "c1",
+          goal: 1000,
+          createdAt: new Date("2026-10-01T00:00:00Z"),
+          start_date: new Date("2026-10-01T00:00:00Z"),
+          end_date: new Date("2026-11-10T00:00:00Z"),
+        },
+      ]);
+      mockPrisma.donation.findMany.mockResolvedValue([
+        {
+          causeId: "c1",
+          amount: 900,
+          createdAt: new Date("2026-11-08T00:00:00Z"),
+        },
+        {
+          causeId: "c1",
+          amount: 200,
+          createdAt: new Date("2026-11-12T00:00:00Z"),
+        },
+      ]);
+      mockPrisma.crypto_donations.findMany.mockResolvedValue([]);
+
+      const result = await getCampaignOverview("month");
+      expect(result.success).toBe(true);
+      expect(result.data?.successRate.value).toBe(0);
+      expect(result.data?.successRate.previous).toBe(null);
+    });
+
+    it("returns null when no campaign ended in the period", async () => {
+      mockPrisma.cause.findMany.mockResolvedValue([
+        {
+          id: "c1",
+          goal: 1000,
+          createdAt: new Date("2026-11-01T00:00:00Z"),
+          start_date: new Date("2026-11-01T00:00:00Z"),
+          end_date: null,
+        },
+      ]);
+      mockPrisma.donation.findMany.mockResolvedValue([]);
+      mockPrisma.crypto_donations.findMany.mockResolvedValue([]);
+
+      const result = await getCampaignOverview("month");
+      expect(result.data?.successRate.value).toBe(null);
+    });
+  });
+});
+
+describe("getFundingVelocity", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers().setSystemTime(new Date("2026-11-15T09:00:00Z"));
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it("divides velocity by live days, not the full reporting window", async () => {
+    const launched = new Date("2026-11-13T09:00:00Z");
+    mockPrisma.cause.findMany.mockResolvedValue([
+      {
+        id: "c1",
+        title: "Help",
+        category: "medical",
+        goal: 100000,
+        raised: 50000,
+        end_date: null,
+        compliance_paused: false,
+        start_date: launched,
+        createdAt: launched,
+        user: owner,
+      },
+    ]);
+    mockPrisma.donation.findMany.mockResolvedValue([
+      {
+        causeId: "c1",
+        amount: 50000,
+        createdAt: new Date("2026-11-14T09:00:00Z"),
+      },
+    ]);
+    mockPrisma.crypto_donations.findMany.mockResolvedValue([]);
+
+    const result = await getFundingVelocity("month");
+    expect(result.success).toBe(true);
+    expect(result.data?.[0].perDay).toBe(25000);
+    expect(result.data?.[0].forecast).toBe("open");
+  });
+});
 
 describe("reportingWindow", () => {
   const now = new Date("2026-11-15T09:00:00Z");
@@ -42,9 +217,112 @@ describe("reportingWindow", () => {
   });
 });
 
+describe("liveDaysIn", () => {
+  const from = new Date("2026-11-01T00:00:00Z");
+  const to = new Date("2026-11-15T00:00:00Z");
+
+  it("counts only days live inside the window for a mid-window launch", () => {
+    expect(liveDaysIn(new Date("2026-11-11T00:00:00Z"), null, from, to)).toBe(
+      4,
+    );
+  });
+
+  it("uses the whole window when the campaign launched before it", () => {
+    expect(liveDaysIn(new Date("2026-10-01T00:00:00Z"), null, from, to)).toBe(
+      14,
+    );
+  });
+
+  it("caps at the end date when the campaign ended mid-window", () => {
+    expect(
+      liveDaysIn(
+        new Date("2026-10-01T00:00:00Z"),
+        new Date("2026-11-06T00:00:00Z"),
+        from,
+        to,
+      ),
+    ).toBe(5);
+  });
+
+  it("is zero when the campaign launched after the window", () => {
+    expect(liveDaysIn(new Date("2026-11-20T00:00:00Z"), null, from, to)).toBe(
+      0,
+    );
+  });
+
+  it("is zero when the campaign ended before the window", () => {
+    expect(
+      liveDaysIn(
+        new Date("2026-09-01T00:00:00Z"),
+        new Date("2026-10-15T00:00:00Z"),
+        from,
+        to,
+      ),
+    ).toBe(0);
+  });
+});
+
+describe("forecastFor", () => {
+  const base = {
+    raised: 100,
+    goal: 200,
+    daysLeft: 10,
+    trailingDaily: 5,
+    ageDays: 20,
+  };
+
+  it("marks fully funded campaigns as will-hit", () => {
+    expect(forecastFor({ ...base, raised: 200, goal: 200 })).toEqual({
+      forecast: "will-hit",
+      shortBy: 0,
+    });
+  });
+
+  it("marks campaigns with no end date as open", () => {
+    expect(forecastFor({ ...base, daysLeft: null })).toEqual({
+      forecast: "open",
+      shortBy: 0,
+    });
+  });
+
+  it("does not call a young campaign with no donations stalled", () => {
+    expect(forecastFor({ ...base, trailingDaily: 0, ageDays: 3 })).toEqual({
+      forecast: "open",
+      shortBy: 0,
+    });
+  });
+
+  it("calls a mature campaign with no donations stalled", () => {
+    expect(forecastFor({ ...base, trailingDaily: 0, ageDays: 20 })).toEqual({
+      forecast: "stalled",
+      shortBy: 0,
+    });
+  });
+
+  it("projects a will-hit when the trailing rate covers the gap", () => {
+    expect(forecastFor({ ...base, trailingDaily: 15 })).toEqual({
+      forecast: "will-hit",
+      shortBy: 0,
+    });
+  });
+
+  it("projects short with the remaining gap", () => {
+    expect(forecastFor(base)).toEqual({ forecast: "short", shortBy: 50 });
+  });
+});
+
 describe("failureReason", () => {
   it.each([
-    [{ status: "failed", channel: "card" }, "card_declined"],
+    [{ status: "failed", channel: "card" }, "unknown"],
+    [
+      {
+        status: "failed",
+        channel: "card",
+        gateway_response: "Insufficient funds",
+      },
+      "card_declined",
+    ],
+    [{ status: "failed", gateway_response: "Card declined" }, "card_declined"],
     [{ status: "abandoned", channel: "card" }, "abandoned"],
     [{ status: "abandoned", channel: "bank_transfer" }, "transfer_incomplete"],
     [
@@ -90,6 +368,67 @@ describe("worstSteps", () => {
   it("skips segments that do as well as average", () => {
     expect(worstSteps([row({})])).toEqual([]);
   });
+
+  it("skips segments with too few sessions to read", () => {
+    const result = worstSteps([
+      ...Array.from({ length: 10 }, () => row({})),
+      ...Array.from({ length: 3 }, () =>
+        row({
+          device: "ios",
+          view: 1,
+          give: 0,
+          amount: 0,
+          payment: 0,
+          paid: 0,
+        }),
+      ),
+    ]);
+    expect(
+      result.find((r) => r.segment === "Mobile web, iPhone"),
+    ).toBeUndefined();
+  });
+});
+
+describe("countConfirmedFraud", () => {
+  const audits = (reasons: (string | null)[]) =>
+    reasons.map((reason) => ({ metadata: reason == null ? {} : { reason } }));
+
+  it("counts only fraud reasons, not every takedown", () => {
+    expect(
+      countConfirmedFraud(
+        audits(["fake_documents", "reused_media", "fake_beneficiary"]),
+      ),
+    ).toBe(3);
+  });
+
+  it("excludes non-fraud takedown reasons", () => {
+    expect(
+      countConfirmedFraud(audits(["funds_misused", "duplicate", "policy"])),
+    ).toBe(0);
+  });
+
+  it("ignores audits without a recorded reason", () => {
+    expect(countConfirmedFraud(audits([null, "fake_documents"]))).toBe(1);
+  });
+});
+
+describe("formatCount and formatNairaCompact", () => {
+  it("uses lowercase k for thousands", () => {
+    expect(formatCount(412000)).toBe("412k");
+  });
+
+  it("uses uppercase M for millions", () => {
+    expect(formatCount(1_200_000)).toBe("1.2M");
+  });
+
+  it("uses uppercase B for billions", () => {
+    expect(formatCount(1_100_000_000)).toBe("1.1B");
+  });
+
+  it("formats naira compactly with the same suffix rules", () => {
+    expect(formatNairaCompact(1_200_000)).toBe("₦1.2M");
+    expect(formatNairaCompact(182000)).toBe("₦182k");
+  });
 });
 
 describe("recordPaymentOutcome", () => {
@@ -102,15 +441,23 @@ describe("recordPaymentOutcome", () => {
   });
 
   it("records a failed step with its reason on the started session", async () => {
-    mockPrisma.campaign_funnel_events.findFirst.mockResolvedValue({
+    const started = {
       cause_id: "c1",
       session_id: "s1",
       device: "android",
       amount: 5000,
       user_id: null,
       first_time: null,
+    };
+
+    mockPrisma.campaign_funnel_events.findFirst
+      .mockResolvedValueOnce(started)
+      .mockResolvedValueOnce(null);
+    await recordPaymentOutcome("ref_1", {
+      status: "failed",
+      channel: "card",
+      gateway_response: "Insufficient funds",
     });
-    await recordPaymentOutcome("ref_1", { status: "failed", channel: "card" });
     expect(mockPrisma.campaign_funnel_events.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         cause_id: "c1",
@@ -119,5 +466,33 @@ describe("recordPaymentOutcome", () => {
         reason: "card_declined",
       }),
     });
+  });
+
+  it("does not record a failure for a pending transaction", async () => {
+    mockPrisma.campaign_funnel_events.findFirst.mockResolvedValueOnce({
+      cause_id: "c1",
+      session_id: "s1",
+      device: null,
+      amount: 5000,
+      user_id: null,
+      first_time: null,
+    });
+    await recordPaymentOutcome("ref_1", { status: "pending" });
+    expect(mockPrisma.campaign_funnel_events.create).not.toHaveBeenCalled();
+  });
+
+  it("skips recording when an outcome already exists for the reference", async () => {
+    mockPrisma.campaign_funnel_events.findFirst
+      .mockResolvedValueOnce({
+        cause_id: "c1",
+        session_id: "s1",
+        device: null,
+        amount: 5000,
+        user_id: null,
+        first_time: null,
+      })
+      .mockResolvedValueOnce({ id: "existing-paid" });
+    await recordPaymentOutcome("ref_1", { status: "success" });
+    expect(mockPrisma.campaign_funnel_events.create).not.toHaveBeenCalled();
   });
 });

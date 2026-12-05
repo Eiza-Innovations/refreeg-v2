@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowRight } from "lucide-react";
+import { AlertTriangle, ArrowRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
@@ -14,6 +13,10 @@ import { AnalyticsHeader } from "@/components/admin/campaign-analytics/Analytics
 import { FundingCurveChart } from "@/components/admin/campaign-analytics/FundingCurveChart";
 import { FunnelBars } from "@/components/admin/campaign-analytics/FunnelBars";
 import { OverviewKpis } from "@/components/admin/campaign-analytics/OverviewKpis";
+import {
+  SkeletonFunnelRows,
+  SkeletonTableBody,
+} from "@/components/admin/campaign-analytics/CampaignAnalyticsSkeleton";
 import { RiskDetailSheet } from "@/components/admin/campaign-analytics/RiskDetailSheet";
 import {
   useAnalyticsPeriod,
@@ -22,6 +25,7 @@ import {
   useFraudRisk,
 } from "@/hooks/use-campaign-analytics";
 import { downloadCsv } from "@/lib/download-csv";
+import { RISK_MEDIUM } from "@/lib/campaign-analytics/risk-levels";
 import type { RiskRow } from "@/types/campaign-analytics-types";
 import { fraudRiskColumns } from "./fraud-risk/columns";
 
@@ -44,16 +48,22 @@ function SectionLink({ href, label }: { href: string; label: string }) {
 }
 
 export function CampaignOverviewClient() {
-  const router = useRouter();
   const { period, compare } = useAnalyticsPeriod();
   const overview = useCampaignOverview(period);
   const dropOff = useCampaignDropOff(period);
   const risk = useFraudRisk();
-  const [selected, setSelected] = useState<RiskRow | null>(null);
-  const columns = useMemo(() => fraudRiskColumns(setSelected), []);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const columns = useMemo(
+    () => fraudRiskColumns((row: RiskRow) => setSelectedId(row.id)),
+    [],
+  );
 
   const data = overview.data;
-  const error = overview.error ?? risk.error;
+  const riskRows = risk.data?.rows ?? [];
+  const selected = riskRows.find((row) => row.id === selectedId) ?? null;
+
+  const exportReady =
+    !!data && !overview.isPlaceholderData && !dropOff.isPlaceholderData;
 
   const handleExport = () => {
     if (!data) return;
@@ -67,7 +77,7 @@ export function CampaignOverviewClient() {
           round(data.successRate.previous),
         ],
         [
-          "Median funding velocity (₦/day)",
+          "Median funding velocity (NGN/day)",
           round(data.velocityPerDay.value),
           round(data.velocityPerDay.previous),
         ],
@@ -91,18 +101,18 @@ export function CampaignOverviewClient() {
       <AnalyticsHeader
         title="Campaign analytics"
         description="How campaigns raise money, where donors drop off, and which campaigns look risky."
-        onExport={data ? handleExport : undefined}
+        onExport={exportReady ? handleExport : undefined}
       />
 
-      {error ? (
+      {overview.error && !overview.isPlaceholderData ? (
         <EmptyState
           variant="page"
           className="py-16"
           icon={<AlertTriangle className="h-7 w-7 text-rust" />}
           title="Campaign analytics are unavailable"
-          description={error}
+          description={overview.error}
           action={
-            <Button variant="ink" size="sm" onClick={() => router.refresh()}>
+            <Button variant="ink" size="sm" onClick={() => overview.refetch()}>
               Try again
             </Button>
           }
@@ -118,7 +128,8 @@ export function CampaignOverviewClient() {
                   <CardTitle className="text-base">Funding velocity</CardTitle>
                   <Small className="block text-ink/50">
                     % of goal by day since launch ·{" "}
-                    {data?.cohortLabel ?? "this period"} cohort vs average
+                    {data?.cohortLabel ?? "this period"} cohort vs 12-month
+                    average
                   </Small>
                 </div>
                 <SectionLink href={`${BASE}/velocity`} label="By campaign" />
@@ -146,12 +157,22 @@ export function CampaignOverviewClient() {
                 <SectionLink href={`${BASE}/drop-off`} label="Details" />
               </CardHeader>
               <CardContent>
-                {dropOff.error ? (
-                  <P className="text-rust md:text-sm">{dropOff.error}</P>
+                {dropOff.error && !dropOff.isPlaceholderData ? (
+                  <Button
+                    variant="surface"
+                    size="sm"
+                    onClick={() => dropOff.refetch()}
+                  >
+                    <RefreshCw className="mr-2 h-3.5 w-3.5" />
+                    Retry drop-off
+                  </Button>
                 ) : !dropOff.data ? (
-                  <Skeleton className="h-40 w-full" />
+                  <SkeletonFunnelRows />
                 ) : (
                   <FunnelBars steps={dropOff.data.steps} compare={compare} />
+                )}
+                {dropOff.error && !dropOff.isPlaceholderData && (
+                  <P className="mt-2 text-rust md:text-sm">{dropOff.error}</P>
                 )}
               </CardContent>
             </Card>
@@ -166,18 +187,30 @@ export function CampaignOverviewClient() {
               />
             </CardHeader>
             <CardContent className="p-0">
-              {!risk.data ? (
-                <Skeleton className="m-4 h-32" />
-              ) : risk.data.rows.length === 0 ? (
+              {risk.error && !risk.isPlaceholderData ? (
+                <div className="m-4 space-y-2">
+                  <P className="text-rust md:text-sm">{risk.error}</P>
+                  <Button
+                    variant="surface"
+                    size="sm"
+                    onClick={() => risk.refetch()}
+                  >
+                    <RefreshCw className="mr-2 h-3.5 w-3.5" />
+                    Retry risk
+                  </Button>
+                </div>
+              ) : !risk.data ? (
+                <SkeletonTableBody columns={4} rows={3} />
+              ) : riskRows.length === 0 ? (
                 <EmptyState
                   className="m-4"
                   title="No risky campaigns"
-                  description="No live campaign scores 40 or higher right now."
+                  description={`No campaign scores ${RISK_MEDIUM} or higher right now. Recently ended campaigns are also scored.`}
                 />
               ) : (
                 <DataTable
                   columns={columns}
-                  data={risk.data.rows.slice(0, TOP_RISKS)}
+                  data={riskRows.slice(0, TOP_RISKS)}
                 />
               )}
             </CardContent>
@@ -185,7 +218,10 @@ export function CampaignOverviewClient() {
         </>
       )}
 
-      <RiskDetailSheet campaign={selected} onClose={() => setSelected(null)} />
+      <RiskDetailSheet
+        campaign={selected}
+        onClose={() => setSelectedId(null)}
+      />
     </div>
   );
 }

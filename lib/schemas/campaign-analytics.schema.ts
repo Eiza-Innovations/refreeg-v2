@@ -16,7 +16,6 @@ export const takedownCampaignSchema = z.object({
   reason: z.enum(takedownReasonValues, {
     errorMap: () => ({ message: "Choose why the campaign is coming down" }),
   }),
-  funds: z.enum(["refund", "hold"]),
   suspendCreator: z.boolean(),
   notifyDonors: z.boolean(),
   note: z.string().trim().max(1000, "Keep the note under 1000 characters"),

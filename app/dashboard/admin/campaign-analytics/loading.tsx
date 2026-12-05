@@ -1,6 +1,5 @@
-"use client";
-import NavigationLoader from "@/components/layout/NavigationLoader";
+import { CampaignOverviewSkeleton } from "@/components/admin/campaign-analytics/CampaignAnalyticsSkeleton";
 
 export default function Loading() {
-  return <NavigationLoader />;
+  return <CampaignOverviewSkeleton />;
 }

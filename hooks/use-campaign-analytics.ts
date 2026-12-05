@@ -29,12 +29,14 @@ export function useAnalyticsQuery<T>(
   return {
     data: query.data?.data ?? null,
     isLoading: query.isPending,
+    isFetching: query.isFetching,
+    isPlaceholderData: query.isPlaceholderData,
+    isError: query.isError,
     error: query.data?.error ?? query.error?.message ?? null,
     refetch: query.refetch,
   };
 }
 
-/** Period and compare toggle live in the URL so they carry across the analytics pages. */
 export function useAnalyticsPeriod() {
   const [period, setPeriod] = useQueryState(
     "period",
@@ -59,7 +61,6 @@ export const useCampaignDropOff = (period: AnalyticsPeriod) =>
 export const useFraudRisk = () =>
   useAnalyticsQuery(["fraud-risk"], () => getFraudRisk());
 
-/** Call after a risk decision so every analytics screen refetches. */
 export function useRefreshCampaignAnalytics() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: [ANALYTICS_KEY] });

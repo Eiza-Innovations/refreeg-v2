@@ -7,6 +7,11 @@ import { prisma } from "@/lib/prisma";
 import { worstSteps } from "@/lib/campaign-analytics/funnel";
 import { DAY_MS, reportingWindow } from "@/lib/campaign-analytics/period";
 import {
+  forecastFor,
+  FORECAST_DAYS,
+  liveDaysIn,
+} from "@/lib/campaign-analytics/velocity";
+import {
   BIG_GIFT_AMOUNT,
   RISK_HIGH,
 } from "@/lib/campaign-analytics/risk-levels";
@@ -22,7 +27,6 @@ import type {
   DropOffReport,
   FunnelStep,
   SegmentRow,
-  VelocityForecast,
   VelocityRow,
 } from "@/types/campaign-analytics-types";
 
@@ -40,18 +44,33 @@ const median = (values: number[]): number | null => {
     : sorted[mid];
 };
 
-async function completedGifts(from: Date, to: Date) {
+type Gift = { causeId: string; amount: number; createdAt: Date };
+
+async function completedGifts(
+  causeIds: string[],
+  from: Date,
+  to: Date,
+): Promise<Gift[]> {
+  if (causeIds.length === 0) return [];
   const [fiat, crypto] = await Promise.all([
     prisma.donation.findMany({
-      where: { status: "completed", createdAt: { gte: from, lt: to } },
+      where: {
+        causeId: { in: causeIds },
+        status: "completed",
+        createdAt: { gte: from, lt: to },
+      },
       select: { causeId: true, amount: true, createdAt: true },
     }),
     prisma.crypto_donations.findMany({
-      where: { status: "completed", created_at: { gte: from, lt: to } },
+      where: {
+        cause_id: { in: causeIds },
+        status: "completed",
+        created_at: { gte: from, lt: to },
+      },
       select: { cause_id: true, amount_in_naira: true, created_at: true },
     }),
   ]);
-  const rows: { causeId: string; amount: number; createdAt: Date }[] = [];
+  const rows: Gift[] = [];
   for (const d of fiat) {
     if (d.createdAt) {
       rows.push({
@@ -75,7 +94,7 @@ async function completedGifts(from: Date, to: Date) {
 
 async function loadOverview(
   period: AnalyticsPeriod,
-): Promise<CampaignOverview> {
+): Promise<Omit<CampaignOverview, "highRiskCount">> {
   const w = reportingWindow(period);
   const now = Date.now();
   const yearBefore = new Date(w.from.getTime() - 365 * DAY_MS);
@@ -83,54 +102,32 @@ async function loadOverview(
     Math.min(yearBefore.getTime(), w.previousFrom.getTime()),
   );
 
-  const [causes, gifts, risk] = await Promise.all([
-    prisma.cause.findMany({
-      where: { status: "approved", goal: { gt: 0 } },
-      select: {
-        id: true,
-        goal: true,
-        raised: true,
-        createdAt: true,
-        start_date: true,
-        end_date: true,
-      },
-    }),
-    completedGifts(earliest, w.to),
-    getFraudRiskData(),
-  ]);
+  const causes = await prisma.cause.findMany({
+    where: { status: "approved", goal: { gt: 0 } },
+    select: {
+      id: true,
+      goal: true,
+      createdAt: true,
+      start_date: true,
+      end_date: true,
+    },
+  });
+  const causeIds = causes.map((c) => c.id);
+  const gifts = await completedGifts(causeIds, earliest, w.to);
+
+  const giftsByCause = new Map<string, Gift[]>();
+  for (const g of gifts) {
+    const list = giftsByCause.get(g.causeId) ?? [];
+    list.push(g);
+    giftsByCause.set(g.causeId, list);
+  }
 
   let curEnded = 0;
   let curHit = 0;
   let prevEnded = 0;
   let prevHit = 0;
-  for (const c of causes) {
-    if (!c.end_date) continue;
-    const hit = Number(c.raised ?? 0) >= Number(c.goal);
-    if (c.end_date >= w.from && c.end_date < w.to) {
-      curEnded++;
-      if (hit) curHit++;
-    } else if (c.end_date >= w.previousFrom && c.end_date < w.previousTo) {
-      prevEnded++;
-      if (hit) prevHit++;
-    }
-  }
-
-  const curByCause = new Map<string, number>();
-  const prevByCause = new Map<string, number>();
-  const giftsByCause = new Map<string, typeof gifts>();
-  for (const g of gifts) {
-    if (g.createdAt >= w.from && g.createdAt < w.to) {
-      curByCause.set(g.causeId, (curByCause.get(g.causeId) ?? 0) + g.amount);
-    } else if (g.createdAt >= w.previousFrom && g.createdAt < w.previousTo) {
-      prevByCause.set(g.causeId, (prevByCause.get(g.causeId) ?? 0) + g.amount);
-    }
-    const list = giftsByCause.get(g.causeId) ?? [];
-    list.push(g);
-    giftsByCause.set(g.causeId, list);
-  }
-  const velCur = median([...curByCause.values()].filter((v) => v > 0));
-  const velPrev = median([...prevByCause.values()].filter((v) => v > 0));
-
+  const curVelocities: number[] = [];
+  const prevVelocities: number[] = [];
   const daysCur: number[] = [];
   const daysPrev: number[] = [];
   const curveBuckets = Array.from({ length: CURVE_DAYS }, () => ({
@@ -141,26 +138,60 @@ async function loadOverview(
   }));
 
   for (const c of causes) {
+    const goal = Number(c.goal);
     const launchedAt = c.start_date ?? c.createdAt;
     if (!launchedAt || launchedAt < yearBefore || launchedAt >= w.to) continue;
-    const goal = Number(c.goal);
-    const cGifts = (giftsByCause.get(c.id) ?? []).sort(
-      (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+
+    const cGifts = (giftsByCause.get(c.id) ?? [])
+      .filter((g) => g.createdAt.getTime() >= launchedAt.getTime())
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+
+    if (c.end_date) {
+      const endMs = c.end_date.getTime();
+      const raisedAsOfEnd = cGifts
+        .filter((g) => g.createdAt.getTime() <= endMs)
+        .reduce((sum, g) => sum + g.amount, 0);
+      const hit = raisedAsOfEnd >= goal;
+      if (c.end_date >= w.from && c.end_date < w.to) {
+        curEnded++;
+        if (hit) curHit++;
+      } else if (c.end_date >= w.previousFrom && c.end_date < w.previousTo) {
+        prevEnded++;
+        if (hit) prevHit++;
+      }
+    }
+
+    const curLive = liveDaysIn(launchedAt, c.end_date, w.from, w.to);
+    const curSum = cGifts
+      .filter((g) => g.createdAt >= w.from && g.createdAt < w.to)
+      .reduce((sum, g) => sum + g.amount, 0);
+    if (curLive > 0 && curSum > 0) curVelocities.push(curSum / curLive);
+    const prevLive = liveDaysIn(
+      launchedAt,
+      c.end_date,
+      w.previousFrom,
+      w.previousTo,
     );
+    const prevSum = cGifts
+      .filter(
+        (g) => g.createdAt >= w.previousFrom && g.createdAt < w.previousTo,
+      )
+      .reduce((sum, g) => sum + g.amount, 0);
+    if (prevLive > 0 && prevSum > 0) prevVelocities.push(prevSum / prevLive);
 
     let cum = 0;
-    const daily = new Map<number, number>();
     let reachedAt: Date | null = null;
+    const daily = new Map<number, number>();
     for (const g of cGifts) {
       cum += g.amount;
       if (!reachedAt && cum >= goal) reachedAt = g.createdAt;
-      const day = Math.max(
-        0,
-        Math.floor((g.createdAt.getTime() - launchedAt.getTime()) / DAY_MS),
+      const day = Math.floor(
+        (g.createdAt.getTime() - launchedAt.getTime()) / DAY_MS,
       );
-      if (day < CURVE_DAYS) daily.set(day, (daily.get(day) ?? 0) + g.amount);
+      if (day >= 0 && day < CURVE_DAYS) {
+        daily.set(day, (daily.get(day) ?? 0) + g.amount);
+      }
     }
-
     if (reachedAt) {
       const days = (reachedAt.getTime() - launchedAt.getTime()) / DAY_MS;
       if (reachedAt >= w.from && reachedAt < w.to) daysCur.push(days);
@@ -192,14 +223,13 @@ async function loadOverview(
       previous: prevEnded > 0 ? (100 * prevHit) / prevEnded : null,
     },
     velocityPerDay: {
-      value: velCur == null ? null : velCur / w.days,
-      previous: velPrev == null ? null : velPrev / w.days,
+      value: median(curVelocities),
+      previous: median(prevVelocities),
     },
     daysToGoal: {
       value: median(daysCur),
       previous: median(daysPrev),
     },
-    highRiskCount: risk.rows.filter((row) => row.score >= RISK_HIGH).length,
     curve: curveBuckets
       .map((b, day) => ({
         day: day + 1,
@@ -217,22 +247,6 @@ const getCampaignOverviewData = unstable_cache(
   { revalidate: 300, tags: [CAMPAIGN_ANALYTICS_TAG] },
 );
 
-function forecastFor(row: {
-  raised: number;
-  goal: number;
-  perDay: number;
-  daysLeft: number | null;
-  lastWeek: number;
-}): { forecast: VelocityForecast; shortBy: number } {
-  if (row.raised >= row.goal) return { forecast: "will-hit", shortBy: 0 };
-  if (row.lastWeek === 0) return { forecast: "stalled", shortBy: 0 };
-  if (row.daysLeft == null) return { forecast: "open", shortBy: 0 };
-  const shortBy = row.goal - (row.raised + row.perDay * row.daysLeft);
-  return shortBy <= 0
-    ? { forecast: "will-hit", shortBy: 0 }
-    : { forecast: "short", shortBy };
-}
-
 async function loadVelocity(period: AnalyticsPeriod): Promise<VelocityRow[]> {
   const w = reportingWindow(period);
   const now = Date.now();
@@ -241,29 +255,30 @@ async function loadVelocity(period: AnalyticsPeriod): Promise<VelocityRow[]> {
     Math.min(w.previousFrom.getTime(), sparkFrom.getTime()),
   );
 
-  const [causes, gifts] = await Promise.all([
-    prisma.cause.findMany({
-      where: {
-        status: "approved",
-        goal: { gt: 0 },
-        OR: [
-          { end_date: null },
-          { end_date: { gte: new Date(now - ENDED_LOOKBACK_DAYS * DAY_MS) } },
-        ],
-      },
-      select: {
-        id: true,
-        title: true,
-        category: true,
-        goal: true,
-        raised: true,
-        end_date: true,
-        compliance_paused: true,
-        user: { select: ownerSelect },
-      },
-    }),
-    completedGifts(earliest, w.to),
-  ]);
+  const causes = await prisma.cause.findMany({
+    where: {
+      status: "approved",
+      goal: { gt: 0 },
+      OR: [
+        { end_date: null },
+        { end_date: { gte: new Date(now - ENDED_LOOKBACK_DAYS * DAY_MS) } },
+      ],
+    },
+    select: {
+      id: true,
+      title: true,
+      category: true,
+      goal: true,
+      raised: true,
+      end_date: true,
+      compliance_paused: true,
+      start_date: true,
+      createdAt: true,
+      user: { select: ownerSelect },
+    },
+  });
+  const causeIds = causes.map((c) => c.id);
+  const gifts = await completedGifts(causeIds, earliest, w.to);
 
   const sumsById = new Map<string, { current: number; previous: number }>();
   const dailyById = new Map<string, number[]>();
@@ -288,13 +303,29 @@ async function loadVelocity(period: AnalyticsPeriod): Promise<VelocityRow[]> {
     .map((cause) => {
       const goal = Number(cause.goal);
       const raised = Number(cause.raised ?? 0);
+      const launchedAt = cause.start_date ?? cause.createdAt;
       const sum = sumsById.get(cause.id);
-      const perDay = (sum?.current ?? 0) / w.days;
+      const curLive = launchedAt
+        ? liveDaysIn(launchedAt, cause.end_date, w.from, w.to)
+        : w.days;
+      const prevLive = launchedAt
+        ? liveDaysIn(launchedAt, cause.end_date, w.previousFrom, w.previousTo)
+        : w.days;
+      const perDay = curLive > 0 ? (sum?.current ?? 0) / curLive : 0;
+      const previousPerDay = prevLive > 0 ? (sum?.previous ?? 0) / prevLive : 0;
       const series = dailyById.get(cause.id) ?? Array(SPARK_DAYS).fill(0);
       const endsAt = cause.end_date?.getTime() ?? null;
       const ended = endsAt != null && endsAt < now;
       const daysLeft =
         endsAt == null ? null : Math.max(0, Math.ceil((endsAt - now) / DAY_MS));
+      const trailingTotal = series.reduce((total, value) => total + value, 0);
+      const ageDays = launchedAt
+        ? Math.min(
+            FORECAST_DAYS,
+            Math.max(1, Math.ceil((now - launchedAt.getTime()) / DAY_MS)),
+          )
+        : FORECAST_DAYS;
+      const trailingDaily = trailingTotal / ageDays;
       return {
         id: cause.id,
         title: cause.title,
@@ -308,15 +339,15 @@ async function loadVelocity(period: AnalyticsPeriod): Promise<VelocityRow[]> {
         raised,
         goal,
         perDay,
-        previousPerDay: (sum?.previous ?? 0) / w.days,
+        previousPerDay,
         daily: series,
         daysLeft,
         ...forecastFor({
           raised,
           goal,
-          perDay,
           daysLeft,
-          lastWeek: series.slice(-7).reduce((total, value) => total + value, 0),
+          trailingDaily,
+          ageDays,
         }),
       };
     })
@@ -345,6 +376,7 @@ async function loadDropOff(period: AnalyticsPeriod): Promise<DropOffReport> {
     }),
     prisma.campaign_funnel_events.findMany({
       where: { created_at: { gte: w.from, lt: w.to } },
+      orderBy: { created_at: "asc" },
       select: {
         cause_id: true,
         session_id: true,
@@ -377,7 +409,8 @@ async function loadDropOff(period: AnalyticsPeriod): Promise<DropOffReport> {
       .filter((e) => e.step === "paid")
       .map((e) => `${e.session_id}:${e.cause_id}`),
   );
-  const reasonCounts = new Map<string, number>();
+
+  const firstFailureReason = new Map<string, string>();
   const bySessionCause = new Map<
     string,
     {
@@ -391,8 +424,13 @@ async function loadDropOff(period: AnalyticsPeriod): Promise<DropOffReport> {
 
   for (const e of events) {
     const key = `${e.session_id}:${e.cause_id}`;
-    if (e.step === "failed" && e.reason && !paidSessions.has(key)) {
-      reasonCounts.set(e.reason, (reasonCounts.get(e.reason) ?? 0) + 1);
+    if (
+      e.step === "failed" &&
+      e.reason &&
+      !paidSessions.has(key) &&
+      !firstFailureReason.has(key)
+    ) {
+      firstFailureReason.set(key, e.reason);
     }
     const entry = bySessionCause.get(key) ?? {
       device: e.device,
@@ -410,6 +448,11 @@ async function loadDropOff(period: AnalyticsPeriod): Promise<DropOffReport> {
       entry.steps.add(e.step as FunnelStep);
     }
     bySessionCause.set(key, entry);
+  }
+
+  const reasonCounts = new Map<string, number>();
+  for (const reason of firstFailureReason.values()) {
+    reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1);
   }
 
   const segmentRows: SegmentRow[] = [...bySessionCause.values()].map((s) => ({
@@ -444,9 +487,16 @@ const getDropOffData = unstable_cache(
 );
 
 export async function getCampaignOverview(period: AnalyticsPeriod) {
-  return runReport("Campaign analytics", period, () =>
-    getCampaignOverviewData(period),
-  );
+  return runReport("Campaign analytics", period, async () => {
+    const [overview, risk] = await Promise.all([
+      getCampaignOverviewData(period),
+      getFraudRiskData(),
+    ]);
+    return {
+      ...overview,
+      highRiskCount: risk.rows.filter((row) => row.score >= RISK_HIGH).length,
+    };
+  });
 }
 
 export async function getFundingVelocity(period: AnalyticsPeriod) {
