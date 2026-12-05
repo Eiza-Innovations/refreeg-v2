@@ -8,6 +8,7 @@ import type {
   InitializePaymentOutcome,
   PaymentInitializeError,
   UsePaymentReturn,
+  VerifyDonationPaymentInput,
   VerifyPaymentOutcome,
 } from "@/types/payment-types";
 import {
@@ -108,13 +109,7 @@ export function useVerifyDonationPayment({
   transactionId,
   providerQuery,
   paymentStatus,
-}: {
-  reference: string | null;
-  txRef: string | null;
-  transactionId: string | null;
-  providerQuery: string | null;
-  paymentStatus: string | null;
-}) {
+}: VerifyDonationPaymentInput) {
   const finalReference = reference || txRef;
   const cancelled = paymentStatus === "cancelled";
   const shouldVerify = !cancelled && Boolean(finalReference);
@@ -322,7 +317,7 @@ export const usePayment = (): UsePaymentReturn => {
         localStorage.setItem("payment_reference", result.data.reference);
         localStorage.setItem(
           "payment_provider",
-          data.paymentProvider || "paystack",
+          result.provider || data.paymentProvider || "paystack",
         );
 
         localStorage.setItem("payment_amount", String(data.amount));

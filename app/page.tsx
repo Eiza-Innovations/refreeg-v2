@@ -8,7 +8,7 @@ import { WishlistBand } from "@/components/home/WishlistBand";
 import { HomeWishlistCarousel } from "@/components/home/wishlist/HomeWishlistCarousel";
 import { HomeWishlistCarouselSkeleton } from "@/components/home/wishlist/HomeWishlistCarouselSkeleton";
 
-import { AnnouncementMarquee } from "@/components/ui/announcement-marquee";
+import { LiveAnnouncementMarquee } from "@/components/ui/live-announcement-marquee";
 
 import { RoutedOnChain } from "@/components/home/RoutedOnChain";
 import { MoneyTrail } from "@/components/home/MoneyTrail";
@@ -38,11 +38,11 @@ export default function Home() {
         <RoutedOnChain />
       </div>
 
-      <AnnouncementMarquee />
+      <LiveAnnouncementMarquee />
 
       <MoneyTrail />
 
-      <AnnouncementMarquee />
+      <LiveAnnouncementMarquee />
 
       <div className="mx-8">
         <Accountability />

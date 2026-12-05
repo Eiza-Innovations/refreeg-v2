@@ -82,7 +82,12 @@ function itemRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-const unverifiedOwner = { ...verifiedOwner, subAccountCode: null };
+const unverifiedOwner = {
+  ...verifiedOwner,
+  subAccountCode: null,
+  accountNumber: null,
+  bankName: null,
+};
 
 function makeRequest(payload: Record<string, unknown>) {
   const cloned = {

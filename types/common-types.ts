@@ -86,6 +86,7 @@ export interface TransactionData extends Partial<
   isAnonymous?: boolean;
   paymentProvider?: PaymentProviderType;
   isInternational?: boolean;
+  currency?: string;
   plan?: string;
   callbackUrl?: string;
   channels?: string[];
