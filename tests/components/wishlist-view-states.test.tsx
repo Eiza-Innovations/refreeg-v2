@@ -161,7 +161,7 @@ describe("WishlistView states", () => {
       screen.getByText("Your bank account isn't added yet"),
     ).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "Add your bank account" });
-    expect(link).toHaveAttribute("href", "/dashboard/settings/bank");
+    expect(link).toHaveAttribute("href", "/dashboard/payouts");
   });
 
   it("pauses giving on an archived wishlist without breaking the link", () => {

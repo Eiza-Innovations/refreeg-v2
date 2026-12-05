@@ -9,7 +9,6 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 const NAV_ITEMS = [
   { title: "Profile", href: "/dashboard/settings/profile" },
   { title: "Notifications", href: "/dashboard/settings/notifications" },
-  { title: "Payments", href: "/dashboard/settings/bank" },
   {
     title: "Organization",
     href: "/dashboard/settings/organization",

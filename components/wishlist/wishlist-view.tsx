@@ -147,7 +147,7 @@ export function WishlistView({
           title: "Your bank account isn't added yet",
           description:
             "Your verification is done, so this is the last step. Gifts collect on RefreeG until you add a bank account in Settings, then they split straight to it.",
-          href: "/dashboard/settings/bank",
+          href: "/dashboard/payouts",
           label: "Add your bank account",
         };
   const totalContributed = items.reduce(
