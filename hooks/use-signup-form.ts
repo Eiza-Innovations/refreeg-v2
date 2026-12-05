@@ -9,6 +9,7 @@ import { useSocialSignIn } from "@/hooks/use-social-sign-in";
 import { useValidator } from "@/hooks/use-validator";
 import { toast } from "@/hooks/use-toast";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
+import { withQuery } from "@/lib/auth/with-query";
 import { normalizeRegistrationInput } from "@/lib/auth/registration";
 import type { SignupAccountType } from "@/lib/auth/registration";
 import {
@@ -57,8 +58,8 @@ export function useSignupForm(copy: SignupCopy) {
 
   useEffect(() => {
     router.prefetch("/auth/verify-otp");
-    router.prefetch(copy.prefetchPath);
-  }, [router, copy.prefetchPath]);
+    router.prefetch(copy.switchPath);
+  }, [router, copy.switchPath]);
 
   const setFormFields = <K extends keyof typeof form>(
     key: K,
@@ -104,11 +105,16 @@ export function useSignupForm(copy: SignupCopy) {
         title: "Check your email!",
         description: copy.codeSentDescription,
       });
-      const redirectParam = tracking.redirect
-        ? `&redirect=${encodeURIComponent(tracking.redirect)}`
-        : "";
       router.push(
-        `/auth/verify-otp?email=${encodeURIComponent(registration.email)}${redirectParam}`,
+        withQuery("/auth/verify-otp", {
+          email: registration.email,
+          redirect: tracking.redirect,
+          // Lets "Change email" return to the organization form.
+          type:
+            registration.accountType === "organization"
+              ? registration.accountType
+              : null,
+        }),
       );
     },
   });
@@ -153,6 +159,14 @@ export function useSignupForm(copy: SignupCopy) {
     submitError: register.error?.message ?? null,
     loadingType,
     redirect: tracking.redirect,
+    /** Carried to the other sign-up page so an invitation survives the switch. */
+    switchHref: withQuery(copy.switchPath, {
+      redirect: tracking.redirect,
+      ref_v1: tracking.referralCode,
+      utm_source: tracking.utmSource,
+      utm_medium: tracking.utmMedium,
+      utm_campaign: tracking.utmCampaign,
+    }),
     handleGoogleSignIn,
     handleSubmit,
   };

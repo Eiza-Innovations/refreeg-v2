@@ -17,9 +17,27 @@ export async function isAdmin(userId: string): Promise<boolean> {
   return role === "admin";
 }
 
-export async function isManager(userId: string): Promise<boolean> {
+export async function isAdminOrManager(userId: string): Promise<boolean> {
   const role = await getUserRole(userId);
   return role === "manager" || role === "admin";
+}
+
+export async function getAdminEmails(): Promise<string[]> {
+  const admins = await prisma.role.findMany({
+    where: { role: "admin" },
+    select: { user_id: true },
+  });
+
+  if (admins.length === 0) return [];
+
+  const users = await prisma.user.findMany({
+    where: { id: { in: admins.map((admin) => admin.user_id) } },
+    select: { email: true },
+  });
+
+  return users
+    .map((user) => user.email)
+    .filter((email): email is string => !!email);
 }
 
 export async function requireAdmin() {

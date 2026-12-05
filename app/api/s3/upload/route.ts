@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/auth";
 import { generateS3Key, uploadToS3 } from "@/lib/s3/s3-utils";
 import type { S3EntityType, S3MediaType } from "@/types/s3-types";
+import { sanitizeFilename } from "@/lib/s3/sanitize-filename";
 import { validateUpload } from "@/lib/s3/upload-policy";
 
 export const dynamic = "force-dynamic";
@@ -39,10 +40,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: invalid }, { status: 400 });
     }
 
-    const filename = (file.name || "upload.bin").replace(
-      /[^a-zA-Z0-9._-]/g,
-      "_",
-    );
+    const filename = sanitizeFilename(file.name || "upload.bin");
     const uniqueId = randomUUID();
     const key = generateS3Key({
       entityType,

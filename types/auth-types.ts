@@ -72,8 +72,8 @@ export type AlreadySignedInCardProps = {
 
 export type SignupCopy = {
   accountType: SignupAccountType;
-  /** The other sign-up page, prefetched alongside the OTP page. */
-  prefetchPath: string;
+  /** The other sign-up page: the switch link target, also prefetched. */
+  switchPath: string;
   creating: { title: string; description: string };
   codeSentDescription: string;
   /** Marks a Google sign-in as an organization sign-up (read on the callback). */
@@ -83,7 +83,7 @@ export type SignupCopy = {
 export type SignupVariant = SignupCopy & {
   brand: AuthBrandPanelProps;
   title: string;
-  switchPrompt: { text: string; linkLabel: string; href: string };
+  switchPrompt: { text: string; linkLabel: string };
   divider: string;
   emailLabel: string;
   emailPlaceholder: string;

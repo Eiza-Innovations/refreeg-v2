@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { BarChart3, PencilLine, Wallet } from "lucide-react";
+import { BarChart3, PencilLine, Upload, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { Small } from "@/components/marketing/Typography";
 import { MyItemCard } from "@/components/dashboard/MyItemCard";
 import { CauseDropdown } from "@/components/causes/CauseDropdown";
+import { ProofUploadDialog } from "@/components/proof/proof-upload-dialog";
 import { formatNaira } from "@/components/giving/format";
 import { formatDate } from "@/lib/format-date";
 import { myCauseStatusOptions } from "@/lib/options/cause.options";
@@ -12,6 +13,8 @@ import { optionLabel } from "@/lib/options/option-label";
 import { goalPercent } from "@/lib/progress";
 import { CAUSE_STATUS_VARIANT } from "@/lib/causes/campaign-constants";
 import type { CauseStatusKey, MyCauseCardProps } from "@/types/cause-types";
+
+const actionClass = "h-10 w-full rounded-xl";
 
 function statusKey(cause: MyCauseCardProps["cause"]): CauseStatusKey {
   if (cause.compliance_paused) return "suspended";
@@ -26,7 +29,7 @@ function causeNotice(status: CauseStatusKey, rejectionReason?: string | null) {
       <CalloutBanner
         variant="gold"
         title="Campaign suspended"
-        description="Post the fund-use update shown above to bring it back."
+        description="Post a fund-use update to bring it back."
       />
     );
   }
@@ -42,22 +45,37 @@ function causeNotice(status: CauseStatusKey, rejectionReason?: string | null) {
   return null;
 }
 
-function causeAction(
-  status: CauseStatusKey,
-  causeId: string,
-  hasCryptoDonations: boolean,
-) {
+function postUpdate({ cause, pendingMilestones }: MyCauseCardProps) {
+  return (
+    <ProofUploadDialog
+      causeId={cause.id}
+      causeTitle={cause.title}
+      pendingMilestones={pendingMilestones}
+      trigger={
+        <Button variant="surface" className={actionClass}>
+          <Upload className="mr-2 h-4 w-4" />
+          Post update
+        </Button>
+      }
+    />
+  );
+}
+
+function causeAction(status: CauseStatusKey, props: MyCauseCardProps) {
+  const causeId = props.cause.id;
+  if (status === "suspended") return postUpdate(props);
   if (status === "approved") {
     return (
       <div className="space-y-2">
-        <Button asChild variant="ink" className="h-10 w-full rounded-xl">
+        <Button asChild variant="ink" className={actionClass}>
           <Link href={`/dashboard/causes/${causeId}/analytics`}>
             <BarChart3 className="mr-2 h-4 w-4" />
             View analytics
           </Link>
         </Button>
-        {hasCryptoDonations && (
-          <Button asChild variant="surface" className="h-10 w-full rounded-xl">
+        {postUpdate(props)}
+        {props.hasCryptoDonations && (
+          <Button asChild variant="surface" className={actionClass}>
             <Link href={`/dashboard/causes/crypto?cause=${causeId}`}>
               <Wallet className="mr-2 h-4 w-4" />
               Crypto payouts
@@ -76,7 +94,7 @@ function causeAction(
   }
   if (status === "rejected") {
     return (
-      <Button asChild variant="surface" className="h-10 w-full rounded-xl">
+      <Button asChild variant="surface" className={actionClass}>
         <Link href={`/dashboard/causes/${causeId}/edit`}>
           <PencilLine className="mr-2 h-4 w-4" />
           Revise and resubmit
@@ -88,10 +106,8 @@ function causeAction(
 }
 
 /** One campaign in the My campaigns grid. */
-export function MyCauseCard({
-  cause,
-  hasCryptoDonations = false,
-}: MyCauseCardProps) {
+export function MyCauseCard(props: MyCauseCardProps) {
+  const { cause } = props;
   const raised = Number(cause.raised) || 0;
   const goal = Number(cause.goal) || 0;
   const status = statusKey(cause);
@@ -113,7 +129,7 @@ export function MyCauseCard({
       percent={goalPercent(raised, goal)}
       meta={`Created ${formatDate(cause.created_at)} · Updated ${formatDate(cause.updated_at)}`}
       notice={causeNotice(status, cause.rejection_reason)}
-      action={causeAction(status, cause.id, hasCryptoDonations)}
+      action={causeAction(status, props)}
     />
   );
 }

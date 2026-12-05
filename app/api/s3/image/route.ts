@@ -8,7 +8,7 @@ import {
 import { generatePresignedGetUrl } from "@/lib/s3/s3-utils";
 import { classifyS3ReadKey, streamObjectBytes } from "@/lib/s3/read-policy";
 import { getSessionUser } from "@/lib/auth/session-user";
-import { isManager } from "@/lib/auth/admin-auth";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 
 const IMAGE_CACHE_CONTROL =
   "public, max-age=2592000, s-maxage=31536000, stale-while-revalidate=86400";
@@ -59,7 +59,7 @@ export async function GET(req: Request) {
       }
       if (
         sessionUser.id !== policy.ownerId &&
-        !(await isManager(sessionUser.id))
+        !(await isAdminOrManager(sessionUser.id))
       ) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }

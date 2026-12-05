@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CalloutBanner } from "@/components/ui/callout-banner";
+import { getOrganizationGate } from "@/lib/organizations/verification-gate";
 import { auth } from "@/lib/auth/auth";
 import { getCachedProfile } from "@/lib/profile-cache";
 import { BankDetailsForm } from "../bank-details-form";
@@ -26,11 +29,26 @@ export default async function BankSettingsPage() {
     );
   }
 
+  const organization = await getOrganizationGate(session.user.id, "payout");
+
   return (
     <SettingsShell
       isOrganization={profile.account_type === "organization"}
       isVerified={profile.is_verified}
     >
+      {organization.block && (
+        <CalloutBanner
+          className="mb-6"
+          variant="gold"
+          title="Payout accounts open after verification"
+          description={organization.block.message}
+          action={
+            <Link href="/dashboard/settings/kyc" className="underline">
+              View verification
+            </Link>
+          }
+        />
+      )}
       <BankDetailsForm
         profile={{
           account_number: profile.account_number,

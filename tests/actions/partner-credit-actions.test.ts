@@ -2,6 +2,10 @@ jest.mock("next/cache", () => ({
   revalidatePath: jest.fn(),
 }));
 
+jest.mock("@/lib/causes/proof-milestones", () => ({
+  syncMilestoneRequirementsSafely: jest.fn(),
+}));
+
 jest.mock("@/lib/auth/auth", () => ({
   auth: jest.fn(),
 }));
@@ -69,18 +73,21 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { auth } from "@/lib/auth/auth";
+import { syncMilestoneRequirementsSafely } from "@/lib/causes/proof-milestones";
 import { getUserRole } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { sendPartnerCreditsIssuedEmail } from "@/services/mail";
 import {
   allocatePartnerCreditsAction,
-  approvePartnerCreditRequestAction,
-  getPartnerCreditsDashboard,
-  onboardPartnerAction,
-  rejectPartnerCreditRequestAction,
   requestPartnerTopUpAction,
-  updatePartnerAccountAction,
 } from "@/actions/partners/partner-credit-actions";
+import {
+  approvePartnerCreditRequestAction,
+  rejectPartnerCreditRequestAction,
+} from "@/actions/partners/partner-review-actions";
+import { getPartnerCreditsDashboard } from "@/actions/partners/partner-dashboard-actions";
+import { onboardPartnerAction } from "@/actions/partners/partner-onboarding-actions";
+import { updatePartnerAccountAction } from "@/actions/partners/partner-account-actions";
 
 const mockedAuth = auth as jest.Mock;
 const mockedGetUserRole = getUserRole as jest.Mock;
@@ -425,6 +432,7 @@ describe("partner-credit-actions", () => {
       success: false,
       error: "Insufficient partner credits available.",
     });
+    expect(syncMilestoneRequirementsSafely).not.toHaveBeenCalled();
   });
 
   it("allocatePartnerCreditsAction deducts atomically, records Donation, increments Cause.raised even with expired warning", async () => {
@@ -477,6 +485,9 @@ describe("partner-credit-actions", () => {
     });
 
     expect(res).toEqual({ success: true });
+    expect(syncMilestoneRequirementsSafely).toHaveBeenCalledWith(
+      CAUSE_EDU_UUID,
+    );
     expect(mockTx.donation.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({

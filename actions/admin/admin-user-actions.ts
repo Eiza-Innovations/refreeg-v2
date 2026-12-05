@@ -2,8 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth/auth";
-import { getUserRole } from "@/lib/auth/admin-auth";
-import { isAdminOrManager, listUsersWithRoles } from "./role-actions";
+import { getUserRole, isAdminOrManager } from "@/lib/auth/admin-auth";
+import { listUsersWithRoles } from "./role-actions";
 import { revalidatePath } from "next/cache";
 import type { UserWithRole } from "@/types";
 

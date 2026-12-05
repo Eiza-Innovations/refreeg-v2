@@ -31,6 +31,7 @@ interface DataTableProps<TData extends RowData> {
   pageIndex?: number;
   onPageIndexChange?: (pageIndex: number) => void;
   pagination?: boolean;
+  emptyMessage?: string;
 }
 
 const headClassName =
@@ -44,6 +45,7 @@ export function DataTable<TData extends RowData>({
   pageIndex,
   onPageIndexChange,
   pagination = false,
+  emptyMessage = "No results.",
 }: DataTableProps<TData>) {
   const [internalIndex, setInternalIndex] = useState(0);
   const controlled = onPageIndexChange !== undefined && pageIndex !== undefined;
@@ -102,7 +104,7 @@ export function DataTable<TData extends RowData>({
                   colSpan={columns.length}
                   className="h-16 text-center text-sm text-ink/50"
                 >
-                  No results.
+                  {emptyMessage}
                 </TableCell>
               </TableRow>
             )}

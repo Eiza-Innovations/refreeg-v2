@@ -6,6 +6,7 @@ import { parseJsonObjectBody } from "@/lib/api/response";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import { createSubaccountSchema } from "@/lib/schemas/bank.schema";
+import { getOrganizationGate } from "@/lib/organizations/verification-gate";
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -32,6 +33,14 @@ export async function POST(request: NextRequest) {
           success: false,
         },
         { status: 400 },
+      );
+    }
+
+    const organization = await getOrganizationGate(session.user.id, "payout");
+    if (organization.block) {
+      return NextResponse.json(
+        { error: organization.block.message, success: false },
+        { status: 403 },
       );
     }
 

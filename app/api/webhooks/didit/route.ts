@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { notOrganizationAccount } from "@/lib/organizations/membership";
 import { prisma } from "@/lib/prisma";
 import { extractCachedDecisionFields } from "@/lib/didit";
 import { issueReferralRewardOnKycApproval } from "@/actions/users/kyc-actions";
@@ -261,8 +262,12 @@ export async function POST(request: Request) {
       },
     });
 
-    await prisma.user.update({
-      where: { id: kyc.user_id },
+    // An organisation's verified flag comes only from its company review.
+    await prisma.user.updateMany({
+      where: {
+        id: kyc.user_id,
+        ...notOrganizationAccount,
+      },
       data: { isVerified: isApproved },
     });
 

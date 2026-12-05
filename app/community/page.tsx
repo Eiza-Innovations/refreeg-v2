@@ -2,7 +2,7 @@ import { Metadata } from "next";
 import { FaTelegramPlane } from "react-icons/fa";
 
 import Accountability from "@/components/home/Accountability";
-import { AnnouncementMarquee } from "@/components/ui/announcement-marquee";
+import { LiveAnnouncementMarquee } from "@/components/ui/live-announcement-marquee";
 
 import { CommunityHero } from "./_components/CommunityHero";
 import { CommunityPerks } from "./_components/CommunityPerks";
@@ -35,7 +35,7 @@ export default function CommunityPage() {
     <div className="flex flex-col bg-surface">
       <CommunityHero />
 
-      <AnnouncementMarquee />
+      <LiveAnnouncementMarquee />
 
       <CommunitySteps />
 

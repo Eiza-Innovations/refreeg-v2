@@ -1,15 +1,13 @@
 import { uploadFileWithPresign } from "@/lib/s3/upload-client";
+import { ALLOWED_TYPES, MAX_BYTES } from "@/lib/s3/upload-policy";
 
-const DOC_TYPES = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
-const MAX_DOC_BYTES = 10 * 1024 * 1024;
+export const VERIFICATION_DOC_TYPES = ALLOWED_TYPES.documents.filter(
+  (type) => type !== "image/gif",
+);
+const MAX_DOC_BYTES = MAX_BYTES.documents;
 
 export async function uploadVerificationDocument(file: File) {
-  if (!DOC_TYPES.has(file.type)) {
+  if (!VERIFICATION_DOC_TYPES.includes(file.type)) {
     return {
       success: false as const,
       error: "Documents must be a PDF, JPG, PNG, or WebP file.",
@@ -18,7 +16,7 @@ export async function uploadVerificationDocument(file: File) {
   if (file.size === 0 || file.size > MAX_DOC_BYTES) {
     return {
       success: false as const,
-      error: "Documents must be smaller than 10 MB.",
+      error: `Documents must be smaller than ${MAX_DOC_BYTES / (1024 * 1024)} MB.`,
     };
   }
 

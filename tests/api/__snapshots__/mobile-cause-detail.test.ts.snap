@@ -1,0 +1,195 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`GET mobile cause returns the public detail in the app's shape 1`] = `
+{
+  "data": {
+    "category": "Education",
+    "comments": [
+      {
+        "id": "c1",
+        "user_id": "blocked",
+      },
+      {
+        "id": "c2",
+        "user_id": "friend",
+      },
+    ],
+    "compliance_paused": false,
+    "created_at": "2026-01-01T00:00:00.000Z",
+    "days_active": 30,
+    "description": "Books",
+    "donors": [
+      {
+        "amount": 50,
+        "cause_id": "22222222-2222-2222-2222-222222222222",
+        "created_at": "2026-01-03T00:00:00.000Z",
+        "id": "d1",
+        "is_anonymous": true,
+        "message": null,
+        "name": "Anonymous",
+        "status": "completed",
+        "tip_amount": 0,
+      },
+    ],
+    "end_date": null,
+    "faqs": [],
+    "goal": 1000,
+    "id": "22222222-2222-2222-2222-222222222222",
+    "image": "cover.jpg",
+    "isFollowing": false,
+    "location": null,
+    "multimedia": [],
+    "paused": false,
+    "pledged": 75,
+    "proof_updates": [],
+    "raised": 250,
+    "rejection_reason": null,
+    "sections": [],
+    "shared": 0,
+    "slug": "school",
+    "start_date": null,
+    "status": "approved",
+    "summary": null,
+    "title": "School supplies",
+    "trust_score": {
+      "impact": "B+",
+      "readability": "A",
+      "transparency": "High",
+    },
+    "updated_at": "2026-01-02T00:00:00.000Z",
+    "user": {
+      "is_verified": false,
+      "name": "Anonymous",
+      "profile_photo": null,
+      "username": "ada",
+    },
+    "user_id": "owner",
+    "verified_status": "pending",
+    "video_links": [],
+  },
+  "success": true,
+}
+`;
+
+exports[`PUT mobile cause queues the edit and its sections for review 1`] = `
+{
+  "data": {
+    "category": "Education",
+    "days_active": 10,
+    "end_date": 2026-02-11T00:00:00.000Z,
+    "goal": 2000,
+    "image": "cover.jpg",
+    "location": null,
+    "multimedia": null,
+    "original_cause_id": "22222222-2222-2222-2222-222222222222",
+    "start_date": 2026-02-01T00:00:00.000Z,
+    "status": "pending",
+    "summary": null,
+    "title": "New title",
+    "user_id": "owner",
+    "video_links": [],
+  },
+}
+`;
+
+exports[`PUT mobile cause queues the edit and its sections for review 2`] = `
+{
+  "data": [
+    {
+      "cause_edit_id": "edit",
+      "description": "",
+      "heading": "Why",
+    },
+  ],
+}
+`;
+
+exports[`PUT mobile cause refuses a second pending edit and another user's cause 1`] = `
+{
+  "body": {
+    "error": "You already have a pending edit for this cause.",
+    "success": false,
+  },
+  "status": 400,
+}
+`;
+
+exports[`PUT mobile cause refuses a second pending edit and another user's cause 2`] = `
+{
+  "body": {
+    "error": "Unauthorized to update this cause",
+    "success": false,
+  },
+  "status": 403,
+}
+`;
+
+exports[`PUT mobile cause rejects {"coverImageS3Key":"uploads/causes/other/x.jpg"} 1`] = `
+{
+  "body": {
+    "error": "Invalid cover image upload key",
+    "success": false,
+  },
+  "status": 400,
+}
+`;
+
+exports[`PUT mobile cause rejects {"endDate":"nope"} 1`] = `
+{
+  "body": {
+    "error": "Invalid endDate",
+    "success": false,
+  },
+  "status": 400,
+}
+`;
+
+exports[`PUT mobile cause rejects {"goal":-1} 1`] = `
+{
+  "body": {
+    "error": "Goal must be a positive number",
+    "success": false,
+  },
+  "status": 400,
+}
+`;
+
+exports[`PUT mobile cause rejects {"multimediaS3Keys":"nope"} 1`] = `
+{
+  "body": {
+    "error": "Invalid multimedia upload key",
+    "success": false,
+  },
+  "status": 400,
+}
+`;
+
+exports[`PUT mobile cause rejects {"sections":"nope"} 1`] = `
+{
+  "body": {
+    "error": "Sections must be an array",
+    "success": false,
+  },
+  "status": 400,
+}
+`;
+
+exports[`PUT mobile cause rejects {"startDate":"2026-02-02","endDate":"2026-02-01"} 1`] = `
+{
+  "body": {
+    "error": "endDate must be after startDate",
+    "success": false,
+  },
+  "status": 400,
+}
+`;
+
+exports[`PUT mobile cause rejects {"startDate":"nope"} 1`] = `
+{
+  "body": {
+    "error": "Invalid startDate",
+    "success": false,
+  },
+  "status": 400,
+}
+`;

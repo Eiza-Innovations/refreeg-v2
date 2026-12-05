@@ -8,15 +8,22 @@ import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import { sendOrganizationInvitationEmail } from "@/services/mail";
 import { normalizeOptionalUrl } from "@/lib/url/normalize-optional-url";
+import { after } from "next/server";
+import { organizationVerificationSchema } from "@/lib/schemas/organization-verification.schema";
+import type { OrganizationVerificationInput } from "@/lib/schemas/organization-verification.schema";
+import { notifyVerificationSubmitted } from "@/lib/organizations/organization-mail";
+import { pickCompanyDocKeys } from "@/lib/organizations/documents";
+import {
+  findPrimaryMembership,
+  MANAGER_ROLES,
+} from "@/lib/organizations/membership";
+import { actionErrorMessage } from "@/lib/api/action-error";
+import { updateOrganizationDetails } from "@/lib/organizations/update-details";
+import { createOrganizationSlug } from "@/lib/organizations/slug";
+import type { SaveOrganizationDetailsInput } from "@/types/organization-types";
+import type { OrganizationPreferences } from "@/types/profile-types";
 
-const MANAGER_ROLES = new Set(["owner", "admin"]);
 const INVITATION_ROLES = new Set(["admin", "member", "approver", "viewer"]);
-
-type OrganizationPreferences = {
-  donationNotifications: boolean;
-  teamDigest: boolean;
-  publicProfile: boolean;
-};
 
 const DEFAULT_PREFERENCES: OrganizationPreferences = {
   donationNotifications: true,
@@ -61,16 +68,12 @@ async function requireUser() {
 
 async function requireOrganizationAccess(managersOnly = false) {
   const user = await requireUser();
-  const membership = await prisma.organizationMember.findFirst({
-    where: { userId: user.id },
-    include: { organization: true },
-    orderBy: { joinedAt: "asc" },
-  });
+  const membership = await findPrimaryMembership(user.id);
 
   if (!membership) {
     throw new Error("No organization workspace is linked to this account.");
   }
-  if (managersOnly && !MANAGER_ROLES.has(membership.role)) {
+  if (managersOnly && !MANAGER_ROLES.includes(membership.role)) {
     throw new Error(
       "Only organization owners and admins can make this change.",
     );
@@ -79,10 +82,18 @@ async function requireOrganizationAccess(managersOnly = false) {
   return { user, membership, organization: membership.organization };
 }
 
+function findLatestVerification(organizationId: string) {
+  return prisma.organizationVerification.findFirst({
+    where: { organizationId },
+    orderBy: { createdAt: "desc" },
+    select: { status: true, note: true, createdAt: true },
+  });
+}
+
 export async function getOrganizationWorkspace() {
   try {
     const { membership, organization } = await requireOrganizationAccess();
-    const canManage = MANAGER_ROLES.has(membership.role);
+    const canManage = MANAGER_ROLES.includes(membership.role);
 
     const [members, invitations] = await Promise.all([
       prisma.organizationMember.findMany({
@@ -117,6 +128,7 @@ export async function getOrganizationWorkspace() {
         id: organization.id,
         name: organization.name,
         slug: organization.slug,
+        verificationStatus: organization.verificationStatus,
         adminEmail: organization.adminEmail,
         phone: organization.phone || "",
         address: organization.address || "",
@@ -245,41 +257,6 @@ export async function searchOrganizations(query: string, limit = 4) {
   }));
 }
 
-function createOrganizationSlug(name: string) {
-  const base = name
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 60);
-
-  return `${base || "organization"}-${crypto.randomUUID().slice(0, 8)}`;
-}
-
-export type SaveOrganizationDetailsInput = {
-  name: string;
-  adminEmail: string;
-  organisationType?: string;
-  registrationNumber?: string;
-  country?: string;
-  purpose?: string;
-  contactName?: string;
-  contactRole?: string;
-  phone?: string;
-  address?: string;
-  industry?: string;
-  bio?: string;
-  websiteUrl?: string;
-  instagramUrl?: string;
-  twitterUrl?: string;
-  tiktokUrl?: string;
-  facebookUrl?: string;
-  whatsappNumber?: string;
-  username?: string;
-  preferences?: OrganizationPreferences;
-};
-
 const ORGANIZATION_PURPOSES = new Set(["fundraising", "csr", "both"]);
 
 async function generateOwnerUsername(organizationName: string) {
@@ -309,14 +286,10 @@ export async function updateOrganization(input: SaveOrganizationDetailsInput) {
     if (!session?.user?.id) throw new Error("You must be signed in.");
 
     let organization: any = null;
-    const membership = await prisma.organizationMember.findFirst({
-      where: { userId: session.user.id },
-      include: { organization: true },
-      orderBy: { joinedAt: "asc" },
-    });
+    const membership = await findPrimaryMembership(session.user.id);
 
     if (membership) {
-      if (!MANAGER_ROLES.has(membership.role)) {
+      if (!MANAGER_ROLES.includes(membership.role)) {
         throw new Error(
           "Only organization owners and admins can make this change.",
         );
@@ -425,34 +398,33 @@ export async function updateOrganization(input: SaveOrganizationDetailsInput) {
         },
       });
     } else {
-      await prisma.organization.update({
-        where: { id: organization.id },
-        data: {
-          name,
-          adminEmail,
-          phone: input.phone?.trim() || null,
-          address: input.address?.trim() || null,
-          industry: input.industry?.trim() || null,
-          organisationType: input.organisationType?.trim() || null,
-          registrationNumber,
-          country: input.country?.trim() || null,
-          ...(input.purpose !== undefined
-            ? { purpose: input.purpose || null }
-            : {}),
-          ...(input.contactRole !== undefined
-            ? { contactRole: input.contactRole.trim() || null }
-            : {}),
-          ...(bio !== undefined ? { bio } : {}),
-          ...(websiteUrl !== undefined ? { websiteUrl } : {}),
-          ...(instagramUrl !== undefined ? { instagramUrl } : {}),
-          ...(twitterUrl !== undefined ? { twitterUrl } : {}),
-          ...(tiktokUrl !== undefined ? { tiktokUrl } : {}),
-          ...(facebookUrl !== undefined ? { facebookUrl } : {}),
-          ...(whatsappNumber !== undefined ? { whatsappNumber } : {}),
-          ...(input.preferences !== undefined
-            ? { preferences: mapPreferences(input.preferences) }
-            : {}),
-        },
+      await updateOrganizationDetails(organization, {
+        name,
+        adminEmail,
+        phone: input.phone?.trim() || null,
+        address: input.address?.trim() || null,
+        industry: input.industry?.trim() || null,
+        organisationType: input.organisationType?.trim() || null,
+        ...(input.registrationNumber !== undefined
+          ? { registrationNumber }
+          : {}),
+        country: input.country?.trim() || null,
+        ...(input.purpose !== undefined
+          ? { purpose: input.purpose || null }
+          : {}),
+        ...(input.contactRole !== undefined
+          ? { contactRole: input.contactRole.trim() || null }
+          : {}),
+        ...(bio !== undefined ? { bio } : {}),
+        ...(websiteUrl !== undefined ? { websiteUrl } : {}),
+        ...(instagramUrl !== undefined ? { instagramUrl } : {}),
+        ...(twitterUrl !== undefined ? { twitterUrl } : {}),
+        ...(tiktokUrl !== undefined ? { tiktokUrl } : {}),
+        ...(facebookUrl !== undefined ? { facebookUrl } : {}),
+        ...(whatsappNumber !== undefined ? { whatsappNumber } : {}),
+        ...(input.preferences !== undefined
+          ? { preferences: mapPreferences(input.preferences) }
+          : {}),
       });
     }
 
@@ -510,9 +482,7 @@ export async function updateOrganization(input: SaveOrganizationDetailsInput) {
       success: false as const,
       error: isDatabaseError
         ? "Unable to save the organisation right now. Please try again."
-        : error instanceof Error
-          ? error.message
-          : "Unable to save organization.",
+        : actionErrorMessage(error),
     };
   }
 }
@@ -664,14 +634,24 @@ export async function removeOrganizationMember(memberId: string) {
       throw new Error("The organization owner cannot be removed.");
     }
 
-    await prisma.organizationMember.delete({ where: { id: member.id } });
+    await prisma.$transaction(async (tx) => {
+      await tx.organizationMember.delete({ where: { id: member.id } });
+      const remaining = await tx.organizationMember.count({
+        where: { userId: member.userId },
+      });
+      if (!remaining) {
+        await tx.user.update({
+          where: { id: member.userId },
+          data: { accountType: "individual" },
+        });
+      }
+    });
     revalidatePath("/dashboard/settings/organization");
     return { success: true as const };
   } catch (error) {
     return {
       success: false as const,
-      error:
-        error instanceof Error ? error.message : "Unable to remove member.",
+      error: actionErrorMessage(error),
     };
   }
 }
@@ -813,76 +793,83 @@ export async function saveCsrSetup(input: {
   }
 }
 
-export async function createOrganizationVerification(input: {
-  registrationDocKey: string;
-  directorIdKeys: string[];
-}) {
+export async function createOrganizationVerification(
+  input: OrganizationVerificationInput,
+) {
   try {
     const { user, organization } = await requireOrganizationAccess(true);
 
     if (organization.verificationStatus === "approved") {
       throw new Error("This organisation is already verified.");
     }
-    if (!input.registrationDocKey) {
-      throw new Error("Upload the CAC registration document.");
+
+    const parsed = organizationVerificationSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new Error(
+        parsed.error.issues[0]?.message || "Invalid verification documents.",
+      );
     }
-    if (!input.directorIdKeys.length) {
-      throw new Error("Upload at least one director ID.");
-    }
-    for (const key of [input.registrationDocKey, ...input.directorIdKeys]) {
-      if (!isOwnUploadKey(key, "organizations", user.id)) {
+
+    const { directorIdKeys } = parsed.data;
+    const documents = pickCompanyDocKeys(parsed.data);
+
+    const allKeys = [...Object.values(documents), ...directorIdKeys].filter(
+      (key): key is string => !!key,
+    );
+
+    const privatePrefix = `uploads/organizations/${user.id}/documents/`;
+    for (const key of allKeys) {
+      if (
+        !isOwnUploadKey(key, "organizations", user.id) ||
+        !key.startsWith(privatePrefix)
+      ) {
         throw new Error("Invalid document upload.");
       }
     }
 
-    const latest = await prisma.organizationVerification.findFirst({
-      where: { organizationId: organization.id },
-      orderBy: { createdAt: "desc" },
-    });
-    if (latest?.status === "pending") {
-      throw new Error("A verification is already under review.");
-    }
-
-    await prisma.$transaction([
-      prisma.organizationVerification.create({
+    await prisma.$transaction(async (tx) => {
+      // Conditional claim, so two submissions cannot both pass.
+      const claimed = await tx.organization.updateMany({
+        where: {
+          id: organization.id,
+          verificationStatus: { notIn: ["pending", "approved"] },
+        },
+        data: { verificationStatus: "pending" },
+      });
+      if (!claimed.count) {
+        throw new Error("A verification is already under review.");
+      }
+      await tx.organizationVerification.create({
         data: {
           organizationId: organization.id,
-          registrationDocKey: input.registrationDocKey,
-          directorIdKeys: input.directorIdKeys,
+          ...documents,
+          directorIdKeys,
         },
-      }),
-      prisma.organization.update({
-        where: { id: organization.id },
-        data: { verificationStatus: "pending" },
-      }),
-    ]);
+      });
+    });
 
+    after(() => notifyVerificationSubmitted(organization.id));
     revalidatePath("/organization/verification");
+    revalidatePath("/dashboard/settings/kyc");
     revalidatePath("/onboarding");
     return { success: true as const };
   } catch (error) {
     return {
       success: false as const,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Unable to submit verification.",
+      error: actionErrorMessage(error),
     };
   }
 }
 
 export async function getOrganizationVerification() {
   try {
-    const { organization } = await requireOrganizationAccess();
-    const latest = await prisma.organizationVerification.findFirst({
-      where: { organizationId: organization.id },
-      orderBy: { createdAt: "desc" },
-      select: { status: true, note: true, createdAt: true },
-    });
+    const { membership, organization } = await requireOrganizationAccess();
+    const latest = await findLatestVerification(organization.id);
 
     return {
       success: true as const,
       verificationStatus: organization.verificationStatus,
+      canSubmit: MANAGER_ROLES.includes(membership.role),
       submission: latest
         ? {
             status: latest.status,
@@ -895,11 +882,9 @@ export async function getOrganizationVerification() {
     return {
       success: false as const,
       verificationStatus: null,
+      canSubmit: false,
       submission: null,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Unable to load verification status.",
+      error: actionErrorMessage(error),
     };
   }
 }
@@ -911,11 +896,7 @@ export async function getOrganizationOnboardingSummary() {
       prisma.organizationInvitation.count({
         where: { organizationId: organization.id },
       }),
-      prisma.organizationVerification.findFirst({
-        where: { organizationId: organization.id },
-        orderBy: { createdAt: "desc" },
-        select: { status: true, createdAt: true },
-      }),
+      findLatestVerification(organization.id),
       prisma.user.findUnique({
         where: { id: organization.ownerId },
         select: { username: true },

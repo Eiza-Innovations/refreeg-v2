@@ -4,6 +4,10 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { getVerificationStatus } from "@/actions/users/kyc-actions";
 import { prisma } from "@/lib/prisma";
+import {
+  isOrganizationAccount,
+  ORGANIZATION_KYC_MESSAGE,
+} from "@/lib/organizations/membership";
 
 const ALLOWED_KYC_CALLBACK_HOSTS = new Set([
   "refreeg.com",
@@ -73,6 +77,10 @@ export async function POST(request: NextRequest) {
       body = await request.json();
     } catch {
       body = {};
+    }
+
+    if (await isOrganizationAccount(user!.id)) {
+      return apiError(ORGANIZATION_KYC_MESSAGE, 403);
     }
 
     const existingKyc = await prisma.kyc_verifications.findFirst({

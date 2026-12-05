@@ -1,42 +1,17 @@
 "use server";
 
-import { randomUUID } from "crypto";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
 import { receiptDetailsSchema } from "@/lib/schemas/proof-update.schema";
 import {
-  MAX_PROOF_DOC_BYTES,
   MAX_PROOF_FILES,
-  MAX_PROOF_IMAGE_BYTES,
-  MAX_PROOF_VIDEO_BYTES,
-  mediaKind,
+  MIN_PROOF_DESCRIPTION,
+  PROOF_MILESTONES,
+  toProofMedia,
 } from "@/lib/causes/proof-constants";
-
-async function uploadProofFile(
-  file: File,
-  userId: string,
-  causeId: string,
-): Promise<string> {
-  const ext = file.name.split(".").pop() || "file";
-  const uniqueId = randomUUID();
-  const { uploadToS3, generateS3Key } = await import("@/lib/s3/s3-utils");
-  const s3Key = generateS3Key({
-    entityType: "causes",
-    userId,
-    entityId: causeId,
-    mediaType: file.type.startsWith("video/")
-      ? "videos"
-      : file.type === "application/pdf"
-        ? "documents"
-        : "images",
-    filename: `${uniqueId}_proof.${ext}`,
-  });
-  const buffer = Buffer.from(await file.arrayBuffer());
-  await uploadToS3(buffer, s3Key, file.type);
-  return s3Key;
-}
+import type { ProofMediaEntry } from "@/types/proof-types";
 
 /**
  * Creator submits a fund-use update (milestone-tagged or voluntary).
@@ -52,7 +27,7 @@ export async function submitProofUpdate(formData: FormData) {
 
   const cause = await prisma.cause.findUnique({
     where: { id: causeId },
-    select: { id: true, userId: true, title: true },
+    select: { userId: true },
   });
   if (!cause || cause.userId !== userId) {
     return {
@@ -60,53 +35,25 @@ export async function submitProofUpdate(formData: FormData) {
       error: "You can only post updates for your own campaign.",
     };
   }
-  if (description.length < 20) {
+  if (description.length < MIN_PROOF_DESCRIPTION) {
     return {
       success: false,
-      error:
-        "Please describe how the funds were used (at least 20 characters).",
+      error: `Please describe how the funds were used (at least ${MIN_PROOF_DESCRIPTION} characters).`,
     };
   }
 
-  const media: { type: string; url: string; name: string }[] = [];
+  const media: ProofMediaEntry[] = [];
   for (const item of formData.getAll("media")) {
-    if (typeof item === "string" && item.trim()) {
-      let uploaded: { key?: unknown; name?: unknown };
-      try {
-        uploaded = JSON.parse(item);
-      } catch {
-        return { success: false, error: "Invalid upload." };
-      }
-      if (!isOwnUploadKey(uploaded.key, "causes", userId, causeId)) {
-        return { success: false, error: "Invalid upload." };
-      }
-      const folder = uploaded.key.split("/")[4];
-      const kind =
-        folder === "videos"
-          ? "video"
-          : folder === "documents"
-            ? "document"
-            : "image";
-      const name =
-        typeof uploaded.name === "string" && uploaded.name
-          ? uploaded.name
-          : (uploaded.key.split("/").pop() ?? "file");
-      media.push({ type: kind, url: uploaded.key, name });
-    } else if (item instanceof File && item.size > 0) {
-      const kind = mediaKind(item.type);
-      if (!kind)
-        return { success: false, error: `Unsupported file type: ${item.name}` };
-      const limit =
-        kind === "image"
-          ? MAX_PROOF_IMAGE_BYTES
-          : kind === "document"
-            ? MAX_PROOF_DOC_BYTES
-            : MAX_PROOF_VIDEO_BYTES;
-      if (item.size > limit)
-        return { success: false, error: `${item.name} is too large.` };
-      const url = await uploadProofFile(item, userId, causeId);
-      media.push({ type: kind, url, name: item.name });
+    let uploaded: { key?: unknown; name?: unknown } | null;
+    try {
+      uploaded = JSON.parse(String(item));
+    } catch {
+      return { success: false, error: "Invalid upload." };
     }
+    if (!isOwnUploadKey(uploaded?.key, "causes", userId, causeId)) {
+      return { success: false, error: "Invalid upload." };
+    }
+    media.push(toProofMedia(uploaded.key, uploaded.name));
   }
 
   if (media.length === 0) {
@@ -120,9 +67,7 @@ export async function submitProofUpdate(formData: FormData) {
   }
 
   const milestone =
-    milestoneRaw !== "general" && Number(milestoneRaw) > 0
-      ? Number(milestoneRaw)
-      : null;
+    PROOF_MILESTONES.find((value) => String(value) === milestoneRaw) ?? null;
 
   const details = receiptDetailsSchema.safeParse({
     receiptTitle: String(formData.get("receiptTitle") ?? ""),
@@ -136,80 +81,69 @@ export async function submitProofUpdate(formData: FormData) {
   }
   const receipt = details.data;
 
-  const update = await prisma.campaign_proof_updates.create({
-    data: {
-      cause_id: causeId,
-      user_id: userId,
-      milestone,
-      description,
-      media,
-      receipt_title: receipt.receiptTitle || null,
-      vendor: receipt.vendor || null,
-      receipt_date: receipt.receiptDate ? new Date(receipt.receiptDate) : null,
-      amount: receipt.amount ? Number(receipt.amount.replace(/,/g, "")) : null,
-      invoice_number: receipt.invoiceNumber || null,
-    },
-  });
-
-  const awaitingInfo = await prisma.campaign_proof_updates.findMany({
-    where: { cause_id: causeId, milestone, status: "need_info" },
-    select: { id: true },
-  });
-  if (awaitingInfo.length > 0) {
-    const awaitingIds = awaitingInfo.map((row) => row.id);
-    await prisma.$transaction([
-      prisma.campaign_proof_updates.updateMany({
-        where: { id: { in: awaitingIds } },
-        data: { status: "superseded" },
-      }),
-      prisma.campaign_proof_requirements.updateMany({
-        where: { submitted_update_id: { in: awaitingIds } },
-        data: { submitted_update_id: update.id },
-      }),
-    ]);
-  } else {
-    const requirement = await prisma.campaign_proof_requirements.findFirst({
-      where: {
-        cause_id: causeId,
-        status: "pending",
-        ...(milestone ? { milestone } : {}),
-      },
-      orderBy: { crossed_at: "asc" },
-    });
-
-    if (requirement) {
-      await prisma.campaign_proof_requirements.update({
-        where: { id: requirement.id },
-        data: { status: "submitted", submitted_update_id: update.id },
+  // The receipt and its milestone link must land together.
+  try {
+    await prisma.$transaction(async (tx) => {
+      const update = await tx.campaign_proof_updates.create({
+        data: {
+          cause_id: causeId,
+          user_id: userId,
+          milestone,
+          description,
+          media,
+          receipt_title: receipt.receiptTitle || null,
+          vendor: receipt.vendor || null,
+          receipt_date: receipt.receiptDate
+            ? new Date(receipt.receiptDate)
+            : null,
+          amount: receipt.amount
+            ? Number(receipt.amount.replace(/,/g, ""))
+            : null,
+          invoice_number: receipt.invoiceNumber || null,
+        },
+        select: { id: true },
       });
-    }
+
+      const awaitingInfo = await tx.campaign_proof_updates.findMany({
+        where: { cause_id: causeId, milestone, status: "need_info" },
+        select: { id: true },
+      });
+      if (awaitingInfo.length > 0) {
+        const awaitingIds = awaitingInfo.map((row) => row.id);
+        await tx.campaign_proof_updates.updateMany({
+          where: { id: { in: awaitingIds } },
+          data: { status: "superseded" },
+        });
+        await tx.campaign_proof_requirements.updateMany({
+          where: { submitted_update_id: { in: awaitingIds } },
+          data: { submitted_update_id: update.id },
+        });
+        return;
+      }
+
+      const requirement = await tx.campaign_proof_requirements.findFirst({
+        where: {
+          cause_id: causeId,
+          status: "pending",
+          ...(milestone ? { milestone } : {}),
+        },
+        orderBy: { crossed_at: "asc" },
+        select: { id: true },
+      });
+      if (requirement) {
+        await tx.campaign_proof_requirements.updateMany({
+          where: { id: requirement.id, status: "pending" },
+          data: { status: "submitted", submitted_update_id: update.id },
+        });
+      }
+    });
+  } catch (error) {
+    console.error("[Proof Updates] Submit failed:", error);
+    return { success: false, error: "Could not save your update." };
   }
 
   revalidatePath("/dashboard/admin/receipts");
   revalidatePath("/dashboard/causes");
   revalidatePath(`/campaigns/${causeId}`);
   return { success: true };
-}
-
-/** Public timeline: approved updates only. */
-export async function getApprovedProofUpdates(causeId: string) {
-  return prisma.campaign_proof_updates.findMany({
-    where: { cause_id: causeId, status: "approved" },
-    orderBy: { created_at: "desc" },
-    include: { user: { select: { fullName: true, profilePhoto: true } } },
-  });
-}
-
-/** Drives the dashboard banner: open requirements across the creator's causes. */
-export async function getCreatorComplianceStatus(userId: string) {
-  return prisma.campaign_proof_requirements.findMany({
-    where: {
-      status: { in: ["pending", "submitted"] },
-      cause: { userId },
-    },
-    include: {
-      cause: { select: { id: true, title: true, compliance_paused: true } },
-    },
-    orderBy: { deadline: "asc" },
-  });
 }

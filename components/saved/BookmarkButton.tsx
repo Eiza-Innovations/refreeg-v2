@@ -15,6 +15,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { withQuery } from "@/lib/auth/with-query";
 
 interface Props {
   itemId: string;
@@ -40,7 +41,7 @@ export function BookmarkButton({ itemId, itemType, initialSaved }: Props) {
           title: "Sign in to save campaigns",
           description: "Your shortlist follows you across devices.",
         });
-        router.push(`/auth/signin?redirect=${encodeURIComponent(pathname)}`);
+        router.push(withQuery("/auth/signin", { redirect: pathname }));
       }
       return;
     }

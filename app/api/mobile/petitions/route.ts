@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
 import {
   apiSuccess,
   apiError,
@@ -15,6 +15,8 @@ import {
   invalidateMobileCachePrefix,
 } from "@/lib/api/mobile-cache";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
+import { getOrganizationGate } from "@/lib/organizations/verification-gate";
+import { notifyManagersOfCreation } from "@/lib/organizations/organization-mail";
 import { prisma } from "@/lib/prisma";
 
 function stripPetitionCreatorSecrets(petition: any) {
@@ -76,6 +78,11 @@ export async function POST(request: NextRequest) {
   if (errorResponse) return errorResponse;
 
   try {
+    const organization = await getOrganizationGate(user!.id, "create");
+    if (organization.block) {
+      return apiError(organization.block.message, 403);
+    }
+
     const body = await request.json();
 
     const rawGoal = body.goal ?? body.targetSignatures;
@@ -217,6 +224,7 @@ export async function POST(request: NextRequest) {
       })(),
     ]);
 
+    after(() => notifyManagersOfCreation(user!.id, "petition", body.title));
     invalidateMobileCachePrefix("petitions:");
     return apiSuccess(petition, 201);
   } catch (error: any) {

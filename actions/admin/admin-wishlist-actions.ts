@@ -2,8 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/actions/users/auth-actions";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
-import { logAdminActivity } from "@/actions/admin/database-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
+import { logAdminActivity } from "@/lib/admin/activity-log";
 import { wishlistSharePath } from "@/lib/wishlist/payout";
 import { revalidatePath } from "next/cache";
 

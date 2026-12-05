@@ -52,7 +52,7 @@ jest.mock("@/actions/donations/crypto-actions", () => ({
 }));
 
 jest.mock("@/lib/causes/proof-milestones", () => ({
-  syncMilestoneRequirements: jest.fn(),
+  syncMilestoneRequirementsSafely: jest.fn(),
 }));
 
 jest.mock("@/lib/payments/breet-prepare-checkout", () => ({
@@ -93,6 +93,7 @@ jest.mock("react", () => {
 
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    user: { findUnique: jest.fn() },
     kyc_verifications: {
       findFirst: jest.fn(),
       updateMany: jest.fn(),

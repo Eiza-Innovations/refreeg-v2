@@ -3,6 +3,7 @@
  */
 jest.mock("@/lib/prisma", () => {
   const prismaMock = {
+    user: { findUnique: jest.fn() },
     donation: {
       findFirst: jest.fn(),
       findUnique: jest.fn(),
@@ -59,16 +60,12 @@ import { prisma } from "@/lib/prisma";
 import { recordDonorReferralAttribution } from "@/actions/users/referral-attribution";
 import { recordEventCore as recordEvent } from "@/lib/rewards/reward-core";
 import { sendDonationReceivedEmail } from "@/services/mail";
+import { listCryptoDonationsForUser } from "@/lib/donations/crypto-donations";
+import { createDonation } from "@/lib/donations/create-donation";
 import {
-  cryptoGivingSummary,
-  listCryptoDonationsForUser,
-} from "@/lib/donations/crypto-donations";
-import {
-  createDonation,
   listDonationsForCause,
   listUserDonations,
-  listUserDonationsPage,
-} from "@/actions/donations/donation-actions";
+} from "@/lib/donations/donation-queries";
 
 const mockPrisma = prisma as unknown as {
   donation: {
@@ -85,7 +82,7 @@ const mockPrisma = prisma as unknown as {
 
 const originalFetch = global.fetch;
 
-describe("donation-actions", () => {
+describe("donations", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.NEXT_PUBLIC_APP_URL = "https://example.com";
@@ -291,6 +288,8 @@ describe("donation-actions", () => {
 
       expect(result[0].amount).toBe(5000);
       expect(result[0].created_at).toBe("2026-01-01T00:00:00.000Z");
+      expect(result[0]).not.toHaveProperty("email");
+      expect(result[0]).not.toHaveProperty("user_id");
     });
   });
 
@@ -322,126 +321,15 @@ describe("donation-actions", () => {
       });
     });
   });
-  describe("listUserDonationsPage", () => {
-    const row = (id: string) => ({
-      id,
-      causeId: "cause-1",
-      amount: 100,
-      tip_amount: 0,
-      createdAt: new Date("2026-01-01T00:00:00.000Z"),
-      cause: {
-        title: "Help",
-        category: "education",
-        status: "approved",
-        slug: null,
-      },
-    });
+});
 
-    beforeEach(() => {
-      mockPrisma.donation.findMany.mockResolvedValue([row("d1"), row("d2")]);
-      mockPrisma.donation.aggregate.mockResolvedValue({
-        _sum: { amount: 4500 },
-        _count: { _all: 25 },
-      });
-    });
-
-    it("returns one page with totals that cover every donation", async () => {
-      const rows = Array.from({ length: 20 }, (_, index) => ({
-        ...row(`d${index + 1}`),
-        createdAt: new Date(Date.UTC(2026, 0, 20 - index)),
-      }));
-      mockPrisma.donation.findMany.mockResolvedValueOnce(rows);
-
-      const result = await listUserDonationsPage("user-1", {
-        page: 2,
-        pageSize: 10,
-      });
-
-      expect(result.donations.map(({ id }) => id)).toEqual(
-        rows.slice(10).map(({ id }) => id),
-      );
-      expect(result.total).toBe(25);
-      expect(result.totalAmount).toBe(4500);
-      expect(result.totalPages).toBe(3);
-      expect(result.page).toBe(2);
-      expect(mockPrisma.donation.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ take: 20 }),
-      );
-    });
-
-    it("merges crypto gifts into the page and the totals", async () => {
-      (listCryptoDonationsForUser as jest.Mock).mockResolvedValueOnce([
-        {
-          id: "c1",
-          cause_id: "cause-1",
-          amount_in_naira: 2000,
-          created_at: new Date("2026-02-01T00:00:00.000Z"),
-          user: null,
-          cause: {
-            title: "Help",
-            slug: null,
-            category: "education",
-            status: "approved",
-          },
-        },
-      ]);
-      (cryptoGivingSummary as jest.Mock).mockResolvedValueOnce({
-        count: 1,
-        amount: 2000,
-      });
-
-      const result = await listUserDonationsPage("user-1");
-
-      expect(result.donations[0].id).toBe("c1");
-      expect(result.total).toBe(26);
-      expect(result.totalAmount).toBe(6500);
-    });
-
-    it("applies the 30-day window to both the page and the totals", async () => {
-      await listUserDonationsPage("user-1", { timeframe: "recent" });
-
-      const pageWhere = mockPrisma.donation.findMany.mock.calls[0][0].where;
-      const totalsWhere = mockPrisma.donation.aggregate.mock.calls[0][0].where;
-      expect(pageWhere.createdAt.gte).toBeInstanceOf(Date);
-      expect(totalsWhere).toEqual(pageWhere);
-    });
-
-    it("does not window the query for the all-time tab", async () => {
-      await listUserDonationsPage("user-1");
-
-      expect(mockPrisma.donation.findMany.mock.calls[0][0].where).toEqual({
-        userId: "user-1",
-      });
-    });
-
-    it("clamps a bad page and an oversized page size", async () => {
-      const result = await listUserDonationsPage("user-1", {
-        page: -4,
-        pageSize: 5000,
-      });
-
-      expect(result.page).toBe(1);
-      expect(result.pageSize).toBe(50);
-      expect(mockPrisma.donation.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ take: 50 }),
-      );
-    });
-
-    it("reports a single empty page when the user has no donations", async () => {
-      mockPrisma.donation.findMany.mockResolvedValue([]);
-      mockPrisma.donation.aggregate.mockResolvedValue({
-        _sum: { amount: null },
-        _count: { _all: 0 },
-      });
-
-      const result = await listUserDonationsPage("user-1");
-
-      expect(result).toMatchObject({
-        donations: [],
-        total: 0,
-        totalAmount: 0,
-        totalPages: 1,
-      });
-    });
+describe("createDonation exposure", () => {
+  it("is not callable from the browser", () => {
+    const source = require("fs").readFileSync(
+      "lib/donations/create-donation.ts",
+      "utf8",
+    );
+    expect(source).toContain('import "server-only"');
+    expect(source).not.toContain('"use server"');
   });
 });

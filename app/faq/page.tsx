@@ -4,7 +4,7 @@ import { Metadata } from "next";
 
 import Accountability from "@/components/home/Accountability";
 import { ContractsBand } from "@/components/home/ContractsBand";
-import { AnnouncementMarquee } from "@/components/ui/announcement-marquee";
+import { LiveAnnouncementMarquee } from "@/components/ui/live-announcement-marquee";
 
 import { FaqExplorer } from "./_components/FaqExplorer";
 import { faqCategories } from "./_data/faqs";
@@ -35,7 +35,7 @@ export default function FaqPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
 
-      <FaqExplorer marquee={<AnnouncementMarquee />} />
+      <FaqExplorer marquee={<LiveAnnouncementMarquee />} />
 
       <ContractsBand />
 

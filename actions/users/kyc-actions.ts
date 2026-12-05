@@ -1,5 +1,6 @@
 "use server";
 
+import { notOrganizationAccount } from "@/lib/organizations/membership";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
@@ -13,8 +14,8 @@ import {
   KycVerification,
   PendingReferralRow,
 } from "@/types/kyc-types";
-import { logAdminActivity } from "@/actions/admin/database-actions";
-import { isAdminOrManager } from "../admin/role-actions";
+import { logAdminActivity } from "@/lib/admin/activity-log";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { getCurrentUser } from "./auth-actions";
 import {
   sendKycApprovedEmail,
@@ -335,8 +336,12 @@ async function sendDecisionEmail(
 }
 
 async function applyVerificationOutcome(userId: string, approved: boolean) {
-  await prisma.user.update({
-    where: { id: userId },
+  // An organisation's verified flag comes only from its company review.
+  await prisma.user.updateMany({
+    where: {
+      id: userId,
+      ...notOrganizationAccount,
+    },
     data: { isVerified: approved },
   });
 
@@ -455,6 +460,7 @@ export async function sendKycReminderToUnverifiedUsers(): Promise<{
       where: {
         isVerified: false,
         email: { not: null },
+        ...notOrganizationAccount,
       },
       select: { id: true, email: true, fullName: true },
     });

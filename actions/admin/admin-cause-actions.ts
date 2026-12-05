@@ -1,12 +1,14 @@
 "use server";
 
+import { syncMilestoneRequirementsSafely } from "@/lib/causes/proof-milestones";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth/auth";
-import { isAdminOrManager } from "./role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { DISCOVER_CACHE_TAG } from "@/lib/causes/discover-constants";
 import { sendCauseRejectedEmailForUser } from "@/services/mail";
+import { logAdminActivity } from "@/lib/admin/activity-log";
 import { recordReviewDecision } from "@/lib/admin/review-decisions";
 import {
   allocateUniqueCauseSlug,
@@ -340,6 +342,8 @@ export async function updateCauseStatus(
           where: { id: pendingEdit.id },
         });
       });
+      // A lower goal can put money already raised past a proof milestone.
+      await syncMilestoneRequirementsSafely(causeId);
     } else {
       const cause = await prisma.cause.findUnique({
         where: { id: causeId },
@@ -436,6 +440,11 @@ export async function updateCauseStatus(
     decision: status,
     editReview,
   });
+
+  await logAdminActivity(
+    status === "approved" ? "approve-cause" : "reject-cause",
+    session.user.id,
+  );
 
   revalidatePath("/dashboard/admin/causes");
   revalidateTag(DISCOVER_CACHE_TAG);

@@ -12,6 +12,7 @@ jest.mock("@/actions/users/kyc-actions", () => ({
 
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    user: { findUnique: jest.fn() },
     kyc_verifications: {
       findFirst: jest.fn(),
       create: jest.fn(),

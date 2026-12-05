@@ -2,13 +2,17 @@ import { notFound, redirect } from "next/navigation";
 import { getCause } from "@/actions/causes/cause-actions";
 import { auth } from "@/lib/auth/auth";
 import { getProfile } from "@/actions/users/profile-actions";
-import { listDonationsForCause } from "@/actions/donations/donation-actions";
+import { listDonationsForCause } from "@/lib/donations/donation-queries";
 import { listCommentsForCause } from "@/actions/causes/comment-actions";
-import { getApprovedProofUpdates } from "@/actions/causes/proof-update-actions";
+import { listApprovedProofUpdates } from "@/lib/causes/proof-updates";
+import {
+  listOpenProofRequirements,
+  pendingMilestonesFor,
+} from "@/lib/causes/proof-compliance";
 import CampaignQualityLab from "@/app/campaign/_components/campaign-quality-lab";
 import { causePublicPath } from "@/lib/causes/slug";
 import { CausePausedNotice } from "@/components/causes/CausePausedNotice";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { FunnelStepBeacon } from "@/components/causes/FunnelStepBeacon";
 import { isUuid } from "@/lib/uuid";
 
@@ -59,7 +63,7 @@ export default async function CauseDetailPage({
     listDonationsForCause(cause.id),
     listCommentsForCause(cause.id),
     auth(),
-    getApprovedProofUpdates(cause.id),
+    listApprovedProofUpdates(cause.id),
   ]);
 
   const user = session?.user;
@@ -80,10 +84,15 @@ export default async function CauseDetailPage({
     }
   }
 
-  const [myprofile, creatorProfile] = await Promise.all([
-    user ? getProfile(user.id as string) : Promise.resolve(undefined),
-    getProfile(cause.user_id),
-  ]);
+  const ownerPendingMilestones =
+    isOwner && cause.status === "approved"
+      ? pendingMilestonesFor(
+          await listOpenProofRequirements(cause.user_id),
+          cause.id,
+        )
+      : undefined;
+
+  const myprofile = user ? await getProfile(user.id as string) : undefined;
 
   const profile = {
     email: myprofile?.email || "",
@@ -100,9 +109,9 @@ export default async function CauseDetailPage({
         donors={donors}
         comments={comments}
         profile={profile}
-        creatorHasWallet={!!creatorProfile?.solana_wallet}
         currentUserId={user?.id}
         proofUpdates={proofUpdates}
+        ownerPendingMilestones={ownerPendingMilestones}
       />
     </>
   );

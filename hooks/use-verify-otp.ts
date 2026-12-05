@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { signIn } from "next-auth/react";
 import { toast } from "sonner";
 import { useRouter } from "nextjs-toploader/app";
+import { withQuery } from "@/lib/auth/with-query";
 import type { VerifyOtpOptions } from "@/types/auth-types";
 
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -31,9 +32,7 @@ export function useVerifyOtp({ email, redirect }: VerifyOtpOptions) {
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
 
   const signinUrl = () =>
-    `/auth/signin?email=${encodeURIComponent(email)}&verified=true${
-      redirect ? `&redirect=${encodeURIComponent(redirect)}` : ""
-    }`;
+    withQuery("/auth/signin", { email, verified: "true", redirect });
 
   useEffect(() => {
     if (!email) router.push("/auth/signup");
@@ -63,11 +62,7 @@ export function useVerifyOtp({ email, redirect }: VerifyOtpOptions) {
         toast.error("Auto-login failed, please sign in manually.");
         return router.push(signinUrl());
       }
-      router.push(
-        redirect
-          ? `/onboarding?redirect=${encodeURIComponent(redirect)}`
-          : "/onboarding",
-      );
+      router.push(withQuery("/onboarding", { redirect }));
     },
 
     onError: () => setOtpCode(""),

@@ -17,6 +17,7 @@ import {
   Shield,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { withQuery } from "@/lib/auth/with-query";
 
 type NavItem = {
   title: string;
@@ -105,7 +106,7 @@ export function AppShellNav({
     const active = isPathActive(pathname, item.href);
     const locked = item.requiresAuth && !isAuthenticated;
     const href = locked
-      ? `/auth/signin?redirect=${encodeURIComponent(item.href)}`
+      ? withQuery("/auth/signin", { redirect: item.href })
       : item.href;
     const Icon = item.icon;
 

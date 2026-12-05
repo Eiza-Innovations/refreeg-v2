@@ -3,7 +3,7 @@
  */
 jest.mock("@/lib/auth/auth", () => ({ auth: jest.fn() }));
 
-jest.mock("@/actions/admin/role-actions", () => ({
+jest.mock("@/lib/auth/admin-auth", () => ({
   isAdminOrManager: jest.fn(),
 }));
 
@@ -27,7 +27,7 @@ jest.mock("@/services/mail", () => ({
 }));
 
 import { auth } from "@/lib/auth/auth";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
+import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/prisma";
 import {
   sendProofUpdateRejectedEmail,

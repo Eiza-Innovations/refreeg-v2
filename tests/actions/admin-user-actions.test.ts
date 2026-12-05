@@ -7,9 +7,6 @@ jest.mock("@/lib/auth/auth", () => ({
 
 jest.mock("@/lib/auth/admin-auth", () => ({
   getUserRole: jest.fn(),
-}));
-
-jest.mock("@/actions/admin/role-actions", () => ({
   isAdminOrManager: jest.fn(),
 }));
 
@@ -35,8 +32,7 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { auth } from "@/lib/auth/auth";
-import { getUserRole } from "@/lib/auth/admin-auth";
-import { isAdminOrManager } from "@/actions/admin/role-actions";
+import { getUserRole, isAdminOrManager } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import {

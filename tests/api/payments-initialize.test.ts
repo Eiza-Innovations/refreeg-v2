@@ -182,6 +182,7 @@ describe("POST /api/payments/initialize", () => {
   });
 
   it("skips Flutterwave subaccount creation when the user already has an id", async () => {
+    process.env.PAYSTACK_DISABLED = "true";
     process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_fallback";
     (prisma.cause.findUnique as jest.Mock).mockResolvedValue({
       userId: "user-123",
@@ -202,16 +203,18 @@ describe("POST /api/payments/initialize", () => {
         amount: 5000,
         email: "test@example.com",
         causeId: "cause-123",
-        paymentProvider: "flutterwave",
         subaccounts: [],
       }),
     } as any;
 
     const res = await POST(req);
+    const json = await res.json();
 
     expect(res.status).toBe(200);
+    expect(json.provider).toBe("flutterwave");
     expect(Flutterwave.createSubaccount).not.toHaveBeenCalled();
     expect(prisma.user.update).not.toHaveBeenCalled();
+    delete process.env.PAYSTACK_DISABLED;
     delete process.env.FLUTTERWAVE_SECRET_KEY;
   });
 
@@ -310,5 +313,96 @@ describe("POST /api/payments/initialize", () => {
       json: jest.fn().mockResolvedValue({}),
     } as any);
     expect(blocked.status).toBe(429);
+  });
+
+  it("auto-selects flutterwave for international donations when both providers are ready", async () => {
+    delete process.env.PAYSTACK_DISABLED;
+    process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_flw";
+
+    (prisma.cause.findUnique as jest.Mock).mockResolvedValue({
+      userId: "user-123",
+      compliance_paused: false,
+      status: "approved",
+      deleted_at: null,
+    });
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: "user-123",
+      accountNumber: "1234567890",
+      bankName: "Access Bank",
+      fullName: "Test User",
+      subAccountCode: "ACCT_paystack123",
+      flutterwaveSubAccountId: "RS_flw123",
+    });
+
+    const res = await POST({
+      headers: new Headers({ "x-forwarded-for": "198.51.100.90" }),
+      json: jest.fn().mockResolvedValue({
+        amount: 5000,
+        email: "donor@example.com",
+        causeId: "cause-123",
+        isInternational: true,
+      }),
+    } as any);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.provider).toBe("flutterwave");
+    expect(initializeTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentProvider: "flutterwave" }),
+      "flutterwave",
+    );
+
+    delete process.env.FLUTTERWAVE_SECRET_KEY;
+  });
+
+  it("fails over silently to flutterwave when paystack initialization throws", async () => {
+    delete process.env.PAYSTACK_DISABLED;
+    process.env.FLUTTERWAVE_SECRET_KEY = "sk_test_flw";
+
+    (prisma.cause.findUnique as jest.Mock).mockResolvedValue({
+      userId: "user-123",
+      compliance_paused: false,
+      status: "approved",
+      deleted_at: null,
+    });
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: "user-123",
+      accountNumber: "1234567890",
+      bankName: "Access Bank",
+      fullName: "Test User",
+      subAccountCode: "ACCT_paystack123",
+      flutterwaveSubAccountId: "RS_flw123",
+    });
+
+    (initializeTransaction as jest.Mock)
+      .mockRejectedValueOnce(new Error("Paystack timeout"))
+      .mockResolvedValueOnce({ status: "success", reference: "flw_ref_123" });
+
+    const res = await POST({
+      headers: new Headers({ "x-forwarded-for": "198.51.100.91" }),
+      json: jest.fn().mockResolvedValue({
+        amount: 5000,
+        email: "donor@example.com",
+        causeId: "cause-123",
+        isInternational: false,
+      }),
+    } as any);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.provider).toBe("flutterwave");
+    expect(initializeTransaction).toHaveBeenCalledTimes(2);
+    expect(initializeTransaction).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ paymentProvider: "paystack" }),
+      "paystack",
+    );
+    expect(initializeTransaction).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ paymentProvider: "flutterwave" }),
+      "flutterwave",
+    );
+
+    delete process.env.FLUTTERWAVE_SECRET_KEY;
   });
 });
