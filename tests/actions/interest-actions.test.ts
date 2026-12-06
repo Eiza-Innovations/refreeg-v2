@@ -8,7 +8,7 @@ jest.mock("@/lib/prisma", () => ({
 
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 
-jest.mock("@/actions/causes/cause-actions", () => ({
+jest.mock("@/actions/causes/cause-list-actions", () => ({
   listCauses: jest.fn(),
   countCauses: jest.fn(),
   countCausesByCategory: jest.fn(),
@@ -23,7 +23,7 @@ import {
   listCauses,
   countCauses,
   countCausesByCategory,
-} from "@/actions/causes/cause-actions";
+} from "@/actions/causes/cause-list-actions";
 
 const mockListCauses = listCauses as jest.Mock;
 const mockCountByCategory = countCausesByCategory as jest.Mock;

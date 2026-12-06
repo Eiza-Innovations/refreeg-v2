@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 // listCauses/listPetitions are callable from the browser.
-import { listCauses, countCauses } from "@/actions/causes/cause-actions";
+import { listCauses, countCauses } from "@/actions/causes/cause-list-actions";
 import {
   listPetitions,
   countPetitions,

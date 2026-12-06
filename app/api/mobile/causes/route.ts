@@ -6,7 +6,7 @@ import {
   handleCorsPreflight,
 } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
-import { listCauses, countCauses } from "@/actions/causes/cause-actions";
+import { listCauses, countCauses } from "@/actions/causes/cause-list-actions";
 import { getBlockedUserIds } from "@/lib/moderation/moderation-service";
 import {
   hasBankDetails,

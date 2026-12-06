@@ -88,18 +88,19 @@ import {
   removeCause,
 } from "@/lib/causes/remove-cause";
 import { warmCauseImage } from "@/lib/media/cause-image-render";
+import { createCause, updateCause } from "@/actions/causes/cause-actions";
+import { getCause } from "@/actions/causes/cause-detail-actions";
 import {
-  getCause,
-  createCause,
-  updateCause,
   listCauses,
   countCauses,
+  getUserCauses,
+} from "@/actions/causes/cause-list-actions";
+import {
   updateCauseStatus,
   getCauseEdits,
-  getUserCauses,
   deleteCause,
   updateCauseTrustMetrics,
-} from "@/actions/causes/cause-actions";
+} from "@/actions/causes/cause-moderation-actions";
 import { resolveDeviceCampaignLocation } from "@/lib/locations/campaign-location";
 
 const VALID_UUID = "550e8400-e29b-41d4-a716-446655440000";

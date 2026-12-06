@@ -1,5 +1,5 @@
 import { getProfileByUsername } from "@/actions/users/profile-actions";
-import { getUserCauses } from "@/actions/causes/cause-actions";
+import { getUserCauses } from "@/actions/causes/cause-list-actions";
 import { listUserDonations } from "@/lib/donations/donation-queries";
 import { getUserPetitions } from "@/actions/petitions/petition-actions";
 import {

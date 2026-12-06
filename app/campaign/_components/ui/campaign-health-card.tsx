@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { P, Span } from "@/components/marketing/Typography";
 import { SupportErrorCta } from "@/components/engagement/SupportErrorCta";
-import { followCampaign } from "@/actions/causes/cause-actions";
+import { followCampaign } from "@/actions/causes/cause-engagement-actions";
 import type { Donor } from "@/types/campaign-view-types";
 import { fadeUp } from "@/lib/causes/campaign-constants";
 import { withQuery } from "@/lib/auth/with-query";
