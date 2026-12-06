@@ -75,7 +75,7 @@ export function DiscoverSearchResults({
                     key={item.id}
                     item={item}
                     query={query}
-                    onSelect={() => selectCause(item.id)}
+                    onSelect={() => selectCause(item)}
                   />
                 ))}
               </CommandGroup>

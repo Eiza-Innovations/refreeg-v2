@@ -3,8 +3,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { useDiscoverSearch } from "@/hooks/use-discover-search";
 
+const mockPush = jest.fn();
 jest.mock("nextjs-toploader/app", () => ({
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: mockPush }),
 }));
 
 const searchResponse = (overrides: Record<string, unknown> = {}) => ({
@@ -151,5 +152,15 @@ describe("useDiscoverSearch (GET /api/search)", () => {
     expect(result.current.loading).toBe(false);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a selected campaign by its slug, or by id without one", () => {
+    const { result } = renderSearch();
+
+    act(() => result.current.selectCause({ id: "c1", slug: "clean-water" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/campaigns/clean-water");
+
+    act(() => result.current.selectCause({ id: "c2", slug: null }));
+    expect(mockPush).toHaveBeenLastCalledWith("/campaigns/c2");
   });
 });

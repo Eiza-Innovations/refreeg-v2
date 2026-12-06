@@ -31,6 +31,8 @@ export interface DiscoverFilters {
 export interface DiscoverItem {
   type: "campaign" | "petition";
   id: string;
+  /** Campaigns only; null for petitions and campaigns without a slug. */
+  slug: string | null;
   title: string;
   image: string | null;
   orgName: string;
