@@ -7,7 +7,7 @@ import {
   MessageCircleMore,
   RefreshCcw,
 } from "lucide-react";
-import { Heading, Lead } from "@/components/marketing/Typography";
+import { Heading, Lead, P, Span } from "@/components/marketing/Typography";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { Card } from "@/components/ui/card";
@@ -26,9 +26,9 @@ export function SupportErrorCta({
   return (
     <Card variant="surface" className={cn(compact ? "p-5" : "p-6 sm:p-8")}>
       <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ink text-lime">
+        <Span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ink text-lime">
           <LifeBuoy className="h-5 w-5" />
-        </span>
+        </Span>
         <div className="space-y-2">
           <Heading as="h2" size="panel">
             {title}
@@ -55,12 +55,12 @@ export function SupportErrorCta({
           className="group rounded-xl border border-hairline bg-surface p-4 transition hover:border-ink/40 hover:shadow-card"
         >
           <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-ink">Follow us on X</p>
+            <P className="text-sm font-semibold text-ink">Follow us on X</P>
             <ExternalLink className="h-4 w-4 text-ink/50 transition group-hover:text-ink" />
           </div>
-          <p className="mt-2 text-sm text-ink/60">
+          <P className="mt-2 text-sm text-ink/60">
             Get platform updates and support announcements.
-          </p>
+          </P>
         </Link>
 
         <Link
@@ -70,12 +70,12 @@ export function SupportErrorCta({
           className="group rounded-xl border border-blue-accent/30 bg-blue-accent/10 p-4 transition hover:border-blue-accent hover:shadow-card"
         >
           <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-ink">Join Telegram</p>
+            <P className="text-sm font-semibold text-ink">Join Telegram</P>
             <MessageCircleMore className="h-4 w-4 text-blue-accent" />
           </div>
-          <p className="mt-2 text-sm text-ink/70">
+          <P className="mt-2 text-sm text-ink/70">
             Reach the community and customer support team faster.
-          </p>
+          </P>
         </Link>
       </div>
 
