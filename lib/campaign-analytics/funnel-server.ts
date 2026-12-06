@@ -7,6 +7,19 @@ const isDuplicate = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
   error.code === "P2002";
 
+const isPaid = (status?: string) =>
+  status === "success" || status === "successful";
+
+const FAILURE_STATUSES = new Set([
+  "failed",
+  "abandoned",
+  "declined",
+  "reversed",
+  "cancelled",
+  "expired",
+  "error",
+]);
+
 export async function recordFunnelEvent(
   input: FunnelEventInput & { userId: string | null; userAgent: string | null },
 ) {
@@ -42,24 +55,29 @@ export async function recordFunnelEvent(
   }
 }
 
-/** Closes the funnel for a payment started on the web: paid, or failed with a reason. */
 export async function recordPaymentOutcome(
   reference: string,
   data: { status?: string; channel?: string; gateway_response?: string },
 ) {
-  const started = await prisma.campaign_funnel_events.findFirst({
-    where: { reference, step: "payment" },
-    orderBy: { created_at: "desc" },
-  });
-  if (!started) return;
-
-  const paid = data.status === "success";
+  if (!reference) return;
   try {
+    const started = await prisma.campaign_funnel_events.findFirst({
+      where: { reference, step: "payment" },
+      orderBy: { created_at: "desc" },
+    });
+    if (!started) return;
+
+    const paid = isPaid(data.status);
+    const failed = FAILURE_STATUSES.has(data.status ?? "");
+    if (!paid && !failed) return;
+
+    const outcomeStep = paid ? "paid" : "failed";
+
     await prisma.campaign_funnel_events.create({
       data: {
         cause_id: started.cause_id,
         session_id: started.session_id,
-        step: paid ? "paid" : "failed",
+        step: outcomeStep,
         reason: paid ? null : failureReason(data),
         device: started.device,
         amount: started.amount,
@@ -69,6 +87,7 @@ export async function recordPaymentOutcome(
       },
     });
   } catch (error) {
-    if (!isDuplicate(error)) throw error;
+    if (!isDuplicate(error))
+      console.error("Funnel outcome not recorded:", error);
   }
 }

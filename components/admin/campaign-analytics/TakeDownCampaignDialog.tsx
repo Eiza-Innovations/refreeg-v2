@@ -28,7 +28,6 @@ import { useToast } from "@/hooks/use-toast";
 import { useValidator } from "@/hooks/use-validator";
 import { useRefreshCampaignAnalytics } from "@/hooks/use-campaign-analytics";
 import { useRefreshAdminShell } from "@/hooks/use-admin-shell";
-import { TakedownFundsField } from "@/components/admin/campaign-analytics/TakedownFundsField";
 import { takeDownCampaign } from "@/actions/admin/campaign-moderation-actions";
 import { takedownReasonOptions } from "@/lib/options/campaign-analytics.options";
 import {
@@ -52,7 +51,6 @@ export function TakeDownCampaignDialog({
   const [form, setForm] = useState({
     causeId: campaign.id,
     reason: "" as TakedownCampaignInput["reason"] | "",
-    funds: "refund" as TakedownCampaignInput["funds"],
     suspendCreator: true,
     notifyDonors: true,
     note: "",
@@ -71,20 +69,20 @@ export function TakeDownCampaignDialog({
   const { toast } = useToast();
   const refreshAnalytics = useRefreshCampaignAnalytics();
   const refreshAdminShell = useRefreshAdminShell();
-  const donorsLabel = `${campaign.donors} donor${campaign.donors === 1 ? "" : "s"}`;
 
   const takedownMutation = useMutation({
     mutationFn: () => takeDownCampaign(form as TakedownCampaignInput),
-    onSuccess: ({ error }) => {
+    onSuccess: ({ error, data }) => {
       if (error) {
         setSubmitError(error);
         return;
       }
+      const notified = data?.donorsNotified ?? 0;
       toast({
         title:
-          form.funds === "refund"
-            ? `Campaign taken down · refund queued for ${donorsLabel}`
-            : "Campaign taken down · funds held for investigation",
+          notified > 0
+            ? `Campaign taken down · ${notified} donor${notified === 1 ? "" : "s"} notified`
+            : "Campaign taken down",
       });
       refreshAnalytics();
       refreshAdminShell();
@@ -140,13 +138,6 @@ export function TakeDownCampaignDialog({
             </Select>
             <FieldError message={errors.reason} />
           </div>
-
-          <TakedownFundsField
-            value={form.funds}
-            onChange={(value) => setFormFields("funds", value)}
-            donors={campaign.donors}
-            raised={campaign.raised}
-          />
 
           <div className="space-y-2.5">
             <label className="flex items-center gap-3 text-sm text-ink">

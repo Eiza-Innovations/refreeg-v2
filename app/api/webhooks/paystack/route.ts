@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSubscription } from "@/actions";
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
 import { webhookStatusForCharge } from "@/lib/payments/webhook-outcomes";
+import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";
 import crypto from "crypto";
 
 interface PaystackWebhookData {
@@ -92,6 +93,8 @@ export async function POST(request: Request) {
             { status: 400 },
           );
         }
+
+        await recordPaymentOutcome(reference, { status: "success" });
 
         const result = await processSuccessfulCharge(reference);
         if (result.ok) {

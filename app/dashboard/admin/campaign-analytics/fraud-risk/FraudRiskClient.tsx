@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AnalyticsHeader } from "@/components/admin/campaign-analytics/AnalyticsHeader";
 import { KpiCard } from "@/components/admin/campaign-analytics/KpiCard";
 import { RiskDetailSheet } from "@/components/admin/campaign-analytics/RiskDetailSheet";
+import { SkeletonTableBody } from "@/components/admin/campaign-analytics/SkeletonTableBody";
 import { useFraudRisk } from "@/hooks/use-campaign-analytics";
 import { downloadCsv } from "@/lib/download-csv";
 import {
@@ -45,7 +46,7 @@ export function FraudRiskClient() {
         "Signals",
         "Raised",
         "Donors",
-        "Frozen",
+        "Paused",
       ],
       rows.map((row) => [
         row.title,
@@ -64,12 +65,14 @@ export function FraudRiskClient() {
       <AnalyticsHeader
         crumb="Fraud risk"
         title="Fraud risk indicators"
-        description={`Scored hourly from ${RISK_SIGNAL_COUNT} signals. ${RISK_HIGH}+ is high risk; open a campaign to freeze or take it down.`}
+        description={`Scores are calculated from ${RISK_SIGNAL_COUNT} signals and cached for up to 1 hour. ${RISK_HIGH}+ is high risk; open a campaign to freeze or take it down.`}
         showPeriod={false}
-        onExport={rows.length ? handleExport : undefined}
+        onExport={
+          rows.length && !risk.isPlaceholderData ? handleExport : undefined
+        }
       />
 
-      {risk.error ? (
+      {risk.visibleError ? (
         <EmptyState
           variant="page"
           className="py-16"
@@ -89,13 +92,13 @@ export function FraudRiskClient() {
                 <KpiCard
                   label="Scored campaigns"
                   value={risk.data.scored.toLocaleString()}
-                  chip="hourly"
+                  chip="cached 1h"
                   chipVariant="blue"
                 />
                 <KpiCard
                   label={`High risk, ${RISK_HIGH}+`}
                   value={String(high.length)}
-                  chip={`${high.filter((row) => row.frozen).length} frozen`}
+                  chip={`${high.filter((row) => row.frozen).length} paused`}
                   chipVariant="critical"
                 />
                 <KpiCard
@@ -117,14 +120,14 @@ export function FraudRiskClient() {
           <Card variant="surface" className="overflow-hidden py-0">
             <CardContent className="p-0">
               {!risk.data ? (
-                <Skeleton className="m-4 h-64" />
+                <SkeletonTableBody columns={4} rows={10} />
               ) : rows.length === 0 ? (
                 <EmptyState
                   variant="page"
                   className="py-16"
                   icon={<ShieldCheck className="h-7 w-7" />}
                   title="No risky campaigns"
-                  description={`No live campaign scores ${RISK_MEDIUM} or higher right now. Cleared campaigns stay off this list for 30 days.`}
+                  description={`No campaign scores ${RISK_MEDIUM} or higher right now. Cleared campaigns stay off this list for 30 days.`}
                 />
               ) : (
                 <DataTable
