@@ -18,7 +18,7 @@ export default function WalletPage() {
       emptyStateDescription="Wallet is on its way. In the meantime, manage your payout details from Settings."
       action={
         <Button asChild variant="ink" className="rounded-xl">
-          <Link href="/dashboard/settings/bank">Manage payout details</Link>
+          <Link href="/dashboard/payouts">Manage payout details</Link>
         </Button>
       }
     />

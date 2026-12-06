@@ -1,49 +1,16 @@
 "use client";
 
 import React from "react";
-import { ErrorPageLayout } from "@/components/engagement/ErrorPageLayout";
-import { SupportErrorCta } from "@/components/engagement/SupportErrorCta";
+import { PageErrorScreen } from "@/components/engagement/PageErrorScreen";
 import { reportClientError } from "@/lib/api/client-error-reporter";
+import {
+  errorMessageOf,
+  reloadOnceForStaleChunk,
+} from "@/lib/errors/chunk-load";
 import type {
   SupportBoundaryProps,
   SupportBoundaryState,
 } from "@/types/support-types";
-
-function getErrorMessage(error: unknown) {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  if (typeof error === "string") {
-    return error;
-  }
-
-  return "Something went wrong. Please try again.";
-}
-
-const CHUNK_RELOAD_KEY = "refreeg:chunk-reload-attempted";
-
-function isChunkLoadError(error: unknown): boolean {
-  const message = getErrorMessage(error);
-  return (
-    (error instanceof Error && error.name === "ChunkLoadError") ||
-    /Loading chunk [\d]+ failed/i.test(message) ||
-    /Failed to fetch dynamically imported module/i.test(message) ||
-    /Importing a module script failed/i.test(message)
-  );
-}
-
-function reloadOnceForStaleChunk(error: unknown): boolean {
-  if (!isChunkLoadError(error)) return false;
-  try {
-    if (sessionStorage.getItem(CHUNK_RELOAD_KEY)) return false;
-    sessionStorage.setItem(CHUNK_RELOAD_KEY, "1");
-  } catch {
-    return false;
-  }
-  window.location.reload();
-  return true;
-}
 
 export class GlobalSupportBoundary extends React.Component<
   SupportBoundaryProps,
@@ -57,7 +24,7 @@ export class GlobalSupportBoundary extends React.Component<
   static getDerivedStateFromError(error: unknown): SupportBoundaryState {
     return {
       hasError: true,
-      errorMessage: getErrorMessage(error),
+      errorMessage: errorMessageOf(error),
     };
   }
 
@@ -69,7 +36,7 @@ export class GlobalSupportBoundary extends React.Component<
   ) {
     if (reloadOnceForStaleChunk(error)) return;
     reportClientError(error, { type });
-    console.error(`[Background Error] ${getErrorMessage(error)}`, {
+    console.error(`[Background Error] ${errorMessageOf(error)}`, {
       url: window.location.href,
       timestamp: new Date().toISOString(),
       error,
@@ -91,7 +58,7 @@ export class GlobalSupportBoundary extends React.Component<
       type: "react",
       componentStack: errorInfo.componentStack,
     });
-    console.error(`[React Error] ${getErrorMessage(error)}`, {
+    console.error(`[React Error] ${errorMessageOf(error)}`, {
       url: window.location.href,
       timestamp: new Date().toISOString(),
       componentStack: errorInfo.componentStack,
@@ -100,9 +67,6 @@ export class GlobalSupportBoundary extends React.Component<
   }
 
   componentDidMount() {
-    try {
-      sessionStorage.removeItem(CHUNK_RELOAD_KEY);
-    } catch {}
     window.addEventListener("error", this.handleWindowError);
     window.addEventListener(
       "unhandledrejection",
@@ -120,19 +84,7 @@ export class GlobalSupportBoundary extends React.Component<
 
   render() {
     if (this.state.hasError) {
-      return (
-        <ErrorPageLayout>
-          <SupportErrorCta
-            title="We hit an error loading this page"
-            description="Please follow us on X and join our Telegram community for customer support while we sort this out."
-            errorMessage={this.state.errorMessage}
-            onRetry={() => {
-              window.location.href = "/";
-            }}
-            retryLabel="Go home"
-          />
-        </ErrorPageLayout>
-      );
+      return <PageErrorScreen errorMessage={this.state.errorMessage} />;
     }
 
     return this.props.children;
