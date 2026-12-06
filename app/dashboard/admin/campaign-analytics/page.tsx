@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { CampaignOverviewClient } from "./CampaignOverviewClient";
-import { CampaignOverviewSkeleton } from "@/components/admin/campaign-analytics/CampaignAnalyticsSkeleton";
+import { CampaignOverviewSkeleton } from "@/components/admin/campaign-analytics/CampaignOverviewSkeleton";
 
 export const metadata = { title: "Campaign analytics" };
 

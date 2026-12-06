@@ -8,16 +8,17 @@ import {
   getFraudRisk,
   getFundingVelocity,
 } from "@/actions/admin/campaign-analytics-actions";
-import type { AnalyticsPeriod } from "@/types/campaign-analytics-types";
+import type {
+  AnalyticsPeriod,
+  AnalyticsActionResult,
+} from "@/types/campaign-analytics-types";
 
 const ANALYTICS_KEY = "campaign-analytics";
 const periods = ["day", "month", "year"] as const;
 
-type ActionResult<T> = { data: T | null; error: string | null };
-
 export function useAnalyticsQuery<T>(
   key: unknown[],
-  load: () => Promise<ActionResult<T>>,
+  load: () => Promise<AnalyticsActionResult<T>>,
   enabled = true,
 ) {
   const query = useQuery({
@@ -26,13 +27,13 @@ export function useAnalyticsQuery<T>(
     staleTime: 60_000,
     enabled,
   });
+  const error = query.data?.error ?? query.error?.message ?? null;
   return {
     data: query.data?.data ?? null,
     isLoading: query.isPending,
-    isFetching: query.isFetching,
     isPlaceholderData: query.isPlaceholderData,
-    isError: query.isError,
-    error: query.data?.error ?? query.error?.message ?? null,
+    error,
+    visibleError: query.isPlaceholderData ? null : error,
     refetch: query.refetch,
   };
 }

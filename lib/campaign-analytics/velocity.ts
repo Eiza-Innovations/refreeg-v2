@@ -1,5 +1,9 @@
 import { DAY_MS } from "@/lib/campaign-analytics/period";
-import type { VelocityForecast } from "@/types/campaign-analytics-types";
+import type {
+  Gift,
+  VelocityForecastInput,
+  VelocityForecastResult,
+} from "@/types/campaign-analytics-types";
 
 export const FORECAST_DAYS = 14;
 
@@ -16,13 +20,31 @@ export function liveDaysIn(
   return Math.max(0, Math.ceil((end - start) / DAY_MS));
 }
 
-export function forecastFor(row: {
-  raised: number;
-  goal: number;
-  daysLeft: number | null;
-  trailingDaily: number;
-  ageDays: number;
-}): { forecast: VelocityForecast; shortBy: number } {
+export function sumIn(gifts: readonly Gift[], from: Date, to: Date): number {
+  return gifts.reduce(
+    (sum, gift) =>
+      gift.createdAt >= from && gift.createdAt < to ? sum + gift.amount : sum,
+    0,
+  );
+}
+
+export function perDayIn(
+  amount: number,
+  launchedAt: Date | null,
+  endDate: Date | null,
+  from: Date,
+  to: Date,
+  fallbackDays: number,
+): number {
+  const days = launchedAt
+    ? liveDaysIn(launchedAt, endDate, from, to)
+    : fallbackDays;
+  return days > 0 ? amount / days : 0;
+}
+
+export function forecastFor(
+  row: VelocityForecastInput,
+): VelocityForecastResult {
   if (row.raised >= row.goal) return { forecast: "will-hit", shortBy: 0 };
   if (row.daysLeft == null) return { forecast: "open", shortBy: 0 };
   if (row.trailingDaily <= 0) {

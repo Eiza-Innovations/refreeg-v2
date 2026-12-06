@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { FundingVelocityClient } from "./FundingVelocityClient";
-import { FundingVelocitySkeleton } from "@/components/admin/campaign-analytics/CampaignAnalyticsSkeleton";
+import { FundingVelocitySkeleton } from "@/components/admin/campaign-analytics/FundingVelocitySkeleton";
 
 export const metadata = { title: "Funding velocity" };
 

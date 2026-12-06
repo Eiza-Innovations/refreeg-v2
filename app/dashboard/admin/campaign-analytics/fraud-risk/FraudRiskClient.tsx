@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AnalyticsHeader } from "@/components/admin/campaign-analytics/AnalyticsHeader";
 import { KpiCard } from "@/components/admin/campaign-analytics/KpiCard";
 import { RiskDetailSheet } from "@/components/admin/campaign-analytics/RiskDetailSheet";
-import { SkeletonTableBody } from "@/components/admin/campaign-analytics/CampaignAnalyticsSkeleton";
+import { SkeletonTableBody } from "@/components/admin/campaign-analytics/SkeletonTableBody";
 import { useFraudRisk } from "@/hooks/use-campaign-analytics";
 import { downloadCsv } from "@/lib/download-csv";
 import {
@@ -72,7 +72,7 @@ export function FraudRiskClient() {
         }
       />
 
-      {risk.error && !risk.isPlaceholderData ? (
+      {risk.visibleError ? (
         <EmptyState
           variant="page"
           className="py-16"

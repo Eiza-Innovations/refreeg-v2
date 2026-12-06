@@ -66,9 +66,7 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        await recordPaymentOutcome(txRef, { status: "successful" }).catch(
-          (error) => console.error("Funnel outcome not recorded:", error),
-        );
+        await recordPaymentOutcome(txRef, { status: "successful" });
 
         const result = await processFlutterwaveCharge({
           txRef,

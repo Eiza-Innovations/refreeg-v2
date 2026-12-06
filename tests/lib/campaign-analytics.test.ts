@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 const mockCacheScope = new AsyncLocalStorage<boolean>();
@@ -45,7 +46,12 @@ import { prisma } from "@/lib/prisma";
 import { reportingWindow } from "@/lib/campaign-analytics/period";
 import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";
 import { failureReason, worstSteps } from "@/lib/campaign-analytics/funnel";
-import { liveDaysIn, forecastFor } from "@/lib/campaign-analytics/velocity";
+import {
+  liveDaysIn,
+  forecastFor,
+  sumIn,
+  perDayIn,
+} from "@/lib/campaign-analytics/velocity";
 import { countConfirmedFraud } from "@/lib/campaign-analytics/risk-levels";
 import {
   formatCount,
@@ -450,9 +456,7 @@ describe("recordPaymentOutcome", () => {
       first_time: null,
     };
 
-    mockPrisma.campaign_funnel_events.findFirst
-      .mockResolvedValueOnce(started)
-      .mockResolvedValueOnce(null);
+    mockPrisma.campaign_funnel_events.findFirst.mockResolvedValueOnce(started);
     await recordPaymentOutcome("ref_1", {
       status: "failed",
       channel: "card",
@@ -481,18 +485,96 @@ describe("recordPaymentOutcome", () => {
     expect(mockPrisma.campaign_funnel_events.create).not.toHaveBeenCalled();
   });
 
-  it("skips recording when an outcome already exists for the reference", async () => {
-    mockPrisma.campaign_funnel_events.findFirst
-      .mockResolvedValueOnce({
-        cause_id: "c1",
-        session_id: "s1",
-        device: null,
-        amount: 5000,
-        user_id: null,
-        first_time: null,
-      })
-      .mockResolvedValueOnce({ id: "existing-paid" });
-    await recordPaymentOutcome("ref_1", { status: "success" });
-    expect(mockPrisma.campaign_funnel_events.create).not.toHaveBeenCalled();
+  it("ignores a duplicate outcome rejected by the database", async () => {
+    mockPrisma.campaign_funnel_events.findFirst.mockResolvedValueOnce({
+      cause_id: "c1",
+      session_id: "s1",
+    });
+    mockPrisma.campaign_funnel_events.create.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint", {
+        code: "P2002",
+        clientVersion: "test",
+      }),
+    );
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(
+        recordPaymentOutcome("ref_1", { status: "success" }),
+      ).resolves.toBeUndefined();
+      expect(mockPrisma.campaign_funnel_events.findFirst).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(mockPrisma.campaign_funnel_events.create).toHaveBeenCalledTimes(1);
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it.each(["lookup", "create"])(
+    "logs a %s failure without blocking payment processing",
+    async (operation) => {
+      const error = new Error("Analytics database unavailable");
+      if (operation === "lookup")
+        mockPrisma.campaign_funnel_events.findFirst.mockRejectedValueOnce(
+          error,
+        );
+      else {
+        mockPrisma.campaign_funnel_events.findFirst.mockResolvedValueOnce({
+          cause_id: "c1",
+          session_id: "s1",
+        });
+        mockPrisma.campaign_funnel_events.create.mockRejectedValueOnce(error);
+      }
+      const log = jest.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        await expect(
+          recordPaymentOutcome("ref_1", { status: "success" }),
+        ).resolves.toBeUndefined();
+        expect(log).toHaveBeenCalledWith("Funnel outcome not recorded:", error);
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+});
+
+describe("window funding velocity", () => {
+  const from = new Date("2026-10-01T00:00:00Z");
+  const to = new Date("2026-10-05T00:00:00Z");
+  it("sums a half-open window including its start and excluding its end", () => {
+    const gifts = [
+      {
+        causeId: "c1",
+        amount: 10,
+        createdAt: new Date("2026-09-30T00:00:00Z"),
+      },
+      { causeId: "c1", amount: 20, createdAt: from },
+      {
+        causeId: "c1",
+        amount: 30,
+        createdAt: new Date("2026-10-03T00:00:00Z"),
+      },
+      { causeId: "c1", amount: 40, createdAt: to },
+    ];
+    expect(sumIn(gifts, from, to)).toBe(50);
+  });
+  it("uses only live days after launch and before the campaign ends", () => {
+    expect(
+      perDayIn(
+        100,
+        new Date("2026-10-02T00:00:00Z"),
+        new Date("2026-10-04T00:00:00Z"),
+        from,
+        to,
+        4,
+      ),
+    ).toBe(50);
+  });
+  it("returns zero when there are no live days", () => {
+    expect(perDayIn(100, to, null, from, to, 4)).toBe(0);
+  });
+  it("preserves the reporting window fallback for a missing launch date", () => {
+    expect(perDayIn(100, null, null, from, to, 4)).toBe(25);
   });
 });

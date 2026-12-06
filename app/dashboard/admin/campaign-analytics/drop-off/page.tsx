@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { DropOffClient } from "./DropOffClient";
-import { DropOffSkeleton } from "@/components/admin/campaign-analytics/CampaignAnalyticsSkeleton";
+import { DropOffSkeleton } from "@/components/admin/campaign-analytics/DropOffSkeleton";
 
 export const metadata = { title: "Drop-off points" };
 

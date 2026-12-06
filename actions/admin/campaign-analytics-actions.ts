@@ -9,7 +9,8 @@ import { DAY_MS, reportingWindow } from "@/lib/campaign-analytics/period";
 import {
   forecastFor,
   FORECAST_DAYS,
-  liveDaysIn,
+  perDayIn,
+  sumIn,
 } from "@/lib/campaign-analytics/velocity";
 import {
   BIG_GIFT_AMOUNT,
@@ -26,6 +27,7 @@ import type {
   CampaignOverview,
   DropOffReport,
   FunnelStep,
+  Gift,
   SegmentRow,
   VelocityRow,
 } from "@/types/campaign-analytics-types";
@@ -43,8 +45,6 @@ const median = (values: number[]): number | null => {
     ? (sorted[mid - 1] + sorted[mid]) / 2
     : sorted[mid];
 };
-
-type Gift = { causeId: string; amount: number; createdAt: Date };
 
 async function completedGifts(
   causeIds: string[],
@@ -161,23 +161,24 @@ async function loadOverview(
       }
     }
 
-    const curLive = liveDaysIn(launchedAt, c.end_date, w.from, w.to);
-    const curSum = cGifts
-      .filter((g) => g.createdAt >= w.from && g.createdAt < w.to)
-      .reduce((sum, g) => sum + g.amount, 0);
-    if (curLive > 0 && curSum > 0) curVelocities.push(curSum / curLive);
-    const prevLive = liveDaysIn(
+    const currentPerDay = perDayIn(
+      sumIn(cGifts, w.from, w.to),
+      launchedAt,
+      c.end_date,
+      w.from,
+      w.to,
+      w.days,
+    );
+    if (currentPerDay > 0) curVelocities.push(currentPerDay);
+    const previousPerDay = perDayIn(
+      sumIn(cGifts, w.previousFrom, w.previousTo),
       launchedAt,
       c.end_date,
       w.previousFrom,
       w.previousTo,
+      w.days,
     );
-    const prevSum = cGifts
-      .filter(
-        (g) => g.createdAt >= w.previousFrom && g.createdAt < w.previousTo,
-      )
-      .reduce((sum, g) => sum + g.amount, 0);
-    if (prevLive > 0 && prevSum > 0) prevVelocities.push(prevSum / prevLive);
+    if (previousPerDay > 0) prevVelocities.push(previousPerDay);
 
     let cum = 0;
     let reachedAt: Date | null = null;
@@ -305,14 +306,22 @@ async function loadVelocity(period: AnalyticsPeriod): Promise<VelocityRow[]> {
       const raised = Number(cause.raised ?? 0);
       const launchedAt = cause.start_date ?? cause.createdAt;
       const sum = sumsById.get(cause.id);
-      const curLive = launchedAt
-        ? liveDaysIn(launchedAt, cause.end_date, w.from, w.to)
-        : w.days;
-      const prevLive = launchedAt
-        ? liveDaysIn(launchedAt, cause.end_date, w.previousFrom, w.previousTo)
-        : w.days;
-      const perDay = curLive > 0 ? (sum?.current ?? 0) / curLive : 0;
-      const previousPerDay = prevLive > 0 ? (sum?.previous ?? 0) / prevLive : 0;
+      const perDay = perDayIn(
+        sum?.current ?? 0,
+        launchedAt,
+        cause.end_date,
+        w.from,
+        w.to,
+        w.days,
+      );
+      const previousPerDay = perDayIn(
+        sum?.previous ?? 0,
+        launchedAt,
+        cause.end_date,
+        w.previousFrom,
+        w.previousTo,
+        w.days,
+      );
       const series = dailyById.get(cause.id) ?? Array(SPARK_DAYS).fill(0);
       const endsAt = cause.end_date?.getTime() ?? null;
       const ended = endsAt != null && endsAt < now;

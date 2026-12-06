@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AnalyticsHeader } from "@/components/admin/campaign-analytics/AnalyticsHeader";
-import { SkeletonTableBody } from "@/components/admin/campaign-analytics/CampaignAnalyticsSkeleton";
+import { SkeletonTableBody } from "@/components/admin/campaign-analytics/SkeletonTableBody";
 import {
   VelocityFilters,
   type VelocityFilterState,

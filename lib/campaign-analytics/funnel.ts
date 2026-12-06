@@ -1,9 +1,11 @@
+import { optionLabel } from "@/lib/options/option-label";
 import {
   funnelSegmentOptions,
   funnelStepOptions,
 } from "@/lib/options/campaign-analytics.options";
 import type {
   FunnelSegmentRow,
+  FunnelStep,
   SegmentCounts,
   SegmentRow,
 } from "@/types/campaign-analytics-types";
@@ -69,7 +71,7 @@ export function worstSteps(rows: SegmentRow[]): FunnelSegmentRow[] {
       ) {
         return [];
       }
-      if (!all[before] || !all[step]) return [];
+      if (!all[step]) return [];
       const rate = seg[step] / seg[before];
       const base = all[step] / all[before];
       return [{ step, drop: (rate - base) / base }];
@@ -80,3 +82,11 @@ export function worstSteps(rows: SegmentRow[]): FunnelSegmentRow[] {
       : [];
   });
 }
+
+export const transitionLabel = (step: FunnelStep) => {
+  const index = steps.indexOf(step);
+  if (index <= 0) return optionLabel(funnelStepOptions, step).toLowerCase();
+  const before = optionLabel(funnelStepOptions, steps[index - 1]);
+  const after = optionLabel(funnelStepOptions, step);
+  return `${before.toLowerCase()} → ${after.toLowerCase()}`;
+};

@@ -94,9 +94,7 @@ export async function POST(request: Request) {
           );
         }
 
-        await recordPaymentOutcome(reference, { status: "success" }).catch(
-          (error) => console.error("Funnel outcome not recorded:", error),
-        );
+        await recordPaymentOutcome(reference, { status: "success" });
 
         const result = await processSuccessfulCharge(reference);
         if (result.ok) {

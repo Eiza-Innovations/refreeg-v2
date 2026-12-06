@@ -273,35 +273,33 @@ async function loadFraudRisk(): Promise<FraudRiskReport> {
     let creatorTotal = 0;
     let firstTwoDays = 0;
 
-    for (const d of donationsByCause.get(cause.id) ?? []) {
-      const amount = Number(d.amount);
-      const email = d.email.toLowerCase();
-      const key = d.userId ? `user:${d.userId}` : `email:${email}`;
-      total += amount;
-      perDonor.set(key, (perDonor.get(key) ?? 0) + amount);
-      if (
-        d.userId === cause.userId ||
-        (creatorEmail && email === creatorEmail)
-      ) {
-        creatorTotal += amount;
-      }
-      if (d.createdAt && d.createdAt.getTime() < twoDaysAfterLaunch) {
-        firstTwoDays += amount;
-      }
-    }
-    for (const cd of cryptoByCause.get(cause.id) ?? []) {
-      const amount = Number(cd.amount_in_naira);
-      const key = cd.user_id
-        ? `user:${cd.user_id}`
-        : `wallet:${cd.donor_wallet_address ?? cd.tx_signature}`;
-      total += amount;
-      perDonor.set(key, (perDonor.get(key) ?? 0) + amount);
-      if (cd.user_id === cause.userId) {
-        creatorTotal += amount;
-      }
-      if (cd.created_at && cd.created_at.getTime() < twoDaysAfterLaunch) {
-        firstTwoDays += amount;
-      }
+    const gifts = [
+      ...(donationsByCause.get(cause.id) ?? []).map((donation) => {
+        const email = donation.email.toLowerCase();
+        return {
+          key: donation.userId ? `user:${donation.userId}` : `email:${email}`,
+          amount: Number(donation.amount),
+          createdAt: donation.createdAt,
+          isCreator:
+            donation.userId === cause.userId ||
+            Boolean(creatorEmail && email === creatorEmail),
+        };
+      }),
+      ...(cryptoByCause.get(cause.id) ?? []).map((donation) => ({
+        key: donation.user_id
+          ? `user:${donation.user_id}`
+          : `wallet:${donation.donor_wallet_address ?? donation.tx_signature}`,
+        amount: Number(donation.amount_in_naira),
+        createdAt: donation.created_at,
+        isCreator: donation.user_id === cause.userId,
+      })),
+    ];
+    for (const gift of gifts) {
+      total += gift.amount;
+      perDonor.set(gift.key, (perDonor.get(gift.key) ?? 0) + gift.amount);
+      if (gift.isCreator) creatorTotal += gift.amount;
+      if (gift.createdAt && gift.createdAt.getTime() < twoDaysAfterLaunch)
+        firstTwoDays += gift.amount;
     }
     const donorCount = perDonor.size;
     const topAmount = Math.max(0, ...perDonor.values());

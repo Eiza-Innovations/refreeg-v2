@@ -60,24 +60,19 @@ export async function recordPaymentOutcome(
   data: { status?: string; channel?: string; gateway_response?: string },
 ) {
   if (!reference) return;
-  const started = await prisma.campaign_funnel_events.findFirst({
-    where: { reference, step: "payment" },
-    orderBy: { created_at: "desc" },
-  });
-  if (!started) return;
-
-  const paid = isPaid(data.status);
-  const failed = FAILURE_STATUSES.has(data.status ?? "");
-  if (!paid && !failed) return;
-
-  const outcomeStep = paid ? "paid" : "failed";
-  const existing = await prisma.campaign_funnel_events.findFirst({
-    where: { reference, step: outcomeStep },
-    select: { id: true },
-  });
-  if (existing) return;
-
   try {
+    const started = await prisma.campaign_funnel_events.findFirst({
+      where: { reference, step: "payment" },
+      orderBy: { created_at: "desc" },
+    });
+    if (!started) return;
+
+    const paid = isPaid(data.status);
+    const failed = FAILURE_STATUSES.has(data.status ?? "");
+    if (!paid && !failed) return;
+
+    const outcomeStep = paid ? "paid" : "failed";
+
     await prisma.campaign_funnel_events.create({
       data: {
         cause_id: started.cause_id,
@@ -92,6 +87,7 @@ export async function recordPaymentOutcome(
       },
     });
   } catch (error) {
-    if (!isDuplicate(error)) throw error;
+    if (!isDuplicate(error))
+      console.error("Funnel outcome not recorded:", error);
   }
 }

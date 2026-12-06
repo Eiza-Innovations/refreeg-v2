@@ -107,9 +107,7 @@ export async function POST(request: NextRequest) {
     if (provider === "flutterwave") {
       const full = await verifyFlutterwaveTransaction(reference, transactionId);
 
-      await recordPaymentOutcome(reference, { status: full?.status }).catch(
-        (error) => console.error("Funnel outcome not recorded:", error),
-      );
+      await recordPaymentOutcome(reference, { status: full?.status });
 
       if (!full || full.status !== "successful") {
         return NextResponse.json({ success: true, verified: false });
@@ -152,9 +150,7 @@ export async function POST(request: NextRequest) {
 
     const transaction = await Paystack.verifyTransactionFull(reference);
     const isSuccessful = transaction?.status === "success";
-    await recordPaymentOutcome(reference, transaction ?? {}).catch((error) =>
-      console.error("Funnel outcome not recorded:", error),
-    );
+    await recordPaymentOutcome(reference, transaction ?? {});
 
     if (!isSuccessful) {
       return NextResponse.json({ success: true, verified: false });

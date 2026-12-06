@@ -1,22 +1,21 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
-import { AlertTriangle, ArrowRight, RefreshCw } from "lucide-react";
+import { SectionLink } from "@/components/admin/campaign-analytics/SectionLink";
+import { AnalyticsRetryError } from "@/components/admin/campaign-analytics/AnalyticsRetryError";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { P, Small } from "@/components/marketing/Typography";
+import { Small } from "@/components/marketing/Typography";
 import { AnalyticsHeader } from "@/components/admin/campaign-analytics/AnalyticsHeader";
 import { FundingCurveChart } from "@/components/admin/campaign-analytics/FundingCurveChart";
 import { FunnelBars } from "@/components/admin/campaign-analytics/FunnelBars";
 import { OverviewKpis } from "@/components/admin/campaign-analytics/OverviewKpis";
-import {
-  SkeletonFunnelRows,
-  SkeletonTableBody,
-} from "@/components/admin/campaign-analytics/CampaignAnalyticsSkeleton";
+import { SkeletonFunnelRows } from "@/components/admin/campaign-analytics/SkeletonFunnelRows";
+import { SkeletonTableBody } from "@/components/admin/campaign-analytics/SkeletonTableBody";
 import { RiskDetailSheet } from "@/components/admin/campaign-analytics/RiskDetailSheet";
 import {
   useAnalyticsPeriod,
@@ -34,18 +33,6 @@ const TOP_RISKS = 3;
 
 const round = (value: number | null) =>
   value == null ? null : Math.round(value);
-
-function SectionLink({ href, label }: { href: string; label: string }) {
-  return (
-    <Link
-      href={href}
-      className="inline-flex items-center gap-1 text-xs font-medium text-blue-accent hover:underline"
-    >
-      {label}
-      <ArrowRight className="h-3 w-3" />
-    </Link>
-  );
-}
 
 export function CampaignOverviewClient() {
   const { period, compare } = useAnalyticsPeriod();
@@ -104,7 +91,7 @@ export function CampaignOverviewClient() {
         onExport={exportReady ? handleExport : undefined}
       />
 
-      {overview.error && !overview.isPlaceholderData ? (
+      {overview.visibleError ? (
         <EmptyState
           variant="page"
           className="py-16"
@@ -157,22 +144,18 @@ export function CampaignOverviewClient() {
                 <SectionLink href={`${BASE}/drop-off`} label="Details" />
               </CardHeader>
               <CardContent>
-                {dropOff.error && !dropOff.isPlaceholderData ? (
-                  <Button
-                    variant="surface"
-                    size="sm"
-                    onClick={() => dropOff.refetch()}
-                  >
-                    <RefreshCw className="mr-2 h-3.5 w-3.5" />
-                    Retry drop-off
-                  </Button>
+                {dropOff.visibleError ? (
+                  <AnalyticsRetryError
+                    title="Drop-off data is unavailable"
+                    error={dropOff.visibleError}
+                    onRetry={() => {
+                      void dropOff.refetch();
+                    }}
+                  />
                 ) : !dropOff.data ? (
                   <SkeletonFunnelRows />
                 ) : (
                   <FunnelBars steps={dropOff.data.steps} compare={compare} />
-                )}
-                {dropOff.error && !dropOff.isPlaceholderData && (
-                  <P className="mt-2 text-rust md:text-sm">{dropOff.error}</P>
                 )}
               </CardContent>
             </Card>
@@ -187,18 +170,15 @@ export function CampaignOverviewClient() {
               />
             </CardHeader>
             <CardContent className="p-0">
-              {risk.error && !risk.isPlaceholderData ? (
-                <div className="m-4 space-y-2">
-                  <P className="text-rust md:text-sm">{risk.error}</P>
-                  <Button
-                    variant="surface"
-                    size="sm"
-                    onClick={() => risk.refetch()}
-                  >
-                    <RefreshCw className="mr-2 h-3.5 w-3.5" />
-                    Retry risk
-                  </Button>
-                </div>
+              {risk.visibleError ? (
+                <AnalyticsRetryError
+                  className="m-4"
+                  title="Risk scores are unavailable"
+                  error={risk.visibleError}
+                  onRetry={() => {
+                    void risk.refetch();
+                  }}
+                />
               ) : !risk.data ? (
                 <SkeletonTableBody columns={4} rows={3} />
               ) : riskRows.length === 0 ? (

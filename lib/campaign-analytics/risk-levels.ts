@@ -11,7 +11,7 @@ export const AUDIT_TAKEN_DOWN = "campaign_taken_down";
 export const AUDIT_FROZEN = "campaign_frozen";
 export const AUDIT_CLEARED = "campaign_risk_cleared";
 
-export const CONFIRMED_FRAUD_REASONS = [
+const CONFIRMED_FRAUD_REASONS = [
   "fake_documents",
   "reused_media",
   "fake_beneficiary",
@@ -19,7 +19,7 @@ export const CONFIRMED_FRAUD_REASONS = [
 
 const confirmedFraudReasonSet = new Set<string>(CONFIRMED_FRAUD_REASONS);
 
-export function readAuditReason(metadata: unknown): string | null {
+function readAuditReason(metadata: unknown): string | null {
   if (typeof metadata !== "object" || metadata === null) return null;
   const reason = (metadata as { reason?: unknown }).reason;
   return typeof reason === "string" ? reason : null;

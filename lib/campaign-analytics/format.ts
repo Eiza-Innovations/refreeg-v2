@@ -3,13 +3,11 @@ const compact = new Intl.NumberFormat("en", {
   maximumFractionDigits: 1,
 });
 
-const compactLabel = (value: number) =>
+export const formatCount = (value: number) =>
   compact.format(value).replace(/K$/, "k");
 
-export const formatCount = (value: number) => compactLabel(value);
-
 export const formatNairaCompact = (value: number) =>
-  `₦${compactLabel(Math.round(value))}`;
+  `₦${formatCount(Math.round(value))}`;
 
 export const percentChange = (
   current: number | null,
