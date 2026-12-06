@@ -12,7 +12,7 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import type { KycTabProps } from "@/types/kyc-types";
 import { KycLegacyDetailsCard } from "./kyc/kyc-legacy-details-card";
 import { KycStatusCard } from "./kyc/kyc-status-card";
-import { kycBenefits } from "./kyc/kyc-status-meta";
+import { kycBenefits } from "@/lib/kyc-status-meta";
 
 const BENEFIT_ICONS = {
   trust: ShieldCheck,

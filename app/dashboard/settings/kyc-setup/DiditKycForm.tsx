@@ -11,7 +11,7 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import { FieldError } from "@/components/ui/field-error";
 import { useDiditSession } from "@/hooks/use-didit-session";
 import type { DiditKycFormProps } from "@/types/kyc-types";
-import { diditChecklistSteps } from "../kyc/kyc-status-meta";
+import { diditChecklistSteps } from "@/lib/kyc-status-meta";
 
 export default function DiditKycForm({
   userId,

@@ -22,7 +22,7 @@ import {
   kycRetryChecklist,
   kycStatusMeta,
   kycUnlockedFeatures,
-} from "./kyc-status-meta";
+} from "@/lib/kyc-status-meta";
 
 function formatVerifiedDate(raw?: string): string | null {
   if (!raw) return null;

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Gift, HandCoins } from "lucide-react";
 import { formatNaira } from "@/components/giving/format";
 import { formatDate } from "@/components/profile/profile-display";
-import type { GivingEntry } from "@/components/profile/profile-types";
+import type { GivingEntry } from "@/types/profile-types";
 
 interface ProfileGivingListProps {
   entries: GivingEntry[];

@@ -1,5 +1,6 @@
 "use server";
 
+import type { ProfileUpdateResult } from "@/types/profile-types";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth/auth";
@@ -50,6 +51,7 @@ function assertOwnProfile(sessionUserId: string, userId: string): void {
 }
 
 export async function getProfile(userId: string): Promise<Profile | null> {
+  await assertSelf(userId);
   try {
     const [profile, fundedCauses, crypto] = await Promise.all([
       prisma.user.findUnique({
@@ -87,16 +89,42 @@ export async function hasBankDetails(userId: string): Promise<boolean> {
 export async function updateProfile(
   userId: string,
   profileData: ProfileFormData,
-): Promise<Profile> {
-  await assertSelf(userId);
-  const profile = await updateProfileCore(userId, profileData);
+): Promise<ProfileUpdateResult> {
+  try {
+    const session = await auth();
+    if (!session?.user?.id)
+      return { success: false, error: "You need to be signed in." };
+    if (session.user.id !== userId)
+      return { success: false, error: "You can only manage your own profile." };
+    const profile = await updateProfileCore(userId, profileData);
 
-  revalidatePath("/dashboard/settings");
-  revalidatePath("/dashboard/settings/profile");
-  revalidatePath(`/profile/${userId}`);
-  revalidatePath("/");
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/profile");
+    revalidatePath("/dashboard/profile/edit");
+    if (profile.username) {
+      revalidatePath(`/${profile.username}`);
+    }
+    revalidatePath("/");
+    revalidatePath("/dashboard/settings");
 
-  return profile;
+    return { success: true, data: profile };
+  } catch (error) {
+    console.error("Error updating profile:", error);
+    if ((error as { code?: string })?.code === "P2002")
+      return {
+        success: false,
+        error: "This username is already taken. Please choose another.",
+      };
+    if ((error as { code?: string })?.code === "P2025")
+      return { success: false, error: SESSION_ENDED_MESSAGE };
+    return {
+      success: false,
+      error:
+        error instanceof OnboardingValidationError
+          ? error.message
+          : "Failed to update profile",
+    };
+  }
 }
 
 export async function setProfilePhoto(s3Key: string): Promise<string> {
@@ -107,12 +135,17 @@ export async function setProfilePhoto(s3Key: string): Promise<string> {
     throw new Error("Invalid photo upload.");
   }
 
-  await prisma.user.update({
+  const updated = await prisma.user.update({
     where: { id: userId },
     data: { profilePhoto: s3Key },
+    select: { username: true },
   });
 
-  revalidatePath("/dashboard/settings");
+  revalidatePath("/dashboard/profile");
+  revalidatePath("/dashboard/profile/edit");
+  if (updated?.username) {
+    revalidatePath(`/${updated.username}`);
+  }
   revalidatePath("/");
   return s3Key;
 }

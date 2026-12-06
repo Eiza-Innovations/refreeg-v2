@@ -4,6 +4,7 @@ import { getCachedProfile } from "@/lib/profile-cache";
 import { DeleteAccountButton } from "../delete-account-button";
 import { PasswordForm } from "../password-form";
 import { SettingsShell } from "../components/settings-shell";
+import { EmailCard } from "./email-card";
 
 export default async function AccountSettingsPage() {
   const session = await auth();
@@ -17,6 +18,7 @@ export default async function AccountSettingsPage() {
       isVerified={profile?.is_verified}
     >
       <div className="space-y-6">
+        {profile?.email ? <EmailCard email={profile.email} /> : null}
         <PasswordForm />
         <DeleteAccountButton userId={session.user.id} />
       </div>

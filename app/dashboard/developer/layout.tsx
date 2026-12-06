@@ -52,7 +52,7 @@ export default async function DeveloperLayout({
 
             <div className="flex flex-col gap-2 pt-1 sm:pt-2">
               <Button asChild className="w-full">
-                <Link href="/dashboard/settings/profile">
+                <Link href="/dashboard/settings">
                   Upgrade Account in Settings
                 </Link>
               </Button>
