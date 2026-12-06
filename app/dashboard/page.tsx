@@ -20,7 +20,7 @@ import {
   getMatchedCauses,
   getMatchedCausesCount,
 } from "@/actions/users/interest-actions";
-import { countCauses, listCauses } from "@/actions/causes/cause-actions";
+import { countCauses, listCauses } from "@/actions/causes/cause-list-actions";
 import { listBookmarkedKeys } from "@/actions/users/saved-actions";
 import { OrganizationDashboard } from "@/components/causes/OrganizationDashboard";
 import { DashboardFirstDonationBanner } from "@/components/dashboard/dashboard-first-donation-banner";

@@ -9,7 +9,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-jest.mock("@/actions/causes/cause-actions", () => ({
+jest.mock("@/actions/causes/cause-list-actions", () => ({
   listCauses: jest.fn(),
   countCauses: jest.fn(),
   countCausesByCategory: jest.fn(),
@@ -29,7 +29,7 @@ import { getDiscoverFacets } from "@/actions/causes/discover-actions";
 import {
   countCausesByCategory,
   countCauses,
-} from "@/actions/causes/cause-actions";
+} from "@/actions/causes/cause-list-actions";
 import {
   countPetitionsByCategory,
   countPetitions,

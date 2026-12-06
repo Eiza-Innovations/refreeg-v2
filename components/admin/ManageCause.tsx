@@ -27,10 +27,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Icons } from "@/components/layout/Icons";
 import { useAuth } from "@/hooks/use-auth";
 import { useAdmin } from "@/hooks/use-admin";
-import {
-  getCause,
-  updateCauseTrustMetrics,
-} from "@/actions/causes/cause-actions";
+import { getCause } from "@/actions/causes/cause-detail-actions";
+import { updateCauseTrustMetrics } from "@/actions/causes/cause-moderation-actions";
 import type { Cause, CauseStatus, CauseWithUser } from "@/types";
 import Image from "next/image";
 import { useQueryState } from "nuqs";

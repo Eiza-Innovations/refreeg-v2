@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { getCause } from "@/actions/causes/cause-actions";
+import { getCause } from "@/actions/causes/cause-detail-actions";
 import { getCurrentUser } from "@/actions/users/auth-actions";
 import { getProfile } from "@/actions/users/profile-actions";
 import QuickDonateForm from "./QuickDonateForm";

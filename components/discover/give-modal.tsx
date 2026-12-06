@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { P, Small } from "@/components/marketing/Typography";
 import { Icons } from "@/components/layout/Icons";
-import { getQuickDonateProps } from "@/actions/causes/cause-actions";
+import { getQuickDonateProps } from "@/actions/causes/cause-detail-actions";
 import { usePayment } from "@/hooks/use-payment";
 import type { PaymentInitializeError } from "@/types/payment-types";
 import { useValidator } from "@/hooks/use-validator";

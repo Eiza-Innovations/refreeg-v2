@@ -3,15 +3,11 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { saveCauseShare } from "@/actions/causes/cause-actions";
 import { createShortUrl } from "@/actions/users/url-actions";
 import { ShareModal } from "@/components/engagement/ShareModal";
 import { useAuth } from "@/hooks/use-auth";
 
 jest.mock("@/actions/users/url-actions", () => ({ createShortUrl: jest.fn() }));
-jest.mock("@/actions/causes/cause-actions", () => ({
-  saveCauseShare: jest.fn(),
-}));
 jest.mock("@/hooks/use-auth", () => ({ useAuth: jest.fn() }));
 jest.mock("@/hooks/use-profile", () => ({
   useProfile: () => ({ profile: undefined }),
@@ -120,11 +116,13 @@ describe("campaign QR code", () => {
 });
 
 describe("ShareModal social buttons", () => {
-  const record = saveCauseShare as jest.Mock;
+  const record = jest.fn();
   let openWindow: jest.SpyInstance;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    record.mockResolvedValue({ ok: true });
+    global.fetch = record as unknown as typeof fetch;
     auth.mockReturnValue({ user: null });
     openWindow = jest.spyOn(window, "open").mockImplementation(() => null);
   });
@@ -139,7 +137,9 @@ describe("ShareModal social buttons", () => {
     share();
 
     await waitFor(() => expect(openWindow).toHaveBeenCalled());
-    expect(record).toHaveBeenCalledWith("p1");
+    expect(record).toHaveBeenCalledWith("/api/causes/p1/share", {
+      method: "POST",
+    });
     expect(openWindow.mock.calls[0][0]).toContain("https://wa.me/?text=");
   });
 

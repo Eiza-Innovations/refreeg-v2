@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import {
   countCausesByCategory,
   listCauses,
-} from "@/actions/causes/cause-actions";
+} from "@/actions/causes/cause-list-actions";
 import { interestOptions } from "@/lib/causes/interest-categories";
 import type { Cause } from "@/types/cause-types";
 import type { InterestOptionWithCount } from "@/types/interest-types";

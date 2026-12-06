@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { campaign_follows, cause_edits } from "@prisma/client";
 import type {
   CauseStatus,
   Category,
@@ -43,7 +44,7 @@ export interface Cause {
   location?: string | null;
   faqs?: { question: string; answer: string }[];
   profiles?: {
-    full_name: string;
+    full_name: string | null;
     email?: string;
     profile_photo: string | null;
     is_verified?: boolean;
@@ -258,3 +259,25 @@ export type OrganizationDashboardProps = {
   causes: unknown[];
   petitions: unknown[];
 };
+
+export type CauseTrustMetricsInput = {
+  trust_score?: {
+    impact: string;
+    readability: string;
+    transparency: string;
+  };
+  verified_status?: string;
+};
+
+export type CauseEditWithProfile = cause_edits & {
+  profiles?: {
+    full_name: string | null;
+    email: string | null;
+    profile_photo: string | null;
+  };
+  cause_edit_sections: { id: string; heading: string; description: string }[];
+};
+
+export type FollowCampaignResult =
+  | { data: null; error: string }
+  | { data: campaign_follows | { already_following: true }; error: null };

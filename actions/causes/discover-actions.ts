@@ -1,6 +1,6 @@
 "use server";
 
-import { listCauses, countCauses } from "./cause-actions";
+import { listCauses, countCauses } from "./cause-list-actions";
 import { listPetitions, countPetitions } from "../petitions/petition-actions";
 import { searchOrganizations } from "../users/organization-actions";
 import {
