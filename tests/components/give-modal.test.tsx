@@ -11,7 +11,7 @@ jest.mock("@/hooks/use-payment", () => {
   };
 });
 
-jest.mock("@/actions/causes/cause-actions", () => ({
+jest.mock("@/actions/causes/cause-detail-actions", () => ({
   getQuickDonateProps: jest.fn(),
 }));
 
@@ -22,7 +22,7 @@ jest.mock("@/lib/campaign-analytics/track-funnel", () => ({
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { GiveModal } from "@/components/discover/give-modal";
 import { usePayment } from "@/hooks/use-payment";
-import { getQuickDonateProps } from "@/actions/causes/cause-actions";
+import { getQuickDonateProps } from "@/actions/causes/cause-detail-actions";
 import {
   calculateProviderFee,
   calculateServiceFee,

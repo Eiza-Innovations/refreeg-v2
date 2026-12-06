@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { getCause } from "@/actions/causes/cause-actions";
+import { getCause } from "@/actions/causes/cause-detail-actions";
 import { auth } from "@/lib/auth/auth";
 import { getProfile } from "@/actions/users/profile-actions";
 import { listDonationsForCause } from "@/lib/donations/donation-queries";

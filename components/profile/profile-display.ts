@@ -10,7 +10,7 @@ import type {
   ProfileTab,
   ProfileTabId,
   GivingEntry,
-} from "@/components/profile/profile-types";
+} from "@/types/profile-types";
 
 export const socials = [
   { key: "instagram_url", label: "Instagram", Icon: Instagram },

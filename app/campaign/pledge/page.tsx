@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getCause } from "@/actions/causes/cause-actions";
+import { getCause } from "@/actions/causes/cause-detail-actions";
 import { getSessionUser } from "@/lib/auth/session-user";
 import { getProfile } from "@/actions/users/profile-actions";
 import PledgeScreen from "@/app/campaign/_components/pledge-screen";

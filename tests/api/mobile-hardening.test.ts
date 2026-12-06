@@ -12,6 +12,10 @@ import { GET as getBanks } from "@/app/api/mobile/geo/banks/route";
 import { getDashboardStats } from "@/actions/users/dashboard-actions";
 import Paystack from "@/services/paystack";
 
+jest.mock("@/lib/auth/auth", () => ({
+  auth: jest.fn(),
+}));
+
 jest.mock("@/lib/donations/crypto-donations", () => ({
   cryptoDonorIds: () => Promise.resolve([]),
   listCryptoDonationsForUser: () => Promise.resolve([]),

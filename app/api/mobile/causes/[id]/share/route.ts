@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
-import { saveCauseShare } from "@/actions/causes/cause-actions";
+import { recordCauseShare } from "@/lib/causes/record-cause-share";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
 
@@ -53,7 +53,7 @@ export async function POST(
       }
     }
 
-    await saveCauseShare(id, eligibleUserId);
+    await recordCauseShare(id, eligibleUserId);
 
     return apiSuccess({ message: "Share recorded successfully" });
   } catch (error: any) {

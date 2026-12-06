@@ -92,7 +92,7 @@ export function ProfileHeader({
         </div>
         {isOwner && (
           <Link
-            href="/dashboard/settings/profile"
+            href="/dashboard/profile"
             aria-label="Manage profile"
             className="flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-surface text-ink/60 transition-colors hover:border-ink/30 hover:text-ink"
           >

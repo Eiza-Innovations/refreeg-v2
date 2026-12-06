@@ -8,6 +8,7 @@ const reasonTones: Record<string, string> = {
   abandoned: "bg-gold",
   transfer_incomplete: "bg-gold",
   timeout: "bg-ink/30",
+  unknown: "bg-ink/30",
 };
 
 export function LeaveReasonsList({ reasons }: { reasons: LeaveReasonRow[] }) {
@@ -27,7 +28,7 @@ export function LeaveReasonsList({ reasons }: { reasons: LeaveReasonRow[] }) {
         return (
           <li
             key={row.reason}
-            className="grid grid-cols-[1fr_8rem_2.5rem] items-center gap-3 text-sm"
+            className="grid grid-cols-[1fr_6rem_2.5rem] items-center gap-2 text-sm sm:grid-cols-[1fr_8rem_2.5rem] sm:gap-3"
           >
             <Span className="text-ink/70">
               {leaveReasonOptions.find((option) => option.value === row.reason)

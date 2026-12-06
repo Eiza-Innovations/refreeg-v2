@@ -1,4 +1,4 @@
-import type { ProfileStat } from "@/components/profile/profile-types";
+import type { ProfileStat } from "@/types/profile-types";
 
 interface ProfileStatsProps {
   stats: ProfileStat[];

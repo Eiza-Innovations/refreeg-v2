@@ -115,3 +115,36 @@ export type ReportingWindow = {
   days: number;
   label: string;
 };
+
+export type Gift = { causeId: string; amount: number; createdAt: Date };
+
+export type VelocityForecastInput = {
+  raised: number;
+  goal: number;
+  daysLeft: number | null;
+  trailingDaily: number;
+  ageDays: number;
+};
+
+export type VelocityForecastResult = {
+  forecast: VelocityForecast;
+  shortBy: number;
+};
+
+export type SkeletonTableProps = { columns?: number; rows?: number };
+
+export type AnalyticsActionResult<T> = { data: T | null; error: string | null };
+
+export type AnalyticsRetryErrorProps = {
+  error: string;
+  onRetry: () => void;
+  title: string;
+  className?: string;
+};
+
+export type DropOffBodyProps = {
+  report: DropOffReport | null;
+  error: string | null;
+  compare: boolean;
+  onRetry: () => void;
+};

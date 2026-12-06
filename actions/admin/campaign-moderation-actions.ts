@@ -45,7 +45,7 @@ export async function takeDownCampaign(input: TakedownCampaignInput) {
     });
     if (updated.count === 0) return null;
 
-    const [cause, donors] = await Promise.all([
+    const [cause, fiatDonors, cryptoDonorRows] = await Promise.all([
       tx.cause.findUnique({
         where: { id: form.causeId },
         select: { title: true, userId: true, raised: true },
@@ -55,6 +55,15 @@ export async function takeDownCampaign(input: TakedownCampaignInput) {
         select: { email: true },
         distinct: ["email"],
       }),
+      tx.crypto_donations.findMany({
+        where: {
+          cause_id: form.causeId,
+          status: "completed",
+          user_id: { not: null },
+        },
+        select: { user_id: true },
+        distinct: ["user_id"],
+      }),
     ]);
     if (!cause) return null;
 
@@ -63,6 +72,24 @@ export async function takeDownCampaign(input: TakedownCampaignInput) {
         where: { id: cause.userId, isBlocked: false },
         data: { isBlocked: true },
       });
+    }
+
+    const cryptoUserIds = cryptoDonorRows
+      .map((row) => row.user_id)
+      .filter((value): value is string => Boolean(value));
+    const cryptoUsers =
+      cryptoUserIds.length > 0
+        ? await tx.user.findMany({
+            where: { id: { in: cryptoUserIds } },
+            select: { email: true },
+          })
+        : [];
+    const recipientEmails = new Set<string>();
+    for (const donor of fiatDonors) {
+      if (donor.email) recipientEmails.add(donor.email);
+    }
+    for (const user of cryptoUsers) {
+      if (user.email) recipientEmails.add(user.email);
     }
 
     await tx.admin_audit_entries.create({
@@ -75,9 +102,8 @@ export async function takeDownCampaign(input: TakedownCampaignInput) {
         metadata: {
           reason: form.reason,
           note: form.note,
-          funds: form.funds === "refund" ? "refund_pending" : "held",
           raised: Number(cause.raised ?? 0),
-          donors: donors.length,
+          donors: recipientEmails.size,
           suspendCreator: form.suspendCreator,
           notifyDonors: form.notifyDonors,
         },
@@ -86,7 +112,7 @@ export async function takeDownCampaign(input: TakedownCampaignInput) {
 
     return {
       title: cause.title,
-      emails: donors.map((d) => d.email).filter(Boolean),
+      emails: [...recipientEmails],
     };
   });
 
@@ -102,10 +128,9 @@ export async function takeDownCampaign(input: TakedownCampaignInput) {
     const reasonLabel =
       takedownReasonOptions.find((option) => option.value === form.reason)
         ?.label ?? "it broke our rules";
+
     const refundLine =
-      form.funds === "refund"
-        ? "Our team has queued your gift for refund review and will update you once processed."
-        : "Gifts are being held while the case is investigated.";
+      "RefreeG does not refund donations automatically. This notice confirms the campaign was removed after review.";
     for (let i = 0; i < outcome.emails.length; i += EMAIL_BATCH_SIZE) {
       void sendCampaignRemovedDonorEmail({
         bcc: outcome.emails.slice(i, i + EMAIL_BATCH_SIZE),
@@ -122,8 +147,7 @@ export async function takeDownCampaign(input: TakedownCampaignInput) {
     error: null,
     data: {
       title: outcome.title,
-      donors: outcome.emails.length,
-      funds: form.funds,
+      donorsNotified: form.notifyDonors ? outcome.emails.length : 0,
     },
   };
 }

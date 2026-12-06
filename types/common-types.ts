@@ -23,6 +23,7 @@ export interface ProfileFormData {
   bio: string;
   location?: string | null;
   display_name?: string | null;
+  gender?: string | null;
   donation_preference?: "named" | "anonymous" | null;
   interests?: string[];
   account_type?:

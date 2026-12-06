@@ -55,6 +55,9 @@ export async function PUT(request: NextRequest) {
     if (body.display_name !== undefined) {
       profileData.display_name = body.display_name;
     }
+    if (body.gender !== undefined) {
+      profileData.gender = body.gender;
+    }
     if (body.donation_preference !== undefined) {
       profileData.donation_preference = body.donation_preference;
     }

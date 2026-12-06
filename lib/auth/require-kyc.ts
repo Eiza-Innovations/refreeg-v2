@@ -1,8 +1,8 @@
+import { isProfileComplete } from "@/lib/users/profile-completeness";
 import { prisma } from "@/lib/prisma";
 import { getOrganizationGate } from "@/lib/organizations/verification-gate";
 import type { OrganizationBlock } from "@/types/organization-types";
 
-/** Why this user may not create a campaign or petition, or null when they may. */
 export async function getCreationBlock(
   userId: string,
 ): Promise<OrganizationBlock | null> {
@@ -27,10 +27,10 @@ export async function getCreationBlock(
     select: { fullName: true, profilePhoto: true },
   });
 
-  if (!profile?.fullName?.trim() || !profile.profilePhoto) {
+  if (!isProfileComplete(profile?.fullName, profile?.profilePhoto)) {
     return {
-      redirectPath: "/dashboard/settings/profile?error=profile_incomplete",
-      message: "Add your name and photo in Settings before creating.",
+      redirectPath: "/dashboard/profile/edit?error=profile_incomplete",
+      message: "Add your name and photo before creating.",
     };
   }
 

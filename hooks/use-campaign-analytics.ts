@@ -8,16 +8,17 @@ import {
   getFraudRisk,
   getFundingVelocity,
 } from "@/actions/admin/campaign-analytics-actions";
-import type { AnalyticsPeriod } from "@/types/campaign-analytics-types";
+import type {
+  AnalyticsPeriod,
+  AnalyticsActionResult,
+} from "@/types/campaign-analytics-types";
 
 const ANALYTICS_KEY = "campaign-analytics";
 const periods = ["day", "month", "year"] as const;
 
-type ActionResult<T> = { data: T | null; error: string | null };
-
 export function useAnalyticsQuery<T>(
   key: unknown[],
-  load: () => Promise<ActionResult<T>>,
+  load: () => Promise<AnalyticsActionResult<T>>,
   enabled = true,
 ) {
   const query = useQuery({
@@ -26,15 +27,17 @@ export function useAnalyticsQuery<T>(
     staleTime: 60_000,
     enabled,
   });
+  const error = query.data?.error ?? query.error?.message ?? null;
   return {
     data: query.data?.data ?? null,
     isLoading: query.isPending,
-    error: query.data?.error ?? query.error?.message ?? null,
+    isPlaceholderData: query.isPlaceholderData,
+    error,
+    visibleError: query.isPlaceholderData ? null : error,
     refetch: query.refetch,
   };
 }
 
-/** Period and compare toggle live in the URL so they carry across the analytics pages. */
 export function useAnalyticsPeriod() {
   const [period, setPeriod] = useQueryState(
     "period",
@@ -59,7 +62,6 @@ export const useCampaignDropOff = (period: AnalyticsPeriod) =>
 export const useFraudRisk = () =>
   useAnalyticsQuery(["fraud-risk"], () => getFraudRisk());
 
-/** Call after a risk decision so every analytics screen refetches. */
 export function useRefreshCampaignAnalytics() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: [ANALYTICS_KEY] });

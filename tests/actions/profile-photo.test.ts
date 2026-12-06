@@ -35,6 +35,7 @@ describe("setProfilePhoto", () => {
     expect(mockUpdate).toHaveBeenCalledWith({
       where: { id: "user-1" },
       data: { profilePhoto: key },
+      select: { username: true },
     });
   });
 

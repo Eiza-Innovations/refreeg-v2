@@ -1,3 +1,5 @@
+import { genderOptions } from "@/lib/options/profile.options";
+import { MAX_BIO_LENGTH } from "@/lib/schemas/profile-update.schema";
 import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -164,7 +166,7 @@ export async function updateProfileCore(
         select: { accountType: true },
       });
       if (existing?.accountType === "individual") {
-        throw new Error(
+        throw new OnboardingValidationError(
           "Individual accounts cannot be converted to organization accounts.",
         );
       }
@@ -184,6 +186,13 @@ export async function updateProfileCore(
     }
     if (profileData.display_name !== undefined) {
       updateData.displayName = profileData.display_name || null;
+    }
+    if (profileData.gender !== undefined) {
+      const gender = profileData.gender;
+      if (gender && !genderOptions.some((option) => option.value === gender)) {
+        throw new OnboardingValidationError("Invalid gender value", 400);
+      }
+      updateData.gender = gender || null;
     }
     if (profileData.donation_preference !== undefined) {
       updateData.donationPreference =
@@ -397,7 +406,7 @@ export async function createOnboardingProfileCore(
 
   const trimmedBio =
     typeof profileData.bio === "string" ? profileData.bio.trim() : "";
-  if (trimmedBio) updateData.bio = trimmedBio.slice(0, 500);
+  if (trimmedBio) updateData.bio = trimmedBio.slice(0, MAX_BIO_LENGTH);
 
   const trimmedDisplayName =
     typeof profileData.displayName === "string"

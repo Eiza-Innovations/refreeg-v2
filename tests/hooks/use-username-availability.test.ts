@@ -71,4 +71,31 @@ describe("useUsernameAvailability", () => {
 
     await waitFor(() => expect(result.current).toBe("idle"));
   });
+  it("ignores stale responses after the username changes", async () => {
+    let resolveFirst!: (available: boolean) => void;
+    check
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(true);
+    const { result, rerender } = renderHook(
+      ({ username }) => useUsernameAvailability(username),
+      { initialProps: { username: "old_name" } },
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+    rerender({ username: "new_name" });
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(result.current).toBe("available");
+    await act(async () => {
+      resolveFirst(false);
+    });
+    expect(result.current).toBe("available");
+  });
 });

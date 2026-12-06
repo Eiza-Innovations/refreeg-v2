@@ -2,7 +2,7 @@ import {
   listCauses,
   countCauses,
   countCausesByCategory,
-} from "@/actions/causes/cause-actions";
+} from "@/actions/causes/cause-list-actions";
 import {
   listPetitions,
   countPetitions,

@@ -541,3 +541,46 @@ describe("createOnboardingProfileCore with a missing account", () => {
     consoleSpy.mockRestore();
   });
 });
+describe("updateProfileCore gender and username rules", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockPrisma.user.update.mockImplementation(async ({ data }) => ({
+      id: "user-1",
+      createdAt: new Date("2026-01-01"),
+      ...data,
+    }));
+  });
+
+  it("saves a supported gender value and clears it when empty", async () => {
+    await updateProfileCore("user-1", { gender: "female" } as never);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ gender: "female" }),
+      }),
+    );
+
+    await updateProfileCore("user-1", { gender: "" } as never);
+    expect(mockPrisma.user.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ gender: null }),
+      }),
+    );
+  });
+
+  it("rejects an unsupported gender value without saving", async () => {
+    await expect(
+      updateProfileCore("user-1", { gender: "robot" } as never),
+    ).rejects.toThrow("Invalid gender value");
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("preserves username collisions for the action to return", async () => {
+    mockPrisma.user.update.mockRejectedValueOnce({ code: "P2002" });
+
+    await expect(
+      updateProfileCore("user-1", { username: "takenname" } as never),
+    ).rejects.toMatchObject({
+      code: "P2002",
+    });
+  });
+});

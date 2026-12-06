@@ -20,6 +20,7 @@ export const leaveReasonOptions = [
   { label: "Closed the OTP screen", value: "abandoned" },
   { label: "Transfer not completed", value: "transfer_incomplete" },
   { label: "Network timeout", value: "timeout" },
+  { label: "Unknown failure", value: "unknown" },
 ] as const satisfies readonly Option[];
 
 export const velocityStateOptions = [
@@ -51,19 +52,6 @@ export const takedownReasonOptions = [
   { label: "Duplicate campaign", value: "duplicate" },
   { label: "Breaks community rules", value: "policy" },
 ] as const satisfies readonly Option[];
-
-export const takedownFundOptions = [
-  {
-    label: "Refund all donors",
-    value: "refund",
-    hint: "Queued for finance to return to cards, transfers and crypto.",
-  },
-  {
-    label: "Keep funds held",
-    value: "hold",
-    hint: "For a police or bank investigation.",
-  },
-] as const satisfies readonly (Option & { hint: string })[];
 
 export const velocityCategoryOptions = [
   { label: "All categories", value: "all" },

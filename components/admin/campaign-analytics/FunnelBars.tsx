@@ -13,7 +13,6 @@ const barTones = [
   "bg-blue-accent/40",
 ];
 
-/** Each step shows conversion from the step before; a loss over half reads as a drop. */
 function conversion(current: number, before: number) {
   if (!before) return null;
   const rate = current / before;
@@ -43,7 +42,7 @@ export function FunnelBars({
         return (
           <li
             key={row.step}
-            className="grid grid-cols-[7.5rem_1fr_3.5rem_3rem] items-center gap-3 text-sm sm:grid-cols-[9rem_1fr_4rem_3.5rem]"
+            className="grid grid-cols-[6.5rem_1fr_3.25rem_2.75rem] items-center gap-2 text-sm sm:grid-cols-[9rem_1fr_4rem_3.5rem] sm:gap-3"
           >
             <Span className="truncate text-ink/70">
               {optionLabel(funnelStepOptions, row.step)}

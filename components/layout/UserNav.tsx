@@ -77,11 +77,7 @@ export function UserNav() {
   const organizationProfileHref = profile?.username
     ? `/${profile.username}`
     : "/dashboard/settings/organization";
-  const personalProfileHref = profile?.username
-    ? isOrganization
-      ? `/${profile.username}?view=personal`
-      : `/${profile.username}`
-    : "/dashboard/settings/profile";
+  const personalProfileHref = "/dashboard/profile";
 
   const isVerified = profile?.is_verified || false;
 

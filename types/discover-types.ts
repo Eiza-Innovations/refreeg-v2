@@ -3,7 +3,7 @@ import type { Petition } from "@/types/petition-types";
 import type { FilterChip } from "@/lib/causes/discover-summary";
 import type { useDiscoverSearch } from "@/hooks/use-discover-search";
 import type { DISCOVER_TABS } from "@/lib/causes/discover-constants";
-import type { getQuickDonateProps } from "@/actions/causes/cause-actions";
+import type { getQuickDonateProps } from "@/actions/causes/cause-detail-actions";
 
 export type DiscoverTab = (typeof DISCOVER_TABS)[number]["id"];
 

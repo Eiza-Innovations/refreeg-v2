@@ -16,6 +16,7 @@ import {
   Share2,
   Settings,
   Shield,
+  User,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { withQuery } from "@/lib/auth/with-query";
@@ -25,7 +26,6 @@ type NavItem = {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   requiresAuth: boolean;
-  /** Render only when the current user is an admin. */
   adminOnly?: boolean;
   badge?: string;
   count?: number | string;
@@ -55,6 +55,12 @@ const mainNavItems: NavItem[] = [
     title: "My Wishlists",
     href: "/dashboard/wishlists",
     icon: Gift,
+    requiresAuth: true,
+  },
+  {
+    title: "My profile",
+    href: "/dashboard/profile",
+    icon: User,
     requiresAuth: true,
   },
   // Hidden: RefreeG does not store money, so there is no wallet to show.
@@ -97,7 +103,7 @@ export function AppShellNav({
     },
     {
       title: "Settings",
-      href: "/dashboard/settings/profile",
+      href: "/dashboard/settings",
       icon: Settings,
       requiresAuth: true,
     },
