@@ -47,6 +47,15 @@ tar -xzf "${APP_DIR}/${TARBALL}" -C "$RELEASE_DIR"
 rm -f "${APP_DIR}/${TARBALL}"   # free space immediately
 echo "Extraction complete."
 
+# nginx serves /_next/static from the current release only, so carry earlier
+# builds' hashed files forward for tabs still running them. -p keeps their
+# build time, which is what ages them out.
+if [[ -d "${CURRENT_LINK}/.next/static" ]]; then
+  cp -rpn "${CURRENT_LINK}/.next/static/." "${RELEASE_DIR}/.next/static/" \
+    || echo "Warn: could not carry over earlier static files"
+  find "${RELEASE_DIR}/.next/static" -type f -mtime +14 -delete
+fi
+
 # Next's image optimizer caches resized images in .next/cache/images, which
 # would otherwise start empty in every release. Only that folder is shared;
 # the rest of .next/cache stays per-release so build-specific data never leaks.

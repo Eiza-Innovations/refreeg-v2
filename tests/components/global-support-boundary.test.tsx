@@ -48,6 +48,18 @@ describe("GlobalSupportBoundary", () => {
     expect(reportClientError).toHaveBeenCalledWith(expect.any(Error), { type });
   });
 
+  it("keeps the reload guard when the page mounts again", () => {
+    sessionStorage.setItem("refreeg:chunk-reload-at", String(Date.now()));
+
+    render(
+      <GlobalSupportBoundary>
+        <p>my page</p>
+      </GlobalSupportBoundary>,
+    );
+
+    expect(sessionStorage.getItem("refreeg:chunk-reload-at")).not.toBeNull();
+  });
+
   it("shows the error screen when rendering fails", () => {
     render(
       <GlobalSupportBoundary>

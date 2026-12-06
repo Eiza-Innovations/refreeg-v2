@@ -40,6 +40,9 @@ const nextConfig = {
   output: "standalone",
 
   deploymentId: process.env.GITHUB_SHA,
+  // Next's default lets browsers reuse a revalidating page for a year, which
+  // hands one build's page data to the next build's scripts.
+  expireTime: 300,
   serverExternalPackages: ["sharp"],
   outputFileTracingIncludes: {
     "**": [

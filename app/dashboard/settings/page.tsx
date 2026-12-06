@@ -3,14 +3,7 @@ import { auth } from "@/lib/auth/auth";
 import { getCachedProfile } from "@/lib/profile-cache";
 import { SettingsItem } from "./components/settings-item";
 import { SettingsNav } from "./components/settings-nav";
-import {
-  CreditCard,
-  Shield,
-  Bell,
-  Trash2,
-  Building2,
-  Mail,
-} from "lucide-react";
+import { Shield, Bell, Trash2, Building2, Mail } from "lucide-react";
 
 export default async function SettingsPage() {
   const session = await auth();
@@ -51,7 +44,7 @@ export default async function SettingsPage() {
         />
         <div className="rounded-xl border-2 border-ink/10 bg-white p-6">
           <p className="text-sm text-ink/60">
-            Choose a section from the left to update your payments,
+            Choose a section from the left to update your account,
             notifications, or verification.
           </p>
         </div>
@@ -72,12 +65,6 @@ export default async function SettingsPage() {
             icon={<Building2 className="h-5 w-5" />}
           />
         )}
-        <SettingsItem
-          title="Payments"
-          description="Bank account that receives donations to causes you list"
-          href="/dashboard/settings/bank"
-          icon={<CreditCard className="h-5 w-5" />}
-        />
         <SettingsItem
           title="Verification"
           description="Complete identity verification to list causes"

@@ -73,7 +73,7 @@ export function BankDetailsForm({
     <div className="space-y-6">
       <div>
         <h1 className="font-fraunces text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-          Payments
+          Payouts
         </h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-ink/55">
           Donations to causes you list are paid into this account.
