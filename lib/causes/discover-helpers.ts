@@ -41,6 +41,7 @@ export function causeToDiscoverItem(cause: Cause): DiscoverItem {
   return {
     type: "campaign",
     id: cause.id,
+    slug: cause.slug ?? null,
     title: cause.title,
     image: cause.image || null,
     orgName: cause.profiles?.full_name || "Anonymous",
@@ -63,6 +64,7 @@ export function petitionToDiscoverItem(petition: Petition): DiscoverItem {
   return {
     type: "petition",
     id: petition.id,
+    slug: null,
     title: petition.title,
     image: petition.image || null,
     orgName: petition.profiles?.full_name || "Anonymous",

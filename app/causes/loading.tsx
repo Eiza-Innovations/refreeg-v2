@@ -1,4 +1,4 @@
-import { DiscoverCardSkeleton } from "@/components/discover/discover-card";
+import { DiscoverCardSkeleton } from "@/components/discover/discover-card-skeleton";
 
 /**
  * Streamed while /causes renders (covers the Discover grid). Keeps the
