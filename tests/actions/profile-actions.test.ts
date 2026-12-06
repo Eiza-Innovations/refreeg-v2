@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 jest.mock("@/lib/donations/crypto-donations", () => ({
   listCryptoDonationsForCause: () => Promise.resolve([]),
   listCryptoDonationsForUser: () => Promise.resolve([]),
@@ -141,10 +144,17 @@ describe("profile-actions", () => {
       });
     });
 
+    it("rejects reading another person's private profile", async () => {
+      await expect(getProfile("user-2")).rejects.toThrow(
+        "You can only manage your own profile.",
+      );
+      expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+    });
+
     it("returns null when user does not exist", async () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
 
-      const result = await getProfile("missing");
+      const result = await getProfile("user-1");
 
       expect(result).toBeNull();
     });
@@ -186,10 +196,48 @@ describe("profile-actions", () => {
         profile_photo: "uploads/profiles/user-1/images/photo.jpg",
       });
 
-      expect(result.full_name).toBe("Test User");
+      expect(result).toMatchObject({
+        success: true,
+        data: { full_name: "Test User" },
+      });
       expect(revalidatePath).toHaveBeenCalledWith("/dashboard/profile");
       expect(revalidatePath).toHaveBeenCalledWith("/dashboard/profile/edit");
       expect(revalidatePath).toHaveBeenCalledWith("/testuser");
+    });
+  });
+
+  describe("profile update failures", () => {
+    it("returns username conflicts across the server action boundary", async () => {
+      mockPrisma.user.update.mockRejectedValueOnce({ code: "P2002" });
+      expect(
+        await updateProfile("user-1", { username: "taken" } as never),
+      ).toEqual({
+        success: false,
+        error: "This username is already taken. Please choose another.",
+      });
+    });
+    it("returns an error for a missing account", async () => {
+      mockPrisma.user.update.mockRejectedValueOnce({ code: "P2025" });
+      const result = await updateProfile("user-1", {} as never);
+      expect(result).toMatchObject({
+        success: false,
+        error: expect.any(String),
+      });
+    });
+    it("rejects unauthenticated writes without querying the database", async () => {
+      (auth as jest.Mock).mockResolvedValueOnce(null);
+      expect(await updateProfile("user-1", {} as never)).toEqual({
+        success: false,
+        error: "You need to be signed in.",
+      });
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    });
+    it("rejects writes to another person's profile", async () => {
+      expect(await updateProfile("user-2", {} as never)).toEqual({
+        success: false,
+        error: "You can only manage your own profile.",
+      });
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
   });
 

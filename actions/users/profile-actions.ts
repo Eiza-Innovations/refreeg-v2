@@ -1,5 +1,6 @@
 "use server";
 
+import type { ProfileUpdateResult } from "@/types/profile-types";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth/auth";
@@ -50,6 +51,7 @@ function assertOwnProfile(sessionUserId: string, userId: string): void {
 }
 
 export async function getProfile(userId: string): Promise<Profile | null> {
+  await assertSelf(userId);
   try {
     const [profile, fundedCauses, crypto] = await Promise.all([
       prisma.user.findUnique({
@@ -87,20 +89,42 @@ export async function hasBankDetails(userId: string): Promise<boolean> {
 export async function updateProfile(
   userId: string,
   profileData: ProfileFormData,
-): Promise<Profile> {
-  await assertSelf(userId);
-  const profile = await updateProfileCore(userId, profileData);
+): Promise<ProfileUpdateResult> {
+  try {
+    const session = await auth();
+    if (!session?.user?.id)
+      return { success: false, error: "You need to be signed in." };
+    if (session.user.id !== userId)
+      return { success: false, error: "You can only manage your own profile." };
+    const profile = await updateProfileCore(userId, profileData);
 
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/profile");
-  revalidatePath("/dashboard/profile/edit");
-  if (profile.username) {
-    revalidatePath(`/${profile.username}`);
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/profile");
+    revalidatePath("/dashboard/profile/edit");
+    if (profile.username) {
+      revalidatePath(`/${profile.username}`);
+    }
+    revalidatePath("/");
+    revalidatePath("/dashboard/settings");
+
+    return { success: true, data: profile };
+  } catch (error) {
+    console.error("Error updating profile:", error);
+    if ((error as { code?: string })?.code === "P2002")
+      return {
+        success: false,
+        error: "This username is already taken. Please choose another.",
+      };
+    if ((error as { code?: string })?.code === "P2025")
+      return { success: false, error: SESSION_ENDED_MESSAGE };
+    return {
+      success: false,
+      error:
+        error instanceof OnboardingValidationError
+          ? error.message
+          : "Failed to update profile",
+    };
   }
-  revalidatePath("/");
-  revalidatePath("/dashboard/settings");
-
-  return profile;
 }
 
 export async function setProfilePhoto(s3Key: string): Promise<string> {
@@ -161,10 +185,12 @@ export async function clearBankDetails(userId: string): Promise<Profile> {
   }
 }
 
+/** Runs an onboarding save, returning failures the person needs to see. */
 async function runOnboardingWrite<T>(
   userId: string,
   write: () => Promise<T>,
 ): Promise<OnboardingWriteResult<T>> {
+  // A deleted account has no session, and a thrown message would be hidden.
   const session = await auth();
   if (!session?.user?.id) {
     return { success: false, error: SESSION_ENDED_MESSAGE, sessionEnded: true };
@@ -173,6 +199,7 @@ async function runOnboardingWrite<T>(
   try {
     return { success: true, data: await write() };
   } catch (error) {
+    // Thrown messages are hidden in production, so hand these back instead.
     if (error instanceof OnboardingValidationError) {
       return {
         success: false,
@@ -465,6 +492,9 @@ export async function checkUsernameAvailability(
   }
 }
 
+/**
+ * Fetch the organization onboarding data for the owner to pre-fill Step 3B.
+ */
 export async function getOrganizationOnboardingData(userId: string) {
   try {
     const org = await prisma.organization.findFirst({
@@ -661,6 +691,14 @@ export async function getProfileByUsername(
   }
 }
 
+/**
+ * Where the onboarding wizard should start, for one signed-in person.
+ *
+ * Unlike the three helpers it is built from, this does not hide a database
+ * failure behind a default ("step 1", "not finished", "no data"): a dropped
+ * connection must not send someone who is half way through back to the start,
+ * where they could pick a different account type.
+ */
 export async function getOnboardingProgress(userId: string) {
   await assertSelf(userId);
   if (await hasCompletedOnboardingOrThrow(userId)) {

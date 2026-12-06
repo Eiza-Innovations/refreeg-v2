@@ -1,31 +1,17 @@
+import { cn } from "@/lib/utils";
+import { profileCardClass } from "@/lib/profile-styles";
+import { Card } from "@/components/ui/card";
+import { Heading, Span } from "@/components/marketing/Typography";
+import { formatMonthYear } from "@/lib/format-month-year";
+import { optionLabel } from "@/lib/options/option-label";
+import type { ProfileOverviewHeaderProps } from "@/types/profile-types";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { BadgeCheck } from "lucide-react";
 import { getMediaUrl } from "@/lib/s3/media";
-import { accountTypeLabel } from "@/lib/options/profile.options";
+import { accountTypeOptions } from "@/lib/options/profile.options";
 import { initialsOf } from "@/components/profile/profile-display";
-
-interface ProfileOverviewHeaderProps {
-  fullName: string;
-  profilePhoto: string | null;
-  isVerified: boolean;
-  accountType?: string | null;
-  location?: string | null;
-  createdAt: string;
-  username?: string | null;
-}
-
-function formatMemberSince(iso: string): string | null {
-  const date = new Date(iso);
-
-  if (Number.isNaN(date.getTime())) return null;
-
-  return date.toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
-}
 
 export function ProfileOverviewHeader({
   fullName,
@@ -36,14 +22,25 @@ export function ProfileOverviewHeader({
   createdAt,
   username,
 }: ProfileOverviewHeaderProps) {
-  const memberSince = formatMemberSince(createdAt);
+  const memberSince = Number.isNaN(new Date(createdAt).getTime())
+    ? null
+    : formatMonthYear(createdAt);
 
-  const meta = [accountTypeLabel(accountType), location]
+  const meta = [
+    optionLabel(accountTypeOptions, accountType ?? "individual"),
+    location,
+  ]
     .filter(Boolean)
     .join(" · ");
 
   return (
-    <div className="flex flex-col gap-6 rounded-2xl border border-hairline bg-white p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+    <Card
+      variant="surface"
+      className={cn(
+        profileCardClass,
+        "flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:px-8",
+      )}
+    >
       <div className="flex min-w-0 flex-col items-center gap-4 sm:flex-row sm:gap-5">
         <Avatar className="h-20 w-20 shrink-0 border border-hairline sm:h-20 sm:w-20">
           <AvatarImage
@@ -57,31 +54,34 @@ export function ProfileOverviewHeader({
         </Avatar>
 
         <div className="min-w-0 text-center sm:text-left">
-          <h1 className="break-words font-fraunces text-xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">
+          <Heading
+            size="card"
+            as="h1"
+            className="break-words font-fraunces text-xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl"
+          >
             {fullName || "Your profile"}
 
             {isVerified && (
-              <span
+              <Span
                 aria-label="Verified"
-                title="Verified"
                 className="ml-2 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-forest align-middle text-surface"
               >
                 <BadgeCheck className="h-3.5 w-3.5" />
-              </span>
+              </Span>
             )}
-          </h1>
+          </Heading>
 
           <div className="mt-2 text-sm leading-relaxed text-ink/60">
-            {meta && <span>{meta}</span>}
+            {meta && <Span>{meta}</Span>}
 
             {meta && memberSince && (
-              <span className="hidden sm:inline"> · </span>
+              <Span className="hidden sm:inline"> · </Span>
             )}
 
             {memberSince && (
-              <span className="block sm:inline">
+              <Span className="block sm:inline">
                 Member since {memberSince}
-              </span>
+              </Span>
             )}
           </div>
         </div>
@@ -106,6 +106,6 @@ export function ProfileOverviewHeader({
           <Link href="/dashboard/profile/edit">Edit profile</Link>
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }

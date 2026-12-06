@@ -1,3 +1,4 @@
+import { profileGenderOptions } from "@/lib/options/profile.options";
 import { z } from "zod";
 import { usernameSchema } from "@/lib/schemas/onboarding-profile.schema";
 
@@ -8,8 +9,6 @@ export const MAX_FULL_NAME_LENGTH = 120;
 export const MAX_DISPLAY_NAME_LENGTH = 100;
 
 const nigerianPhonePattern = /^(?:070|080|081|090|091|071)\d{8}$/;
-
-export const usernameSafePattern = /^[a-zA-Z0-9_]+$/;
 
 export const profileUpdateSchema = z.object({
   full_name: z
@@ -30,7 +29,12 @@ export const profileUpdateSchema = z.object({
       "Enter a valid Nigerian phone number (e.g. 08012345678)",
     ),
   location: z.string().trim(),
-  gender: z.union([z.enum(["male", "female", "other"]), z.literal("")]),
+  gender: z
+    .string()
+    .refine(
+      (value) => profileGenderOptions.some((option) => option.value === value),
+      "Invalid gender value",
+    ),
   bio: z
     .string()
     .max(MAX_BIO_LENGTH, `Bio must be ${MAX_BIO_LENGTH} characters or fewer`),

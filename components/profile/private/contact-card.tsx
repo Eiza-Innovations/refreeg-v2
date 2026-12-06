@@ -1,33 +1,18 @@
+import { cn } from "@/lib/utils";
+import { profileCardClass } from "@/lib/profile-styles";
+import { Card } from "@/components/ui/card";
+import { ContactRow } from "./contact-row";
+import type { ContactCardProps } from "@/types/profile-types";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Eyebrow } from "@/components/ui/eyebrow";
 
-interface ContactCardProps {
-  email: string | null;
-  phone: string | null;
-}
-
-interface ContactRowProps {
-  label: string;
-  value: string | null;
-  fallback: string;
-}
-
-function ContactRow({ label, value, fallback }: ContactRowProps) {
-  return (
-    <div className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0 @[420px]:flex-row @[420px]:items-start @[420px]:justify-between @[420px]:gap-4">
-      <p className="shrink-0 text-sm text-ink/55">{label}</p>
-
-      <p className="min-w-0 text-sm font-medium leading-relaxed text-ink [overflow-wrap:anywhere] @[420px]:text-right">
-        {value || <span className="font-normal text-ink/40">{fallback}</span>}
-      </p>
-    </div>
-  );
-}
-
 export function ContactCard({ email, phone }: ContactCardProps) {
   return (
-    <div className="@container min-w-0 rounded-2xl border border-hairline bg-white p-5 sm:p-6">
+    <Card
+      variant="surface"
+      className={cn(profileCardClass, "@container min-w-0 ")}
+    >
       <Eyebrow className="text-ink/45">Contact</Eyebrow>
 
       <div className="mt-5 divide-y divide-hairline">
@@ -53,6 +38,6 @@ export function ContactCard({ email, phone }: ContactCardProps) {
           <ArrowRight className="h-3.5 w-3.5 shrink-0" />
         </Link>
       </div>
-    </div>
+    </Card>
   );
 }

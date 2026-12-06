@@ -1,3 +1,4 @@
+import { isProfileComplete } from "@/lib/users/profile-completeness";
 import { prisma } from "@/lib/prisma";
 import { getOrganizationGate } from "@/lib/organizations/verification-gate";
 import type { OrganizationBlock } from "@/types/organization-types";
@@ -26,7 +27,7 @@ export async function getCreationBlock(
     select: { fullName: true, profilePhoto: true },
   });
 
-  if (!profile?.fullName?.trim() || !profile.profilePhoto) {
+  if (!isProfileComplete(profile?.fullName, profile?.profilePhoto)) {
     return {
       redirectPath: "/dashboard/profile/edit?error=profile_incomplete",
       message: "Add your name and photo before creating.",

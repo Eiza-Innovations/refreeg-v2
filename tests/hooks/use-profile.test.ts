@@ -62,7 +62,10 @@ describe("useProfile", () => {
 
   it("updates profile and shows success toast", async () => {
     const updatedProfile = { ...mockProfile, full_name: "Jane Smith" };
-    mockUpdateProfile.mockResolvedValue(updatedProfile);
+    mockUpdateProfile.mockResolvedValue({
+      success: true,
+      data: updatedProfile,
+    });
 
     const client = new QueryClient({
       defaultOptions: {
@@ -93,6 +96,24 @@ describe("useProfile", () => {
     );
     expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Profile updated" }),
+    );
+  });
+  it("exposes the action error without replacing the cached profile", async () => {
+    const error = "This username is already taken. Please choose another.";
+    mockUpdateProfile.mockResolvedValueOnce({ success: false, error });
+    const { result } = renderHook(() => useProfile("user-1"), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.profile).toEqual(mockProfile));
+    act(() =>
+      result.current.profileMutation.mutate({ username: "taken" } as never),
+    );
+    await waitFor(() =>
+      expect(result.current.profileMutation.error?.message).toBe(error),
+    );
+    expect(result.current.profile).toEqual(mockProfile);
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({ description: error }),
     );
   });
 });

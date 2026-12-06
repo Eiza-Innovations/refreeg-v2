@@ -1,17 +1,14 @@
 "use client";
+import { Small } from "@/components/marketing/Typography";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Span } from "@/components/marketing/Typography";
+import type { ProfilePhotoEditorProps } from "@/types/profile-types";
 
+import { RemovePhotoDialog } from "./remove-photo-dialog";
+import { FieldError } from "@/components/ui/field-error";
 import { useRef } from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Icons } from "@/components/layout/Icons";
 import { useAuth } from "@/hooks/use-auth";
@@ -23,17 +20,12 @@ import { imageSpaces } from "@/lib/media/image-spaces";
 import { getMediaUrl } from "@/lib/s3/media";
 import { buildProfileFormData } from "@/lib/profile-form-data";
 import { initialsOf } from "@/components/profile/profile-display";
-import type { Profile } from "@/types";
-
-interface ProfilePhotoEditorProps {
-  profile: Profile;
-}
 
 export function ProfilePhotoEditor({ profile }: ProfilePhotoEditorProps) {
+  const router = useRouter();
   const { user } = useAuth();
-  const { updateProfile, updateProfilePhoto, isUploading } = useProfile(
-    user?.id,
-  );
+  const { profileMutation, photoMutation, isUploading, isUpdating } =
+    useProfile(user?.id);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const uploadPhoto = async (file: File) => {
@@ -44,9 +36,7 @@ export function ProfilePhotoEditor({ profile }: ProfilePhotoEditorProps) {
       console.error("Compression failed, uploading original:", error);
     }
 
-    try {
-      await updateProfilePhoto(uploadFile);
-    } catch {}
+    photoMutation.mutate(uploadFile, { onSuccess: () => router.refresh() });
   };
 
   const photoCrop = useImageCrop({
@@ -59,12 +49,12 @@ export function ProfilePhotoEditor({ profile }: ProfilePhotoEditorProps) {
     if (file) void photoCrop.cropFiles([file]);
   };
 
-  const removePhoto = async () => {
-    try {
-      await updateProfile(
-        buildProfileFormData(profile, { profile_photo: null }),
-      );
-    } catch {}
+  const removePhoto = () => {
+    if (isUpdating) return;
+    profileMutation.mutate(
+      buildProfileFormData(profile, { profile_photo: null }),
+      { onSuccess: () => router.refresh() },
+    );
   };
 
   const photoUrl = getMediaUrl(profile.profile_photo) || "";
@@ -87,61 +77,39 @@ export function ProfilePhotoEditor({ profile }: ProfilePhotoEditorProps) {
             accept="image/*"
             onChange={handleFileChange}
           />
-          <button
+          <Button
+            variant="ghost"
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
             className="text-sm font-semibold text-azure hover:text-azure/80 disabled:opacity-60"
           >
             {isUploading ? (
-              <span className="flex items-center gap-1.5">
+              <Span className="flex items-center gap-1.5">
                 <Icons.spinner className="h-4 w-4 animate-spin" />
                 Uploading…
-              </span>
+              </Span>
             ) : profile.profile_photo ? (
               "Upload a new photo"
             ) : (
               "Upload a photo"
             )}
-          </button>
+          </Button>
           {profile.profile_photo ? (
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <button
-                  type="button"
-                  disabled={isUploading}
-                  className="text-sm font-medium text-ink/55 hover:text-rust disabled:opacity-60"
-                >
-                  Remove
-                </button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>
-                    Remove your profile photo?
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Your photo disappears from your profiles and the avatar
-                    menu. Listing causes needs a photo, so you would have to
-                    upload one before creating a campaign.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Keep photo</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={() => void removePhoto()}
-                    className="bg-rust text-rust-foreground hover:bg-rust/90"
-                  >
-                    Remove photo
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <RemovePhotoDialog
+              isPending={isUploading || isUpdating}
+              onRemove={removePhoto}
+            />
           ) : null}
         </div>
-        <p className="text-xs text-ink/45">Photo changes save right away.</p>
+        <Small className="block text-xs text-ink/45">
+          Photo changes save right away.
+        </Small>
       </div>
 
+      <FieldError
+        message={profileMutation.error?.message || photoMutation.error?.message}
+      />
       <ImageCropDialog {...photoCrop.dialogProps} space={imageSpaces.avatar} />
     </div>
   );

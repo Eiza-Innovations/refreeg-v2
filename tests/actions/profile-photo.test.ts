@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 jest.mock("@/lib/auth/auth", () => ({
   auth: jest.fn(),
 }));

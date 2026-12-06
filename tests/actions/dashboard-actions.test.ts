@@ -1,3 +1,5 @@
+jest.mock("@/lib/auth/auth", () => ({ auth: jest.fn() }));
+import { auth } from "@/lib/auth/auth";
 jest.mock("@/lib/donations/crypto-donations", () => ({
   listCryptoDonationsForCause: () => Promise.resolve([]),
   listCryptoDonationsForUser: () => Promise.resolve([]),
@@ -25,6 +27,7 @@ jest.mock("@/lib/prisma", () => ({
       findUnique: jest.fn(),
     },
     signatures: {
+      count: jest.fn(),
       aggregate: jest.fn(),
       findMany: jest.fn(),
       groupBy: jest.fn(),
@@ -41,6 +44,7 @@ jest.mock("@/lib/prisma", () => ({
 
 import { prisma } from "@/lib/prisma";
 import {
+  getPetitionsSignedCount,
   getDashboardStats,
   getUserDonorGivingStats,
   getPlatformWeeklyDeliveredStats,
@@ -70,6 +74,7 @@ const mockPrisma = prisma as unknown as {
     findUnique: jest.Mock;
   };
   signatures: {
+    count: jest.Mock;
     aggregate: jest.Mock;
     findMany: jest.Mock;
     groupBy: jest.Mock;
@@ -88,6 +93,7 @@ const validUuid = "11111111-1111-1111-1111-111111111111";
 describe("dashboard-actions", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (auth as jest.Mock).mockResolvedValue({ user: { id: "user-1" } });
   });
 
   describe("getDashboardStats", () => {
@@ -445,5 +451,35 @@ describe("dashboard-actions", () => {
         campaignsCount: 62,
       });
     });
+  });
+});
+
+describe("profile activity failures", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (auth as jest.Mock).mockResolvedValue({ user: { id: "user-1" } });
+  });
+  it("counts completed signatures for the authenticated person", async () => {
+    mockPrisma.signatures.count.mockResolvedValueOnce(3);
+    expect(await getPetitionsSignedCount("user-1")).toBe(3);
+    expect(mockPrisma.signatures.count).toHaveBeenCalledWith({
+      where: { user_id: "user-1", status: "completed" },
+    });
+  });
+  it("rejects access to another person's signatures", async () => {
+    await expect(getPetitionsSignedCount("user-2")).rejects.toThrow(
+      "You can only view your own petition signatures.",
+    );
+    expect(mockPrisma.signatures.count).not.toHaveBeenCalled();
+  });
+  it("preserves signature count failures instead of showing zero", async () => {
+    const error = new Error("Signature count unavailable");
+    mockPrisma.signatures.count.mockRejectedValueOnce(error);
+    await expect(getPetitionsSignedCount("user-1")).rejects.toBe(error);
+  });
+  it("preserves giving failures instead of showing zero", async () => {
+    const error = new Error("Giving totals unavailable");
+    mockPrisma.donation.aggregate.mockRejectedValueOnce(error);
+    await expect(getUserDonorGivingStats("user-1")).rejects.toBe(error);
   });
 });

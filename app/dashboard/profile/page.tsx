@@ -1,3 +1,5 @@
+import { ProfileLoadError } from "@/components/profile/private/profile-load-error";
+import { ProfilePageFrame } from "@/components/profile/private/profile-page-frame";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/auth";
 import { getCachedProfile } from "@/lib/profile-cache";
@@ -16,56 +18,66 @@ import { VerificationCard } from "@/components/profile/private/verification-card
 import { InterestsCard } from "@/components/profile/private/interests-card";
 import { ContactCard } from "@/components/profile/private/contact-card";
 import { GivingAppearanceCard } from "@/components/profile/private/giving-appearance-card";
-import type { ActivityStat } from "@/components/profile/profile-types";
+import type { ActivityStat } from "@/types/profile-types";
 
 export default async function ProfileOverviewPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/auth/signin");
   const userId = session.user.id;
 
-  const profile = await getCachedProfile(userId).catch(() => null);
-  if (!profile) {
-    return (
-      <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
-        <p className="text-sm text-ink/60">
-          Couldn&apos;t load your profile. Refresh the page to try again.
-        </p>
-      </div>
-    );
-  }
+  const profile = await getCachedProfile(userId).catch((error: Error) => error);
+  if (profile instanceof Error)
+    return <ProfileLoadError error={profile.message} />;
+  if (!profile) return <ProfileLoadError error="Profile not found" />;
 
   const isOrganization = profile.account_type === "organization";
-  const [giving, petitionsSigned, kyc, orgVerification] = await Promise.all([
-    getUserDonorGivingStats(userId, session.user.email).catch(() => null),
-    getPetitionsSignedCount(userId).catch(() => null),
-    isOrganization
-      ? Promise.resolve(null)
-      : getVerificationStatus(userId)
-          .then((result) => result.status)
-          .catch(() => null),
-    isOrganization ? getOrganizationVerification().catch(() => null) : null,
-  ]);
+  const [givingResult, petitionsResult, kycResult, orgResult] =
+    await Promise.allSettled([
+      getUserDonorGivingStats(userId, session.user.email),
+      getPetitionsSignedCount(userId),
+      isOrganization
+        ? Promise.resolve(null)
+        : getVerificationStatus(userId).then((result) => result.status),
+      isOrganization ? getOrganizationVerification() : null,
+    ]);
+
+  const giving =
+    givingResult.status === "fulfilled" ? givingResult.value : null;
+  const petitionsSigned =
+    petitionsResult.status === "fulfilled" ? petitionsResult.value : null;
+  const kyc = kycResult.status === "fulfilled" ? kycResult.value : null;
+  const orgVerification =
+    orgResult.status === "fulfilled" ? orgResult.value : null;
+  const givingError =
+    givingResult.status === "rejected"
+      ? givingResult.reason.message
+      : undefined;
+  const petitionsError =
+    petitionsResult.status === "rejected"
+      ? petitionsResult.reason.message
+      : undefined;
 
   const stats: ActivityStat[] = [
     {
       label: "Campaigns backed",
       value: String(giving?.campaignsBacked ?? 0),
-      available: !!giving,
+      error: givingError,
     },
     {
       label: "Total amount given",
+      isAmount: true,
       value: formatNaira(giving?.givenSoFar ?? 0),
-      available: !!giving,
+      error: givingError,
     },
     {
       label: "Petitions signed",
       value: String(petitionsSigned ?? 0),
-      available: petitionsSigned !== null,
+      error: petitionsError,
     },
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] space-y-4 px-4 py-6 sm:px-6 lg:px-8">
+    <ProfilePageFrame>
       <ProfileOverviewHeader
         fullName={profile.full_name ?? ""}
         profilePhoto={profile.profile_photo}
@@ -119,6 +131,6 @@ export default async function ProfileOverviewPage() {
           <ContactCard email={profile.email} phone={profile.phone} />
         </div>
       </div>
-    </div>
+    </ProfilePageFrame>
   );
 }

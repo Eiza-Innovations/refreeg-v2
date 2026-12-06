@@ -1,27 +1,9 @@
-import { Skeleton } from "@/components/ui/skeleton";
-import type { ActivityStat } from "@/components/profile/profile-types";
+import { Card } from "@/components/ui/card";
+import { FieldError } from "@/components/ui/field-error";
+import { P, Span } from "@/components/marketing/Typography";
+import type { ActivityStatsProps } from "@/types/profile-types";
+
 import { cn } from "@/lib/utils";
-
-interface ActivityStatsProps {
-  stats: ActivityStat[];
-}
-
-function StatValue({ stat }: { stat: ActivityStat }) {
-  if (!stat.available) {
-    return <Skeleton className="h-8 w-16 rounded-md" aria-hidden="true" />;
-  }
-  const isAmount = stat.label === "Total amount given";
-  return (
-    <span
-      className={cn(
-        "text-3xl font-medium tracking-tight",
-        isAmount ? "font-fraunces text-forest" : "text-ink",
-      )}
-    >
-      {stat.value}
-    </span>
-  );
-}
 
 export function ActivityStats({ stats }: ActivityStatsProps) {
   return (
@@ -32,15 +14,27 @@ export function ActivityStats({ stats }: ActivityStatsProps) {
       )}
     >
       {stats.map((stat) => (
-        <div
+        <Card
+          variant="surface"
           key={stat.label}
           className="rounded-2xl border border-hairline bg-white px-5 py-4 sm:px-6 sm:py-5"
         >
-          <p className="text-sm text-ink/60">{stat.label}</p>
+          <P className="md:text-sm text-sm text-ink/60">{stat.label}</P>
           <div className="mt-2 min-h-[2rem]">
-            <StatValue stat={stat} />
+            {stat.error ? (
+              <FieldError message={stat.error} />
+            ) : (
+              <Span
+                className={cn(
+                  "text-3xl font-medium tracking-tight",
+                  stat.isAmount ? "font-fraunces text-forest" : "text-ink",
+                )}
+              >
+                {stat.value}
+              </Span>
+            )}
           </div>
-        </div>
+        </Card>
       ))}
     </div>
   );

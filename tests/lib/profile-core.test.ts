@@ -574,13 +574,12 @@ describe("updateProfileCore gender and username rules", () => {
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
   });
 
-  it("maps a username collision to a clear message with the P2002 code", async () => {
+  it("preserves username collisions for the action to return", async () => {
     mockPrisma.user.update.mockRejectedValueOnce({ code: "P2002" });
 
     await expect(
       updateProfileCore("user-1", { username: "takenname" } as never),
     ).rejects.toMatchObject({
-      message: "This username is already taken. Please choose another.",
       code: "P2002",
     });
   });

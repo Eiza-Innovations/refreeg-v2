@@ -1,3 +1,4 @@
+import { auth } from "@/lib/auth/auth";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { wishlistGiftDonorFilter } from "@/lib/wishlist/giving";
@@ -160,17 +161,11 @@ export async function getUserDonorGivingStats(
     };
   } catch (error) {
     console.error("Error fetching user donor giving stats:", error);
-    return {
-      givenSoFar: 0,
-      causesGiven: 0,
-      wishlistsGiven: 0,
-      campaignsBacked: 0,
-      wishlistGifts: 0,
-      livePledges: 0,
-    };
+    throw error;
   }
 }
 
+/** Platform-wide donation total for the last 7 days, for the dashboard's "Delivered this week" card. */
 export async function getPlatformWeeklyDelivered(): Promise<number> {
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
@@ -452,13 +447,16 @@ export async function getCauseAnalytics(causeId: string) {
 }
 
 export async function getPetitionsSignedCount(userId: string): Promise<number> {
+  const session = await auth();
+  if (!session?.user?.id || session.user.id !== userId)
+    throw new Error("You can only view your own petition signatures.");
   try {
     return await prisma.signatures.count({
       where: { user_id: userId, status: "completed" },
     });
   } catch (error) {
     console.error("Error counting petition signatures:", error);
-    return 0;
+    throw error;
   }
 }
 
@@ -664,6 +662,7 @@ export async function getPetitionAnalytics(petitionId: string) {
   }
 }
 
+/** Number of completed donations per cause, for the dashboard cards' "N gave". */
 export async function getCauseGiftCounts(
   causeIds: string[],
 ): Promise<Record<string, number>> {

@@ -1,316 +1,170 @@
 "use client";
+import { Small } from "@/components/marketing/Typography";
+import { cn } from "@/lib/utils";
+import { profileCardClass } from "@/lib/profile-styles";
+import { profileOutlineButtonClass } from "@/lib/profile-styles";
+import { Card } from "@/components/ui/card";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { optionLabel } from "@/lib/options/option-label";
+import type { EditProfileFormProps } from "@/types/profile-types";
+
+import { useEditProfileForm } from "@/hooks/use-edit-profile-form";
+
 import { Button } from "@/components/ui/button";
-import { Eyebrow } from "@/components/ui/eyebrow";
+
 import { FieldError } from "@/components/ui/field-error";
-import { Input } from "@/components/ui/input";
+import { ProfileEditField } from "./profile-edit-field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
 import { Icons } from "@/components/layout/Icons";
 import { Textarea } from "@/components/ui/textarea";
-import { useAuth } from "@/hooks/use-auth";
-import { useProfile } from "@/hooks/use-profile";
-import { useValidator } from "@/hooks/use-validator";
-import { checkUsernameAvailability } from "@/actions/users/profile-actions";
-import { buildProfileFormData } from "@/lib/profile-form-data";
-import { deriveShortDisplayName } from "@/lib/users/display-name";
-import { genderOptions, accountTypeLabel } from "@/lib/options/profile.options";
+
 import {
-  MAX_BIO_LENGTH,
-  profileUpdateSchema,
-  usernameSafePattern,
-} from "@/lib/schemas/profile-update.schema";
+  profileGenderOptions,
+  accountTypeOptions,
+} from "@/lib/options/profile.options";
+import { MAX_BIO_LENGTH } from "@/lib/schemas/profile-update.schema";
 import { ProfilePhotoEditor } from "./profile-photo-editor";
-import type { Profile, ProfileFormData } from "@/types";
-import { cn } from "@/lib/utils";
-
-type EditableFields = {
-  full_name: string;
-  display_name: string;
-  username: string;
-  phone: string;
-  location: string;
-  gender: string;
-  bio: string;
-};
-
-interface EditProfileFormProps {
-  profile: Profile;
-}
-
-function initialFields(profile: Profile): EditableFields {
-  return {
-    full_name: profile.full_name ?? "",
-    display_name:
-      profile.display_name || deriveShortDisplayName(profile.full_name, ""),
-    username: profile.username ?? "",
-    phone: profile.phone ?? "",
-    location: profile.location ?? "",
-    gender: profile.gender ?? "",
-    bio: profile.bio ?? "",
-  };
-}
-
-function toProfileOverrides(
-  initial: EditableFields,
-  current: EditableFields,
-): Partial<ProfileFormData> {
-  const overrides: Partial<ProfileFormData> = {};
-  if (current.full_name !== initial.full_name) {
-    overrides.name = current.full_name;
-  }
-  if (current.display_name !== initial.display_name) {
-    overrides.display_name = current.display_name;
-  }
-  if (current.username !== initial.username && current.username !== "") {
-    overrides.username = current.username;
-  }
-  if (current.phone !== initial.phone) {
-    overrides.phone = current.phone;
-  }
-  if (current.location !== initial.location) {
-    overrides.location = current.location;
-  }
-  if (current.gender !== initial.gender) {
-    overrides.gender = current.gender;
-  }
-  if (current.bio !== initial.bio) {
-    overrides.bio = current.bio;
-  }
-  return overrides;
-}
 
 export function EditProfileForm({ profile }: EditProfileFormProps) {
-  const router = useRouter();
-  const { user } = useAuth();
-  const { updateProfile, isUpdating } = useProfile(user?.id);
-  const initial = initialFields(profile);
-  const [form, setForm] = useState<EditableFields>(initial);
-  const [usernameState, setUsernameState] = useState<
-    "idle" | "checking" | "available" | "taken"
-  >("idle");
-
-  const { errors, validate, clearError } = useValidator({
-    store: form,
-    schema: profileUpdateSchema,
-  });
-
-  const setFields = <K extends keyof EditableFields>(
-    key: K,
-    value: EditableFields[K],
-  ) => setForm((current) => ({ ...current, [key]: value }));
-
-  const usernameChanged = form.username !== initial.username;
-  const usernamePlausible =
-    form.username === "" ||
-    (form.username.length >= 3 && usernameSafePattern.test(form.username));
-
-  useEffect(() => {
-    if (!usernameChanged || !usernamePlausible) {
-      setUsernameState("idle");
-      return;
-    }
-    if (form.username === "") {
-      setUsernameState("available");
-      return;
-    }
-    setUsernameState("checking");
-    const timer = setTimeout(async () => {
-      const available = await checkUsernameAvailability(
-        form.username,
-        user?.id,
-      );
-      setUsernameState(available ? "available" : "taken");
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [form.username, usernameChanged, usernamePlausible, user?.id]);
-
-  const isDirty = Object.keys(toProfileOverrides(initial, form)).length > 0;
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isUpdating) return;
-    if (!validate()) return;
-    if (usernameState === "taken") return;
-    if (usernameChanged && usernameState === "checking") return;
-
-    try {
-      await updateProfile(
-        buildProfileFormData(profile, toProfileOverrides(initial, form)),
-      );
-      router.push("/dashboard/profile");
-    } catch {}
-  };
-
-  const handleCancel = () => router.push("/dashboard/profile");
-
-  const genderChoices = [
-    ...genderOptions.map((option) => ({
-      label: option.label,
-      value: option.value,
-    })),
-    { label: "Prefer not to say", value: "" },
-  ];
+  const {
+    form,
+    setFormFields,
+    errors,
+    usernameState,
+    isDirty,
+    isUpdating,
+    profileMutation,
+    handleSubmit,
+    handleCancel,
+  } = useEditProfileForm(profile);
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0 space-y-6 rounded-2xl border border-hairline bg-white p-5 sm:p-6 sm:px-8">
+        <Card
+          variant="surface"
+          className={cn(profileCardClass, "min-w-0 space-y-6 sm:px-8")}
+        >
           <ProfilePhotoEditor profile={profile} />
 
           <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Eyebrow className="text-ink/45">Full name</Eyebrow>
-              <Input
-                id="full_name"
-                value={form.full_name}
-                onChange={(e) => {
-                  setFields("full_name", e.target.value);
-                  if (errors.full_name) clearError("full_name");
-                }}
-                className="h-11 rounded-lg border-hairline bg-white text-ink focus-visible:border-azure focus-visible:ring-azure/30"
-              />
-              <FieldError message={errors.full_name} />
-            </div>
+            <ProfileEditField
+              id="full_name"
+              label="Full name"
+              value={form.full_name}
+              onChange={(value) => setFormFields("full_name", value)}
+              error={errors.full_name}
+            />
 
-            <div className="space-y-2">
-              <Eyebrow className="text-ink/45">Display name</Eyebrow>
-              <Input
-                id="display_name"
-                value={form.display_name}
-                onChange={(e) => {
-                  setFields("display_name", e.target.value);
-                  if (errors.display_name) clearError("display_name");
-                }}
-                placeholder="How you appear publicly"
-                className="h-11 rounded-lg border-hairline bg-white text-ink focus-visible:border-azure focus-visible:ring-azure/30"
-              />
-              <p className="text-xs leading-5 text-ink/50">
-                Shown publicly when you donate to campaigns or give toward
-                wishlists.
-              </p>
-              <FieldError message={errors.display_name} />
-            </div>
+            <ProfileEditField
+              id="display_name"
+              label="Display name"
+              value={form.display_name}
+              onChange={(value) => setFormFields("display_name", value)}
+              error={errors.display_name}
+              placeholder="How you appear publicly"
+              help="Shown publicly when you donate to campaigns or give toward wishlists."
+            />
 
-            <div className="space-y-2">
-              <Eyebrow className="text-ink/45">Username</Eyebrow>
-              <Input
-                id="username"
-                value={form.username}
-                onChange={(e) => {
-                  setFields("username", e.target.value);
-                  if (errors.username) clearError("username");
-                }}
-                placeholder="yourname"
-                className="h-11 rounded-lg border-hairline bg-white text-ink focus-visible:border-azure focus-visible:ring-azure/30"
-              />
-              <p className="text-xs leading-5 text-ink/50">
-                {usernameState === "checking" && usernameChanged
+            <ProfileEditField
+              id="username"
+              label="Username"
+              value={form.username}
+              onChange={(value) => setFormFields("username", value)}
+              error={errors.username}
+              placeholder="yourname"
+              help={
+                usernameState === "checking"
                   ? "Checking availability…"
                   : usernameState === "taken"
                     ? "This username is already taken."
-                    : usernameState === "available" && usernameChanged
+                    : usernameState === "available"
                       ? "This username is available."
-                      : "Public profile link: refreeg.com/yourname"}
-              </p>
-              <FieldError message={errors.username} />
-            </div>
+                      : "Public profile link: refreeg.com/yourname"
+              }
+            />
+
+            <ProfileEditField
+              id="phone"
+              label="Phone"
+              value={form.phone}
+              onChange={(value) => setFormFields("phone", value)}
+              error={errors.phone}
+              placeholder="08012345678"
+            />
+
+            <ProfileEditField
+              id="location"
+              label="Location"
+              value={form.location}
+              onChange={(value) => setFormFields("location", value)}
+              error={errors.location}
+              placeholder="Yaba, Lagos"
+            />
 
             <div className="space-y-2">
-              <Eyebrow className="text-ink/45">Phone</Eyebrow>
-              <Input
-                id="phone"
-                value={form.phone}
-                onChange={(e) => {
-                  setFields("phone", e.target.value);
-                  if (errors.phone) clearError("phone");
-                }}
-                placeholder="08012345678"
-                className="h-11 rounded-lg border-hairline bg-white text-ink focus-visible:border-azure focus-visible:ring-azure/30"
-              />
-              <FieldError message={errors.phone} />
-            </div>
-
-            <div className="space-y-2">
-              <Eyebrow className="text-ink/45">Location</Eyebrow>
-              <Input
-                id="location"
-                value={form.location}
-                onChange={(e) => {
-                  setFields("location", e.target.value);
-                  if (errors.location) clearError("location");
-                }}
-                placeholder="Yaba, Lagos"
-                className="h-11 rounded-lg border-hairline bg-white text-ink focus-visible:border-azure focus-visible:ring-azure/30"
-              />
-              <FieldError message={errors.location} />
-            </div>
-
-            <div className="space-y-2">
-              <Eyebrow className="text-ink/45">Account type</Eyebrow>
+              <Label>Account type</Label>
               <div className="flex h-11 items-center rounded-lg border border-hairline bg-cream-muted px-3 text-[15px] text-ink">
-                {accountTypeLabel(profile.account_type)}
+                {optionLabel(
+                  accountTypeOptions,
+                  profile.account_type ?? "individual",
+                )}
               </div>
-              <p className="text-xs leading-5 text-ink/50">
+              <Small className="block text-xs leading-5 text-ink/50">
                 Set when your account was created.
-              </p>
+              </Small>
             </div>
 
             <div className="space-y-2 sm:col-span-2">
-              <Eyebrow className="text-ink/45">Gender · optional</Eyebrow>
-              <div
-                className="flex flex-wrap gap-2"
-                role="radiogroup"
+              <Label>Gender · optional</Label>
+              <RadioGroup
+                value={form.gender}
+                onValueChange={(value) => setFormFields("gender", value)}
+                className="flex flex-wrap gap-4"
                 aria-label="Gender"
               >
-                {genderChoices.map((option) => {
-                  const isSelected = form.gender === option.value;
-                  return (
-                    <button
-                      key={option.label}
-                      type="button"
-                      role="radio"
-                      aria-checked={isSelected}
-                      onClick={() => setFields("gender", option.value)}
-                      className={cn(
-                        "rounded-full px-4 py-2 text-sm font-medium transition-colors",
-                        isSelected
-                          ? "bg-ink text-ink-foreground"
-                          : "border border-hairline bg-white text-ink hover:border-ink/30",
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
+                {profileGenderOptions.map((option) => (
+                  <Label
+                    key={option.value}
+                    className="flex items-center gap-2"
+                    htmlFor={`gender-${option.value}`}
+                  >
+                    <RadioGroupItem
+                      id={`gender-${option.value}`}
+                      value={option.value}
+                    />
+                    {option.label}
+                  </Label>
+                ))}
+              </RadioGroup>
               <FieldError message={errors.gender} />
             </div>
           </div>
-        </div>
+        </Card>
 
         <div className="min-w-0 space-y-4">
-          <div className="rounded-2xl border border-hairline bg-white p-5 sm:p-6">
-            <Eyebrow className="text-ink/45">Bio · optional</Eyebrow>
+          <Card variant="surface" className={profileCardClass}>
+            <Label htmlFor="bio">Bio · optional</Label>
             <Textarea
               id="bio"
               value={form.bio}
               onChange={(e) => {
-                setFields("bio", e.target.value);
-                if (errors.bio) clearError("bio");
+                setFormFields("bio", e.target.value);
               }}
               rows={5}
               placeholder="A little about you"
               className="mt-3 rounded-xl border-hairline bg-white text-ink focus-visible:border-azure focus-visible:ring-azure/30"
             />
-            <p className="mt-2 text-xs text-ink/50">
+            <Small className="block mt-2 text-xs text-ink/50">
               {form.bio.length} of {MAX_BIO_LENGTH} characters
-            </p>
+            </Small>
             <FieldError message={errors.bio} />
-          </div>
+          </Card>
         </div>
       </div>
 
+      <FieldError message={profileMutation.error?.message} />
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="submit"
@@ -331,7 +185,7 @@ export function EditProfileForm({ profile }: EditProfileFormProps) {
           variant="outline"
           onClick={handleCancel}
           disabled={isUpdating}
-          className="h-11 rounded-lg border-azure bg-white px-5 text-[15px] font-medium text-azure hover:bg-azure/5"
+          className={profileOutlineButtonClass}
         >
           Cancel
         </Button>

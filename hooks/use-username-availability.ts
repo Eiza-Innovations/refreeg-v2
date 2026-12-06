@@ -10,6 +10,7 @@ export function useUsernameAvailability(username: string, userId?: string) {
   const [status, setStatus] = useState<UsernameStatus>("idle");
 
   useEffect(() => {
+    let active = true;
     const handle = username.trim();
 
     if (!usernameSchema.safeParse(handle).success) {
@@ -20,12 +21,15 @@ export function useUsernameAvailability(username: string, userId?: string) {
     const timer = setTimeout(async () => {
       try {
         const available = await checkUsernameAvailability(handle, userId);
-        setStatus(available ? "available" : "taken");
+        if (active) setStatus(available ? "available" : "taken");
       } catch {
-        setStatus("idle");
+        if (active) setStatus("idle");
       }
     }, 500);
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [username, userId]);
 
   return status;

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ProfileTab } from "@/components/profile/profile-types";
+import type { ProfileTab } from "@/types/profile-types";
 import { cn } from "@/lib/utils";
 
 interface ProfileTabsProps {

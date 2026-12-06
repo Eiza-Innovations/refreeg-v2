@@ -1,3 +1,7 @@
+import { isProfileComplete } from "@/lib/users/profile-completeness";
+import { Heading, Span } from "@/components/marketing/Typography";
+import { ProfileLoadError } from "@/components/profile/private/profile-load-error";
+import { ProfilePageFrame } from "@/components/profile/private/profile-page-frame";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/auth";
@@ -17,26 +21,23 @@ export default async function EditProfilePage({
   const userId = session.user.id;
 
   const [profile, params] = await Promise.all([
-    getCachedProfile(userId).catch(() => null),
+    getCachedProfile(userId).catch((error: Error) => error),
     searchParams,
   ]);
 
-  if (!profile) {
-    return (
-      <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
-        <p className="text-sm text-ink/60">
-          Couldn&apos;t load your profile. Refresh the page to try again.
-        </p>
-      </div>
-    );
-  }
+  if (profile instanceof Error)
+    return <ProfileLoadError error={profile.message} />;
+  if (!profile) return <ProfileLoadError error="Profile not found" />;
 
-  const isComplete = !!profile.full_name?.trim() && !!profile.profile_photo;
+  const isComplete = isProfileComplete(
+    profile.full_name,
+    profile.profile_photo,
+  );
   const profileIncomplete =
     !isComplete || params.error === "profile_incomplete";
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] space-y-4 px-4 py-6 sm:px-6 lg:px-8">
+    <ProfilePageFrame>
       <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm">
         <Link
           href="/dashboard/profile"
@@ -45,12 +46,16 @@ export default async function EditProfilePage({
           Profile
         </Link>
         <ChevronRight className="h-3.5 w-3.5 text-ink/40" aria-hidden="true" />
-        <span className="font-semibold text-ink">Edit</span>
+        <Span className="font-semibold text-ink">Edit</Span>
       </nav>
 
-      <h1 className="font-fraunces text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+      <Heading
+        size="block"
+        as="h1"
+        className="font-fraunces text-3xl font-semibold tracking-tight text-ink sm:text-4xl"
+      >
         Edit profile
-      </h1>
+      </Heading>
 
       {profileIncomplete ? (
         <>
@@ -64,6 +69,6 @@ export default async function EditProfilePage({
       ) : null}
 
       <EditProfileForm profile={profile} />
-    </div>
+    </ProfilePageFrame>
   );
 }

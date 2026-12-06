@@ -12,11 +12,7 @@ export const formatNaira = (value: number | string | null | undefined) => {
 export const formatDay = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 
-export const formatMonthYear = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", {
-    month: "long",
-    year: "numeric",
-  });
+export { formatMonthYear } from "@/lib/format-month-year";
 
 export function ordinalDay(iso: string) {
   const day = new Date(iso).getDate();

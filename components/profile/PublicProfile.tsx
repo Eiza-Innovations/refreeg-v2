@@ -17,8 +17,8 @@ import { ProfileCauseCard } from "@/components/profile/profile-cause-card";
 import { ProfilePetitionCard } from "@/components/profile/profile-petition-card";
 import { ProfileWishlistCard } from "@/components/profile/profile-wishlist-card";
 import { TabEmptyState } from "@/components/profile/tab-empty-state";
-import type { ProfileTabId } from "@/components/profile/profile-types";
-import type { PublicProfileProps } from "@/components/profile/profile-types";
+import type { ProfileTabId } from "@/types/profile-types";
+import type { PublicProfileProps } from "@/types/profile-types";
 
 export default function PublicProfile({
   profile,
