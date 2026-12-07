@@ -34,7 +34,7 @@ jest.mock("@/lib/auth/admin-auth", () => ({
 jest.mock("@/lib/admin/activity-log", () => ({
   logAdminActivity: jest.fn(),
 }));
-jest.mock("@/actions/users/kyc-actions", () => ({
+jest.mock("@/lib/rewards/kyc-referral", () => ({
   issueReferralRewardOnKycApproval: jest.fn(),
 }));
 

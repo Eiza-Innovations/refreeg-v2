@@ -947,10 +947,22 @@ export async function sendKycSubmissionAdminNotification(
   },
 ) {
   const { getAdminEmails } = await import("@/lib/auth/admin-auth");
-  const adminEmails = await getAdminEmails();
+  const adminEmails = Array.from(
+    new Set(
+      (await getAdminEmails())
+        .map((email: string) => email.trim())
+        .filter(Boolean),
+    ),
+  );
 
   if (adminEmails.length === 0) {
-    return { success: false, error: "No admin emails found" };
+    console.error("[KYC] No admin emails found; review email not sent");
+    return {
+      success: false,
+      sent: 0,
+      failed: 0,
+      error: "No admin emails found",
+    };
   }
 
   const isRejected = options?.isRejected ?? false;
@@ -958,38 +970,44 @@ export async function sendKycSubmissionAdminNotification(
     ? "KYC Verification Declined: Action Required - RefreeG"
     : "New KYC Submission Requires Review - RefreeG";
 
-  const emailPromises = adminEmails.map((email: string) =>
-    sendMail({
-      to: email,
-      subject,
-      templateName: "kyc-submission-admin-notification",
-      context: {
-        adminName: "Admin",
-        userName,
-        userEmail,
-        kycReviewUrl,
-        organizationName: "RefreeG",
-        currentYear: new Date().getFullYear(),
-        isRejected,
-        rejectionReason: options?.rejectionReason,
-      },
-    }),
-  );
-
   try {
-    const results = await Promise.allSettled(emailPromises);
-    const successful = results.filter((r) => r.status === "fulfilled").length;
-    const failed = results.filter((r) => r.status === "rejected").length;
+    // sendMail reports failure as { success: false } instead of throwing, so
+    // allSettled alone would count every failed send as delivered.
+    const results = await Promise.all(
+      adminEmails.map(async (email: string) => {
+        const result = await sendMail({
+          to: email,
+          subject,
+          templateName: "kyc-submission-admin-notification",
+          context: {
+            adminName: "Admin",
+            userName,
+            userEmail: userEmail || "No email on file",
+            userId,
+            kycReviewUrl,
+            organizationName: "RefreeG",
+            currentYear: new Date().getFullYear(),
+            isRejected,
+            rejectionReason: options?.rejectionReason,
+          },
+          timeoutMs: 10_000,
+        });
+        if (!result.success) {
+          console.error(`[KYC] Admin email to ${email} failed:`, result.error);
+        }
+        return result.success && !("skipped" in result && result.skipped);
+      }),
+    );
 
-    return {
-      success: successful > 0,
-      sent: successful,
-      failed,
-    };
+    const sent = results.filter(Boolean).length;
+    const failed = results.length - sent;
+    return { success: sent > 0, sent, failed };
   } catch (error) {
     console.error("Error sending KYC admin notifications:", error);
     return {
       success: false,
+      sent: 0,
+      failed: adminEmails.length,
       error:
         error instanceof Error ? error.message : "Failed to send notifications",
     };

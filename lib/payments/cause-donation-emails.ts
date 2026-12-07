@@ -1,3 +1,4 @@
+import { appUrl as getAppUrl } from "@/lib/app-url";
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
@@ -52,7 +53,7 @@ export async function sendCauseDonationEmails(
   const account = donor.status === "fulfilled" ? donor.value : null;
   const name = isAnonymous ? null : donorName || account?.fullName || null;
   const email = donorEmail || account?.email;
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com";
+  const appUrl = getAppUrl();
 
   const delivery = Promise.allSettled([
     cause?.user?.email &&

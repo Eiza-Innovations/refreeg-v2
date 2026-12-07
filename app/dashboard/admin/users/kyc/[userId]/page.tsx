@@ -12,7 +12,6 @@ import { getUserRole } from "@/lib/auth/admin-auth";
 import {
   getAdminKycDetail,
   getAdminKycNeighbors,
-  updateVerificationStatus,
 } from "@/actions/users/kyc-actions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -27,7 +26,6 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { KycStatusBadge } from "@/components/admin/kyc/kyc-status-badge";
-import { FaceMatchMeter } from "@/components/admin/kyc/face-match-meter";
 import { RecordCheckTable } from "@/components/admin/kyc/record-check-table";
 import {
   KycDocumentGrid,
@@ -39,10 +37,7 @@ import KycRejectionDialog from "./KycRejectionDialog";
 import { KycApproveButton } from "./KycApproveButton";
 import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
 import { formatIdTypeLabel, initials } from "@/lib/kyc-review";
-import {
-  KYC_FACE_MATCH_THRESHOLD,
-  kycStatusTabs,
-} from "@/lib/options/kyc-review.options";
+import { kycStatusTabs } from "@/lib/options/kyc-review.options";
 import {
   formatAccountAge,
   formatDate,
@@ -52,7 +47,7 @@ import type { DecisionSummary } from "@/lib/didit";
 import type { KycQueueTab, KycVerification } from "@/types/kyc-types";
 
 const RESUBMIT_MESSAGE_PLACEHOLDER =
-  "Your selfie didn't match your ID photo clearly. Please take a new one facing a window, and check your details match your ID.";
+  "Your selfie wasn't clear enough to confirm your identity. Please take a new one facing a window, and check your details match your ID.";
 
 function buildDiditTiles(
   kyc: KycVerification,
@@ -157,27 +152,14 @@ export default async function KycReviewPage({
   const displayName = profile?.fullName || kyc.full_name || "Unnamed applicant";
   const firstName = displayName.split(" ")[0];
 
-  const faceMatch = decision?.faceMatchScore ?? null;
-  const faceMatchFailing =
-    faceMatch != null && faceMatch < KYC_FACE_MATCH_THRESHOLD;
-  const recordDiffers = detail.recordRows.some(
-    (row) => row.result === "differs",
-  );
   const sessionFinished = decision ? decision.sessionFinished : true;
+  // Automatic checks only advise. The one hard stop is a Didit session the
+  // applicant has not finished, because there is nothing to review yet.
   const disableApprove =
-    isDidit &&
-    decision != null &&
-    (!sessionFinished ||
-      faceMatchFailing ||
-      recordDiffers ||
-      decision.blocklistedMatches);
+    kyc.status === "approved" ||
+    (isDidit && decision != null && !sessionFinished);
 
   const failingReasons: string[] = [];
-  if (faceMatchFailing && faceMatch != null) {
-    failingReasons.push(
-      `Face match is ${faceMatch}%, below the ${KYC_FACE_MATCH_THRESHOLD}% threshold`,
-    );
-  }
   if (decision?.blocklistedMatches) {
     failingReasons.push("the selfie matches a blocklisted session");
   }
@@ -215,17 +197,6 @@ export default async function KycReviewPage({
           (row) => row.field === entry.label && row.official == null,
         ),
     );
-
-  async function approveAction() {
-    "use server";
-    const result = await updateVerificationStatus(kyc.id, "approved");
-    if (result.error) {
-      throw new Error(result.error);
-    }
-    redirect(
-      `/dashboard/admin/users/kyc?tab=${tab}&flash=approved&name=${encodeURIComponent(firstName)}&kycId=${kyc.id}`,
-    );
-  }
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -323,12 +294,6 @@ export default async function KycReviewPage({
               ) : (
                 <div className="rounded-lg border border-dashed border-ink/20 bg-cream-muted p-8 text-center text-sm text-ink/50">
                   No document uploaded
-                </div>
-              )}
-              {isDidit && faceMatch != null && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-sm text-ink/60">Face match</span>
-                  <FaceMatchMeter score={faceMatch} />
                 </div>
               )}
             </CardContent>
@@ -504,32 +469,31 @@ export default async function KycReviewPage({
               variant="rust"
               icon={<AlertTriangle className="mt-0.5 h-4 w-4 text-rust" />}
               title="This case needs a closer look"
-              description={`${failingReasons.join("; ")}. Ask for a resubmission or reject.`}
+              description={`${failingReasons.join("; ")}. Check the documents, then approve, ask for a resubmission or reject.`}
             />
           ) : (
             <CalloutBanner
               variant="forest"
               icon={<CheckCircle className="mt-0.5 h-4 w-4 text-forest" />}
-              title="All automatic checks passed."
-              description="Review the record check, then approve."
+              title="No automatic flags."
+              description="Review the documents and record check, then decide."
             />
           )}
 
           <Card variant="surface">
             <CardContent className="space-y-3 pt-6">
-              <form action={approveAction}>
-                <KycApproveButton
-                  disabled={disableApprove || kyc.status === "approved"}
-                />
-              </form>
+              <KycApproveButton
+                kycId={kyc.id}
+                applicantFirstName={firstName}
+                tab={tab}
+                disabled={disableApprove}
+              />
               <div className="flex flex-wrap gap-2">
-                {isDidit && (
-                  <AskResubmitDialog
-                    verificationId={kyc.id}
-                    applicantFirstName={firstName}
-                    messagePlaceholder={RESUBMIT_MESSAGE_PLACEHOLDER}
-                  />
-                )}
+                <AskResubmitDialog
+                  verificationId={kyc.id}
+                  applicantFirstName={firstName}
+                  messagePlaceholder={RESUBMIT_MESSAGE_PLACEHOLDER}
+                />
                 <KycRejectionDialog
                   kycId={kyc.id}
                   applicantFirstName={firstName}

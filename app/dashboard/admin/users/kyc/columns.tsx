@@ -4,7 +4,6 @@ import { createColumnHelper } from "@tanstack/react-table";
 import Link from "next/link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { KycStatusBadge } from "@/components/admin/kyc/kyc-status-badge";
-import { FaceMatchMeter } from "@/components/admin/kyc/face-match-meter";
 import { initials } from "@/lib/kyc-review";
 import { formatRelativeTime } from "@/lib/format-date";
 import {
@@ -52,13 +51,6 @@ export const kycQueueColumns = (tab: KycQueueTab) =>
         <span className="text-sm text-ink/70">
           {formatRelativeTime(row.original.submittedAt)}
         </span>
-      ),
-    }),
-    columnHelper.display({
-      id: "faceMatch",
-      header: "Face match",
-      cell: ({ row }) => (
-        <FaceMatchMeter score={row.original.faceMatchScore} compact />
       ),
     }),
     columnHelper.display({

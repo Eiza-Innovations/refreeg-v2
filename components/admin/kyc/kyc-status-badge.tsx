@@ -6,8 +6,8 @@ const statusConfig: Record<
   { label: string; variant: "pending" | "blue" | "verified" | "destructive" }
 > = {
   pending: { label: "Needs review", variant: "pending" },
-  in_progress: { label: "Needs review", variant: "pending" },
-  resubmitted: { label: "Resubmitted", variant: "blue" },
+  in_progress: { label: "In progress", variant: "blue" },
+  resubmitted: { label: "Resubmission requested", variant: "blue" },
   approved: { label: "Approved", variant: "verified" },
   rejected: { label: "Rejected", variant: "destructive" },
 };

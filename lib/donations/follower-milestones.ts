@@ -1,3 +1,4 @@
+import { appUrl as getAppUrl } from "@/lib/app-url";
 import "server-only";
 import { internalApiHeaders } from "@/lib/api/internal-api";
 import { prisma } from "@/lib/prisma";
@@ -33,7 +34,7 @@ export async function notifyFollowersOfFunding(
   });
   if (!followers?.length) return;
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com";
+  const appUrl = getAppUrl();
   // Not awaited: a slow mailer must not hold up the payment webhook.
   fetch(`${appUrl}/api/mail/follower-update`, {
     method: "POST",

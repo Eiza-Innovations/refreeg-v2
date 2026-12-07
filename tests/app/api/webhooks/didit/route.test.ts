@@ -12,6 +12,7 @@ jest.mock("@/lib/prisma", () => ({
     kyc_verifications: {
       findFirst: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
     },
     user: {
       findUnique: jest.fn(),
@@ -34,12 +35,16 @@ jest.mock("@/lib/admin/activity-log", () => ({
   logAdminActivity: jest.fn(),
 }));
 
-jest.mock("@/actions/users/kyc-actions", () => ({
+jest.mock("@/lib/rewards/kyc-referral", () => ({
   issueReferralRewardOnKycApproval: jest.fn(),
 }));
 
 const mockPrisma = prisma as unknown as {
-  kyc_verifications: { findFirst: jest.Mock; update: jest.Mock };
+  kyc_verifications: {
+    findFirst: jest.Mock;
+    update: jest.Mock;
+    updateMany: jest.Mock;
+  };
   user: { findUnique: jest.Mock; update: jest.Mock; updateMany: jest.Mock };
 };
 
@@ -48,6 +53,8 @@ const SECRET = "test-didit-secret";
 describe("Didit Webhook POST", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPrisma.kyc_verifications.updateMany.mockResolvedValue({ count: 1 });
+    (prisma.$transaction as jest.Mock).mockImplementation((run) => run(prisma));
     process.env.DIDIT_WEBHOOK_SECRET = SECRET;
   });
 
@@ -68,6 +75,46 @@ describe("Didit Webhook POST", () => {
     const res = await POST(createRequest({ session_id: "s1" }, "bad"));
     expect(res.status).toBe(401);
   });
+
+  it.each(["x-signature", "x-signature-v2"])(
+    "accepts a valid %s header",
+    async (header) => {
+      const raw =
+        '{"status":"ACTIVE","webhook_type":"user.data.updated","data":{"z":2,"a":[{"y":1,"b":2}]}}';
+      const canonical =
+        '{"data":{"a":[{"b":2,"y":1}],"z":2},"status":"ACTIVE","webhook_type":"user.data.updated"}';
+      const signature = createHmac("sha256", SECRET)
+        .update(header === "x-signature" ? raw : canonical)
+        .digest("hex");
+      const response = await POST(
+        new Request("http://localhost/api/webhooks/didit", {
+          method: "POST",
+          headers: {
+            [header]:
+              header === "x-signature" ? `sha256=${signature}` : signature,
+          },
+          body: raw,
+        }),
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ received: true });
+    },
+  );
+
+  it.each(["x-signature", "x-signature-v2"])(
+    "rejects an invalid %s header",
+    async (header) => {
+      const response = await POST(
+        new Request("http://localhost/api/webhooks/didit", {
+          method: "POST",
+          headers: { [header]: "invalid" },
+          body: JSON.stringify({ session_id: "s1", status: "Approved" }),
+        }),
+      );
+      expect(response.status).toBe(401);
+      expect(mockPrisma.kyc_verifications.findFirst).not.toHaveBeenCalled();
+    },
+  );
 
   it("returns 400 if session_id is missing from all fallback fields", async () => {
     const req = createRequest({ status: "Approved" });
@@ -104,7 +151,7 @@ describe("Didit Webhook POST", () => {
     const res = await POST(req);
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.kyc_verifications.update).toHaveBeenCalledWith(
+    expect(mockPrisma.kyc_verifications.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ status: "approved" }),
       }),
@@ -147,7 +194,7 @@ describe("Didit Webhook POST", () => {
     const res = await POST(req);
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.kyc_verifications.update).toHaveBeenCalled();
+    expect(mockPrisma.kyc_verifications.updateMany).toHaveBeenCalled();
   });
 
   it("resolves user's account name from profile when kyc full_name is 'Didit User'", async () => {
@@ -241,7 +288,7 @@ describe("Didit Webhook POST", () => {
       "user@example.com",
       "Test User",
       "user-1",
-      "https://verification.didit.me/admin",
+      `${(process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com").replace(/\/$/, "")}/dashboard/admin/users/kyc/user-1?from=rejected`,
       { isRejected: true, rejectionReason: "Document unreadable" },
     );
   });
@@ -288,9 +335,9 @@ describe("Didit Webhook POST", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.kyc_verifications.update).toHaveBeenCalledWith(
+    expect(mockPrisma.kyc_verifications.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "kyc-1" },
+        where: expect.objectContaining({ id: "kyc-1" }),
         data: expect.objectContaining({ status: "approved" }),
       }),
     );
@@ -323,6 +370,6 @@ describe("Didit Webhook POST", () => {
     );
 
     expect(await res.json()).toEqual({ message: "Already processed" });
-    expect(mockPrisma.kyc_verifications.update).not.toHaveBeenCalled();
+    expect(mockPrisma.kyc_verifications.updateMany).not.toHaveBeenCalled();
   });
 });

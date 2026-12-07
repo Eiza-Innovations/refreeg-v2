@@ -4,7 +4,7 @@ import {
   findPrimaryMembership,
   MANAGER_ROLES,
 } from "@/lib/organizations/membership";
-import { appUrl } from "@/lib/email/announcement-content";
+import { appUrl } from "@/lib/app-url";
 import { sendMail } from "@/services/mail";
 import type { OrganizationMailContent } from "@/types/organization-types";
 
