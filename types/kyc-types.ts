@@ -5,6 +5,10 @@ import type { DecisionSummary, RecordCheckRow } from "@/lib/didit";
 export type KycStatus =
   "pending" | "in_progress" | "approved" | "rejected" | "resubmitted";
 
+export interface KycStatusBadgeProps {
+  status: string | null | undefined;
+}
+
 export interface KycVerification {
   id: string;
   user_id: string;
