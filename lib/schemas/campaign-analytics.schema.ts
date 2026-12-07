@@ -2,6 +2,18 @@ import { z } from "zod";
 
 export const analyticsPeriodSchema = z.enum(["day", "month", "year"]);
 
+export const reportPageSchema = z.number().int().min(0).nullable();
+
+export const velocityQuerySchema = z.object({
+  search: z.string().max(100),
+  category: z.string().max(80),
+  forecast: z.enum(["all", "will-hit", "short", "stalled", "open"]),
+  state: z.enum(["live", "frozen", "ended"]),
+  page: reportPageSchema,
+});
+
+export type VelocityQuery = z.infer<typeof velocityQuerySchema>;
+
 export const takedownReasonValues = [
   "fake_documents",
   "reused_media",

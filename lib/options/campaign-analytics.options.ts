@@ -34,7 +34,7 @@ export const velocityForecastOptions = [
   { label: "Will hit goal", value: "will-hit" },
   { label: "Short of goal", value: "short" },
   { label: "Stalled", value: "stalled" },
-  { label: "No end date", value: "open" },
+  { label: "No forecast yet", value: "open" },
 ] as const satisfies readonly Option[];
 
 export const riskSuggestionOptions = [

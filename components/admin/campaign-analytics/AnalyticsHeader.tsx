@@ -1,5 +1,7 @@
 "use client";
 
+import type { AnalyticsHeaderProps } from "@/types/campaign-analytics-props-types";
+
 import Link from "next/link";
 import { ArrowRight, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,23 +23,12 @@ export function AnalyticsHeader({
   action,
   landingHref = CAMPAIGN_LANDING_HREF,
   crumbRootLabel = "Campaign analytics",
-}: {
-  crumb?: string;
-  title: string;
-  description: string;
-  onExport?: () => void;
-  showPeriod?: boolean;
-  action?: React.ReactNode;
-  /** Breadcrumb landing link; defaults to Campaign analytics. Wishlist analytics passes its own. */
-  landingHref?: string;
-  /** Breadcrumb root label; defaults to "Campaign analytics". */
-  crumbRootLabel?: string;
-}) {
+}: AnalyticsHeaderProps) {
   const { period, setPeriod, compare, setCompare } = useAnalyticsPeriod();
 
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-      <div className="space-y-1">
+      <div className="min-w-0 space-y-1">
         {crumb && (
           <nav
             aria-label="Breadcrumb"
@@ -59,7 +50,7 @@ export function AnalyticsHeader({
         </Heading>
         <P className="text-ink/60 md:text-sm">{description}</P>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 lg:shrink-0 lg:justify-end">
         {showPeriod && (
           <>
             <Tabs

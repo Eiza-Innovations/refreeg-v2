@@ -51,7 +51,7 @@ const segmentMatchers: Record<
   no_photo: (row) => row.no_photo,
 };
 
-const totals = (rows: SegmentRow[]) =>
+export const stepTotals = (rows: SegmentRow[]) =>
   Object.fromEntries(
     steps.map((step) => [
       step,
@@ -60,9 +60,9 @@ const totals = (rows: SegmentRow[]) =>
   ) as SegmentCounts;
 
 export function worstSteps(rows: SegmentRow[]): FunnelSegmentRow[] {
-  const all = totals(rows);
+  const all = stepTotals(rows);
   return funnelSegmentOptions.flatMap(({ label, value }) => {
-    const seg = totals(rows.filter(segmentMatchers[value]));
+    const seg = stepTotals(rows.filter(segmentMatchers[value]));
     const drops = steps.slice(1).flatMap((step, index) => {
       const before = steps[index];
       if (
@@ -77,7 +77,8 @@ export function worstSteps(rows: SegmentRow[]): FunnelSegmentRow[] {
       return [{ step, drop: (rate - base) / base }];
     });
     const worst = drops.sort((a, b) => a.drop - b.drop)[0];
-    return worst && worst.drop < 0
+    // A gap that would print as 0% is not worth listing.
+    return worst && Math.round(worst.drop * 100) < 0
       ? [{ segment: label, step: worst.step, dropVsAverage: worst.drop * 100 }]
       : [];
   });

@@ -15,8 +15,10 @@ export const percentChange = (
 ) =>
   current == null || !previous ? null : ((current - previous) / previous) * 100;
 
-export const signedPercent = (value: number) =>
-  `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(Math.round(value))}%`;
+export const signedChange = (value: number, unit: string) =>
+  `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(Math.round(value))}${unit}`;
+
+export const signedPercent = (value: number) => signedChange(value, "%");
 
 export const formatHours = (hours: number | null) =>
   hours == null

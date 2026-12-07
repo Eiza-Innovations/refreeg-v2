@@ -32,6 +32,8 @@ interface DataTableProps<TData extends RowData> {
   onPageIndexChange?: (pageIndex: number) => void;
   pagination?: boolean;
   emptyMessage?: string;
+  /** Row count across all pages; set it when `data` is one server page. */
+  total?: number;
 }
 
 const headClassName =
@@ -46,16 +48,19 @@ export function DataTable<TData extends RowData>({
   onPageIndexChange,
   pagination = false,
   emptyMessage = "No results.",
+  total,
 }: DataTableProps<TData>) {
   const [internalIndex, setInternalIndex] = useState(0);
   const controlled = onPageIndexChange !== undefined && pageIndex !== undefined;
-  const pageCount = Math.max(1, Math.ceil(data.length / pageSize));
+  const rowCount = total ?? data.length;
+  const pageCount = Math.max(1, Math.ceil(rowCount / pageSize));
   const index = Math.min(controlled ? pageIndex : internalIndex, pageCount - 1);
 
   const table = useTable({
     features,
     data,
     columns,
+    ...(total !== undefined && { manualPagination: true, rowCount }),
     state: { pagination: { pageIndex: index, pageSize } },
     onPaginationChange: (updater: Updater<PaginationState>) => {
       const next =
@@ -111,7 +116,7 @@ export function DataTable<TData extends RowData>({
           </TableBody>
         </Table>
       </div>
-      {pagination && <DataTablePagination table={table} total={data.length} />}
+      {pagination && <DataTablePagination table={table} total={rowCount} />}
     </div>
   );
 }

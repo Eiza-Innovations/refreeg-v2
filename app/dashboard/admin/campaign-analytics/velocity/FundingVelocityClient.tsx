@@ -8,18 +8,19 @@ import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AnalyticsHeader } from "@/components/admin/campaign-analytics/AnalyticsHeader";
 import { SkeletonTableBody } from "@/components/admin/campaign-analytics/SkeletonTableBody";
-import {
-  VelocityFilters,
-  type VelocityFilterState,
-} from "@/components/admin/campaign-analytics/VelocityFilters";
+import { VelocityFilters } from "@/components/admin/campaign-analytics/VelocityFilters";
+import { FieldError } from "@/components/ui/field-error";
+import { getFundingVelocity } from "@/actions/admin/campaign-analytics-actions";
+import { useCsvExport } from "@/hooks/use-csv-export";
+import { useDebounce } from "@/hooks/use-debounce";
+import { VELOCITY_PAGE_SIZE } from "@/lib/campaign-analytics/paging";
+import type { VelocityFilterState } from "@/types/campaign-analytics-props-types";
 import {
   useAnalyticsPeriod,
   useFundingVelocity,
 } from "@/hooks/use-campaign-analytics";
-import { downloadCsv } from "@/lib/download-csv";
 import { velocityColumns } from "./columns";
 
-const PAGE_SIZE = 8;
 const emptyFilters: VelocityFilterState = {
   search: "",
   category: "all",
@@ -29,57 +30,46 @@ const emptyFilters: VelocityFilterState = {
 
 export function FundingVelocityClient() {
   const { period, compare } = useAnalyticsPeriod();
-  const velocity = useFundingVelocity(period);
   const [filters, setFilters] = useState(emptyFilters);
   const [pageIndex, setPageIndex] = useState(0);
+  const search = useDebounce(filters.search);
+  const velocity = useFundingVelocity(period, {
+    ...filters,
+    search,
+    page: pageIndex,
+  });
   const columns = useMemo(() => velocityColumns(compare), [compare]);
-  const rows = useMemo(() => velocity.data ?? [], [velocity.data]);
+  const rows = velocity.data?.rows ?? [];
 
   const setFilter = (key: keyof VelocityFilterState, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
     setPageIndex(0);
   };
 
-  const categories = useMemo(
-    () => [...new Set(rows.map((row) => row.category))].sort(),
-    [rows],
-  );
-
-  const filtered = useMemo(() => {
-    const needle = filters.search.trim().toLowerCase();
-    return rows.filter(
-      (row) =>
-        row.state === filters.state &&
-        (filters.category === "all" || row.category === filters.category) &&
-        (filters.forecast === "all" || row.forecast === filters.forecast) &&
-        (!needle || `${row.title} ${row.owner}`.toLowerCase().includes(needle)),
-    );
-  }, [rows, filters]);
-
-  const handleExport = () =>
-    downloadCsv(
-      `funding-velocity-${period}`,
-      [
-        "Campaign",
-        "Creator",
-        "Category",
-        "Raised",
-        "Goal",
-        "Naira per day",
-        "Days left",
-        "Forecast",
-      ],
-      filtered.map((row) => [
-        row.title,
-        row.owner,
-        row.category,
-        Math.round(row.raised),
-        Math.round(row.goal),
-        Math.round(row.perDay),
-        row.daysLeft,
-        row.forecast,
-      ]),
-    );
+  const { exportCsv, error: exportError } = useCsvExport({
+    filename: `funding-velocity-${period}`,
+    headers: [
+      "Campaign",
+      "Creator",
+      "Category",
+      "Raised",
+      "Goal",
+      "Naira per day",
+      "Days left",
+      "Forecast",
+    ],
+    load: () => getFundingVelocity(period, { ...filters, search, page: null }),
+    toRow: (row) => [
+      row.title,
+      row.owner,
+      row.category,
+      Math.round(row.raised),
+      Math.round(row.goal),
+      Math.round(row.perDay),
+      row.daysLeft,
+      row.forecast,
+    ],
+  });
 
   const filtersActive =
     filters.search.trim() !== "" ||
@@ -123,30 +113,30 @@ export function FundingVelocityClient() {
         title="Funding velocity"
         description="Approved campaigns ranked by funding velocity this period. Ended campaigns appear for the last 90 days."
         onExport={
-          filtered.length && !velocity.isPlaceholderData
-            ? handleExport
-            : undefined
+          rows.length && !velocity.isPlaceholderData ? exportCsv : undefined
         }
       />
 
       <VelocityFilters
         filters={filters}
-        categories={categories}
+        categories={velocity.data?.categories ?? []}
         onChange={setFilter}
       />
+      <FieldError message={exportError} />
 
       <Card variant="surface" className="overflow-hidden py-0">
         <CardContent className="p-0">
           {velocity.isLoading && !velocity.data ? (
             <SkeletonTableBody columns={6} rows={8} />
-          ) : filtered.length === 0 ? (
+          ) : rows.length === 0 ? (
             <EmptyState variant="page" className="py-16" {...emptyState} />
           ) : (
             <DataTable
               columns={columns}
-              data={filtered}
-              pageSize={PAGE_SIZE}
-              pageIndex={pageIndex}
+              data={rows}
+              total={velocity.data?.total ?? 0}
+              pageSize={VELOCITY_PAGE_SIZE}
+              pageIndex={velocity.data?.page ?? 0}
               onPageIndexChange={setPageIndex}
               pagination
             />

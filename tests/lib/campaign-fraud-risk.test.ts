@@ -2,14 +2,10 @@
 jest.mock("next/cache", () => ({
   unstable_cache: (load: () => unknown) => load,
 }));
-jest.mock("@/lib/auth/admin-auth", () => ({
-  requireAdminOrManager: jest.fn(),
-}));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     cause: { findMany: jest.fn(), groupBy: jest.fn().mockResolvedValue([]) },
-    donation: { findMany: jest.fn() },
-    crypto_donations: { findMany: jest.fn() },
+    $queryRaw: jest.fn(),
     kyc_verifications: {
       findMany: jest.fn().mockResolvedValue([{ user_id: "creator" }]),
     },
@@ -19,9 +15,9 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { prisma } from "@/lib/prisma";
-import { getFraudRiskData } from "@/actions/admin/campaign-risk-actions";
+import { getFraudRiskData } from "@/lib/campaign-analytics/fraud-risk";
 
-it("combines fiat and crypto gifts without counting the same signed-in donor twice", async () => {
+it("scores a campaign from its creator's gifts, top donor and early money", async () => {
   const launched = new Date("2026-10-01T00:00:00Z");
   (prisma.cause.findMany as jest.Mock)
     .mockResolvedValueOnce([
@@ -48,40 +44,21 @@ it("combines fiat and crypto gifts without counting the same signed-in donor twi
       },
     ])
     .mockResolvedValueOnce([]);
-  (prisma.donation.findMany as jest.Mock).mockResolvedValue([
+  (prisma.$queryRaw as jest.Mock).mockResolvedValue([
     {
-      causeId: "campaign",
-      userId: "creator",
-      email: "creator@example.com",
-      amount: 50,
-      createdAt: launched,
-    },
-    {
-      causeId: "campaign",
-      userId: "alice",
-      email: "alice@example.com",
-      amount: 1000,
-      createdAt: launched,
-    },
-  ]);
-  (prisma.crypto_donations.findMany as jest.Mock).mockResolvedValue([
-    {
-      cause_id: "campaign",
-      user_id: "creator",
-      amount_in_naira: 150,
-      created_at: launched,
-    },
-    {
-      cause_id: "campaign",
-      user_id: null,
-      donor_wallet_address: "wallet",
-      tx_signature: "tx",
-      amount_in_naira: 100,
-      created_at: launched,
+      id: "campaign",
+      donors: 3,
+      total: 1300,
+      top: 1000,
+      own: 200,
+      early: 1300,
     },
   ]);
 
   const result = await getFraudRiskData();
+  expect(
+    (prisma.cause.findMany as jest.Mock).mock.calls[0][0].where.deleted_at,
+  ).toBeNull();
   expect(result.rows).toHaveLength(1);
   expect(result.rows[0]).toMatchObject({ donors: 3, score: 52 });
   expect(result.rows[0].signals).toEqual(
