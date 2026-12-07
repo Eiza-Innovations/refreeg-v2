@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import type { KycStatus } from "@/types/kyc-types";
+import type { KycStatus, KycStatusBadgeProps } from "@/types/kyc-types";
 
 const statusConfig: Record<
   KycStatus,
@@ -12,7 +12,10 @@ const statusConfig: Record<
   rejected: { label: "Rejected", variant: "destructive" },
 };
 
-export function KycStatusBadge({ status }: { status: KycStatus }) {
-  const config = statusConfig[status];
+export function KycStatusBadge({ status }: KycStatusBadgeProps) {
+  const config =
+    status && Object.prototype.hasOwnProperty.call(statusConfig, status)
+      ? statusConfig[status as KycStatus]
+      : statusConfig.pending;
   return <Badge variant={config.variant}>{config.label}</Badge>;
 }
