@@ -3,11 +3,8 @@ import { redirect } from "next/navigation";
 import { ClaimBanner } from "@/components/engagement/ClaimBanner";
 import { isSessionInvalidated } from "@/lib/auth/session-guard";
 import { getCachedProfile } from "@/lib/profile-cache";
-import {
-  QueryClient,
-  HydrationBoundary,
-  dehydrate,
-} from "@tanstack/react-query";
+import { QueryClient, dehydrate } from "@tanstack/react-query";
+import { ClientHydrationBoundary } from "@/components/layout/ClientHydrationBoundary";
 import { withQuery } from "@/lib/auth/with-query";
 
 export default async function DashboardLayout({
@@ -42,8 +39,8 @@ export default async function DashboardLayout({
   if (profile) queryClient.setQueryData(["profile", userId], profile);
 
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
+    <ClientHydrationBoundary state={dehydrate(queryClient)}>
       {children}
-    </HydrationBoundary>
+    </ClientHydrationBoundary>
   );
 }
