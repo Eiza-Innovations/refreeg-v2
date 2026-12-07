@@ -7,7 +7,9 @@ import {
   causeToDiscoverItem,
   petitionToDiscoverItem,
 } from "@/lib/causes/discover-helpers";
+import { causePublicPath } from "@/lib/causes/slug";
 import type {
+  DiscoverItem,
   DiscoverSearchRecords,
   DiscoverSearchResponse,
   OrgResult,
@@ -63,9 +65,9 @@ export function useDiscoverSearch({
     router.push(`/causes?q=${encodeURIComponent(q)}`);
   };
 
-  const selectCause = (id: string) => {
+  const selectCause = (cause: Pick<DiscoverItem, "id" | "slug">) => {
     onNavigate?.();
-    router.push(`/campaigns/${id}`);
+    router.push(causePublicPath(cause));
   };
 
   const selectPetition = (id: string) => {

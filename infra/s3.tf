@@ -40,6 +40,24 @@ resource "aws_s3_bucket_lifecycle_configuration" "releases" {
       noncurrent_days = var.release_retention_days
     }
   }
+
+  # Earlier builds' _next/static files. The shorter expiry wins over the rule above.
+  rule {
+    id     = "expire-old-static"
+    status = "Enabled"
+
+    filter {
+      prefix = "static/"
+    }
+
+    expiration {
+      days = 14
+    }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 1
+    }
+  }
 }
 
 data "aws_caller_identity" "current" {}

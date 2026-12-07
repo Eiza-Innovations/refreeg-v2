@@ -126,7 +126,7 @@ describe("DiscoverSearch (inline combobox)", () => {
     expect(screen.getByText("Petitions")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Hope Water Drive"));
-    expect(mockSearch.selectCause).toHaveBeenCalledWith("cause-1");
+    expect(mockSearch.selectCause).toHaveBeenCalledWith(campaign);
   });
 
   it("closes the panel on Escape without clearing the input", () => {
