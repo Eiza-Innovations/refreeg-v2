@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { logAdminActivity } from "@/lib/admin/activity-log";
-import { issueReferralRewardOnKycApproval } from "@/actions/users/kyc-actions";
+import { issueReferralRewardOnKycApproval } from "@/lib/rewards/kyc-referral";
 import { actionErrorMessage } from "@/lib/api/action-error";
 import {
   companyDocSelect,

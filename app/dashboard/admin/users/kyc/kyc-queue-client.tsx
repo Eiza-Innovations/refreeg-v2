@@ -18,9 +18,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { DataTable } from "@/components/ui/data-table";
 import { kycQueueColumns } from "@/app/dashboard/admin/users/kyc/columns";
-import { kycTabStatuses } from "@/lib/kyc-review";
+import { statusInTab } from "@/lib/kyc-review";
 import {
-  KYC_FACE_MATCH_THRESHOLD,
   kycIdTypeFilterOptions,
   kycStatusTabs,
 } from "@/lib/options/kyc-review.options";
@@ -35,12 +34,12 @@ const emptyStateCopy: Record<
   "needs-review": {
     title: "No identity checks waiting",
     description:
-      "Everyone who submitted ID has a decision. Large withdrawals that need KYC will appear here too.",
+      "Every finished submission has a decision. New ones appear here as soon as Didit reports them.",
   },
-  resubmitted: {
-    title: "No resubmission requests open",
+  "awaiting-applicant": {
+    title: "Nobody is mid-verification",
     description:
-      "Applicants you asked to redo a check will wait here until Didit reports a new result.",
+      "Applicants who started a session or were asked to redo a check wait here. They move to Needs review once Didit reports a result.",
   },
   approved: {
     title: "Nothing approved yet",
@@ -65,40 +64,29 @@ export function KycQueueClient({
   const [tab, setTab] = useState<KycQueueTab>(initialTab);
   const [search, setSearch] = useState("");
   const [idType, setIdType] = useState("all");
-  const [faceMatch, setFaceMatch] = useState("any");
   const [pageIndex, setPageIndex] = useState(0);
 
   const columns = useMemo(() => kycQueueColumns(tab), [tab]);
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    const statuses = kycTabStatuses[tab];
     return snapshot.items.filter((item) => {
-      if (!statuses.includes(item.status)) return false;
+      if (!statusInTab(item.status, tab)) return false;
       if (needle) {
         const haystack =
           `${item.name} ${item.email} ${item.idNumber ?? ""}`.toLowerCase();
         if (!haystack.includes(needle)) return false;
       }
       if (idType !== "all" && item.idType !== idType) return false;
-      if (
-        faceMatch === "below" &&
-        (item.faceMatchScore == null ||
-          item.faceMatchScore >= KYC_FACE_MATCH_THRESHOLD)
-      ) {
-        return false;
-      }
       return true;
     });
-  }, [snapshot.items, tab, search, idType, faceMatch]);
+  }, [snapshot.items, tab, search, idType]);
 
-  const filtersActive =
-    search.trim() !== "" || idType !== "all" || faceMatch !== "any";
+  const filtersActive = search.trim() !== "" || idType !== "all";
 
   const clearFilters = () => {
     setSearch("");
     setIdType("all");
-    setFaceMatch("any");
     setPageIndex(0);
   };
 
@@ -196,26 +184,6 @@ export function KycQueueClient({
                   {option.label}
                 </SelectItem>
               ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={faceMatch}
-            onValueChange={(value) => {
-              setFaceMatch(value);
-              setPageIndex(0);
-            }}
-          >
-            <SelectTrigger
-              className="w-56 bg-surface"
-              aria-label="Filter by face match"
-            >
-              <SelectValue placeholder="Face match" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="any">Any face match</SelectItem>
-              <SelectItem value="below">
-                {`Face match below ${KYC_FACE_MATCH_THRESHOLD}%`}
-              </SelectItem>
             </SelectContent>
           </Select>
         </div>

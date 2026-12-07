@@ -1,5 +1,7 @@
 "use server";
 
+import { appUrl as getAppUrl } from "@/lib/app-url";
+
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { applyAllocationLedger } from "@/lib/wishlist/overflow";
@@ -379,7 +381,7 @@ async function sendContributionEmails(args: {
 
   revalidateSharePath(wishlist.user.username, wishlist.slug);
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com";
+  const appUrl = getAppUrl();
   const sharePath = wishlistSharePath(wishlist.user.username, wishlist.slug);
   const wishlistUrl = sharePath
     ? `${appUrl}${sharePath}`

@@ -1,3 +1,4 @@
+import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";
 import { createDonation } from "@/lib/donations/create-donation";
 import { recordWishlistContribution } from "@/actions/wishlists/wishlist-actions";
 import {
@@ -10,6 +11,10 @@ import {
   calculateServiceFee,
 } from "@/lib/payments/fee-breakdown";
 import { POST } from "@/app/api/webhooks/flutterwave/route";
+
+jest.mock("@/lib/campaign-analytics/funnel-server", () => ({
+  recordPaymentOutcome: jest.fn().mockResolvedValue(undefined),
+}));
 
 jest.mock("next/server", () => ({
   NextResponse: {
@@ -232,6 +237,9 @@ describe("Flutterwave Webhook", () => {
     });
 
     const res = await POST(req);
+    expect(recordPaymentOutcome).toHaveBeenCalledWith("flw_123", {
+      status: "successful",
+    });
     expect(res.status).toBe(200);
     await flushBackgroundTasks();
 

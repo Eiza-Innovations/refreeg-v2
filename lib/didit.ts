@@ -1,5 +1,6 @@
 // persists URLs. Pure normalizers are exported for unit tests.
 
+const DIDIT_TIMEOUT_MS = 8000;
 const DIDIT_BASE_URL = "https://verification.didit.me/v3";
 
 const UUID_PATTERN =
@@ -90,7 +91,11 @@ export async function fetchDiditDecision(
   try {
     const response = await fetch(
       `${DIDIT_BASE_URL}/session/${sessionId}/decision/`,
-      { headers: { "x-api-key": apiKey }, cache: "no-store" },
+      {
+        headers: { "x-api-key": apiKey },
+        cache: "no-store",
+        signal: AbortSignal.timeout(DIDIT_TIMEOUT_MS),
+      },
     );
     if (!response.ok) return null;
     return (await response.json()) as DiditDecision;
@@ -128,6 +133,7 @@ export async function pushDiditStatusUpdate(
         method: "PATCH",
         headers: { "x-api-key": apiKey, "Content-Type": "application/json" },
         cache: "no-store",
+        signal: AbortSignal.timeout(DIDIT_TIMEOUT_MS),
         body: JSON.stringify({
           new_status: newStatus,
           ...(options.comment ? { comment: options.comment } : {}),

@@ -17,7 +17,7 @@ export default function KycSetupClient(props: KycSetupClientProps) {
   const status = props.currentKyc?.status;
 
   useEffect(() => {
-    if (status !== "pending") return;
+    if (status !== "pending" && status !== "in_progress") return;
     const interval = setInterval(() => {
       router.refresh();
     }, 5000);

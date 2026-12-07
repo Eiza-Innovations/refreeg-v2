@@ -49,7 +49,7 @@ export const kycDecisionSchema = z.object({
 export const kycNeighborsSchema = z.object({
   userId: kycUserIdSchema.shape.userId,
   tab: z
-    .enum(["needs-review", "resubmitted", "approved", "rejected"])
+    .enum(["needs-review", "awaiting-applicant", "approved", "rejected"])
     .optional(),
 });
 
