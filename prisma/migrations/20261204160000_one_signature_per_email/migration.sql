@@ -1,7 +1,10 @@
--- One signature per email per petition, ignoring case and surrounding spaces.
--- Existing rows are left as they are: the index covers only rows created after
--- this migration runs, so old duplicates cannot make the deploy fail.
--- Anonymised rows share one address per petition or account, so they are excluded.
+-- One signature per email per petition,
+-- ignoring case and surrounding spaces.
+-- Existing rows are left unchanged.
+
+ALTER TABLE "signatures"
+DROP CONSTRAINT IF EXISTS "unique_signature_per_petition_user";
+
 DROP INDEX IF EXISTS "unique_signature_per_petition_user";
 
 DO $$

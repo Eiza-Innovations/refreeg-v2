@@ -50,6 +50,7 @@ jest.mock("@/lib/s3/s3-utils", () => ({
 
 jest.mock("@/lib/didit-processing", () => ({
   processDiditDecisionPayload: jest.fn(),
+  syncDiditSessionForRow: jest.fn(),
 }));
 
 import { revalidatePath } from "next/cache";
@@ -58,7 +59,10 @@ import { getCurrentUser } from "@/actions/users/auth-actions";
 import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { logAdminActivity } from "@/lib/admin/activity-log";
 import { sendKycApprovedEmail, sendKycReminderEmail } from "@/services/mail";
-import { processDiditDecisionPayload } from "@/lib/didit-processing";
+import {
+  processDiditDecisionPayload,
+  syncDiditSessionForRow,
+} from "@/lib/didit-processing";
 import {
   getVerificationStatus,
   updateVerificationStatus,
@@ -172,105 +176,37 @@ describe("kyc-actions", () => {
       }
     });
 
-    it("syncs completed Didit decisions directly via processDiditDecisionPayload", async () => {
-      mockPrisma.kyc_verifications.findFirst.mockResolvedValue({
-        id: "kyc-3",
-        user_id: "user-1",
-        status: "pending",
-        document_type: "didit",
-        document_url:
-          "sess-456:::https://verification.didit.me/v3/session/sess-456",
-      });
-      (processDiditDecisionPayload as jest.Mock).mockResolvedValue({
-        ok: true,
-        statusCode: 200,
-        body: { success: true },
-      });
-      mockPrisma.kyc_verifications.findUnique.mockResolvedValue({
-        id: "kyc-3",
-        user_id: "user-1",
-        status: "approved",
-        document_type: "didit",
-        document_url:
-          "sess-456:::https://verification.didit.me/v3/session/sess-456",
-      });
+    it.each([
+      ["sess-456", "https://verification.didit.me/v3/session/sess-456"],
+      ["uuid-123", "https://verify.didit.me/session/shortURL"],
+    ])(
+      "syncs an open Didit session %s and returns its refreshed status",
+      async (sessionId, sessionUrl) => {
+        const verification = {
+          id: "kyc-1",
+          user_id: "user-1",
+          status: "pending",
+          document_type: "didit",
+          document_url: `${sessionId}:::${sessionUrl}`,
+        };
+        mockPrisma.kyc_verifications.findFirst.mockResolvedValue(verification);
+        (syncDiditSessionForRow as jest.Mock).mockResolvedValue(true);
+        mockPrisma.kyc_verifications.findUnique.mockResolvedValue({
+          ...verification,
+          status: "approved",
+        });
 
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ session_id: "sess-456", status: "Approved" }),
-      }) as unknown as typeof fetch;
-
-      try {
         const result = await getVerificationStatus("user-1");
 
-        expect(processDiditDecisionPayload).toHaveBeenCalledWith(
-          expect.objectContaining({
-            session_id: "sess-456",
-            status: "Approved",
-            vendor_data: "user-1",
-          }),
-        );
-        expect(global.fetch).toHaveBeenCalledTimes(1);
+        expect(syncDiditSessionForRow).toHaveBeenCalledWith(verification);
+        expect(mockPrisma.kyc_verifications.findUnique).toHaveBeenCalledWith({
+          where: { id: verification.id },
+        });
+        expect(result.error).toBeNull();
         expect(result.status?.status).toBe("approved");
-      } finally {
-        global.fetch = originalFetch;
-      }
-    });
-
-    it("fetches Didit API and webhook for valid Didit sessions with UUID", async () => {
-      mockPrisma.kyc_verifications.findFirst.mockResolvedValue({
-        id: "kyc-1",
-        user_id: "user-1",
-        status: "pending",
-        document_type: "didit",
-        document_url: "uuid-123:::https://verify.didit.me/session/shortURL",
-      });
-
-      const originalFetch = global.fetch;
-      global.fetch = jest.fn().mockImplementation((url) => {
-        if (url.includes("verification.didit.me")) {
-          return Promise.resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve({ session_id: "uuid-123", status: "Approved" }),
-          });
-        }
-        if (url.includes("/api/webhooks/didit")) {
-          return Promise.resolve({ ok: true });
-        }
-        return Promise.reject(new Error("Unknown URL"));
-      }) as jest.Mock;
-
-      (processDiditDecisionPayload as jest.Mock).mockResolvedValueOnce({
-        ok: true,
-        statusCode: 200,
-        body: { success: true },
-      });
-
-      mockPrisma.kyc_verifications.findUnique.mockResolvedValue({
-        id: "kyc-1",
-        status: "approved",
-        document_url: "https://verify.didit.me/session/shortURL",
-      });
-
-      const result = await getVerificationStatus("user-1");
-
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-      expect(processDiditDecisionPayload).toHaveBeenCalledWith(
-        expect.objectContaining({
-          session_id: "uuid-123",
-          status: "Approved",
-          vendor_data: "user-1",
-        }),
-      );
-      expect(result.status?.status).toBe("approved");
-      expect(result.status?.document_url).toBe(
-        "https://verify.didit.me/session/shortURL",
-      );
-
-      global.fetch = originalFetch;
-    });
+        expect(result.status?.document_url).toBe(sessionUrl);
+      },
+    );
 
     it("re-syncs a rejected Didit record that was later approved on Didit", async () => {
       mockPrisma.kyc_verifications.findFirst.mockResolvedValue({

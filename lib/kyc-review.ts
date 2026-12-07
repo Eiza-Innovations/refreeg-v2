@@ -24,6 +24,24 @@ export const kycTabStatuses = Object.fromEntries(
   kycStatusTabs.map((tab) => [tab.value, [...tab.statuses]]),
 ) as Record<KycQueueTab, string[]>;
 
+/**
+ * Which queue tab a status belongs to. Anything that is not approved,
+ * rejected, in progress or resubmitted counts as needing review, so a record
+ * with an unexpected status is never invisible. Superseded sessions are hidden.
+ */
+export function kycTabForStatus(status: string): KycQueueTab | null {
+  if (status === "approved") return "approved";
+  if (status === "rejected") return "rejected";
+  if (status === "resubmitted" || status === "in_progress") {
+    return "awaiting-applicant";
+  }
+  if (status === "abandoned") return null;
+  return "needs-review";
+}
+
+export const statusInTab = (status: string, tab: KycQueueTab): boolean =>
+  kycTabForStatus(status) === tab;
+
 export function initials(name: string): string {
   return (
     name

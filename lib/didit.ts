@@ -90,7 +90,11 @@ export async function fetchDiditDecision(
   try {
     const response = await fetch(
       `${DIDIT_BASE_URL}/session/${sessionId}/decision/`,
-      { headers: { "x-api-key": apiKey }, cache: "no-store" },
+      {
+        headers: { "x-api-key": apiKey },
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      },
     );
     if (!response.ok) return null;
     return (await response.json()) as DiditDecision;
@@ -128,6 +132,7 @@ export async function pushDiditStatusUpdate(
         method: "PATCH",
         headers: { "x-api-key": apiKey, "Content-Type": "application/json" },
         cache: "no-store",
+        signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
           new_status: newStatus,
           ...(options.comment ? { comment: options.comment } : {}),

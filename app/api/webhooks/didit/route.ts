@@ -2,26 +2,71 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 import { processDiditDecisionPayload } from "@/lib/didit-processing";
 
+function safeEqualHex(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided.trim().toLowerCase(), "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function sortKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortKeys);
+  if (value && typeof value === "object") {
+    return Object.keys(value as Record<string, unknown>)
+      .sort()
+      .reduce<Record<string, unknown>>((acc, key) => {
+        acc[key] = sortKeys((value as Record<string, unknown>)[key]);
+        return acc;
+      }, {});
+  }
+  return value;
+}
+
+/**
+ * Didit signs every delivery with X-Signature (raw body) and X-Signature-V2
+ * (sorted-key JSON). x-didit-signature is kept for older test tooling.
+ * One valid header is enough.
+ */
+function hasValidSignature(
+  request: Request,
+  rawBody: string,
+  secret: string,
+): boolean {
+  const hmac = (payload: string) =>
+    createHmac("sha256", secret).update(payload).digest("hex");
+
+  const rawExpected = hmac(rawBody);
+  for (const name of ["x-signature", "x-didit-signature"]) {
+    const provided = (request.headers.get(name) || "")
+      .replace(/^sha256=/i, "")
+      .trim();
+    if (provided && safeEqualHex(provided, rawExpected)) return true;
+  }
+
+  const v2 = (request.headers.get("x-signature-v2") || "").trim();
+  if (v2) {
+    try {
+      const canonical = JSON.stringify(sortKeys(JSON.parse(rawBody)));
+      if (safeEqualHex(v2, hmac(canonical))) return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export async function POST(request: Request) {
   try {
     const rawBody = await request.text();
     const secret = process.env.DIDIT_WEBHOOK_SECRET;
 
     if (secret) {
-      const provided = (request.headers.get("x-didit-signature") || "")
-        .replace(/^sha256=/i, "")
-        .trim();
-      const expected = createHmac("sha256", secret)
-        .update(rawBody)
-        .digest("hex");
-      const providedBuf = Buffer.from(provided, "utf8");
-      const expectedBuf = Buffer.from(expected, "utf8");
-      if (
-        !provided ||
-        providedBuf.length !== expectedBuf.length ||
-        !timingSafeEqual(providedBuf, expectedBuf)
-      ) {
-        console.warn("[Didit Webhook] Signature verification failed");
+      if (!hasValidSignature(request, rawBody, secret)) {
+        console.warn(
+          "[Didit Webhook] Signature verification failed. Headers present:",
+          ["x-signature", "x-signature-v2", "x-didit-signature"]
+            .filter((name) => request.headers.get(name))
+            .join(", ") || "none",
+        );
         return NextResponse.json(
           { error: "Invalid signature" },
           { status: 401 },

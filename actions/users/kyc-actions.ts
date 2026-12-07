@@ -39,8 +39,9 @@ import {
   kycUserIdSchema,
   resubmitKycSchema,
 } from "@/lib/schemas/kyc-review.schema";
-import { formatIdTypeLabel, kycTabStatuses } from "@/lib/kyc-review";
+import { formatIdTypeLabel, statusInTab } from "@/lib/kyc-review";
 import { kycStatusTabs } from "@/lib/options/kyc-review.options";
+import { syncDiditSessionForRow } from "@/lib/didit-processing";
 
 async function requireAdminUser() {
   const user = await getCurrentUser();
@@ -55,14 +56,18 @@ async function syncManualDiditApproval(kyc: {
   document_url: string | null;
 }): Promise<boolean> {
   try {
-    const sessionId = kyc.document_url?.split(":::")[0];
+    const sessionId = parseDiditSessionId(kyc.document_url);
     if (!sessionId) return false;
 
     const apiKey =
       process.env.DIDIT_API_KEY || process.env.DIDIT_CLIENT_SECRET || "";
     const diditRes = await fetch(
       `https://verification.didit.me/v3/session/${sessionId}/decision/`,
-      { headers: { "x-api-key": apiKey }, cache: "no-store" },
+      {
+        headers: { "x-api-key": apiKey },
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      },
     );
     if (!diditRes.ok) return false;
 
@@ -107,7 +112,7 @@ export async function getVerificationStatus(
     const isRejectedDidit =
       data?.status === "rejected" && data?.document_type === "didit";
 
-    if (isRejectedDidit && data?.document_url?.includes(":::")) {
+    if (data && isRejectedDidit && parseDiditSessionId(data.document_url)) {
       if (await syncManualDiditApproval(data)) {
         const updated = await prisma.kyc_verifications.findUnique({
           where: { id: data.id },
@@ -115,95 +120,22 @@ export async function getVerificationStatus(
         if (updated) data = updated;
       }
     } else if (
-      (data?.status === "pending" || data?.status === "in_progress") &&
+      (data?.status === "pending" ||
+        data?.status === "in_progress" ||
+        data?.status === "resubmitted") &&
       data?.document_type === "didit"
     ) {
-      if (data.document_url?.includes(":::")) {
+      if (parseDiditSessionId(data.document_url)) {
         try {
-          const sessionId = data.document_url.split(":::")[0];
-          if (sessionId) {
-            const apiKey =
-              process.env.DIDIT_API_KEY ||
-              process.env.DIDIT_CLIENT_SECRET ||
-              "";
-
-            const diditRes = await fetch(
-              `https://verification.didit.me/v3/session/${sessionId}/decision/`,
-              {
-                headers: { "x-api-key": apiKey },
-                cache: "no-store",
-              },
-            );
-
-            if (diditRes.ok) {
-              const sessionData = await diditRes.json();
-              const sessionStatus = sessionData.status?.toLowerCase();
-
-              if (
-                sessionStatus &&
-                ![
-                  "not started",
-                  "in progress",
-                  "pending",
-                  "in review",
-                ].includes(sessionStatus)
-              ) {
-                console.log(
-                  `[KYC Sync] Found updated Didit session ${sessionId} with status ${sessionStatus}, syncing directly...`,
-                );
-                const { processDiditDecisionPayload } =
-                  await import("@/lib/didit-processing");
-
-                const webhookPayload = {
-                  ...sessionData,
-                  session_id:
-                    sessionData.session_id || sessionData.id || sessionId,
-                  vendor_data:
-                    sessionData.vendor_data ||
-                    sessionData.vendorData ||
-                    data.user_id,
-                };
-
-                const syncResult =
-                  await processDiditDecisionPayload(webhookPayload);
-
-                if (syncResult.ok) {
-                  const updated = await prisma.kyc_verifications.findUnique({
-                    where: { id: data.id },
-                  });
-                  if (updated) {
-                    data = updated;
-                  }
-                }
-              } else if (
-                sessionStatus &&
-                ["not started", "in progress"].includes(sessionStatus)
-              ) {
-                if (data.id && data.status !== "in_progress") {
-                  await prisma.kyc_verifications.update({
-                    where: { id: data.id },
-                    data: { status: "in_progress" },
-                  });
-                }
-                data.status = "in_progress";
-              } else if (
-                sessionStatus === "pending" ||
-                sessionStatus === "in review"
-              ) {
-                if (data.id && data.status !== "pending") {
-                  await prisma.kyc_verifications.update({
-                    where: { id: data.id },
-                    data: { status: "pending" },
-                  });
-                }
-                data.status = "pending";
-              }
-            }
-          }
+          await syncDiditSessionForRow(data);
+          const updated = await prisma.kyc_verifications.findUnique({
+            where: { id: data.id },
+          });
+          if (updated) data = updated;
         } catch (syncError) {
           console.error("[KYC Sync] Error syncing Didit session:", syncError);
         }
-      } else {
+      } else if (data.status !== "resubmitted") {
         data.status = "in_progress" as any;
       }
     }
@@ -413,6 +345,7 @@ export async function updateVerificationStatus(
         status: status,
         verification_notes: `${baseNotes}${diditNote}`,
         updated_at: new Date(),
+        ...(status !== "pending" && { admin_notified_at: null }),
       },
     });
     if (claimed.count === 0) {
@@ -529,7 +462,7 @@ const MAX_QUEUE_ROWS = 2000;
 
 const EMPTY_COUNTS = Object.freeze({
   "needs-review": 0,
-  resubmitted: 0,
+  "awaiting-applicant": 0,
   approved: 0,
   rejected: 0,
 }) as Record<KycQueueTab, number>;
@@ -547,10 +480,42 @@ async function loadAdminKycRows(): Promise<AdminKycRow[]> {
       FROM kyc_verifications k
       LEFT JOIN profiles p ON p.id = k.user_id
       ORDER BY k.user_id, k.created_at DESC NULLS LAST, k.updated_at DESC NULLS LAST
-      LIMIT ${MAX_QUEUE_ROWS}
     ) latest
     ORDER BY created_at DESC NULLS LAST
+    LIMIT ${MAX_QUEUE_ROWS}
   `);
+}
+
+/**
+ * Safety net for a missed or late Didit webhook: re-checks the newest open
+ * Didit sessions so an approval made in the Didit console, or a review round
+ * whose admin email never went out, is picked up when an admin opens the queue.
+ * Bounded so a slow Didit never holds the page for long.
+ */
+async function reconcileOpenDiditRows() {
+  try {
+    const open = await prisma.kyc_verifications.findMany({
+      where: {
+        document_type: "didit",
+        status: { in: ["pending", "in_progress", "resubmitted"] },
+      },
+      orderBy: { created_at: "desc" },
+      take: 8,
+      select: {
+        id: true,
+        user_id: true,
+        status: true,
+        document_url: true,
+        admin_notified_at: true,
+      },
+    });
+    await Promise.race([
+      Promise.allSettled(open.map((row) => syncDiditSessionForRow(row))),
+      new Promise((resolve) => setTimeout(resolve, 4000)),
+    ]);
+  } catch (error) {
+    console.error("[KYC Admin] Didit reconcile failed:", error);
+  }
 }
 
 export async function getAdminKycQueueSnapshot(): Promise<AdminKycQueueSnapshot> {
@@ -558,6 +523,8 @@ export async function getAdminKycQueueSnapshot(): Promise<AdminKycQueueSnapshot>
     const { user, error } = await requireAdminUser();
     if (!user)
       return { items: [], counts: EMPTY_COUNTS, nextReviewUserId: null, error };
+
+    await reconcileOpenDiditRows();
 
     const [rows, statusCounts] = await Promise.all([
       loadAdminKycRows(),
@@ -567,7 +534,6 @@ export async function getAdminKycQueueSnapshot(): Promise<AdminKycQueueSnapshot>
           SELECT DISTINCT ON (user_id) user_id, status
           FROM kyc_verifications
           ORDER BY user_id, created_at DESC NULLS LAST, updated_at DESC NULLS LAST
-          LIMIT ${MAX_QUEUE_ROWS}
         ) latest
         GROUP BY status
       `),
@@ -577,7 +543,7 @@ export async function getAdminKycQueueSnapshot(): Promise<AdminKycQueueSnapshot>
       kycStatusTabs.map((tab) => [
         tab.value,
         statusCounts
-          .filter((row) => kycTabStatuses[tab.value].includes(row.status))
+          .filter((row) => statusInTab(row.status, tab.value))
           .reduce((sum, row) => sum + row.count, 0),
       ]),
     ) as Record<KycQueueTab, number>;
@@ -604,9 +570,8 @@ export async function getAdminKycQueueSnapshot(): Promise<AdminKycQueueSnapshot>
     });
 
     const nextReviewUserId =
-      rows
-        .filter((row) => kycTabStatuses["needs-review"].includes(row.status))
-        .pop()?.user_id ?? null;
+      rows.filter((row) => statusInTab(row.status, "needs-review")).pop()
+        ?.user_id ?? null;
 
     return { items, counts, nextReviewUserId, error: null };
   } catch (error) {
@@ -639,8 +604,8 @@ export async function getAdminKycNeighbors(
     }
 
     const rows = await loadAdminKycRows();
-    const statuses = kycTabStatuses[parsedTab.data.tab ?? "needs-review"];
-    const ordered = rows.filter((row) => statuses.includes(row.status));
+    const activeTab = parsedTab.data.tab ?? "needs-review";
+    const ordered = rows.filter((row) => statusInTab(row.status, activeTab));
 
     const index = ordered.findIndex((row) => row.user_id === userId);
     return {
@@ -933,6 +898,7 @@ export async function resubmitKycRequest(input: {
         status: "resubmitted",
         verification_notes: `Resubmission requested by admin: ${parsed.data.message}${note}`,
         updated_at: new Date(),
+        admin_notified_at: null,
       },
     });
 

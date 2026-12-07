@@ -10,9 +10,13 @@ export const kycStatusTabs = [
   {
     label: "Needs review",
     value: "needs-review",
-    statuses: ["pending", "in_progress"],
+    statuses: ["pending"],
   },
-  { label: "Resubmitted", value: "resubmitted", statuses: ["resubmitted"] },
+  {
+    label: "Awaiting applicant",
+    value: "awaiting-applicant",
+    statuses: ["in_progress", "resubmitted"],
+  },
   { label: "Approved", value: "approved", statuses: ["approved"] },
   { label: "Rejected", value: "rejected", statuses: ["rejected"] },
 ] as const satisfies readonly {
@@ -20,8 +24,6 @@ export const kycStatusTabs = [
   value: string;
   statuses: string[];
 }[];
-
-export const KYC_FACE_MATCH_THRESHOLD = 80;
 
 export const kycIdTypeFilterOptions: readonly Option[] = [
   { label: "All ID types", value: "all" },

@@ -111,7 +111,7 @@ export async function POST(request: Request) {
         user_id: user.id,
         document_type: "didit",
         document_url: `${sessionId}:::${sessionUrl}`,
-        status: "pending",
+        status: "in_progress",
         verification_notes: "Session initialized via Didit",
         full_name: resolvedName,
       },

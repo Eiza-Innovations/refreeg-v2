@@ -241,7 +241,7 @@ describe("Didit Webhook POST", () => {
       "user@example.com",
       "Test User",
       "user-1",
-      "https://verification.didit.me/admin",
+      `${(process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com").replace(/\/$/, "")}/dashboard/admin/users/kyc/user-1?from=rejected`,
       { isRejected: true, rejectionReason: "Document unreadable" },
     );
   });

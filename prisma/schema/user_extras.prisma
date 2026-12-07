@@ -73,6 +73,9 @@ model kyc_verifications {
   id_number          String?
   checks_passed      Int?
   checks_total       Int?
+  /// Set once the admins were emailed about the current review round; cleared
+  /// when the row leaves review so a resubmission emails them again.
+  admin_notified_at  DateTime? @db.Timestamptz(6)
   created_at         DateTime? @default(now()) @db.Timestamptz(6)
   updated_at         DateTime? @default(now()) @db.Timestamptz(6)
 

@@ -30,7 +30,7 @@ export interface KycVerification {
 }
 
 export type KycQueueTab =
-  "needs-review" | "resubmitted" | "approved" | "rejected";
+  "needs-review" | "awaiting-applicant" | "approved" | "rejected";
 
 export interface KycQueueItem {
   id: string;
