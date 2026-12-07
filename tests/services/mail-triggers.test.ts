@@ -58,9 +58,11 @@ describe("sendMail and the Triggers switches", () => {
     expect(mockTransportSend).not.toHaveBeenCalled();
   });
 
-  it("sends announcements from hello@", async () => {
+  it("sends announcements as Salim from RefreeG at hello@", async () => {
     await sendMail(mail("announcement"));
-    expect(mockTransportSend.mock.calls[0][0].from).toBe("hello@refreeg.com");
+    expect(mockTransportSend.mock.calls[0][0].from).toBe(
+      '"Salim from RefreeG" <hello@refreeg.com>',
+    );
   });
 
   it("sends receipts and money alerts from noreply@", async () => {
