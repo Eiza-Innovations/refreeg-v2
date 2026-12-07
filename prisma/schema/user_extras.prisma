@@ -76,10 +76,14 @@ model kyc_verifications {
   /// Set once the admins were emailed about the current review round; cleared
   /// when the row leaves review so a resubmission emails them again.
   admin_notified_at  DateTime? @db.Timestamptz(6)
+  admin_notification_claimed_at DateTime? @db.Timestamptz(6)
+  didit_resubmission_registered Boolean @default(false)
   created_at         DateTime? @default(now()) @db.Timestamptz(6)
   updated_at         DateTime? @default(now()) @db.Timestamptz(6)
 
   @@index([status])
+  @@index([document_type, status, updated_at, id])
+  @@index([user_id, created_at(sort: Desc), updated_at(sort: Desc)])
   @@index([user_id, created_at])
 }
 

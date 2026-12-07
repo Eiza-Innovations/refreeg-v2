@@ -1,4 +1,6 @@
-import { revalidatePath } from "next/cache";
+import { appUrl } from "@/lib/app-url";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { kycQueueCacheTag } from "@/lib/kyc-review";
 import { prisma } from "@/lib/prisma";
 import {
   extractCachedDecisionFields,
@@ -13,7 +15,13 @@ import {
   sendKycResubmittedEmail,
   sendKycSubmissionAdminNotification,
 } from "@/services/mail";
-import type { DiditWebhookProcessResult } from "@/types/kyc-types";
+import type {
+  DiditWebhookProcessResult,
+  DiditSyncRow,
+  KycReviewNotificationParams,
+  DiditOutcomeParams,
+} from "@/types/kyc-types";
+import { issueReferralRewardOnKycApproval } from "@/lib/rewards/kyc-referral";
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -96,61 +104,69 @@ async function findOrCreateDiditKyc(sessionId: string, vendorData?: string) {
   return { kyc: created, isNewRecord: true, stale: false };
 }
 
-function appUrl() {
-  return (process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com").replace(
-    /\/$/,
-    "",
-  );
-}
-
 /**
- * Emails every admin that a KYC is waiting. The claim on admin_notified_at is
+ * Emails every admin that a KYC is waiting. The expiring notification claim is
  * atomic, so a webhook and a status poll racing each other send one round, and
  * a round that reaches nobody is released so the next sync retries it.
  */
-async function notifyAdminsOfReview(params: {
-  kycId: string;
-  userId: string;
-  userEmail: string;
-  userName: string;
-}) {
+async function notifyAdminsOfReview(params: KycReviewNotificationParams) {
+  const claimedAt = new Date();
   const claimed = await prisma.kyc_verifications.updateMany({
-    where: { id: params.kycId, admin_notified_at: null },
-    data: { admin_notified_at: new Date() },
+    where: {
+      id: params.kycId,
+      status: "pending",
+      admin_notified_at: null,
+      OR: [
+        { admin_notification_claimed_at: null },
+        {
+          admin_notification_claimed_at: {
+            lt: new Date(claimedAt.getTime() - 5 * 60_000),
+          },
+        },
+      ],
+    },
+    data: { admin_notification_claimed_at: claimedAt },
   });
   if (claimed.count === 0) return;
 
-  const reviewUrl = `${appUrl()}/dashboard/admin/users/kyc/${params.userId}?from=needs-review`;
-  const result = await sendKycSubmissionAdminNotification(
-    params.userEmail,
-    params.userName,
-    params.userId,
-    reviewUrl,
-  );
-
-  if (!result.success || !("sent" in result) || !result.sent) {
-    console.error("[Didit] Admin KYC review email reached nobody:", result);
-    await prisma.kyc_verifications.updateMany({
-      where: { id: params.kycId },
-      data: { admin_notified_at: null },
-    });
-  } else if ("failed" in result && result.failed) {
-    console.error(
-      `[Didit] Admin KYC review email failed for ${result.failed} admin(s)`,
+  let delivered = false;
+  try {
+    const reviewUrl = `${appUrl()}/dashboard/admin/users/kyc/${params.userId}?from=needs-review`;
+    const result = await sendKycSubmissionAdminNotification(
+      params.userEmail,
+      params.userName,
+      params.userId,
+      reviewUrl,
     );
+    delivered = result.success && "sent" in result && result.sent > 0;
+    if (delivered) {
+      await prisma.kyc_verifications.updateMany({
+        where: { id: params.kycId, admin_notification_claimed_at: claimedAt },
+        data: {
+          admin_notified_at: new Date(),
+          admin_notification_claimed_at: null,
+        },
+      });
+    }
+    if (!delivered) {
+      console.error("[Didit] Admin KYC review email reached nobody:", result);
+    } else if ("failed" in result && result.failed) {
+      console.error(
+        `[Didit] Admin KYC review email failed for ${result.failed} admin(s)`,
+      );
+    }
+  } finally {
+    // Only release this claim: another review round may have started meanwhile.
+    if (!delivered) {
+      await prisma.kyc_verifications.updateMany({
+        where: { id: params.kycId, admin_notification_claimed_at: claimedAt },
+        data: { admin_notification_claimed_at: null },
+      });
+    }
   }
 }
 
-async function notifyDiditOutcome(params: {
-  kycId: string;
-  userId: string;
-  resolvedFullName: string | null;
-  isApproved: boolean;
-  isRejected: boolean;
-  isResubmitted: boolean;
-  shouldNotifyPending: boolean;
-  rejectionReason: string;
-}) {
+async function notifyDiditOutcome(params: DiditOutcomeParams) {
   const userProfile = await prisma.user.findUnique({
     where: { id: params.userId },
     select: {
@@ -181,8 +197,6 @@ async function notifyDiditOutcome(params: {
 
   if (params.isApproved) {
     try {
-      const { issueReferralRewardOnKycApproval } =
-        await import("@/actions/users/kyc-actions");
       await issueReferralRewardOnKycApproval(params.userId);
     } catch (err) {
       console.error("Referral reward error:", err);
@@ -315,6 +329,41 @@ export async function processDiditDecisionPayload(
   }
 
   const lowerStatus = status?.toLowerCase() || "";
+  if (kyc.status === "resubmitted" && !kyc.didit_resubmission_registered) {
+    // Old decisions cannot undo an admin request until Didit acknowledges it.
+    const registered = [
+      "resubmitted",
+      "not started",
+      "in progress",
+      "in_progress",
+    ].includes(lowerStatus);
+    if (registered) {
+      await prisma.kyc_verifications.updateMany({
+        where: {
+          id: kyc.id,
+          status: "resubmitted",
+          updated_at: kyc.updated_at,
+        },
+        data: { didit_resubmission_registered: true },
+      });
+    }
+    return {
+      ok: true,
+      statusCode: 200,
+      body: {
+        message: registered
+          ? "Resubmission registered"
+          : "Awaiting resubmission",
+      },
+    };
+  }
+  if (kyc.status === "resubmitted" && lowerStatus === "resubmitted") {
+    return {
+      ok: true,
+      statusCode: 200,
+      body: { message: "Awaiting resubmission" },
+    };
+  }
   const isApproved = lowerStatus === "approved" || lowerStatus === "verified";
   const isManualOverride = kyc.status === "rejected" && isApproved;
 
@@ -345,6 +394,7 @@ export async function processDiditDecisionPayload(
       `[Didit] Deleting expired/abandoned session for user ${kyc.user_id}`,
     );
     await prisma.kyc_verifications.delete({ where: { id: kyc.id } });
+    revalidateTag(kycQueueCacheTag);
     return {
       ok: true,
       statusCode: 200,
@@ -402,15 +452,18 @@ export async function processDiditDecisionPayload(
     asRecord(webhookData.decision ?? body.decision ?? webhookData),
   );
 
-  await prisma.$transaction([
-    prisma.kyc_verifications.update({
-      where: { id: kyc.id },
+  const applied = await prisma.$transaction(async (tx) => {
+    const changed = await tx.kyc_verifications.updateMany({
+      where: { id: kyc.id, status: kyc.status, updated_at: kyc.updated_at },
       data: {
         status: newStatus,
         updated_at: new Date(),
         // A new review round (after approve, reject or a resubmission request)
         // must email the admins again.
-        ...(newStatus !== "pending" && { admin_notified_at: null }),
+        ...(newStatus !== "pending" && {
+          admin_notified_at: null,
+          admin_notification_claimed_at: null,
+        }),
         verification_notes: `Automated Didit result: ${status}${isRejected || isResubmitted ? ` - ${rejectionReason}` : ""}`,
         ...(cached.faceMatchScore != null && {
           face_match_score: cached.faceMatchScore,
@@ -430,16 +483,25 @@ export async function processDiditDecisionPayload(
         ...(postal && { postal }),
         ...(phone && { phone }),
       },
-    }),
+    });
+    if (changed.count === 0) return false;
     // An organisation's verified flag comes only from its company review.
-    prisma.user.updateMany({
+    await tx.user.updateMany({
       where: {
         id: kyc.user_id,
         ...notOrganizationAccount,
       },
       data: { isVerified: isApproved },
-    }),
-  ]);
+    });
+    return true;
+  });
+  if (!applied) {
+    return {
+      ok: true,
+      statusCode: 200,
+      body: { message: "Concurrent decision preserved" },
+    };
+  }
 
   await notifyDiditOutcome({
     kycId: kyc.id,
@@ -453,6 +515,7 @@ export async function processDiditDecisionPayload(
   });
 
   try {
+    revalidateTag(kycQueueCacheTag);
     revalidatePath("/", "layout");
     revalidatePath("/dashboard", "layout");
     revalidatePath("/dashboard/settings", "layout");
@@ -476,13 +539,9 @@ const WAITING_ON_APPLICANT = new Set([
  * approval made in the Didit console lands here, and so does a review round
  * whose admin email never went out. Returns true when the row was processed.
  */
-export async function syncDiditSessionForRow(row: {
-  id: string;
-  user_id: string;
-  status: string;
-  document_url: string | null;
-  admin_notified_at?: Date | null;
-}): Promise<boolean> {
+export async function syncDiditSessionForRow(
+  row: DiditSyncRow,
+): Promise<boolean> {
   const sessionId = parseDiditSessionId(row.document_url);
   if (!sessionId) return false;
 
@@ -492,16 +551,20 @@ export async function syncDiditSessionForRow(row: {
   const lower = (decision.status ?? "").toLowerCase();
   if (!lower) return false;
 
-  if (WAITING_ON_APPLICANT.has(lower)) {
+  if (row.status === "rejected" && lower !== "approved" && lower !== "verified")
+    return false;
+
+  if (row.status !== "resubmitted" && WAITING_ON_APPLICANT.has(lower)) {
     if (lower !== "awaiting user" && row.status === "pending") {
-      await prisma.kyc_verifications.update({
-        where: { id: row.id },
+      const changed = await prisma.kyc_verifications.updateMany({
+        where: { id: row.id, status: "pending" },
         data: { status: "in_progress" },
       });
+      if (changed.count) revalidateTag(kycQueueCacheTag);
+      return changed.count > 0;
     }
     return false;
   }
-  if (lower === "resubmitted" && row.status === "resubmitted") return false;
   const inReview = lower.includes("review") || lower === "pending";
   if (inReview && row.status === "pending" && row.admin_notified_at) {
     return false;

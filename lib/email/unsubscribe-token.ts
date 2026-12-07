@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "crypto";
-import { appUrl } from "@/lib/email/announcement-content";
+import { appUrl } from "@/lib/app-url";
 
 /**
  * Its own secret, not AUTH_SECRET, so rotating the login secret never breaks

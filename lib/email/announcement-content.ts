@@ -1,12 +1,10 @@
+import { appUrl } from "@/lib/app-url";
 import { MERGE_TAG_PATTERN } from "@/lib/schemas/email-announcement.schema";
 import type {
   EmailBlock,
   MergeTagValues,
   TemplateBlock,
 } from "@/types/email-types";
-
-export const appUrl = () =>
-  process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com";
 
 /**
  * Fills `{tag}` tokens from the recipient's values. Plain string replacement on

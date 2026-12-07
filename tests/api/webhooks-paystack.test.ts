@@ -1,7 +1,12 @@
+import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";
 import { POST } from "@/app/api/webhooks/paystack/route";
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
 import { createSubscription } from "@/actions";
 import crypto from "crypto";
+
+jest.mock("@/lib/campaign-analytics/funnel-server", () => ({
+  recordPaymentOutcome: jest.fn().mockResolvedValue(undefined),
+}));
 
 jest.mock("@/lib/payments/paystack-charge-processing", () => ({
   processSuccessfulCharge: jest.fn(),
@@ -94,6 +99,9 @@ describe("Paystack webhook (awaited recording)", () => {
       reason: "donation_created",
     });
 
+    expect(recordPaymentOutcome).toHaveBeenCalledWith("ref_1", {
+      status: "success",
+    });
     expect(processSuccessfulCharge).toHaveBeenCalledWith("ref_1");
   });
 

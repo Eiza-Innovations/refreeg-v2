@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { appUrl } from "@/lib/email/announcement-content";
+import { appUrl } from "@/lib/app-url";
 import { isValidUnsubscribeToken } from "@/lib/email/unsubscribe-token";
 import { isUuid } from "@/lib/uuid";
 

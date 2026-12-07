@@ -41,7 +41,6 @@ export interface KycQueueItem {
   idLabel: string;
   idType: string | null;
   idNumber: string | null;
-  faceMatchScore: number | null;
   checksPassed: number | null;
   checksTotal: number | null;
   submittedAt: string;
@@ -59,10 +58,9 @@ export type AdminKycRow = {
   document_type: string;
   id_type: string | null;
   id_number: string | null;
-  face_match_score: number | null;
   checks_passed: number | null;
   checks_total: number | null;
-  created_at: Date | null;
+  created_at: Date | string | null;
   full_name: string | null;
   email: string | null;
   profile_name: string | null;
@@ -175,4 +173,43 @@ export interface DiditWebhookProcessResult {
 
 export interface OrganizationVerificationSectionProps {
   orgVerification?: OrgVerificationState | null;
+}
+
+export interface DiditSyncRow {
+  id: string;
+  user_id: string;
+  status: string;
+  document_url: string | null;
+  admin_notified_at?: Date | null;
+  didit_resubmission_registered?: boolean;
+}
+
+export interface KycReviewNotificationParams {
+  kycId: string;
+  userId: string;
+  userEmail: string;
+  userName: string;
+}
+
+export interface DiditOutcomeParams {
+  kycId: string;
+  userId: string;
+  resolvedFullName: string | null;
+  isApproved: boolean;
+  isRejected: boolean;
+  isResubmitted: boolean;
+  shouldNotifyPending: boolean;
+  rejectionReason: string;
+}
+
+export interface KycApproveButtonProps {
+  kycId: string;
+  applicantFirstName?: string | null;
+  tab: string;
+  disabled?: boolean;
+}
+
+export interface KycStatusCount {
+  status: string;
+  count: number;
 }

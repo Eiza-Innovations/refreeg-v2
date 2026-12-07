@@ -8,12 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { updateVerificationStatus } from "@/actions/users/kyc-actions";
 
-interface KycApproveButtonProps {
-  kycId: string;
-  applicantFirstName?: string | null;
-  tab: string;
-  disabled?: boolean;
-}
+import type { KycApproveButtonProps } from "@/types/kyc-types";
 
 export function KycApproveButton({
   kycId,
@@ -53,6 +48,7 @@ export function KycApproveButton({
         aria-label="Approve KYC"
         disabled={disabled || pending}
         onClick={() => {
+          if (pending) return;
           setSubmitError(null);
           approveMutation.mutate();
         }}

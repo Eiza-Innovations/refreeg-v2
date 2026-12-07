@@ -3,8 +3,8 @@
 import { notOrganizationAccount } from "@/lib/organizations/membership";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import { revalidatePath } from "next/cache";
-import {
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
+import type {
   AdminKycDetail,
   AdminKycNeighbors,
   AdminKycQueueSnapshot,
@@ -12,7 +12,7 @@ import {
   KycQueueItem,
   KycQueueTab,
   KycVerification,
-  PendingReferralRow,
+  KycStatusCount,
 } from "@/types/kyc-types";
 import { logAdminActivity } from "@/lib/admin/activity-log";
 import { isAdminOrManager } from "@/lib/auth/admin-auth";
@@ -39,8 +39,13 @@ import {
   kycUserIdSchema,
   resubmitKycSchema,
 } from "@/lib/schemas/kyc-review.schema";
-import { formatIdTypeLabel, statusInTab } from "@/lib/kyc-review";
+import {
+  formatIdTypeLabel,
+  statusInTab,
+  kycQueueCacheTag,
+} from "@/lib/kyc-review";
 import { kycStatusTabs } from "@/lib/options/kyc-review.options";
+import { issueReferralRewardOnKycApproval } from "@/lib/rewards/kyc-referral";
 import { syncDiditSessionForRow } from "@/lib/didit-processing";
 
 async function requireAdminUser() {
@@ -51,51 +56,16 @@ async function requireAdminUser() {
   return { user, error: null };
 }
 
-async function syncManualDiditApproval(kyc: {
-  user_id: string;
-  document_url: string | null;
-}): Promise<boolean> {
-  try {
-    const sessionId = parseDiditSessionId(kyc.document_url);
-    if (!sessionId) return false;
-
-    const apiKey =
-      process.env.DIDIT_API_KEY || process.env.DIDIT_CLIENT_SECRET || "";
-    const diditRes = await fetch(
-      `https://verification.didit.me/v3/session/${sessionId}/decision/`,
-      {
-        headers: { "x-api-key": apiKey },
-        cache: "no-store",
-        signal: AbortSignal.timeout(8000),
-      },
-    );
-    if (!diditRes.ok) return false;
-
-    const sessionData = await diditRes.json();
-    if (sessionData.status?.toLowerCase() !== "approved") return false;
-
-    const { processDiditDecisionPayload } =
-      await import("@/lib/didit-processing");
-    const syncResult = await processDiditDecisionPayload({
-      ...sessionData,
-      session_id: sessionData.session_id || sessionData.id || sessionId,
-      vendor_data:
-        sessionData.vendor_data || sessionData.vendorData || kyc.user_id,
-    });
-    return syncResult.ok;
-  } catch (syncError) {
-    console.error(
-      "[KYC Sync] Error syncing rejected Didit session:",
-      syncError,
-    );
-    return false;
-  }
-}
-
 export async function getVerificationStatus(
   userId: string,
 ): Promise<{ status: KycVerification | null; error: string | null }> {
   try {
+    const user = await getCurrentUser();
+    if (!user) return { status: null, error: "Not authenticated" };
+    if (user.id !== userId && !(await isAdminOrManager(user.id))) {
+      return { status: null, error: "Unauthorized" };
+    }
+
     const parsedId = kycUserIdSchema.safeParse({ userId });
     if (!parsedId.success) {
       return {
@@ -109,34 +79,25 @@ export async function getVerificationStatus(
       orderBy: { created_at: "desc" },
     });
 
-    const isRejectedDidit =
-      data?.status === "rejected" && data?.document_type === "didit";
-
-    if (data && isRejectedDidit && parseDiditSessionId(data.document_url)) {
-      if (await syncManualDiditApproval(data)) {
-        const updated = await prisma.kyc_verifications.findUnique({
-          where: { id: data.id },
-        });
-        if (updated) data = updated;
-      }
-    } else if (
-      (data?.status === "pending" ||
-        data?.status === "in_progress" ||
-        data?.status === "resubmitted") &&
-      data?.document_type === "didit"
+    if (
+      data?.document_type === "didit" &&
+      ["pending", "in_progress", "resubmitted", "rejected"].includes(
+        data.status,
+      )
     ) {
       if (parseDiditSessionId(data.document_url)) {
         try {
-          await syncDiditSessionForRow(data);
-          const updated = await prisma.kyc_verifications.findUnique({
-            where: { id: data.id },
-          });
-          if (updated) data = updated;
+          if (await syncDiditSessionForRow(data)) {
+            const updated = await prisma.kyc_verifications.findUnique({
+              where: { id: data.id },
+            });
+            if (updated) data = updated;
+          }
         } catch (syncError) {
           console.error("[KYC Sync] Error syncing Didit session:", syncError);
         }
-      } else if (data.status !== "resubmitted") {
-        data.status = "in_progress" as any;
+      } else if (data.status !== "resubmitted" && data.status !== "rejected") {
+        data.status = "in_progress";
       }
     }
 
@@ -157,66 +118,12 @@ export async function getVerificationStatus(
 
     return { status: data as KycVerification | null, error: null };
   } catch (error) {
-    console.error("Error getting verification status:", JSON.stringify(error));
+    console.error("Error getting verification status:", error);
     return {
       status: null,
-      error:
-        error instanceof Error
-          ? error.message
-          : typeof error === "string"
-            ? error
-            : JSON.stringify(error) || "Failed to get status",
+      error: "Failed to get verification status",
     };
   }
-}
-
-export async function issueReferralRewardOnKycApproval(refereeUserId: string) {
-  const referrals = await prisma.$queryRaw<PendingReferralRow[]>(Prisma.sql`
-    SELECT id_v1, referrer_id_v1
-    FROM referrals_v1
-    WHERE referee_id_v1 = CAST(${refereeUserId} AS uuid)
-      AND reward_status_v1 = 'PENDING'
-    ORDER BY created_at_v1 DESC
-    LIMIT 1
-  `);
-
-  const referral = referrals[0];
-  if (!referral?.referrer_id_v1) {
-    return;
-  }
-
-  await prisma.$transaction(async (tx) => {
-    const lockedReferralCount = await tx.$executeRaw(Prisma.sql`
-      UPDATE referrals_v1
-      SET
-        reward_status_v1 = 'ISSUED',
-        kyc_verified_v1 = true,
-        rewarded_at_v1 = NOW(),
-        reward_v1 = '+5 pts'
-      WHERE id_v1 = CAST(${referral.id_v1} AS uuid)
-        AND reward_status_v1 = 'PENDING'
-    `);
-
-    if (lockedReferralCount === 0) {
-      return;
-    }
-
-    await tx.user.update({
-      where: { id: referral.referrer_id_v1 },
-      data: {
-        total_points: { increment: 5 },
-      },
-    });
-
-    await tx.rewardTransaction.create({
-      data: {
-        userId: referral.referrer_id_v1,
-        amount: 5,
-        transactionType: "referral_bonus",
-        status: "completed",
-      },
-    });
-  });
 }
 
 async function syncDecisionToDidit(
@@ -345,7 +252,10 @@ export async function updateVerificationStatus(
         status: status,
         verification_notes: `${baseNotes}${diditNote}`,
         updated_at: new Date(),
-        ...(status !== "pending" && { admin_notified_at: null }),
+        ...(status !== "pending" && {
+          admin_notified_at: null,
+          admin_notification_claimed_at: null,
+        }),
       },
     });
     if (claimed.count === 0) {
@@ -370,6 +280,7 @@ export async function updateVerificationStatus(
     await applyVerificationOutcome(verification.user_id, status === "approved");
 
     revalidatePath("/dashboard/admin/users");
+    revalidateTag(kycQueueCacheTag);
     revalidatePath("/dashboard/admin/users/kyc");
     revalidatePath("/dashboard/settings");
     return { error: null };
@@ -467,56 +378,48 @@ const EMPTY_COUNTS = Object.freeze({
   rejected: 0,
 }) as Record<KycQueueTab, number>;
 
-async function loadAdminKycRows(): Promise<AdminKycRow[]> {
-  return prisma.$queryRaw<AdminKycRow[]>(Prisma.sql`
-    SELECT id, user_id, status, document_type, id_type, id_number,
-      face_match_score, checks_passed, checks_total, created_at,
-      full_name, email, profile_name
+const loadAdminKycRows = unstable_cache(
+  async (): Promise<AdminKycRow[]> => {
+    return prisma.$queryRaw<AdminKycRow[]>(Prisma.sql`
+    SELECT latest.id, latest.user_id, latest.status, latest.document_type,
+      latest.id_type, latest.id_number, latest.checks_passed, latest.checks_total,
+      latest.created_at, latest.full_name, p.email, p.full_name AS profile_name
     FROM (
-      SELECT DISTINCT ON (k.user_id)
-        k.id, k.user_id, k.status, k.document_type, k.id_type, k.id_number,
-        k.face_match_score, k.checks_passed, k.checks_total, k.created_at,
-        k.full_name, p.email, p.full_name AS profile_name
-      FROM kyc_verifications k
-      LEFT JOIN profiles p ON p.id = k.user_id
-      ORDER BY k.user_id, k.created_at DESC NULLS LAST, k.updated_at DESC NULLS LAST
+      SELECT id, user_id, status, document_type, id_type, id_number,
+        checks_passed, checks_total, created_at, full_name
+      FROM (
+        SELECT DISTINCT ON (user_id)
+          id, user_id, status, document_type, id_type, id_number,
+          checks_passed, checks_total, created_at, updated_at, full_name
+        FROM kyc_verifications
+        ORDER BY user_id, created_at DESC NULLS LAST, updated_at DESC NULLS LAST
+      ) newest
+      ORDER BY created_at DESC NULLS LAST
+      LIMIT ${MAX_QUEUE_ROWS}
     ) latest
-    ORDER BY created_at DESC NULLS LAST
-    LIMIT ${MAX_QUEUE_ROWS}
+    LEFT JOIN profiles p ON p.id = latest.user_id
+    ORDER BY latest.created_at DESC NULLS LAST
   `);
-}
+  },
+  ["admin-kyc-rows"],
+  { tags: [kycQueueCacheTag], revalidate: 30 },
+);
 
-/**
- * Safety net for a missed or late Didit webhook: re-checks the newest open
- * Didit sessions so an approval made in the Didit console, or a review round
- * whose admin email never went out, is picked up when an admin opens the queue.
- * Bounded so a slow Didit never holds the page for long.
- */
-async function reconcileOpenDiditRows() {
-  try {
-    const open = await prisma.kyc_verifications.findMany({
-      where: {
-        document_type: "didit",
-        status: { in: ["pending", "in_progress", "resubmitted"] },
-      },
-      orderBy: { created_at: "desc" },
-      take: 8,
-      select: {
-        id: true,
-        user_id: true,
-        status: true,
-        document_url: true,
-        admin_notified_at: true,
-      },
-    });
-    await Promise.race([
-      Promise.allSettled(open.map((row) => syncDiditSessionForRow(row))),
-      new Promise((resolve) => setTimeout(resolve, 4000)),
-    ]);
-  } catch (error) {
-    console.error("[KYC Admin] Didit reconcile failed:", error);
-  }
-}
+const loadAdminKycStatusCounts = unstable_cache(
+  async () => {
+    return prisma.$queryRaw<KycStatusCount[]>(Prisma.sql`
+    SELECT status, COUNT(*)::int AS count
+    FROM (
+      SELECT DISTINCT ON (user_id) user_id, status
+      FROM kyc_verifications
+      ORDER BY user_id, created_at DESC NULLS LAST, updated_at DESC NULLS LAST
+    ) latest
+    GROUP BY status
+  `);
+  },
+  ["admin-kyc-status-counts"],
+  { tags: [kycQueueCacheTag], revalidate: 30 },
+);
 
 export async function getAdminKycQueueSnapshot(): Promise<AdminKycQueueSnapshot> {
   try {
@@ -524,19 +427,9 @@ export async function getAdminKycQueueSnapshot(): Promise<AdminKycQueueSnapshot>
     if (!user)
       return { items: [], counts: EMPTY_COUNTS, nextReviewUserId: null, error };
 
-    await reconcileOpenDiditRows();
-
     const [rows, statusCounts] = await Promise.all([
       loadAdminKycRows(),
-      prisma.$queryRaw<{ status: string; count: number }[]>(Prisma.sql`
-        SELECT status, COUNT(*)::int AS count
-        FROM (
-          SELECT DISTINCT ON (user_id) user_id, status
-          FROM kyc_verifications
-          ORDER BY user_id, created_at DESC NULLS LAST, updated_at DESC NULLS LAST
-        ) latest
-        GROUP BY status
-      `),
+      loadAdminKycStatusCounts(),
     ]);
 
     const counts = Object.fromEntries(
@@ -562,10 +455,9 @@ export async function getAdminKycQueueSnapshot(): Promise<AdminKycQueueSnapshot>
         idLabel: formatIdTypeLabel(rawIdType),
         idType: rawIdType?.toLowerCase() ?? null,
         idNumber: row.id_number,
-        faceMatchScore: row.face_match_score,
         checksPassed: row.checks_passed,
         checksTotal: row.checks_total,
-        submittedAt: (row.created_at ?? new Date(0)).toISOString(),
+        submittedAt: new Date(row.created_at ?? 0).toISOString(),
       };
     });
 
@@ -896,9 +788,11 @@ export async function resubmitKycRequest(input: {
       where: { id: kyc.id },
       data: {
         status: "resubmitted",
+        didit_resubmission_registered: false,
         verification_notes: `Resubmission requested by admin: ${parsed.data.message}${note}`,
         updated_at: new Date(),
         admin_notified_at: null,
+        admin_notification_claimed_at: null,
       },
     });
 
@@ -909,6 +803,7 @@ export async function resubmitKycRequest(input: {
     );
 
     await logAdminActivity("request-kyc-resubmit", user.id);
+    revalidateTag(kycQueueCacheTag);
     revalidatePath("/dashboard/admin/users/kyc");
     revalidatePath(`/dashboard/admin/users/kyc/${kyc.user_id}`);
     return { error: null, diditSynced };

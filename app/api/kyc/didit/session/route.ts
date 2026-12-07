@@ -1,3 +1,5 @@
+import { revalidateTag } from "next/cache";
+import { kycQueueCacheTag } from "@/lib/kyc-review";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/session-user";
 import { prisma } from "@/lib/prisma";
@@ -117,6 +119,7 @@ export async function POST(request: Request) {
       },
     });
 
+    revalidateTag(kycQueueCacheTag);
     return NextResponse.json({ session_id: sessionId, url: sessionUrl });
   } catch (error) {
     console.error("Error creating Didit session:", error);

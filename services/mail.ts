@@ -9,7 +9,6 @@ import { getProfile } from "@/actions/users/profile-actions";
 import { isTemplateEnabled } from "@/lib/email/triggers";
 import { renderTemplate } from "@/lib/email/render-template";
 import { isWishlistSeasonActive } from "@/lib/wishlist/season";
-import { retrySend } from "@/lib/email/retry-send";
 
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST || "smtp.gmail.com",
@@ -975,31 +974,27 @@ export async function sendKycSubmissionAdminNotification(
     // allSettled alone would count every failed send as delivered.
     const results = await Promise.all(
       adminEmails.map(async (email: string) => {
-        const result = await retrySend(
-          () =>
-            sendMail({
-              to: email,
-              subject,
-              templateName: "kyc-submission-admin-notification",
-              context: {
-                adminName: "Admin",
-                userName,
-                userEmail: userEmail || "No email on file",
-                userId,
-                kycReviewUrl,
-                organizationName: "RefreeG",
-                currentYear: new Date().getFullYear(),
-                isRejected,
-                rejectionReason: options?.rejectionReason,
-              },
-              timeoutMs: 20_000,
-            }),
-          3,
-        );
+        const result = await sendMail({
+          to: email,
+          subject,
+          templateName: "kyc-submission-admin-notification",
+          context: {
+            adminName: "Admin",
+            userName,
+            userEmail: userEmail || "No email on file",
+            userId,
+            kycReviewUrl,
+            organizationName: "RefreeG",
+            currentYear: new Date().getFullYear(),
+            isRejected,
+            rejectionReason: options?.rejectionReason,
+          },
+          timeoutMs: 10_000,
+        });
         if (!result.success) {
           console.error(`[KYC] Admin email to ${email} failed:`, result.error);
         }
-        return result.success;
+        return result.success && !("skipped" in result && result.skipped);
       }),
     );
 

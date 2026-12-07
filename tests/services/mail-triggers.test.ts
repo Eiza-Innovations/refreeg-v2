@@ -4,7 +4,7 @@
 import fs from "fs";
 import path from "path";
 import Handlebars from "handlebars";
-import { sendMail } from "@/services/mail";
+import { sendMail, sendKycSubmissionAdminNotification } from "@/services/mail";
 import { isTemplateEnabled } from "@/lib/email/triggers";
 
 const mockTransportSend = jest.fn();
@@ -24,6 +24,9 @@ jest.mock("@/actions/users/auth-actions", () => ({
 }));
 jest.mock("@/actions/users/profile-actions", () => ({ getProfile: jest.fn() }));
 jest.mock("@/lib/email/triggers", () => ({ isTemplateEnabled: jest.fn() }));
+
+jest.mock("@/lib/auth/admin-auth", () => ({ getAdminEmails: jest.fn() }));
+import { getAdminEmails } from "@/lib/auth/admin-auth";
 
 const mockEnabled = isTemplateEnabled as jest.Mock;
 
@@ -191,5 +194,43 @@ describe("announcement template", () => {
     expect(html).not.toContain("<script>alert(1)</script>");
     expect(html).not.toContain("<img src=x");
     expect(html).toContain("&lt;script&gt;");
+  });
+});
+
+describe("KYC admin notification delivery", () => {
+  it("counts failures and sends each unique recipient once without timeout retries", async () => {
+    jest
+      .mocked(getAdminEmails)
+      .mockResolvedValue([
+        "admin@example.com",
+        "admin@example.com",
+        "other@example.com",
+      ]);
+    mockTransportSend
+      .mockRejectedValueOnce(new Error("SMTP failed"))
+      .mockResolvedValueOnce({ messageId: "m2" });
+    expect(
+      await sendKycSubmissionAdminNotification(
+        "user@example.com",
+        "Ada",
+        "u1",
+        "https://www.refreeg.com/dashboard/admin/users/kyc/u1",
+      ),
+    ).toEqual({ success: true, sent: 1, failed: 1 });
+    expect(mockTransportSend).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not count a disabled email template as delivered", async () => {
+    jest.mocked(getAdminEmails).mockResolvedValue(["admin@example.com"]);
+    mockEnabled.mockResolvedValue(false);
+    expect(
+      await sendKycSubmissionAdminNotification(
+        "user@example.com",
+        "Ada",
+        "u1",
+        "https://www.refreeg.com/dashboard/admin/users/kyc/u1",
+      ),
+    ).toEqual({ success: false, sent: 0, failed: 1 });
+    expect(mockTransportSend).not.toHaveBeenCalled();
   });
 });
