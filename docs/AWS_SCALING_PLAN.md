@@ -194,6 +194,14 @@ instance count is.
 - [ ] Migrate the database from the single box to RDS (`pg_dump` → `pg_restore`;
       see `scripts/backup-db.sh` / `scripts/sync-db.sh`). Plan a short write freeze.
 - [ ] Smoke-test with `deploy-scaled.yml` against the ALB DNS name.
+- [ ] `terraform apply` the 14-day expiry for `static/` in `infra/s3.tf`. Each
+      deploy adds its `_next/static` files there, and every instance copies them
+      in, so tabs on an earlier build keep working.
+- [ ] After two `deploy-scaled.yml` runs from different commits, check that a
+      chunk URL from the first still returns 200.
+- [ ] Just before the DNS cutover, copy the old box's
+      `/mnt/data/refreeg/current/.next/static/` to `s3://<releases bucket>/static/`
+      and run `deploy-scaled.yml`, so tabs opened on the old box keep working.
 - [ ] Cut DNS over to CloudFront and keep the old box running for about 48h as
       a rollback option.
 - [ ] Change `deploy-scaled.yml` to run on push, and retire `deploy.yml`
