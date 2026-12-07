@@ -13,23 +13,16 @@ import {
   velocityStateOptions,
 } from "@/lib/options/campaign-analytics.options";
 import type { Option } from "@/types/options";
-
-export type VelocityFilterState = {
-  search: string;
-  category: string;
-  forecast: string;
-  state: string;
-};
+import type {
+  VelocityFiltersProps,
+  VelocityFilterState,
+} from "@/types/campaign-analytics-props-types";
 
 export function VelocityFilters({
   filters,
   categories,
   onChange,
-}: {
-  filters: VelocityFilterState;
-  categories: string[];
-  onChange: (key: keyof VelocityFilterState, value: string) => void;
-}) {
+}: VelocityFiltersProps) {
   const selects: {
     key: Exclude<keyof VelocityFilterState, "search">;
     label: string;

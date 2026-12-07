@@ -7,12 +7,13 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-import type { CampaignOverview } from "@/types/campaign-analytics-types";
+import { Span } from "@/components/marketing/Typography";
+import type { FundingCurveChartProps } from "@/types/campaign-analytics-props-types";
 
 export function FundingCurveChart({
   curve,
   cohortLabel,
-}: Pick<CampaignOverview, "curve" | "cohortLabel">) {
+}: FundingCurveChartProps) {
   const config = {
     cohort: {
       label: `${cohortLabel} launches`,
@@ -24,7 +25,7 @@ export function FundingCurveChart({
   return (
     <div className="space-y-3">
       <ChartContainer config={config} className="aspect-auto h-56 w-full">
-        <LineChart data={curve} margin={{ left: -16, right: 8, top: 8 }}>
+        <LineChart data={curve} margin={{ right: 8, top: 8 }}>
           <CartesianGrid vertical={false} strokeDasharray="3 3" />
           <XAxis
             dataKey="day"
@@ -37,7 +38,7 @@ export function FundingCurveChart({
             tickLine={false}
             axisLine={false}
             tickFormatter={(value) => `${value}%`}
-            width={48}
+            width={44}
           />
           <ChartTooltip
             content={
@@ -69,14 +70,14 @@ export function FundingCurveChart({
         </LineChart>
       </ChartContainer>
       <div className="flex flex-wrap gap-2 text-xs">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-accent/10 px-2.5 py-1 text-blue-accent">
-          <span className="h-2 w-2 rounded-full bg-blue-accent" />
+        <Span className="inline-flex items-center gap-1.5 rounded-full bg-blue-accent/10 px-2.5 py-1 text-blue-accent">
+          <Span className="h-2 w-2 rounded-full bg-blue-accent" />
           {config.cohort.label}
-        </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-cream-muted px-2.5 py-1 text-ink/70">
-          <span className="h-2 w-2 rounded-full bg-ink/40" />
+        </Span>
+        <Span className="inline-flex items-center gap-1.5 rounded-full bg-cream-muted px-2.5 py-1 text-ink/70">
+          <Span className="h-2 w-2 rounded-full bg-ink/40" />
           {config.average.label}
-        </span>
+        </Span>
       </div>
     </div>
   );

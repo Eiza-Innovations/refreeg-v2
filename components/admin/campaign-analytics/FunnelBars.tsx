@@ -1,8 +1,8 @@
+import type { FunnelBarsProps } from "@/types/campaign-analytics-props-types";
 import { Small, Span } from "@/components/marketing/Typography";
 import { formatCount } from "@/lib/campaign-analytics/format";
 import { funnelStepOptions } from "@/lib/options/campaign-analytics.options";
 import { cn } from "@/lib/utils";
-import type { FunnelStepRow } from "@/types/campaign-analytics-types";
 import { optionLabel } from "@/lib/options/option-label";
 
 const barTones = [
@@ -16,20 +16,15 @@ const barTones = [
 function conversion(current: number, before: number) {
   if (!before) return null;
   const rate = current / before;
-  return rate < 0.5
-    ? { text: `−${Math.round((1 - rate) * 100)}%`, bad: true }
-    : { text: `${Math.round(rate * 100)}%`, bad: false };
+  // Always the share that continued; the colour flags a step that loses most.
+  return { text: `${Math.round(rate * 100)}%`, bad: rate < 0.5 };
 }
 
 export function FunnelBars({
   steps,
   compare,
   size = "compact",
-}: {
-  steps: FunnelStepRow[];
-  compare: boolean;
-  size?: "compact" | "full";
-}) {
+}: FunnelBarsProps) {
   const top = steps[0]?.sessions || 1;
 
   return (
@@ -42,7 +37,10 @@ export function FunnelBars({
         return (
           <li
             key={row.step}
-            className="grid grid-cols-[6.5rem_1fr_3.25rem_2.75rem] items-center gap-2 text-sm sm:grid-cols-[9rem_1fr_4rem_3.5rem] sm:gap-3"
+            className={cn(
+              "grid grid-cols-[6.5rem_1fr_4rem_2.75rem] items-center gap-2 text-sm sm:grid-cols-[9rem_1fr_4rem_2.75rem]",
+              size === "full" && "sm:grid-cols-[9rem_1fr_4rem_3.5rem] sm:gap-3",
+            )}
           >
             <Span className="truncate text-ink/70">
               {optionLabel(funnelStepOptions, row.step)}

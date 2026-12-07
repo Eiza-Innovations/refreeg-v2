@@ -116,7 +116,18 @@ export type ReportingWindow = {
   label: string;
 };
 
-export type Gift = { causeId: string; amount: number; createdAt: Date };
+export type WindowTotal = { id: string; current: number; previous: number };
+
+export type DayTotal = { id: string; day: number; total: number };
+
+export type DonorStats = {
+  id: string;
+  donors: number;
+  total: number;
+  top: number;
+  own: number;
+  early: number;
+};
 
 export type VelocityForecastInput = {
   raised: number;
@@ -124,6 +135,7 @@ export type VelocityForecastInput = {
   daysLeft: number | null;
   trailingDaily: number;
   ageDays: number;
+  ended?: boolean;
 };
 
 export type VelocityForecastResult = {
@@ -147,4 +159,51 @@ export type DropOffBodyProps = {
   error: string | null;
   compare: boolean;
   onRetry: () => void;
+};
+
+export type LifetimeResult = {
+  id: string;
+  raised_by_end: number;
+  reached_at: Date | null;
+};
+
+export type CurveCampaign = { id: string; goal: number; launchedAt: Date };
+
+export type FunnelVisitGroup = {
+  depth: number;
+  device: string | null;
+  big_gift: boolean;
+  first_time: boolean;
+  no_photo: boolean;
+  reason: string | null;
+  visits: number;
+};
+
+export type RiskFacts = {
+  accountName: string | null;
+  fullName: string;
+  nameShared: boolean;
+  isBlocked: boolean;
+  goal: number;
+  accountAgeDays: number;
+  donorCount: number;
+  topShare: number;
+  creatorTotal: number;
+  firstTwoDays: number;
+  imageTwin: string | undefined;
+  storyTwin: string | undefined;
+  removals: number;
+  rejectedReceipts: number;
+  hasKyc: boolean;
+};
+
+type ReportPage<T> = { rows: T[]; page: number; total: number };
+
+export type VelocityPage = ReportPage<VelocityRow> & { categories: string[] };
+
+export type FraudRiskPage = ReportPage<RiskRow> & {
+  scored: number;
+  confirmedThisMonth: number;
+  high: number;
+  highPaused: number;
 };

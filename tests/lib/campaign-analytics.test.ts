@@ -17,7 +17,7 @@ jest.mock("@/lib/auth/admin-auth", () => ({
   }),
 }));
 
-jest.mock("@/actions/admin/campaign-risk-actions", () => ({
+jest.mock("@/lib/campaign-analytics/fraud-risk", () => ({
   getFraudRiskData: jest.fn(async () => ({
     rows: [],
     scored: 0,
@@ -26,9 +26,8 @@ jest.mock("@/actions/admin/campaign-risk-actions", () => ({
 }));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    $queryRaw: jest.fn().mockResolvedValue([]),
     cause: { findMany: jest.fn().mockResolvedValue([]) },
-    donation: { findMany: jest.fn().mockResolvedValue([]) },
-    crypto_donations: { findMany: jest.fn().mockResolvedValue([]) },
     admin_audit_entries: {
       count: jest.fn().mockResolvedValue(0),
       findMany: jest.fn().mockResolvedValue([]),
@@ -38,6 +37,7 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import {
+  getCampaignDropOff,
   getCampaignOverview,
   getFundingVelocity,
 } from "@/actions/admin/campaign-analytics-actions";
@@ -49,7 +49,6 @@ import { failureReason, worstSteps } from "@/lib/campaign-analytics/funnel";
 import {
   liveDaysIn,
   forecastFor,
-  sumIn,
   perDayIn,
 } from "@/lib/campaign-analytics/velocity";
 import { countConfirmedFraud } from "@/lib/campaign-analytics/risk-levels";
@@ -60,9 +59,8 @@ import {
 import type { SegmentRow } from "@/types/campaign-analytics-types";
 
 const mockPrisma = prisma as unknown as {
+  $queryRaw: jest.Mock;
   cause: { findMany: jest.Mock };
-  donation: { findMany: jest.Mock };
-  crypto_donations: { findMany: jest.Mock };
   campaign_funnel_events: {
     findFirst: jest.Mock;
     create: jest.Mock;
@@ -76,6 +74,14 @@ const owner = {
   lastName: null,
   email: null,
 };
+
+const liveQuery = {
+  search: "",
+  category: "all",
+  forecast: "all",
+  state: "live",
+  page: 0,
+} as const;
 
 describe("getCampaignOverview", () => {
   it("loads the overview and risk count with authentication outside the cache", async () => {
@@ -119,24 +125,23 @@ describe("getCampaignOverview", () => {
           end_date: new Date("2026-11-10T00:00:00Z"),
         },
       ]);
-      mockPrisma.donation.findMany.mockResolvedValue([
-        {
-          causeId: "c1",
-          amount: 900,
-          createdAt: new Date("2026-11-08T00:00:00Z"),
-        },
-        {
-          causeId: "c1",
-          amount: 200,
-          createdAt: new Date("2026-11-12T00:00:00Z"),
-        },
-      ]);
-      mockPrisma.crypto_donations.findMany.mockResolvedValue([]);
+      // Window totals and launch-day totals come first, then lifetime results.
+      mockPrisma.$queryRaw
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            id: "c1",
+            raised_by_end: 900,
+            reached_at: new Date("2026-11-12T00:00:00Z"),
+          },
+        ]);
 
       const result = await getCampaignOverview("month");
       expect(result.success).toBe(true);
       expect(result.data?.successRate.value).toBe(0);
       expect(result.data?.successRate.previous).toBe(null);
+      expect(result.data?.daysToGoal.value).toBe(42);
     });
 
     it("returns null when no campaign ended in the period", async () => {
@@ -149,9 +154,6 @@ describe("getCampaignOverview", () => {
           end_date: null,
         },
       ]);
-      mockPrisma.donation.findMany.mockResolvedValue([]);
-      mockPrisma.crypto_donations.findMany.mockResolvedValue([]);
-
       const result = await getCampaignOverview("month");
       expect(result.data?.successRate.value).toBe(null);
     });
@@ -181,19 +183,15 @@ describe("getFundingVelocity", () => {
         user: owner,
       },
     ]);
-    mockPrisma.donation.findMany.mockResolvedValue([
-      {
-        causeId: "c1",
-        amount: 50000,
-        createdAt: new Date("2026-11-14T09:00:00Z"),
-      },
-    ]);
-    mockPrisma.crypto_donations.findMany.mockResolvedValue([]);
+    mockPrisma.$queryRaw
+      .mockResolvedValueOnce([{ id: "c1", current: 50000, previous: 0 }])
+      .mockResolvedValueOnce([{ id: "c1", day: 1, total: 50000 }]);
 
-    const result = await getFundingVelocity("month");
+    const result = await getFundingVelocity("month", liveQuery);
     expect(result.success).toBe(true);
-    expect(result.data?.[0].perDay).toBe(25000);
-    expect(result.data?.[0].forecast).toBe("open");
+    expect(result.data?.rows[0].perDay).toBe(25000);
+    expect(result.data?.rows[0].forecast).toBe("open");
+    expect(result.data?.rows[0].daily.at(-2)).toBe(50000);
   });
 });
 
@@ -312,6 +310,12 @@ describe("forecastFor", () => {
     });
   });
 
+  it("reports the actual gap for an ended campaign", () => {
+    expect(
+      forecastFor({ ...base, daysLeft: 0, trailingDaily: 0, ended: true }),
+    ).toEqual({ forecast: "short", shortBy: 100 });
+  });
+
   it("projects short with the remaining gap", () => {
     expect(forecastFor(base)).toEqual({ forecast: "short", shortBy: 50 });
   });
@@ -375,6 +379,17 @@ describe("worstSteps", () => {
     expect(worstSteps([row({})])).toEqual([]);
   });
 
+  it("leaves out a gap too small to show", () => {
+    const many = (count: number, overrides: Partial<SegmentRow>) =>
+      row({ view: count, give: count / 2, ...overrides });
+    expect(
+      worstSteps([
+        many(1000, {}),
+        many(1000, { device: "android", give: 499 }),
+      ]),
+    ).toEqual([]);
+  });
+
   it("skips segments with too few sessions to read", () => {
     const result = worstSteps([
       ...Array.from({ length: 10 }, () => row({})),
@@ -392,6 +407,43 @@ describe("worstSteps", () => {
     expect(
       result.find((r) => r.segment === "Mobile web, iPhone"),
     ).toBeUndefined();
+  });
+});
+
+describe("getCampaignDropOff", () => {
+  const group = (depth: number, visits: number, reason: string | null) => ({
+    depth,
+    visits,
+    reason,
+    device: "android",
+    big_gift: false,
+    first_time: false,
+    no_photo: false,
+  });
+
+  it("counts a visit at every step up to the furthest it reached", async () => {
+    mockPrisma.$queryRaw
+      .mockResolvedValueOnce([group(1, 4, null), group(4, 2, "timeout")])
+      .mockResolvedValueOnce([group(5, 3, null)]);
+
+    const result = await getCampaignDropOff("month");
+    expect(result.data?.steps.map((row) => row.sessions)).toEqual([
+      6, 2, 2, 2, 0,
+    ]);
+    expect(result.data?.steps.map((row) => row.previous)).toEqual([
+      3, 3, 3, 3, 3,
+    ]);
+    expect(result.data?.reasons).toEqual([{ reason: "timeout", sessions: 2 }]);
+  });
+});
+
+describe("live campaign lists", () => {
+  it("leave out deleted campaigns", async () => {
+    mockPrisma.cause.findMany.mockResolvedValue([]);
+    await getFundingVelocity("month", liveQuery);
+    expect(
+      mockPrisma.cause.findMany.mock.calls[0][0].where.deleted_at,
+    ).toBeNull();
   });
 });
 
@@ -542,23 +594,6 @@ describe("recordPaymentOutcome", () => {
 describe("window funding velocity", () => {
   const from = new Date("2026-10-01T00:00:00Z");
   const to = new Date("2026-10-05T00:00:00Z");
-  it("sums a half-open window including its start and excluding its end", () => {
-    const gifts = [
-      {
-        causeId: "c1",
-        amount: 10,
-        createdAt: new Date("2026-09-30T00:00:00Z"),
-      },
-      { causeId: "c1", amount: 20, createdAt: from },
-      {
-        causeId: "c1",
-        amount: 30,
-        createdAt: new Date("2026-10-03T00:00:00Z"),
-      },
-      { causeId: "c1", amount: 40, createdAt: to },
-    ];
-    expect(sumIn(gifts, from, to)).toBe(50);
-  });
   it("uses only live days after launch and before the campaign ends", () => {
     expect(
       perDayIn(

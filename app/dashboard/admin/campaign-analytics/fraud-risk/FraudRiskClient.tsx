@@ -10,8 +10,11 @@ import { AnalyticsHeader } from "@/components/admin/campaign-analytics/Analytics
 import { KpiCard } from "@/components/admin/campaign-analytics/KpiCard";
 import { RiskDetailSheet } from "@/components/admin/campaign-analytics/RiskDetailSheet";
 import { SkeletonTableBody } from "@/components/admin/campaign-analytics/SkeletonTableBody";
+import { FieldError } from "@/components/ui/field-error";
+import { getFraudRisk } from "@/actions/admin/campaign-analytics-actions";
 import { useFraudRisk } from "@/hooks/use-campaign-analytics";
-import { downloadCsv } from "@/lib/download-csv";
+import { useCsvExport } from "@/hooks/use-csv-export";
+import { RISK_PAGE_SIZE } from "@/lib/campaign-analytics/paging";
 import {
   RISK_HIGH,
   RISK_MEDIUM,
@@ -20,45 +23,42 @@ import {
 import type { RiskRow } from "@/types/campaign-analytics-types";
 import { fraudRiskColumns } from "./columns";
 
-const PAGE_SIZE = 10;
-
 export function FraudRiskClient() {
-  const risk = useFraudRisk();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
+  const risk = useFraudRisk(pageIndex);
   const columns = useMemo(
     () => fraudRiskColumns((row: RiskRow) => setSelectedId(row.id)),
     [],
   );
 
   const rows = risk.data?.rows ?? [];
-  const high = rows.filter((row) => row.score >= RISK_HIGH);
   const selected = rows.find((row) => row.id === selectedId) ?? null;
 
-  const handleExport = () =>
-    downloadCsv(
-      "fraud-risk",
-      [
-        "Campaign",
-        "Creator",
-        "Risk score",
-        "Suggested",
-        "Signals",
-        "Raised",
-        "Donors",
-        "Paused",
-      ],
-      rows.map((row) => [
-        row.title,
-        row.owner,
-        row.score,
-        row.suggestion,
-        row.signals.map((signal) => signal.label).join("; "),
-        Math.round(row.raised),
-        row.donors,
-        row.frozen ? "yes" : "no",
-      ]),
-    );
+  const { exportCsv, error: exportError } = useCsvExport({
+    filename: "fraud-risk",
+    headers: [
+      "Campaign",
+      "Creator",
+      "Risk score",
+      "Suggested",
+      "Signals",
+      "Raised",
+      "Donors",
+      "Paused",
+    ],
+    load: () => getFraudRisk(null),
+    toRow: (row) => [
+      row.title,
+      row.owner,
+      row.score,
+      row.suggestion,
+      row.signals.map((signal) => signal.label).join("; "),
+      Math.round(row.raised),
+      row.donors,
+      row.frozen ? "yes" : "no",
+    ],
+  });
 
   return (
     <div className="space-y-6">
@@ -68,9 +68,11 @@ export function FraudRiskClient() {
         description={`Scores are calculated from ${RISK_SIGNAL_COUNT} signals and cached for up to 1 hour. ${RISK_HIGH}+ is high risk; open a campaign to freeze or take it down.`}
         showPeriod={false}
         onExport={
-          rows.length && !risk.isPlaceholderData ? handleExport : undefined
+          rows.length && !risk.isPlaceholderData ? exportCsv : undefined
         }
       />
+
+      <FieldError message={exportError} />
 
       {risk.visibleError ? (
         <EmptyState
@@ -97,13 +99,13 @@ export function FraudRiskClient() {
                 />
                 <KpiCard
                   label={`High risk, ${RISK_HIGH}+`}
-                  value={String(high.length)}
-                  chip={`${high.filter((row) => row.frozen).length} paused`}
+                  value={String(risk.data.high)}
+                  chip={`${risk.data.highPaused} paused`}
                   chipVariant="critical"
                 />
                 <KpiCard
                   label={`Medium, ${RISK_MEDIUM}–${RISK_HIGH - 1}`}
-                  value={String(rows.length - high.length)}
+                  value={String(risk.data.total - risk.data.high)}
                   chip="in review"
                   chipVariant="gold"
                 />
@@ -133,8 +135,9 @@ export function FraudRiskClient() {
                 <DataTable
                   columns={columns}
                   data={rows}
-                  pageSize={PAGE_SIZE}
-                  pageIndex={pageIndex}
+                  total={risk.data.total}
+                  pageSize={RISK_PAGE_SIZE}
+                  pageIndex={risk.data.page}
                   onPageIndexChange={setPageIndex}
                   pagination
                 />

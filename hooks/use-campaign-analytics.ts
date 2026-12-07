@@ -1,6 +1,10 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { parseAsBoolean, parseAsStringLiteral, useQueryState } from "nuqs";
 import {
   getCampaignDropOff,
@@ -8,6 +12,7 @@ import {
   getFraudRisk,
   getFundingVelocity,
 } from "@/actions/admin/campaign-analytics-actions";
+import type { VelocityQuery } from "@/lib/schemas/campaign-analytics.schema";
 import type {
   AnalyticsPeriod,
   AnalyticsActionResult,
@@ -20,12 +25,15 @@ export function useAnalyticsQuery<T>(
   key: unknown[],
   load: () => Promise<AnalyticsActionResult<T>>,
   enabled = true,
+  keepPrevious = false,
 ) {
   const query = useQuery({
     queryKey: [ANALYTICS_KEY, ...key],
     queryFn: load,
     staleTime: 60_000,
     enabled,
+    // Paged tables keep the old page on screen while the next one loads.
+    ...(keepPrevious && { placeholderData: keepPreviousData }),
   });
   const error = query.data?.error ?? query.error?.message ?? null;
   return {
@@ -53,14 +61,22 @@ export function useAnalyticsPeriod() {
 export const useCampaignOverview = (period: AnalyticsPeriod) =>
   useAnalyticsQuery(["overview", period], () => getCampaignOverview(period));
 
-export const useFundingVelocity = (period: AnalyticsPeriod) =>
-  useAnalyticsQuery(["velocity", period], () => getFundingVelocity(period));
+export const useFundingVelocity = (
+  period: AnalyticsPeriod,
+  query: VelocityQuery,
+) =>
+  useAnalyticsQuery(
+    ["velocity", period, query],
+    () => getFundingVelocity(period, query),
+    true,
+    true,
+  );
 
 export const useCampaignDropOff = (period: AnalyticsPeriod) =>
   useAnalyticsQuery(["drop-off", period], () => getCampaignDropOff(period));
 
-export const useFraudRisk = () =>
-  useAnalyticsQuery(["fraud-risk"], () => getFraudRisk());
+export const useFraudRisk = (page = 0) =>
+  useAnalyticsQuery(["fraud-risk", page], () => getFraudRisk(page), true, true);
 
 export function useRefreshCampaignAnalytics() {
   const queryClient = useQueryClient();
