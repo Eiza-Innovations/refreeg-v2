@@ -1,23 +1,19 @@
+import type { OverviewKpisProps } from "@/types/campaign-analytics-props-types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { KpiCard } from "@/components/admin/campaign-analytics/KpiCard";
 import {
   formatNairaCompact,
   percentChange,
+  signedChange,
 } from "@/lib/campaign-analytics/format";
-import type { CampaignOverview, Kpi } from "@/types/campaign-analytics-types";
+import type { Kpi } from "@/types/campaign-analytics-types";
 
 const BASE = "/dashboard/admin/campaign-analytics";
 
 const show = (kpi: Kpi, format: (value: number) => string) =>
   kpi.value == null ? "—" : format(kpi.value);
 
-export function OverviewKpis({
-  data,
-  compare,
-}: {
-  data: CampaignOverview | null;
-  compare: boolean;
-}) {
+export function OverviewKpis({ data, compare }: OverviewKpisProps) {
   if (!data) {
     return (
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -30,17 +26,13 @@ export function OverviewKpis({
 
   const changeOf = (kpi: Kpi) =>
     compare ? percentChange(kpi.value, kpi.previous) : undefined;
-  const { daysToGoal } = data;
-  const daysDelta =
-    daysToGoal.value != null && daysToGoal.previous != null
-      ? Math.round(daysToGoal.value - daysToGoal.previous)
-      : null;
+  const differenceOf = ({ value, previous }: Kpi) =>
+    compare && value != null && previous != null ? value - previous : null;
+  const { successRate, daysToGoal } = data;
+  const daysDifference = differenceOf(daysToGoal);
+  const daysDelta = daysDifference == null ? null : Math.round(daysDifference);
   const daysChip =
-    daysDelta == null
-      ? "median"
-      : daysDelta === 0
-        ? "0 days"
-        : `${daysDelta > 0 ? "+" : "−"}${Math.abs(daysDelta)} days`;
+    daysDelta == null ? "median" : `${signedChange(daysDelta, "")} days`;
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -49,7 +41,9 @@ export function OverviewKpis({
         value={show(data.successRate, (value) => `${Math.round(value)}%`)}
         chip="reached goal"
         chipVariant="forest"
-        change={changeOf(data.successRate)}
+        // Two percentages differ by points, not by a percentage of each other.
+        change={differenceOf(successRate)}
+        changeUnit=" pts"
       />
       <KpiCard
         label="Funding velocity"
@@ -67,8 +61,6 @@ export function OverviewKpis({
         value={show(daysToGoal, (value) => `${Math.round(value)} days`)}
         chip={daysChip}
         chipVariant={daysDelta != null && daysDelta > 0 ? "critical" : "forest"}
-        change={changeOf(daysToGoal)}
-        lowerIsBetter
       />
       <KpiCard
         label="High fraud risk"

@@ -6,13 +6,20 @@ const copy: Record<
   VelocityRow["forecast"],
   { variant: BadgeProps["variant"]; label: (row: VelocityRow) => string }
 > = {
-  "will-hit": { variant: "forest", label: () => "Will hit goal" },
+  "will-hit": {
+    variant: "forest",
+    label: (row) => (row.raised >= row.goal ? "Goal reached" : "Will hit goal"),
+  },
   short: {
     variant: "gold",
-    label: (row) => `Short ${formatNairaCompact(row.shortBy)}`,
+    label: (row) =>
+      `${row.state === "ended" ? "Missed by" : "Short"} ${formatNairaCompact(row.shortBy)}`,
   },
   stalled: { variant: "critical", label: () => "Stalled" },
-  open: { variant: "held", label: () => "No end date" },
+  open: {
+    variant: "held",
+    label: (row) => (row.daysLeft == null ? "No end date" : "Too early"),
+  },
 };
 
 export function ForecastBadge({ row }: { row: VelocityRow }) {

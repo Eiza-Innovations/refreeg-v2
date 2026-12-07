@@ -1,8 +1,9 @@
+import type { KpiCardProps } from "@/types/campaign-analytics-props-types";
 import Link from "next/link";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Heading, Small } from "@/components/marketing/Typography";
-import { signedPercent } from "@/lib/campaign-analytics/format";
+import { signedChange } from "@/lib/campaign-analytics/format";
 import { cn } from "@/lib/utils";
 
 export function KpiCard({
@@ -11,18 +12,10 @@ export function KpiCard({
   chip,
   chipVariant = "held",
   change,
+  changeUnit = "%",
   lowerIsBetter = false,
   href,
-}: {
-  label: string;
-  value: string;
-  chip?: string;
-  chipVariant?: BadgeProps["variant"];
-  /** Percent change vs last period; shown only when comparing. */
-  change?: number | null;
-  lowerIsBetter?: boolean;
-  href?: string;
-}) {
+}: KpiCardProps) {
   const improved = change != null && (lowerIsBetter ? change < 0 : change > 0);
   const body = (
     <Card
@@ -44,7 +37,7 @@ export function KpiCard({
               improved ? "text-forest" : "text-rust",
             )}
           >
-            {signedPercent(change)} vs last period
+            {signedChange(change, changeUnit)} vs last period
           </Small>
         )}
       </CardContent>
