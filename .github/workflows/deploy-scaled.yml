@@ -277,6 +277,8 @@ jobs:
           RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
         run: |
           aws s3 cp "$TARBALL" "s3://${RELEASES_BUCKET}/releases/${{ github.sha }}.tar.gz"
+          # cp, not sync: re-uploading unchanged files restarts their 14-day expiry.
+          aws s3 cp .next/static "s3://${RELEASES_BUCKET}/static/" --recursive --only-show-errors
           aws s3 cp ./scripts/remote-deploy-scaled.sh "s3://${RELEASES_BUCKET}/scripts/remote-deploy.sh"
           aws s3 cp ./scripts/rollback-scaled.sh "s3://${RELEASES_BUCKET}/scripts/rollback.sh"
 
