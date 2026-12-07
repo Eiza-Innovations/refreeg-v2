@@ -84,6 +84,12 @@ tar -xzf "/tmp/${RELEASE_ID}.tar.gz" -C "$RELEASE_DIR"
 rm -f "/tmp/${RELEASE_ID}.tar.gz"
 echo "Extraction complete."
 
+# Add earlier builds' hashed files for tabs still running them. S3 holds them
+# for every instance, including new ones, and expires them (infra/s3.tf).
+aws s3 sync "s3://${RELEASES_BUCKET}/static/" "${RELEASE_DIR}/.next/static/" \
+  --size-only --only-show-errors \
+  || echo "Warn: could not fetch earlier static files"
+
 # ── 4. Record the currently-live release (for rollback) before cutover ───────
 if [[ -L "$CURRENT_LINK" ]]; then
   readlink -f "$CURRENT_LINK" | xargs -n1 basename > "${RELEASES_DIR}/.previous"
