@@ -40,6 +40,7 @@ const SENDERS = {
   noreply: process.env.EMAIL_FROM_NOREPLY || "noreply@refreeg.com",
   support: process.env.EMAIL_FROM_SUPPORT || "support@refreeg.com",
   hello: process.env.EMAIL_FROM_HELLO || "hello@refreeg.com",
+  announcements: `"Salim from RefreeG" <${process.env.EMAIL_FROM_HELLO || "hello@refreeg.com"}>`,
 } as const;
 
 type SenderKey = keyof typeof SENDERS;
@@ -59,7 +60,7 @@ const SENDER_BY_TEMPLATE: Partial<Record<string, SenderKey>> = {
   "wishlist-item-funded": "noreply",
   "wishlist-gift-receipt": "noreply",
   "welcome-email": "hello",
-  announcement: "hello",
+  announcement: "announcements",
   "organization-invitation": "hello",
 };
 

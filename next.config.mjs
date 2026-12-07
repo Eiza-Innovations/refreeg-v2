@@ -58,16 +58,24 @@ const nextConfig = {
   },
   async redirects() {
     return [
-      ["/healthcare", "healthcare"],
-      ["/disaster-relief", "disaster-relief"],
-      ["/non-profits", "nonprofits"],
-      ["/businesses", "businesses"],
-      ["/creators", "creators"],
-    ].map(([source, section]) => ({
-      source,
-      destination: `/crowdfund#${section}`,
-      permanent: true,
-    }));
+      // Old proof-updates links; redirect before React renders.
+      {
+        source: "/dashboard/admin/proof-updates",
+        destination: "/dashboard/admin/receipts",
+        permanent: true,
+      },
+      ...[
+        ["/healthcare", "healthcare"],
+        ["/disaster-relief", "disaster-relief"],
+        ["/non-profits", "nonprofits"],
+        ["/businesses", "businesses"],
+        ["/creators", "creators"],
+      ].map(([source, section]) => ({
+        source,
+        destination: `/crowdfund#${section}`,
+        permanent: true,
+      })),
+    ];
   },
   experimental: {
     serverActions: {
