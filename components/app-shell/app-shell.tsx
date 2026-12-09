@@ -16,7 +16,9 @@ import { SidebarCtaCard } from "./sidebar-cta-card";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   const isAuthenticated = !!user;
-  const { profile } = useProfile(user?.id);
+  const { profile, isLoading: profileLoading } = useProfile(user?.id);
+  const ctaLoading =
+    isLoading || (isAuthenticated && !profile && profileLoading);
   // Organisations verify from their own dashboard, not with individual KYC.
   const isVerified =
     !!profile?.is_verified || profile?.account_type === "organization";
@@ -43,6 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <SidebarCtaCard
             isAuthenticated={isAuthenticated}
             isVerified={isVerified}
+            isLoading={ctaLoading}
           />
         </div>
       </aside>
@@ -78,6 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <SidebarCtaCard
               isAuthenticated={isAuthenticated}
               isVerified={isVerified}
+              isLoading={ctaLoading}
             />
           </div>
         </SheetContent>
