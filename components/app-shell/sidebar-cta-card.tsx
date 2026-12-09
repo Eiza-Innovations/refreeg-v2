@@ -5,11 +5,13 @@ import { ShieldCheck, LogIn } from "lucide-react";
 export function SidebarCtaCard({
   isAuthenticated,
   isVerified,
+  isLoading = false,
 }: {
   isAuthenticated: boolean;
   isVerified: boolean;
+  isLoading?: boolean;
 }) {
-  if (isAuthenticated && isVerified) return null;
+  if (isLoading || (isAuthenticated && isVerified)) return null;
 
   if (!isAuthenticated) {
     return (
