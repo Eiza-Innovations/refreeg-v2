@@ -1,15 +1,14 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ShieldCheck, LogIn } from "lucide-react";
+import type { SidebarCtaCardProps } from "@/types/app-shell-types";
 
 export function SidebarCtaCard({
   isAuthenticated,
   isVerified,
-}: {
-  isAuthenticated: boolean;
-  isVerified: boolean;
-}) {
-  if (isAuthenticated && isVerified) return null;
+  isLoading = false,
+}: SidebarCtaCardProps) {
+  if (isLoading || (isAuthenticated && isVerified)) return null;
 
   if (!isAuthenticated) {
     return (
