@@ -27,6 +27,8 @@ import {
   usernameSchema,
 } from "@/lib/schemas/onboarding-profile.schema";
 
+export class BankValidationError extends Error {}
+
 const ALLOWED_ONBOARDING_ACCOUNT_TYPES = new Set([
   "individual",
   "creator",
@@ -260,7 +262,7 @@ export async function updateBankDetailsCore(
         bankData.accountNumber,
       );
       if (validation.status === "invalid") {
-        throw new Error(
+        throw new BankValidationError(
           "We could not verify this bank account with our settlement provider. Please double-check the bank and account number.",
         );
       }
@@ -274,7 +276,9 @@ export async function updateBankDetailsCore(
         accountNumber: bankData.accountNumber,
         bankName: bankData.bankName,
         accountName: bankData.accountName,
-        subAccountCode: bankData.sub_account_code,
+        ...(bankData.sub_account_code !== undefined
+          ? { subAccountCode: bankData.sub_account_code }
+          : {}),
         ...(bankData.flutterwave_sub_account_id
           ? { flutterwaveSubAccountId: bankData.flutterwave_sub_account_id }
           : {}),
