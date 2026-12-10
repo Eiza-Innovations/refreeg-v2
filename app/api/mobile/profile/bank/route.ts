@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
       },
     });
     const hasBank = Boolean(
-      bankDetails?.accountNumber && bankDetails?.bankName
+      bankDetails?.accountNumber && bankDetails?.bankName,
     );
 
     return apiSuccess({
