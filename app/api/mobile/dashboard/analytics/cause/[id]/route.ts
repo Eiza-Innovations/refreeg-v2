@@ -24,10 +24,10 @@ export async function GET(
 
     const cause = await prisma.cause.findUnique({
       where: { id },
-      select: { userId: true },
+      select: { userId: true, deleted_at: true },
     });
 
-    if (!cause) {
+    if (!cause || cause.deleted_at) {
       return apiError("Cause not found", 404);
     }
 
@@ -37,7 +37,7 @@ export async function GET(
 
     const analytics = await getCauseAnalytics(id);
     return apiSuccess(analytics);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Mobile API Get Cause Analytics Error:", error);
     return apiError("Internal server error", 500);
   }
