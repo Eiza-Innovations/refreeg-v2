@@ -30,19 +30,25 @@ async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
         user: {
           select: { fullName: true, profilePhoto: true, isVerified: true },
         },
+        _count: {
+          select: {
+            donations: { where: { status: "completed" } },
+          },
+        },
       },
       orderBy: buildCauseOrderBy(options.sortBy),
       skip: hasAmountRange ? undefined : options.offset,
       take: fetchTake,
     });
 
-    let causes = data.map((d) => ({
-      ...mapPrismaToCause(d),
-      profiles: d.user
+    let causes = data.map(({ _count, ...causeRow }) => ({
+      ...mapPrismaToCause(causeRow),
+      donors_count: _count?.donations ?? 0,
+      profiles: causeRow.user
         ? {
-            full_name: d.user.fullName,
-            profile_photo: d.user.profilePhoto,
-            is_verified: !!d.user.isVerified,
+            full_name: causeRow.user.fullName,
+            profile_photo: causeRow.user.profilePhoto,
+            is_verified: !!causeRow.user.isVerified,
           }
         : undefined,
     }));

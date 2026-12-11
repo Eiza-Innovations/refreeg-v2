@@ -11,7 +11,10 @@ import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
 import Paystack from "@/services/paystack";
-import { calculatePaymentBreakdown } from "@/lib/payments/fee-breakdown";
+import {
+  calculatePaymentBreakdown,
+  parseMobileTipAmount,
+} from "@/lib/payments/fee-breakdown";
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
 import {
   encodeStoreReviewDemoReference,
@@ -102,10 +105,11 @@ export async function POST(request: NextRequest) {
       return apiError("Maximum donation amount is ₦10,000,000", 400);
     }
 
-    const tip = Number(tipAmount ?? 0);
-    if (!Number.isFinite(tip) || tip < 0) {
-      return apiError("Invalid tip amount", 400);
+    const parsedTip = parseMobileTipAmount(tipAmount);
+    if ("error" in parsedTip) {
+      return apiError(parsedTip.error, 400);
     }
+    const tip = parsedTip.value;
 
     const cause = await prisma.cause.findUnique({
       where: { id: causeId },

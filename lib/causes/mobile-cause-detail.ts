@@ -65,12 +65,16 @@ async function sumPledged(causeId: string) {
 /** The campaign screen payload in the mobile app's snake_case shape. */
 export async function buildMobileCauseDetail(cause: MobileCauseRow) {
   // A failing side panel must not take the whole campaign screen down.
-  const [donors, comments, proofUpdates, pledged] = await Promise.all([
-    listMobileDonors(cause.id).catch(() => []),
-    listCommentsForCause(cause.id).catch(() => []),
-    listApprovedProofUpdates(cause.id).catch(() => []),
-    sumPledged(cause.id).catch(() => 0),
-  ]);
+  const [donors, donorsCount, comments, proofUpdates, pledged] =
+    await Promise.all([
+      listMobileDonors(cause.id).catch(() => []),
+      prisma.donation
+        .count({ where: { causeId: cause.id, status: "completed" } })
+        .catch(() => 0),
+      listCommentsForCause(cause.id).catch(() => []),
+      listApprovedProofUpdates(cause.id).catch(() => []),
+      sumPledged(cause.id).catch(() => 0),
+    ]);
 
   return {
     id: cause.id,
@@ -81,6 +85,7 @@ export async function buildMobileCauseDetail(cause: MobileCauseRow) {
     category: cause.category,
     goal: Number(cause.goal ?? 0),
     raised: Number(cause.raised ?? 0),
+    donors_count: donorsCount,
     shared: Number(cause.shared ?? 0),
     status: cause.status,
     rejection_reason: cause.rejectionReason,

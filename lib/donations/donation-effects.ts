@@ -1,5 +1,7 @@
 import "server-only";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { DISCOVER_CACHE_TAG } from "@/lib/causes/discover-constants";
+import { invalidateMobileCachePrefix } from "@/lib/api/mobile-cache";
 import { notifyFollowersOfFunding } from "@/lib/donations/follower-milestones";
 import { mapDonation } from "@/lib/donations/map-donation";
 import { sendCauseDonationEmails } from "@/lib/payments/cause-donation-emails";
@@ -71,21 +73,25 @@ export async function runDonationEffects(created: CreatedDonation) {
     notifyFollowersOfFunding(causeId, amount),
   );
 
-  await sendCauseDonationEmails(
-    {
-      causeId,
-      amount,
-      donorName: created.donorName,
-      donorEmail,
-      donorMessage: created.donorMessage,
-      reference: created.reference,
-      isAnonymous: created.isAnonymous,
-    },
-    false,
-  );
-
   revalidatePath(`/campaigns/${causeId}`);
   revalidatePath("/causes");
   revalidatePath("/");
+  revalidateTag(DISCOVER_CACHE_TAG);
+  invalidateMobileCachePrefix("causes:");
   if (userId) revalidatePath("/dashboard/donations");
+
+  await attempt("Error sending donation emails", () =>
+    sendCauseDonationEmails(
+      {
+        causeId,
+        amount,
+        donorName: created.donorName,
+        donorEmail,
+        donorMessage: created.donorMessage,
+        reference: created.reference,
+        isAnonymous: created.isAnonymous,
+      },
+      false,
+    ),
+  );
 }
