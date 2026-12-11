@@ -46,7 +46,7 @@ export interface BankDetailsFormData {
   accountNumber: string;
   bankName: string;
   accountName: string;
-  sub_account_code: string;
+  sub_account_code?: string;
   flutterwave_sub_account_id?: string;
 }
 

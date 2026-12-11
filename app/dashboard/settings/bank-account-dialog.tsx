@@ -122,7 +122,7 @@ function BankAccountFields({
         account_number: formData.accountNumber,
         bank_name: formData.bankName,
         account_name: formData.accountName,
-        sub_account_code: formData.sub_account_code,
+        sub_account_code: formData.sub_account_code ?? null,
       });
     } catch {
       toast({
