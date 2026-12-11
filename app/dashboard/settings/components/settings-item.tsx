@@ -1,16 +1,8 @@
-"use client";
-
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { Span } from "@/components/marketing/Typography";
 import { cn } from "@/lib/utils";
-
-interface SettingsItemProps {
-  title: string;
-  description: string;
-  href: string;
-  icon?: React.ReactNode;
-  destructive?: boolean;
-}
+import type { SettingsItemProps } from "@/types/settings-types";
 
 export function SettingsItem({
   title,
@@ -23,9 +15,9 @@ export function SettingsItem({
     <Link
       href={href}
       className={cn(
-        "group flex items-center justify-between rounded-xl border-2 border-ink/10 bg-white px-4 py-4 transition-colors",
-        "hover:border-ink/30 hover:bg-cream",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2",
+        "group flex items-center justify-between rounded-xl border border-hairline bg-surface px-4 py-4 transition-colors",
+        "hover:bg-bone",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/30 focus-visible:ring-offset-2",
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-4">
@@ -33,7 +25,7 @@ export function SettingsItem({
           <div
             className={cn(
               "text-ink/40 transition-colors group-hover:text-ink",
-              destructive && "text-destructive/60 group-hover:text-destructive",
+              destructive && "text-rust/60 group-hover:text-rust",
             )}
           >
             {icon}
@@ -41,22 +33,22 @@ export function SettingsItem({
         ) : null}
 
         <div className="min-w-0 flex-1">
-          <h3
+          <Span
             className={cn(
-              "text-base font-medium text-ink",
-              destructive && "text-destructive",
+              "block text-base font-medium text-ink",
+              destructive && "text-rust",
             )}
           >
             {title}
-          </h3>
-          <p className="mt-1 text-sm text-ink/55">{description}</p>
+          </Span>
+          <Span className="mt-1 block text-sm text-ink/55">{description}</Span>
         </div>
       </div>
 
       <ChevronRight
         className={cn(
           "ml-4 h-5 w-5 text-ink/30 transition-transform group-hover:translate-x-0.5 group-hover:text-ink/60",
-          destructive && "text-destructive/40",
+          destructive && "text-rust/40",
         )}
       />
     </Link>

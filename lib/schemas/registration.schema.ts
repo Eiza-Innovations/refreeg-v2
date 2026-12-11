@@ -30,11 +30,14 @@ export type SignupFields = z.infer<typeof signupSchema>;
 
 export const changePasswordSchema = z
   .object({
+    // Required only when the account already has a password; the hook checks it.
     currentPassword: z.string(),
-    newPassword: z.string(),
-    confirmPassword: z.string(),
+    newPassword: z.string().min(1, "Enter a new password"),
+    confirmPassword: z.string().min(1, "Confirm your new password"),
   })
   .refine((value) => value.newPassword === value.confirmPassword, {
     path: ["confirmPassword"],
     message: "Passwords don't match",
   });
+
+export type ChangePasswordFields = z.infer<typeof changePasswordSchema>;

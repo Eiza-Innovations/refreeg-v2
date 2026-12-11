@@ -163,26 +163,17 @@ describe("user-actions", () => {
 
   describe("deleteUserAccount", () => {
     it("deletes the authenticated user's own account", async () => {
-      const result = await deleteUserAccount("admin-1");
+      const result = await deleteUserAccount();
 
       expect(result).toEqual({ error: null });
       expect(mockExecuteDeletion).toHaveBeenCalledWith("admin-1");
       expect(revalidatePath).toHaveBeenCalledWith("/dashboard/settings");
     });
 
-    it("returns error when deleting another user's account", async () => {
-      const result = await deleteUserAccount("other-user");
-
-      expect(result).toEqual({
-        error: "You can only delete your own account",
-      });
-      expect(mockExecuteDeletion).not.toHaveBeenCalled();
-    });
-
     it("returns error when not authenticated", async () => {
       mockAuth.mockResolvedValue(null);
 
-      expect(await deleteUserAccount("admin-1")).toEqual({
+      expect(await deleteUserAccount()).toEqual({
         error: "Sign in again to delete your account.",
       });
     });
@@ -194,7 +185,7 @@ describe("user-actions", () => {
         user: { id: "demo-reviewer", email: "playreview@refreeg.com" },
       });
 
-      const result = await deleteUserAccount("demo-reviewer");
+      const result = await deleteUserAccount();
 
       expect(result).toEqual({ error: null });
       expect(mockExecuteDeletion).not.toHaveBeenCalled();
@@ -207,7 +198,7 @@ describe("user-actions", () => {
         user: { id: "demo-reviewer", email: "playreview@refreeg.com" },
       });
 
-      const result = await deleteUserAccount("demo-reviewer");
+      const result = await deleteUserAccount();
 
       expect(result).toEqual({ error: null });
       expect(mockExecuteDeletion).toHaveBeenCalledWith("demo-reviewer");
@@ -219,7 +210,7 @@ describe("user-actions", () => {
         user: { id: "regular-user", email: "donor@example.com" },
       });
 
-      const result = await deleteUserAccount("regular-user");
+      const result = await deleteUserAccount();
 
       expect(result).toEqual({ error: null });
       expect(mockExecuteDeletion).toHaveBeenCalledWith("regular-user");
