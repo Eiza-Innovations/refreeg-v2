@@ -1,96 +1,45 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/auth";
-import { getCachedProfile } from "@/lib/profile-cache";
+import { SettingsHeader } from "./components/settings-header";
+import { SettingsLoadError } from "./components/settings-load-error";
 import { SettingsItem } from "./components/settings-item";
-import { SettingsNav } from "./components/settings-nav";
-import { Shield, Bell, Trash2, Building2, Mail } from "lucide-react";
+import { SettingsShell } from "./components/settings-shell";
+import { AccountSection } from "./account/account-section";
+import {
+  closeAccountOption,
+  visibleSettingsSections,
+} from "@/lib/options/settings.options";
+import { loadSettingsProfile } from "@/lib/settings/load-settings-profile";
 
 export default async function SettingsPage() {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/auth/signin");
+  const { profile, isOrganization } = await loadSettingsProfile();
+  if (!profile) return <SettingsLoadError />;
 
-  const profile = await getCachedProfile(session.user.id).catch(() => null);
+  const sections = [
+    ...visibleSettingsSections(isOrganization),
+    closeAccountOption,
+  ];
 
-  if (!profile) {
-    return (
-      <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <h1 className="font-fraunces text-3xl font-semibold text-ink">
-          Settings
-        </h1>
-        <p className="text-sm text-destructive">
-          We couldn&apos;t load your settings. Please refresh the page.
-        </p>
-      </div>
-    );
-  }
-
-  const isOrganization = profile.account_type === "organization";
-
+  // Wide screens open the first section; phones get the section list.
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <h1 className="font-fraunces text-3xl font-semibold text-ink sm:text-4xl">
-          Settings
-        </h1>
-        <p className="mt-2 text-sm text-ink/60">
-          Manage your account settings and preferences.
-        </p>
-      </div>
-
-      <div className="hidden lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-10">
-        <SettingsNav
-          isOrganization={isOrganization}
-          isVerified={profile.is_verified}
-        />
-        <div className="rounded-xl border-2 border-ink/10 bg-white p-6">
-          <p className="text-sm text-ink/60">
-            Choose a section from the left to update your account,
-            notifications, or verification.
-          </p>
-        </div>
-      </div>
-
-      <div className="space-y-2 lg:hidden">
-        <SettingsItem
-          title="Email address"
-          description="Change the email on your account with a confirmation link"
-          href="/dashboard/settings/account"
-          icon={<Mail className="h-5 w-5" />}
-        />
-        {isOrganization && (
-          <SettingsItem
-            title="Organization"
-            description="Manage workspace details, branding, preferences, and team access"
-            href="/dashboard/settings/organization"
-            icon={<Building2 className="h-5 w-5" />}
-          />
-        )}
-        <SettingsItem
-          title="Verification"
-          description="Complete identity verification to list causes"
-          href="/dashboard/settings/kyc"
-          icon={<Shield className="h-5 w-5" />}
-        />
-        <SettingsItem
-          title="Notifications"
-          description="Configure your notification preferences"
-          href="/dashboard/settings/notifications"
-          icon={<Bell className="h-5 w-5" />}
-        />
-        <SettingsItem
-          title="Security"
-          description="Password and account security"
-          href="/dashboard/settings/account"
-          icon={<Trash2 className="h-5 w-5" />}
-        />
-        <SettingsItem
-          title="Close account"
-          description="Permanently delete your account"
-          href="/dashboard/settings/account"
-          icon={<Trash2 className="h-5 w-5" />}
-          destructive
-        />
-      </div>
-    </div>
+    <SettingsShell
+      isOrganization={isOrganization}
+      isVerified={profile.is_verified}
+      header={<SettingsHeader />}
+      phoneContent={
+        <nav aria-label="Settings sections" className="space-y-2">
+          {sections.map((item) => (
+            <SettingsItem
+              key={item.label}
+              title={item.label}
+              description={item.description}
+              href={item.value}
+              icon={<item.icon className="h-5 w-5" />}
+              destructive={item === closeAccountOption}
+            />
+          ))}
+        </nav>
+      }
+    >
+      <AccountSection email={profile.email} />
+    </SettingsShell>
   );
 }

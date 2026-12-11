@@ -2,6 +2,9 @@
 export const fieldClass =
   "rounded-xl border-hairline bg-surface text-ink shadow-none placeholder:text-ink/40 focus-visible:border-forest focus-visible:ring-forest/15 focus-visible:ring-offset-0";
 
+/** `fieldClass` at the 44px height used by full-width form fields. */
+export const largeFieldClass = `h-11 ${fieldClass}`;
+
 export const selectTriggerClass =
   "rounded-xl border-hairline bg-surface text-ink shadow-none focus:border-forest focus:ring-forest/15 focus:ring-offset-0 data-[placeholder]:text-ink/40";
 
@@ -21,7 +24,7 @@ export const menuContentClass =
 
 /** Modal container for Dialog and AlertDialog. */
 export const dialogContentClass =
-  "rounded-3xl border-hairline bg-surface text-ink shadow-sheet";
+  "rounded-3xl border-hairline bg-surface text-ink shadow-sheet sm:rounded-3xl";
 
 /** Buttons in an AlertDialog footer, which otherwise fall back to the old navy look. */
 export const dialogCancelClass =
