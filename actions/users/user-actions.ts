@@ -93,9 +93,7 @@ export async function isUserBlocked(userId: string): Promise<boolean> {
   }
 }
 
-export async function deleteUserAccount(
-  userId: string,
-): Promise<{ error: string | null }> {
+export async function deleteUserAccount(): Promise<{ error: string | null }> {
   try {
     const session = await auth();
 
@@ -103,16 +101,12 @@ export async function deleteUserAccount(
       return { error: "Sign in again to delete your account." };
     }
 
-    if (session.user.id !== userId) {
-      return { error: "You can only delete your own account" };
-    }
-
     if (isStoreReviewDemoAccount(session.user.email)) {
       revalidatePath("/dashboard/settings");
       return { error: null };
     }
 
-    const result = await executeUserAccountDeletion(userId);
+    const result = await executeUserAccountDeletion(session.user.id);
     if (!result.success) {
       return {
         error: result.error ?? "Couldn't delete your account. Try again.",

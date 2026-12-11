@@ -5,54 +5,35 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import { Span } from "@/components/marketing/Typography";
+import {
+  closeAccountOption,
+  settingsRootHref,
+  visibleSettingsSections,
+} from "@/lib/options/settings.options";
+import type { SettingsNavProps } from "@/types/settings-types";
 
-const NAV_ITEMS = [
-  { title: "Notifications", href: "/dashboard/settings/notifications" },
-  {
-    title: "Organization",
-    href: "/dashboard/settings/organization",
-    orgOnly: true,
-  },
-  { title: "Security", href: "/dashboard/settings/account" },
-  {
-    title: "Verification",
-    href: "/dashboard/settings/kyc",
-    isVerification: true,
-  },
-] as const;
-
-interface SettingsNavProps {
-  isOrganization?: boolean;
-  isVerified?: boolean;
-  className?: string;
-}
-
-export function SettingsNav({
-  isOrganization,
-  isVerified,
-  className,
-}: SettingsNavProps) {
+export function SettingsNav({ isOrganization, isVerified }: SettingsNavProps) {
   const pathname = usePathname();
 
-  const items = NAV_ITEMS.filter(
-    (item) => !("orgOnly" in item && item.orgOnly) || isOrganization,
-  );
+  const items = visibleSettingsSections(isOrganization);
 
   return (
-    <nav className={cn("space-y-1", className)} aria-label="Settings">
+    <nav className="space-y-1" aria-label="Settings">
       <Eyebrow className="mb-3 px-3 text-ink/45">Settings</Eyebrow>
       <ul className="space-y-0.5">
-        {items.map((item) => {
+        {items.map((item, index) => {
+          // The settings landing page shows the first section.
           const active =
-            pathname === item.href || pathname.startsWith(`${item.href}/`);
-          const showTodo =
-            "isVerification" in item &&
-            item.isVerification &&
-            isVerified === false;
+            pathname === item.value ||
+            pathname.startsWith(`${item.value}/`) ||
+            (pathname === settingsRootHref && index === 0);
+          const showTodo = "verification" in item && isVerified === false;
           return (
-            <li key={item.href}>
+            <li key={item.value}>
               <Link
-                href={item.href}
+                href={item.value}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center justify-between rounded-full px-3 py-2 text-sm transition-colors",
                   active
@@ -60,7 +41,7 @@ export function SettingsNav({
                     : "font-medium text-ink/60 hover:bg-cream-muted/70 hover:text-ink",
                 )}
               >
-                <span>{item.title}</span>
+                <Span>{item.label}</Span>
                 {showTodo ? (
                   <Badge
                     variant="pending"
@@ -75,10 +56,10 @@ export function SettingsNav({
         })}
         <li>
           <Link
-            href="/dashboard/settings/account"
-            className="flex items-center rounded-full px-3 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/5"
+            href={closeAccountOption.value}
+            className="flex items-center rounded-full px-3 py-2 text-sm font-medium text-rust transition-colors hover:bg-rust/5"
           >
-            Close account
+            {closeAccountOption.label}
           </Link>
         </li>
       </ul>

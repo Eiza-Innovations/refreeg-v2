@@ -1,27 +1,20 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/auth";
-import { getCachedProfile } from "@/lib/profile-cache";
-import { DeleteAccountButton } from "../delete-account-button";
-import { PasswordForm } from "../password-form";
+import { loadSettingsProfile } from "@/lib/settings/load-settings-profile";
+import { SettingsHeader } from "../components/settings-header";
+import { SettingsLoadError } from "../components/settings-load-error";
 import { SettingsShell } from "../components/settings-shell";
-import { EmailCard } from "./email-card";
+import { AccountSection } from "./account-section";
 
 export default async function AccountSettingsPage() {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/auth/signin");
-
-  const profile = await getCachedProfile(session.user.id).catch(() => null);
+  const { profile, isOrganization } = await loadSettingsProfile();
+  if (!profile) return <SettingsLoadError />;
 
   return (
     <SettingsShell
-      isOrganization={profile?.account_type === "organization"}
-      isVerified={profile?.is_verified}
+      isOrganization={isOrganization}
+      isVerified={profile.is_verified}
+      header={<SettingsHeader />}
     >
-      <div className="space-y-6">
-        {profile?.email ? <EmailCard email={profile.email} /> : null}
-        <PasswordForm />
-        <DeleteAccountButton userId={session.user.id} />
-      </div>
+      <AccountSection email={profile.email} />
     </SettingsShell>
   );
 }

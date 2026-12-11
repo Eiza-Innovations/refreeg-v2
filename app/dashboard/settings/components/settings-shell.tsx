@@ -1,42 +1,33 @@
-"use client";
-
-import { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SettingsNav } from "./settings-nav";
-
-interface SettingsShellProps {
-  children: ReactNode;
-  isOrganization?: boolean;
-  isVerified?: boolean;
-  hideNav?: boolean;
-  className?: string;
-}
+import { settingsRootHref } from "@/lib/options/settings.options";
+import type { SettingsShellProps } from "@/types/settings-types";
 
 export function SettingsShell({
   children,
   isOrganization,
   isVerified,
   hideNav = false,
-  className,
+  header,
+  phoneContent,
 }: SettingsShellProps) {
+  // The landing page brings its own phone content, so it needs no way back.
+  const showBackLink = !hideNav && !phoneContent;
+
   return (
-    <div
-      className={cn(
-        "mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8",
-        className,
-      )}
-    >
-      {!hideNav && (
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+      {showBackLink && (
         <Link
-          href="/dashboard/settings"
+          href={settingsRootHref}
           className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-ink/60 transition-colors hover:text-ink lg:hidden"
         >
           <ArrowLeft className="h-4 w-4" />
           All settings
         </Link>
       )}
+      {header}
 
       <div
         className={cn(
@@ -54,7 +45,10 @@ export function SettingsShell({
             </div>
           </aside>
         )}
-        <div className="min-w-0">{children}</div>
+        <div className={cn("min-w-0", phoneContent && "hidden lg:block")}>
+          {children}
+        </div>
+        {phoneContent && <div className="lg:hidden">{phoneContent}</div>}
       </div>
     </div>
   );
