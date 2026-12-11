@@ -27,7 +27,7 @@ export const wishlistItemProgressPercent = (item: {
   price: number;
   funding_target?: number | null;
 }): number => {
-  // Prefer the gross funding target (commission-priced items) so the bar
+  // Prefer the funding target (equals the item price under deduction) so the bar
   // measures progress toward what is actually needed to fund the item. Legacy
   // rows without a target fall back to the original price, preserving prior
   // behaviour and the existing unit tests.
@@ -90,7 +90,7 @@ export function WishlistItemCard({
               </p>
               {/* {commissioned && (
                 <p className="text-[11px] leading-tight text-ink/50">
-                  incl. 5% RefreeG commission
+                  after the 5% RefreeG commission deduction
                 </p>
               )} */}
             </div>
