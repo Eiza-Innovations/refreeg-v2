@@ -1,42 +1,45 @@
 "use client";
 
-import { P } from "@/components/marketing/Typography";
-import type { EmailCardProps } from "@/types/profile-types";
 import { useState } from "react";
+import { Span } from "@/components/marketing/Typography";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Eyebrow } from "@/components/ui/eyebrow";
+import type { EmailCardProps } from "@/types/profile-types";
 import { ChangeEmailModal } from "../change-email-modal";
+import { SettingsCard } from "../components/settings-card";
 
 export function EmailCard({ email }: EmailCardProps) {
   const [emailModalOpen, setEmailModalOpen] = useState(false);
 
   return (
-    <Card className="overflow-hidden rounded-2xl border border-hairline bg-white shadow-none">
-      <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div>
-          <P className="text-sm font-medium text-ink/55">Email</P>
-          <P className="mt-1 break-all text-[15px] text-ink">{email}</P>
-          <P className="mt-1 text-xs text-ink/45">
+    <SettingsCard>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <Eyebrow className="text-ink/45">Email</Eyebrow>
+          <Span className="mt-1 block break-all text-base text-ink">
+            {email}
+          </Span>
+          <Span className="mt-1 block text-xs text-ink/55">
             A confirmation link to the new address is required before the change
             applies.
-          </P>
+          </Span>
         </div>
         <Button
           type="button"
-          variant="outline"
+          variant="surface"
           size="sm"
-          className="shrink-0 rounded-lg border-ink/80 bg-white text-ink hover:bg-cream-muted"
+          className="shrink-0"
           onClick={() => setEmailModalOpen(true)}
         >
           Change
         </Button>
-      </CardContent>
+      </div>
 
       <ChangeEmailModal
         open={emailModalOpen}
         onOpenChange={setEmailModalOpen}
         currentEmail={email}
       />
-    </Card>
+    </SettingsCard>
   );
 }

@@ -38,12 +38,7 @@ export function BankDetailsForm({
 
   useEffect(() => {
     setAccount(profile);
-  }, [
-    profile.account_number,
-    profile.bank_name,
-    profile.account_name,
-    profile.sub_account_code,
-  ]);
+  }, [profile]);
 
   const saved = hasAccount(account);
 

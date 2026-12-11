@@ -44,18 +44,22 @@ model wishlist_items {
   created_at    DateTime                 @default(now()) @db.Timestamptz(6)
   updated_at    DateTime                 @default(now()) @updatedAt @db.Timestamptz(6)
 
-  /// Commission pricing version: 1 = legacy (no commission), 2 = commission markup.
+  /// Commission pricing version: 1 = legacy (no commission), 2 = retired markup
+  /// (target once carried price + 5%; allocator no longer charges these rows),
+  /// 3 = deduction (5% commission taken from what the creator raises).
   /// Nullable during rolling deploy so old readers tolerate pre-migration rows.
   pricing_version        Int?      @db.SmallInt
-  /// Commission rate in basis points (500 = 5%). 0 for legacy/fully-funded items.
+  /// Commission rate in basis points (500 = 5%). 0 for legacy rows.
   commission_rate_bps    Int       @default(0)
-  /// Commission budget C = round_half_up(max(P-L, 0) * bps / 10000), in naira.
-  /// Materialized so targets and allocation reconcile exactly without re-deriving.
+  /// Deduction commission budget C (naira): round_half_up(max(P - L, 0) * bps /
+  /// 10000) plus any commission already collected on migrated markup-era rows,
+  /// materialized so remaining budgets and allocation reconcile exactly.
   commission_amount      Decimal   @default(0) @db.Decimal
-  /// Gross funding target T = price + commission_amount. Nullable for legacy rows;
-  /// readers fall back to `price`. Fully funded legacy items keep T = price (C = 0).
+  /// Gross funding target T (naira). Equals `price` under the deduction model —
+  /// the commission is carved out of the creator's share, not added for givers
+  /// to fund. Nullable for legacy rows; readers fall back to `price`.
   funding_target         Decimal?  @db.Decimal
-  /// Eligible legacy net funding L before commission activation (0 for new items).
+  /// Exempt legacy gross funding L before commission activation (0 for new items).
   legacy_net_baseline    Decimal   @default(0) @db.Decimal
   /// Sum of creator net allocations from commission-era gifts (expected, not settled).
   net_allocated          Decimal   @default(0) @db.Decimal

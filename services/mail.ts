@@ -1089,6 +1089,10 @@ export async function sendWishlistContributionEmail(params: {
   wishlistUrl: string;
   giftNote?: string | null;
   splits?: { itemName: string; amount: number }[];
+  /** Creator payout after the 5% commission — shown when the gift carried commission. */
+  creatorNet?: number;
+  /** RefreeG commission deducted from this gift. */
+  commission?: number;
 }) {
   const note = params.giftNote?.trim() || "";
   const formattedSplits =
@@ -1113,6 +1117,14 @@ export async function sendWishlistContributionEmail(params: {
       showNote: Boolean(note),
       giftNote: note,
       splits: formattedSplits,
+      showCommission:
+        params.commission != null &&
+        params.commission > 0 &&
+        params.creatorNet != null,
+      commission:
+        params.commission != null ? params.commission.toLocaleString() : "0",
+      creatorNet:
+        params.creatorNet != null ? params.creatorNet.toLocaleString() : "0",
     },
   });
 }
@@ -1124,6 +1136,8 @@ export async function sendWishlistItemFundedEmail({
   itemName,
   amount,
   wishlistUrl,
+  netAmount,
+  commission,
 }: {
   to: string;
   ownerName: string;
@@ -1131,6 +1145,10 @@ export async function sendWishlistItemFundedEmail({
   itemName: string;
   amount: number;
   wishlistUrl: string;
+  /** Creator payout for this item after the 5% commission. */
+  netAmount?: number;
+  /** RefreeG commission deducted from this item's gross. */
+  commission?: number;
 }) {
   return sendMail({
     to,
@@ -1142,6 +1160,9 @@ export async function sendWishlistItemFundedEmail({
       itemName,
       amount: amount.toLocaleString(),
       wishlistUrl,
+      showCommission: commission != null && commission > 0 && netAmount != null,
+      commission: commission != null ? commission.toLocaleString() : "0",
+      netAmount: netAmount != null ? netAmount.toLocaleString() : "0",
       seasonal: isWishlistSeasonActive(),
       currentYear: new Date().getFullYear(),
     },

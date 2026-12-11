@@ -56,6 +56,7 @@ export function ItemPhotoField({
         accept={WISHLIST_IMAGE_ACCEPT}
         className="hidden"
         aria-label={`Item photo ${index + 1}`}
+        aria-invalid={Boolean(error) || undefined}
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
@@ -96,7 +97,6 @@ export function ItemPhotoField({
           type="button"
           onClick={pick}
           disabled={uploading}
-          aria-invalid={Boolean(error) || undefined}
           className={cn(
             "flex w-full items-center gap-3 rounded-xl border border-dashed border-hairline bg-bone px-4 py-3.5 text-left transition-colors hover:border-ink/30 disabled:opacity-60",
             error && "border-rust hover:border-rust",

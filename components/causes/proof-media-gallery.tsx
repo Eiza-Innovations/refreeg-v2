@@ -105,11 +105,13 @@ export function ProofMediaGallery({ media }: { media: ProofMediaEntry[] }) {
               </button>
             </>
           )}
-          {}
-          <img
+          <Image
             src={getMediaUrl(open.url) || "/icons/placeholder.svg"}
             alt={open.name}
-            className="max-h-[85vh] max-w-full rounded-lg object-contain"
+            width={1600}
+            height={1200}
+            unoptimized
+            className="h-auto w-auto max-h-[85vh] max-w-full rounded-lg object-contain"
             onClick={(e) => e.stopPropagation()}
           />
         </div>
