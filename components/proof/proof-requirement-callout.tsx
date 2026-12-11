@@ -17,9 +17,21 @@ export function ProofRequirementCallout({
   requirements,
 }: ProofRequirementCalloutProps) {
   const { title, compliance_paused: paused } = requirements[0].cause;
+  const due = requirements
+    .filter((r) => r.status === "pending")
+    .map((r) => r.milestone);
+  const needInfo = requirements.filter((r) => Boolean(r.needInfo));
   const pending = pendingMilestonesFor(requirements, causeId);
 
-  if (pending.length === 0) {
+  const upload = (
+    <ProofUploadDialog
+      causeId={causeId}
+      causeTitle={title}
+      pendingMilestones={pending}
+    />
+  );
+
+  if (due.length === 0 && needInfo.length === 0) {
     return (
       <CalloutBanner
         variant="blue"
@@ -30,13 +42,24 @@ export function ProofRequirementCallout({
     );
   }
 
-  const upload = (
-    <ProofUploadDialog
-      causeId={causeId}
-      causeTitle={title}
-      pendingMilestones={pending}
-    />
-  );
+  if (due.length === 0 && needInfo.length > 0) {
+    const firstInfo = needInfo[0].needInfo;
+    const note = firstInfo?.message || firstInfo?.reason;
+    return (
+      <CalloutBanner
+        variant="gold"
+        className={rowClass}
+        icon={<AlertTriangle className={`${iconClass} text-amber`} />}
+        title={`More info needed: “${title}”`}
+        description={
+          note
+            ? `${note} Reply on your ${percentList(needInfo.map((r) => r.milestone))} update.`
+            : `Our team asked for more information on your ${percentList(needInfo.map((r) => r.milestone))} fund-use update.`
+        }
+        action={upload}
+      />
+    );
+  }
 
   if (paused) {
     return (

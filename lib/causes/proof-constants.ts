@@ -1,6 +1,25 @@
 import type { ProofMediaEntry } from "@/types/proof-types";
 
 export const PROOF_MILESTONES = [25, 50, 75, 100] as const;
+
+export function parseProofMilestone(
+  raw: unknown,
+): { ok: true; milestone: number | null } | { ok: false; error: string } {
+  if (raw === undefined || raw === null || raw === "" || raw === "general") {
+    return { ok: true, milestone: null };
+  }
+  const numeric = typeof raw === "number" ? raw : Number(String(raw).trim());
+  if (
+    Number.isInteger(numeric) &&
+    (PROOF_MILESTONES as readonly number[]).includes(numeric)
+  ) {
+    return { ok: true, milestone: numeric };
+  }
+  return {
+    ok: false,
+    error: `Milestone must be one of ${PROOF_MILESTONES.join(", ")}.`,
+  };
+}
 export const MIN_PROOF_DESCRIPTION = 20;
 export const MAX_PROOF_FILES = 10;
 export const MAX_PROOF_IMAGE_BYTES = 10 * 1024 * 1024;

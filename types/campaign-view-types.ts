@@ -72,3 +72,9 @@ export type MobileDonateBarProps = {
   raised: number;
   onDonate: () => void;
 };
+
+export type ViewAllDonorsDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  donors: Donor[];
+};

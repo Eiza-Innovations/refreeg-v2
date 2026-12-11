@@ -1,6 +1,6 @@
 import { useMemo, useState, useTransition } from "react";
 import { motion } from "framer-motion";
-import { Share2, CheckCheck, Bell, ChevronDown } from "lucide-react";
+import { Share2, CheckCheck, Bell, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import {
@@ -16,6 +16,7 @@ import { followCampaign } from "@/actions/causes/cause-engagement-actions";
 import type { Donor } from "@/types/campaign-view-types";
 import { fadeUp } from "@/lib/causes/campaign-constants";
 import { withQuery } from "@/lib/auth/with-query";
+import { ViewAllDonorsDialog } from "./view-all-donors-dialog";
 
 export function CampaignHealthCard({
   donors,
@@ -44,6 +45,7 @@ export function CampaignHealthCard({
   const [followError, setFollowError] = useState<string | null>(null);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
+  const [showAllDonorsModal, setShowAllDonorsModal] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const handleFollow = () => {
@@ -88,27 +90,16 @@ export function CampaignHealthCard({
               </div>
             ))}
             {recentDonors.length > 3 && (
-              <details className="group border-t border-hairline pt-3">
-                <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-forest">
-                  View all donors
-                  <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
-                </summary>
-                <div className="mt-3 grid gap-3">
-                  {recentDonors.slice(3).map((donor) => (
-                    <div
-                      key={donor.id}
-                      className="flex items-center justify-between"
-                    >
-                      <Span className="truncate pr-2 text-sm text-ink/80">
-                        {donor.name}
-                      </Span>
-                      <Span className="shrink-0 text-sm font-medium tabular-nums text-forest">
-                        ₦{Number(donor.amount).toLocaleString()}
-                      </Span>
-                    </div>
-                  ))}
-                </div>
-              </details>
+              <div className="border-t border-hairline pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAllDonorsModal(true)}
+                  className="flex w-full items-center justify-between text-xs font-semibold text-forest transition-opacity hover:opacity-80"
+                >
+                  View all donors ({recentDonors.length})
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
             )}
           </>
         ) : (
@@ -171,6 +162,12 @@ export function CampaignHealthCard({
           </div>
         </DialogContent>
       </Dialog>
+
+      <ViewAllDonorsDialog
+        open={showAllDonorsModal}
+        onOpenChange={setShowAllDonorsModal}
+        donors={recentDonors}
+      />
 
       <Dialog open={showSupportModal} onOpenChange={setShowSupportModal}>
         <DialogContent className="border-0 bg-transparent p-0 shadow-none sm:max-w-2xl">

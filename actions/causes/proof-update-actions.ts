@@ -1,16 +1,17 @@
 "use server";
 
-import { auth } from "@/lib/auth/auth";
-import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { isOwnUploadKey } from "@/lib/s3/owned-key";
-import { receiptDetailsSchema } from "@/lib/schemas/proof-update.schema";
+import { auth } from "@/lib/auth/auth";
 import {
   MAX_PROOF_FILES,
   MIN_PROOF_DESCRIPTION,
-  PROOF_MILESTONES,
+  parseProofMilestone,
   toProofMedia,
 } from "@/lib/causes/proof-constants";
+import { createProofUpdate } from "@/lib/causes/proof-updates";
+import { prisma } from "@/lib/prisma";
+import { isOwnUploadKey } from "@/lib/s3/owned-key";
+import { receiptDetailsSchema } from "@/lib/schemas/proof-update.schema";
 import type { ProofMediaEntry } from "@/types/proof-types";
 
 /**
@@ -23,7 +24,12 @@ export async function submitProofUpdate(formData: FormData) {
 
   const causeId = String(formData.get("causeId") || "");
   const description = String(formData.get("description") || "").trim();
-  const milestoneRaw = String(formData.get("milestone") || "general");
+  const milestoneParsed = parseProofMilestone(
+    formData.get("milestone") || "general",
+  );
+  if (!milestoneParsed.ok) {
+    return { success: false, error: milestoneParsed.error };
+  }
 
   const cause = await prisma.cause.findUnique({
     where: { id: causeId },
@@ -66,9 +72,6 @@ export async function submitProofUpdate(formData: FormData) {
     return { success: false, error: `Maximum ${MAX_PROOF_FILES} files.` };
   }
 
-  const milestone =
-    PROOF_MILESTONES.find((value) => String(value) === milestoneRaw) ?? null;
-
   const details = receiptDetailsSchema.safeParse({
     receiptTitle: String(formData.get("receiptTitle") ?? ""),
     vendor: String(formData.get("vendor") ?? ""),
@@ -81,61 +84,18 @@ export async function submitProofUpdate(formData: FormData) {
   }
   const receipt = details.data;
 
-  // The receipt and its milestone link must land together.
   try {
-    await prisma.$transaction(async (tx) => {
-      const update = await tx.campaign_proof_updates.create({
-        data: {
-          cause_id: causeId,
-          user_id: userId,
-          milestone,
-          description,
-          media,
-          receipt_title: receipt.receiptTitle || null,
-          vendor: receipt.vendor || null,
-          receipt_date: receipt.receiptDate
-            ? new Date(receipt.receiptDate)
-            : null,
-          amount: receipt.amount
-            ? Number(receipt.amount.replace(/,/g, ""))
-            : null,
-          invoice_number: receipt.invoiceNumber || null,
-        },
-        select: { id: true },
-      });
-
-      const awaitingInfo = await tx.campaign_proof_updates.findMany({
-        where: { cause_id: causeId, milestone, status: "need_info" },
-        select: { id: true },
-      });
-      if (awaitingInfo.length > 0) {
-        const awaitingIds = awaitingInfo.map((row) => row.id);
-        await tx.campaign_proof_updates.updateMany({
-          where: { id: { in: awaitingIds } },
-          data: { status: "superseded" },
-        });
-        await tx.campaign_proof_requirements.updateMany({
-          where: { submitted_update_id: { in: awaitingIds } },
-          data: { submitted_update_id: update.id },
-        });
-        return;
-      }
-
-      const requirement = await tx.campaign_proof_requirements.findFirst({
-        where: {
-          cause_id: causeId,
-          status: "pending",
-          ...(milestone ? { milestone } : {}),
-        },
-        orderBy: { crossed_at: "asc" },
-        select: { id: true },
-      });
-      if (requirement) {
-        await tx.campaign_proof_requirements.updateMany({
-          where: { id: requirement.id, status: "pending" },
-          data: { status: "submitted", submitted_update_id: update.id },
-        });
-      }
+    await createProofUpdate({
+      causeId,
+      userId,
+      milestone: milestoneParsed.milestone,
+      description,
+      media,
+      receiptTitle: receipt.receiptTitle,
+      vendor: receipt.vendor,
+      receiptDate: receipt.receiptDate,
+      amount: receipt.amount,
+      invoiceNumber: receipt.invoiceNumber,
     });
   } catch (error) {
     console.error("[Proof Updates] Submit failed:", error);

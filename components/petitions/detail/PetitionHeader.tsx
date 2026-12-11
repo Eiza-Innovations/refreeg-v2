@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Flag } from "lucide-react";
-import { Heading, Small } from "@/components/marketing/Typography";
+import { Heading, Small, Span } from "@/components/marketing/Typography";
 import { Badge } from "@/components/ui/badge";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { CreatorSocials } from "./CreatorSocials";
@@ -41,12 +41,16 @@ export function PetitionHeader({
           {creatorName && (
             <>
               Started by{" "}
-              <Link
-                href={creatorHref}
-                className="font-semibold text-ink underline-offset-2 hover:underline"
-              >
-                {creatorName}
-              </Link>{" "}
+              {creatorHref ? (
+                <Link
+                  href={creatorHref}
+                  className="font-semibold text-ink underline-offset-2 hover:underline"
+                >
+                  {creatorName}
+                </Link>
+              ) : (
+                <Span className="font-semibold text-ink">{creatorName}</Span>
+              )}{" "}
               on{" "}
             </>
           )}
