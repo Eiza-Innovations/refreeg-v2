@@ -55,17 +55,22 @@ export function ItemEditorSheet({
   const [form, setForm] = useState({ name: "", price: "", note: "" });
   const [imageUrl, setImageUrl] = useState("");
 
-  // For a locked commission-priced item, show the actual stored commission budget
-  // (legacy partial may be less than 5% of full price). For an unfunded item being
-  // edited, preview commission from the price being typed. The price input always
-  // holds the ORIGINAL price; the adjusted target is never fed back into it.
-  const storedCommission = item ? (item.commission_amount ?? 0) : 0;
+  // For a locked deduction-priced item, show the commission still to be deducted
+  // (budget minus what was already collected) and the payout the creator is on
+  // track to receive when the item fills. For an unfunded item being edited,
+  // preview from the price being typed. The price input always holds the
+  // ORIGINAL price; it is never fed back from the target.
   const storedTarget = item ? (item.funding_target ?? item.price) : 0;
+  const storedBudget = item ? (item.commission_amount ?? 0) : 0;
+  const storedCollected = item ? (item.commission_collected ?? 0) : 0;
   const livePreview = previewItemPricing(Number(form.price) || 0);
   const commissionToShow = priceLocked
-    ? storedCommission
+    ? Math.max(storedBudget - storedCollected, 0)
     : livePreview.commission;
   const targetToShow = priceLocked ? storedTarget : livePreview.fundingTarget;
+  const payoutToShow = priceLocked
+    ? Math.max(storedTarget - storedBudget, 0)
+    : livePreview.creatorNet;
   const showCommissionDisclosure = priceLocked
     ? isCommissionPricedItem(item ?? {})
     : livePreview.enabled;
@@ -283,25 +288,23 @@ export function ItemEditorSheet({
               <p>{COMMISSION_COPY}</p>
               <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 font-medium text-ink">
                 <span>
-                  Commission:{" "}
+                  Commission deducted:{" "}
                   <span className="tabular-nums">
                     {formatNaira(commissionToShow)}
                   </span>
                 </span>
-                <span>
-                  Funding target:{" "}
+                {/* <span>
+                  Givers fund:{" "}
                   <span className="tabular-nums">
                     {formatNaira(targetToShow)}
                   </span>
-                </span>
-                {!priceLocked && (
-                  <span>
-                    You receive:{" "}
-                    <span className="tabular-nums">
-                      {formatNaira(Number(form.price) || 0)}
-                    </span>
+                </span> */}
+                <span>
+                  You receive:{" "}
+                  <span className="tabular-nums">
+                    {formatNaira(payoutToShow)}
                   </span>
-                )}
+                </span>
               </div>
               {/* <Link
                 href="/crowdfund/fees"

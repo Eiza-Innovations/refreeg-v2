@@ -162,6 +162,7 @@ export interface LockedItemRow {
   commission_amount: Prisma.Decimal;
   net_allocated: Prisma.Decimal;
   commission_collected: Prisma.Decimal;
+  legacy_net_baseline: Prisma.Decimal;
   pricing_version: number | null;
   sort_order: number;
   wishlist_id: string;
@@ -179,7 +180,7 @@ export async function lockWishlistItemsForAllocation(
   const rows = await tx.$queryRaw<LockedItemRow[]>`
     SELECT id, name, price, contributed, funded_at, funding_target,
            commission_amount, net_allocated, commission_collected,
-           pricing_version, sort_order, wishlist_id
+           legacy_net_baseline, pricing_version, sort_order, wishlist_id
     FROM "wishlist_items"
     WHERE wishlist_id = ${wishlistId}::uuid AND funded_at IS NULL
     ORDER BY sort_order ASC
@@ -198,6 +199,7 @@ function toSnapshot(row: LockedItemRow): ItemPricingSnapshot {
     contributedKobo: toKobo(row.contributed),
     netAllocatedKobo: toKobo(row.net_allocated),
     commissionCollectedKobo: toKobo(row.commission_collected),
+    legacyNetBaselineKobo: toKobo(row.legacy_net_baseline),
     fundedAt: row.funded_at,
     pricingVersion: row.pricing_version ?? 1,
     sortOrder: row.sort_order,

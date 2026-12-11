@@ -9,14 +9,14 @@ import {
   grossRemainingKobo,
 } from "@/lib/wishlist/commission";
 
-/** Display copy for the commission disclosure (spec §10). */
+/** Display copy for the commission disclosure (deduction model). */
 export const COMMISSION_COPY =
-  "RefreeG adds a 5% commission to your item price. Your funding target includes this fee so you receive the full item price when fully funded.";
+  "RefreeG deducts a 5% commission from what this item raises.";
 
 export const COMMISSION_TARGET_UPDATED_NOTICE =
-  "We've updated your remaining wishlist funding targets to include our 5% commission. Contributions already received and fully funded items are unaffected.";
+  "We've updated your remaining wishlist funding targets to the item price, and our 5% commission is now deducted from what you raise instead of added to item prices. Contributions already received and fully funded items are unaffected.";
 
-/** Live preview of commission + target for a price being entered (unfunded item). */
+/** Live preview of commission + payout for a price being entered (unfunded item). */
 export function previewItemPricing(priceNaira: number): {
   commission: number;
   fundingTarget: number;
@@ -39,7 +39,8 @@ export function previewItemPricing(priceNaira: number): {
   return {
     commission: pricing.commissionAmountKobo / 100,
     fundingTarget: pricing.fundingTargetKobo / 100,
-    creatorNet: priceNaira,
+    creatorNet:
+      (pricing.fundingTargetKobo - pricing.commissionAmountKobo) / 100,
     enabled: true,
   };
 }
@@ -54,7 +55,7 @@ export function itemEffectiveTarget(item: {
   return Number(item.price);
 }
 
-/** Actual commission budget for a stored item (0 for legacy/fully-funded). */
+/** Actual commission budget for a stored item (0 for legacy rows). */
 export function itemCommissionBudget(item: {
   commission_amount?: number | null;
 }): number {
@@ -68,13 +69,13 @@ export function itemNetAllocated(item: {
   return Number(item.net_allocated ?? 0);
 }
 
-/** Whether an item is commission-priced (version 2 with a budget). */
+/** Whether an item is commission-priced (version 3 deduction with a budget). */
 export function isCommissionPricedItem(item: {
   pricing_version?: number | null;
   commission_amount?: number | null;
 }): boolean {
   return (
-    (item.pricing_version ?? 1) >= 2 && Number(item.commission_amount ?? 0) > 0
+    (item.pricing_version ?? 1) >= 3 && Number(item.commission_amount ?? 0) > 0
   );
 }
 

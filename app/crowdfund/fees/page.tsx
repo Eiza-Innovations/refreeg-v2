@@ -60,18 +60,18 @@ const rows: { title: string; body: string[] }[] = [
   {
     title: "Wishlist gifts",
     body: [
-      "Gifts to wishlist items follow the same checkout model: the giver pays the gift amount plus the platform service fee and the provider's processing fee, with the same ₦10,000 platform service fee cap and separate processing fees. Wishlist items additionally carry a 5% commission, explained in the next section.",
+      "Gifts to wishlist items follow the same checkout model: the giver pays the gift amount plus the platform service fee and the provider's processing fee, with the same ₦10,000 platform service fee cap and separate processing fees. Wishlist gifts additionally carry a 5% commission deducted from what the creator raises, explained in the next section.",
       "Wishlist owners without verified payout details can collect up to ₦500,000 in total gifts; completing verification in settings lifts the cap automatically.",
     ],
   },
   {
     title: "Wishlist commission (5%)",
     body: [
-      "Wishlist items carry a 5% commission that RefreeG adds as a markup on the original item price. It is separate from the 2% platform service fee and from the payment provider's processing fee, and it applies to wishlists only — campaign and petition donations are unchanged.",
-      "When a creator sets an item price, RefreeG computes a gross funding target equal to the price plus the 5% commission, and gifts are collected toward that target. For example, a ₦10,000 item has a ₦500 commission and a gross funding target of ₦10,500.",
-      "The creator receives the full original item price when the item is fully funded — ₦10,000 in the example. The ₦500 commission is RefreeG's share, settled inside the creator's payout subaccount at the transaction level. There is no escrow or separate custody: the giver's payment is split so the subaccount receives the item price and RefreeG receives the commission.",
-      "At checkout, the giver's total is the gross gift plus the 2% platform service fee and the provider's processing fee. Fully funding the ₦10,000 example costs ₦10,500 (the gift, which includes the ₦500 commission) + ₦210 platform service fee + ₦265 Paystack processing fee = ₦10,975. The creator receives ₦10,000.",
-      "The commission is computed from the item price alone, so editing an unfunded item's price recomputes the commission without compounding. Once an item receives any contribution, its price is locked. The commission rate is controlled server-side; any change is published on this page before it takes effect and applies only to items created after the change.",
+      "Wishlist items carry a 5% commission that RefreeG deducts from the amount the creator raises through their wishlist. It is separate from the 2% platform service fee and from the payment provider's processing fee, and it applies to wishlists only — campaign and petition donations are unchanged. Givers always pay the item price: the commission comes out of the creator's payout, and it is disclosed to the creator when an item is created or edited.",
+      "When a creator sets an item price, gifts are collected toward that price and the creator receives 95% of what is raised. For example, a ₦10,000 item that is fully funded raises ₦10,000: the creator receives ₦9,500 and the ₦500 commission is RefreeG's share.",
+      "The commission is settled inside the creator's payout subaccount at the transaction level. There is no escrow or separate custody: the giver's payment is split so the subaccount receives the creator's 95% share and RefreeG receives the commission together with the platform service fee.",
+      "At checkout, the giver's total is the gift plus the 2% platform service fee and the provider's processing fee. Fully funding the ₦10,000 example costs ₦10,000 (the gift) + ₦200 platform service fee + ₦257 Paystack processing fee = ₦10,457. The creator receives ₦9,500.",
+      "Items priced while the commission was still added to item prices keep their funding history: gifts already raised keep their original split, fully funded items are unaffected, and the 5% deduction applies only to what is raised from the change onward. The commission is computed from the item price alone, so editing an unfunded item's price recomputes it without compounding. Once an item receives any contribution, its price is locked. The commission rate is controlled server-side; any change is published on this page before it takes effect.",
     ],
   },
   {
@@ -91,7 +91,7 @@ const rows: { title: string; body: string[] }[] = [
   {
     title: "Receipts and records",
     body: [
-      "We email receipts for completed donations when we have the giver’s email address. Creators can download fiat giving records from their dashboard. For crypto donation or settlement enquiries, contact support@refreeg.com with the transaction reference or blockchain transaction hash.",
+      "We email receipts for completed donations when we have the giver’s email address. Wishlist owners receive a payout breakdown — the gift amount, the deducted commission and their 95% share — on contribution and fully funded notifications. Creators can download fiat giving records from their dashboard. For crypto donation or settlement enquiries, contact support@refreeg.com with the transaction reference or blockchain transaction hash.",
     ],
   },
 ];
@@ -106,7 +106,7 @@ export default function FeePolicyPage() {
         Fee Policy
       </h1>
       <p className="mt-3 text-sm text-ink/60">
-        Last updated 3 December 2026 · Eiza Innovations Limited (RC 8032815)
+        Last updated 11 December 2026 · Eiza Innovations Limited (RC 8032815)
       </p>
       <p className="mt-6 text-base leading-7 text-ink/70">
         Every fee on RefreeG, up front. No hidden charges, no fine print
