@@ -5,7 +5,6 @@ import {
   handleCorsPreflight,
   parseJsonObjectBody,
 } from "@/lib/api/response";
-import { invalidateMobileCachePrefix } from "@/lib/api/mobile-cache";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import Paystack from "@/services/paystack";
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
@@ -74,13 +73,12 @@ async function handleVerification(reference: string | null) {
       422,
     );
   }
-  invalidateMobileCachePrefix("causes:");
 
   const channel = typeof full.channel === "string" ? full.channel : null;
   const totalChargedKobo = Number(full.amount ?? 0);
   const totalChargedNaira =
     Number.isFinite(totalChargedKobo) && totalChargedKobo > 0
-      ? Math.round((totalChargedKobo / 100) * 100) / 100
+      ? totalChargedKobo / 100
       : null;
 
   const donation =
@@ -101,23 +99,21 @@ async function handleVerification(reference: string | null) {
           },
         });
 
+  const resolvedTotalCharged =
+    totalChargedNaira ??
+    (donation ? Number(donation.amount) + Number(donation.tip_amount || 0) : 0);
+
   return apiSuccess({
     verified: true,
     reference: trimmedReference,
     channel,
-    totalCharged:
-      totalChargedNaira ??
-      (donation
-        ? Number(donation.amount) + Number(donation.tip_amount || 0)
-        : 0),
+    totalCharged: resolvedTotalCharged,
     donation: donation
       ? {
           id: donation.id,
           amount: Number(donation.amount),
           tipAmount: Number(donation.tip_amount || 0),
-          totalCharged:
-            totalChargedNaira ??
-            Number(donation.amount) + Number(donation.tip_amount || 0),
+          totalCharged: resolvedTotalCharged,
           channel,
           donorName: donation.is_anonymous ? "Anonymous" : donation.name,
           message: donation.message,

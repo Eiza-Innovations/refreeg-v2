@@ -15,6 +15,7 @@ import {
   DISCOVER_CACHE_TAG,
 } from "@/lib/causes/discover-constants";
 import { mapPrismaToCause } from "@/lib/causes/map-cause";
+import { countDonorsByCause } from "@/lib/donations/donor-counts";
 import type { Cause, CauseFilterOptions } from "@/types";
 
 async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
@@ -30,20 +31,17 @@ async function queryCauses(options: CauseFilterOptions = {}): Promise<Cause[]> {
         user: {
           select: { fullName: true, profilePhoto: true, isVerified: true },
         },
-        _count: {
-          select: {
-            donations: { where: { status: "completed" } },
-          },
-        },
       },
       orderBy: buildCauseOrderBy(options.sortBy),
       skip: hasAmountRange ? undefined : options.offset,
       take: fetchTake,
     });
 
-    let causes = data.map(({ _count, ...causeRow }) => ({
+    const donorsByCause = await countDonorsByCause(data.map((c) => c.id));
+
+    let causes = data.map((causeRow) => ({
       ...mapPrismaToCause(causeRow),
-      donors_count: _count?.donations ?? 0,
+      donors_count: donorsByCause[causeRow.id] ?? 0,
       profiles: causeRow.user
         ? {
             full_name: causeRow.user.fullName,

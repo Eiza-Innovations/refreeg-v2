@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { listCommentsForCause } from "@/actions/causes/comment-actions";
 import { listApprovedProofUpdates } from "@/lib/causes/proof-updates";
+import { countDonorsByCause } from "@/lib/donations/donor-counts";
 import { prisma } from "@/lib/prisma";
 import type { MobileCauseRow } from "@/types/mobile-cause-types";
 
@@ -68,8 +69,8 @@ export async function buildMobileCauseDetail(cause: MobileCauseRow) {
   const [donors, donorsCount, comments, proofUpdates, pledged] =
     await Promise.all([
       listMobileDonors(cause.id).catch(() => []),
-      prisma.donation
-        .count({ where: { causeId: cause.id, status: "completed" } })
+      countDonorsByCause([cause.id])
+        .then((counts) => counts[cause.id] ?? 0)
         .catch(() => 0),
       listCommentsForCause(cause.id).catch(() => []),
       listApprovedProofUpdates(cause.id).catch(() => []),

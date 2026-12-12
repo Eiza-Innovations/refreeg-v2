@@ -3,6 +3,7 @@ import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { wishlistGiftDonorFilter } from "@/lib/wishlist/giving";
+import { countDonorsByCause } from "@/lib/donations/donor-counts";
 import {
   cryptoDonorIds,
   cryptoGivingTotals,
@@ -341,21 +342,14 @@ export async function getUserCausesWithStats(userId: string) {
     if (causes.length === 0) return [];
 
     const causeIds = causes.map((c) => c.id);
-    const [donationCounts, pendingEdits] = await Promise.all([
-      prisma.donation.groupBy({
-        by: ["causeId"],
-        _count: { _all: true },
-        where: { causeId: { in: causeIds }, status: "completed" },
-      }),
+    const [donorsByCause, pendingEdits] = await Promise.all([
+      countDonorsByCause(causeIds),
       prisma.cause_edits.findMany({
         where: { original_cause_id: { in: causeIds }, status: "pending" },
         select: { original_cause_id: true },
       }),
     ]);
 
-    const donorsByCause = Object.fromEntries(
-      donationCounts.map((row) => [row.causeId, row._count._all]),
-    );
     const pendingEditIds = new Set(
       pendingEdits.map((row) => row.original_cause_id),
     );
@@ -401,6 +395,11 @@ export async function getCauseAnalytics(causeId: string) {
 
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const completedFiatWhere = { causeId, status: "completed" } as const;
+    const withMessageWhere = {
+      ...completedFiatWhere,
+      AND: [{ message: { not: null } }, { message: { not: "" } }],
+    };
 
     const [
       fiatAggregate,
@@ -413,39 +412,30 @@ export async function getCauseAnalytics(causeId: string) {
       cryptoRecent,
     ] = await Promise.all([
       prisma.donation.aggregate({
-        where: { causeId, status: "completed" },
+        where: completedFiatWhere,
         _sum: { amount: true },
-        _count: { _all: true },
       }),
       prisma.donation.groupBy({
         by: ["userId"],
-        where: { causeId, status: "completed", userId: { not: null } },
+        where: { ...completedFiatWhere, userId: { not: null } },
       }),
       prisma.donation.count({
-        where: { causeId, status: "completed", userId: null },
+        where: { ...completedFiatWhere, userId: null },
       }),
       prisma.donation.count({
-        where: {
-          causeId,
-          status: "completed",
-          AND: [{ message: { not: null } }, { message: { not: "" } }],
-        },
+        where: withMessageWhere,
       }),
       prisma.donation.findMany({
         where: {
-          causeId,
-          status: "completed",
+          ...completedFiatWhere,
           createdAt: { gte: thirtyDaysAgo },
         },
         select: { amount: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
         take: 5000,
       }),
       prisma.donation.findMany({
-        where: {
-          causeId,
-          status: "completed",
-          AND: [{ message: { not: null } }, { message: { not: "" } }],
-        },
+        where: withMessageWhere,
         select: {
           message: true,
           createdAt: true,

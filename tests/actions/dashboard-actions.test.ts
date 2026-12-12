@@ -10,6 +10,9 @@ jest.mock("@/lib/donations/crypto-donations", () => ({
   cryptoPlatformTotals: () => Promise.resolve({ amount: 0, causeIds: [] }),
   cryptoGivingSummary: () => Promise.resolve({ count: 0, amount: 0 }),
 }));
+jest.mock("@/lib/donations/donor-counts", () => ({
+  countDonorsByCause: jest.fn().mockResolvedValue({ "cause-1": 1 }),
+}));
 
 jest.mock("@/lib/prisma", () => ({
   prisma: {

@@ -10,6 +10,7 @@ import {
   invalidateMobileCachePrefix,
 } from "@/lib/api/mobile-cache";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
+import { MIN_CAUSE_GOAL } from "@/lib/causes/campaign-constants";
 import {
   buildMobileCauseDetail,
   mobileCauseInclude,
@@ -149,8 +150,11 @@ export async function PUT(
       return apiError("Goal must be a valid number", 400);
     }
     const goal = Number(body.goal ?? cause.goal);
-    if (body.goal != null && !(Number.isFinite(goal) && goal >= 100)) {
-      return apiError("Goal must be at least ₦100", 400);
+    if (
+      body.goal != null &&
+      !(Number.isFinite(goal) && goal >= MIN_CAUSE_GOAL)
+    ) {
+      return apiError(`Goal must be at least ₦${MIN_CAUSE_GOAL}`, 400);
     }
 
     const edit = await createMobileCauseEdit(

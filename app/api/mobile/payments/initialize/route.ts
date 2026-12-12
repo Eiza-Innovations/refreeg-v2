@@ -226,9 +226,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: unknown) {
     console.error("Mobile API Payment Initialization Error:", error);
-    return apiError(
-      error instanceof Error ? error.message : "Failed to initialize payment",
-      500,
-    );
+    return apiError("Failed to initialize payment", 500);
   }
 }
