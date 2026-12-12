@@ -28,6 +28,8 @@ jest.mock("@/lib/prisma", () => ({
     cause_sections: { createMany: jest.fn(), deleteMany: jest.fn() },
     cause_edit_sections: { createMany: jest.fn(), findMany: jest.fn() },
     campaign_follows: { findFirst: jest.fn(), upsert: jest.fn() },
+    donation: { groupBy: jest.fn().mockResolvedValue([]) },
+    crypto_donations: { groupBy: jest.fn().mockResolvedValue([]) },
     user: { findUnique: jest.fn() },
     $transaction: jest.fn(),
   },
