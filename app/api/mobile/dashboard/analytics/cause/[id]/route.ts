@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
-import { getCauseAnalytics } from "@/actions/users/dashboard-actions";
+import { loadCauseAnalytics } from "@/lib/causes/cause-analytics";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
 
@@ -35,7 +35,7 @@ export async function GET(
       return apiError("Unauthorized to view analytics for this cause", 403);
     }
 
-    const analytics = await getCauseAnalytics(id);
+    const analytics = await loadCauseAnalytics(id);
     return apiSuccess(analytics);
   } catch (error: any) {
     console.error("Mobile API Get Cause Analytics Error:", error);
