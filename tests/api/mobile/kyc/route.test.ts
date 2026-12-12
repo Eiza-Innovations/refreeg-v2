@@ -222,5 +222,32 @@ describe("Mobile KYC Route (/api/mobile/kyc)", () => {
       const data = await response.json();
       expect(data.error).toBe("Failed to create verification session");
     });
+
+    it("resumes an admin-requested resubmitted session without creating a new one", async () => {
+      (authenticateMobileRequest as jest.Mock).mockResolvedValue({
+        user: mockUser,
+      });
+
+      (prisma.kyc_verifications.findFirst as jest.Mock).mockResolvedValue({
+        id: "kyc-resubmit",
+        status: "resubmitted",
+        verification_notes:
+          "Resubmission requested by admin: Upload clearer ID",
+        document_url:
+          "didit-resubmit-session:::https://verification.didit.me/v3/session/didit-resubmit-session:::resubmit-token",
+      });
+
+      const request = new NextRequest("http://localhost/api/mobile/kyc", {
+        method: "POST",
+      });
+      const response = await POST(request);
+
+      expect(response.status).toBe(200);
+      const data = await response.json();
+      expect(data.success).toBe(true);
+      expect(data.data.session_id).toBe("didit-resubmit-session");
+      expect(data.data.resumed).toBe(true);
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
   });
 });
