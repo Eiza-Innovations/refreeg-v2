@@ -24,9 +24,7 @@ export async function submitProofUpdate(formData: FormData) {
 
   const causeId = String(formData.get("causeId") || "");
   const description = String(formData.get("description") || "").trim();
-  const milestoneParsed = parseProofMilestone(
-    formData.get("milestone") || "general",
-  );
+  const milestoneParsed = parseProofMilestone(formData.get("milestone"));
   if (!milestoneParsed.ok) {
     return { success: false, error: milestoneParsed.error };
   }

@@ -27,10 +27,10 @@ export const listOpenProofRequirements = cache(
 
     const needInfoById = new Map<
       string,
-      { reason: string | null; message: string | null }
+      NonNullable<OpenProofRequirement["needInfo"]>
     >();
 
-    if (submittedIds.length > 0 && prisma.campaign_proof_updates?.findMany) {
+    if (submittedIds.length > 0) {
       const updates = await prisma.campaign_proof_updates.findMany({
         where: { id: { in: submittedIds }, status: "need_info" },
         select: {

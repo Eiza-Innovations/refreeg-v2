@@ -1,5 +1,10 @@
 import { NextRequest } from "next/server";
-import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
+import {
+  apiSuccess,
+  apiError,
+  handleCorsPreflight,
+  parseJsonObjectBody,
+} from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
 import { isUuid } from "@/lib/uuid";
@@ -40,10 +45,10 @@ export async function GET(
 
     const cause = await prisma.cause.findUnique({
       where: { id },
-      select: { id: true, userId: true },
+      select: { id: true, userId: true, deleted_at: true },
     });
 
-    if (!cause) {
+    if (!cause || cause.deleted_at) {
       return apiError("Cause not found", 404);
     }
 
@@ -83,14 +88,18 @@ export async function POST(
     if (!isUuid(id)) {
       return apiError("Invalid cause id", 400);
     }
-    const body = await request.json();
+    const parsedBody = await parseJsonObjectBody(request);
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const body = parsedBody.data;
 
     const cause = await prisma.cause.findUnique({
       where: { id },
-      select: { id: true, userId: true, title: true },
+      select: { id: true, userId: true, title: true, deleted_at: true },
     });
 
-    if (!cause) {
+    if (!cause || cause.deleted_at) {
       return apiError("Cause not found", 404);
     }
 

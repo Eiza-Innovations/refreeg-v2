@@ -3,8 +3,11 @@
  */
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/mobile/causes/[id]/proof-updates/route";
+import {
+  listOpenProofRequirements,
+  pendingMilestonesFor,
+} from "@/lib/causes/proof-compliance";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
-import { pendingMilestonesFor } from "@/lib/causes/proof-compliance";
 import { parseProofMilestone } from "@/lib/causes/proof-constants";
 import { createProofUpdate } from "@/lib/causes/proof-updates";
 import { prisma } from "@/lib/prisma";
@@ -25,9 +28,16 @@ const mockTx = {
   },
 };
 
+jest.mock("react", () => ({
+  ...jest.requireActual("react"),
+  cache: (fn: unknown) => fn,
+}));
+
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     cause: { findUnique: jest.fn() },
+    campaign_proof_requirements: { findMany: jest.fn() },
+    campaign_proof_updates: { findMany: jest.fn() },
     $transaction: jest.fn((fn: (tx: typeof mockTx) => Promise<unknown>) =>
       fn(mockTx),
     ),
@@ -174,5 +184,57 @@ describe("proof update reply flow", () => {
     );
 
     expect(result).toEqual([25]);
+  });
+
+  it("returns 400 for null JSON body and 404 for soft-deleted cause", async () => {
+    const nullRes = await POST(makeRequest(null), {
+      params: Promise.resolve({ id: causeId }),
+    });
+    expect(nullRes.status).toBe(400);
+
+    (prisma.cause.findUnique as jest.Mock).mockResolvedValue({
+      id: causeId,
+      userId,
+      title: "Deleted",
+      deleted_at: new Date(),
+    });
+    const deletedRes = await POST(
+      makeRequest({
+        milestone: 25,
+        description: "Bought pipes and fittings for the borehole project.",
+        media: [`uploads/causes/${userId}/img.jpg`],
+      }),
+      { params: Promise.resolve({ id: causeId }) },
+    );
+    expect(deletedRes.status).toBe(404);
+  });
+
+  it("attaches needInfo metadata in listOpenProofRequirements", async () => {
+    (
+      prisma.campaign_proof_requirements.findMany as jest.Mock
+    ).mockResolvedValue([
+      {
+        cause_id: causeId,
+        milestone: 25,
+        status: "submitted",
+        deadline: new Date("2026-12-20T00:00:00Z"),
+        submitted_update_id: "upd-need-info",
+        cause: { title: "Clean Water", compliance_paused: false },
+      },
+    ]);
+    (prisma.campaign_proof_updates.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: "upd-need-info",
+        info_request_reason: "Blurry photo",
+        info_request_message: "Please upload a clearer receipt.",
+      },
+    ]);
+
+    const result = await listOpenProofRequirements(userId);
+    expect(result).toHaveLength(1);
+    expect(result[0].needInfo).toEqual({
+      reason: "Blurry photo",
+      message: "Please upload a clearer receipt.",
+    });
   });
 });

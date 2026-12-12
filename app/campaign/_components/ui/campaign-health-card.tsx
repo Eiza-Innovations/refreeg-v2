@@ -10,12 +10,13 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { P, Span } from "@/components/marketing/Typography";
+import { P } from "@/components/marketing/Typography";
 import { SupportErrorCta } from "@/components/engagement/SupportErrorCta";
 import { followCampaign } from "@/actions/causes/cause-engagement-actions";
 import type { Donor } from "@/types/campaign-view-types";
 import { fadeUp } from "@/lib/causes/campaign-constants";
 import { withQuery } from "@/lib/auth/with-query";
+import { DonorRow } from "./donor-row";
 import { ViewAllDonorsDialog } from "./view-all-donors-dialog";
 
 export function CampaignHealthCard({
@@ -80,25 +81,20 @@ export function CampaignHealthCard({
         {recentDonors.length > 0 ? (
           <>
             {recentDonors.slice(0, 3).map((donor) => (
-              <div key={donor.id} className="flex items-center justify-between">
-                <Span className="truncate pr-2 text-sm text-ink/80">
-                  {donor.name}
-                </Span>
-                <Span className="shrink-0 text-sm font-medium tabular-nums text-forest">
-                  ₦{Number(donor.amount).toLocaleString()}
-                </Span>
-              </div>
+              <DonorRow key={donor.id} donor={donor} />
             ))}
             {recentDonors.length > 3 && (
               <div className="border-t border-hairline pt-3">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setShowAllDonorsModal(true)}
-                  className="flex w-full items-center justify-between text-xs font-semibold text-forest transition-opacity hover:opacity-80"
+                  className="h-auto w-full justify-between px-0 py-0 text-xs font-semibold text-forest hover:bg-transparent hover:opacity-80"
                 >
                   View all donors ({recentDonors.length})
                   <ChevronRight className="h-4 w-4" />
-                </button>
+                </Button>
               </div>
             )}
           </>
