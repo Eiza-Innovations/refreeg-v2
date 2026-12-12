@@ -161,7 +161,7 @@ export type PetitionHeaderProps = {
   category: string;
   createdAt: string;
   creatorName?: string;
-  creatorHref: string;
+  creatorHref?: string | null;
   status: string;
   socials: SocialLinks;
 };

@@ -1,17 +1,25 @@
 import { NextRequest } from "next/server";
-import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
+import {
+  apiSuccess,
+  apiError,
+  handleCorsPreflight,
+  parseJsonObjectBody,
+} from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
 import { isUuid } from "@/lib/uuid";
 import {
+  createProofUpdate,
   proofUpdateAuthorSelect,
   publicProofUpdateSelect,
 } from "@/lib/causes/proof-updates";
 import {
   MAX_PROOF_FILES,
   MIN_PROOF_DESCRIPTION,
+  parseProofMilestone,
   toProofMedia,
 } from "@/lib/causes/proof-constants";
+import { receiptDetailsSchema } from "@/lib/schemas/proof-update.schema";
 import type { ProofMediaEntry } from "@/types/proof-types";
 import { prisma } from "@/lib/prisma";
 
@@ -37,10 +45,10 @@ export async function GET(
 
     const cause = await prisma.cause.findUnique({
       where: { id },
-      select: { id: true, userId: true },
+      select: { id: true, userId: true, deleted_at: true },
     });
 
-    if (!cause) {
+    if (!cause || cause.deleted_at) {
       return apiError("Cause not found", 404);
     }
 
@@ -80,14 +88,18 @@ export async function POST(
     if (!isUuid(id)) {
       return apiError("Invalid cause id", 400);
     }
-    const body = await request.json();
+    const parsedBody = await parseJsonObjectBody(request);
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const body = parsedBody.data;
 
     const cause = await prisma.cause.findUnique({
       where: { id },
-      select: { id: true, userId: true, title: true },
+      select: { id: true, userId: true, title: true, deleted_at: true },
     });
 
-    if (!cause) {
+    if (!cause || cause.deleted_at) {
       return apiError("Cause not found", 404);
     }
 
@@ -129,39 +141,38 @@ export async function POST(
       normalizedMedia.push(toProofMedia(key, item?.name));
     }
 
-    const milestoneRaw = body.milestone;
-    const milestone =
-      milestoneRaw && Number(milestoneRaw) > 0 ? Number(milestoneRaw) : null;
-
-    const update = await prisma.campaign_proof_updates.create({
-      data: {
-        cause_id: id,
-        user_id: user!.id,
-        milestone,
-        description,
-        media: normalizedMedia,
-        status: "pending",
-      },
-    });
-
-    const requirement = await prisma.campaign_proof_requirements.findFirst({
-      where: {
-        cause_id: id,
-        status: "pending",
-        ...(milestone ? { milestone } : {}),
-      },
-      orderBy: { crossed_at: "asc" },
-    });
-
-    if (requirement) {
-      await prisma.campaign_proof_requirements.update({
-        where: { id: requirement.id },
-        data: {
-          status: "submitted",
-          submitted_update_id: update.id,
-        },
-      });
+    const milestoneParsed = parseProofMilestone(body.milestone);
+    if (!milestoneParsed.ok) {
+      return apiError(milestoneParsed.error, 400);
     }
+
+    const details = receiptDetailsSchema.safeParse({
+      receiptTitle: String(body.receiptTitle ?? body.receipt_title ?? ""),
+      vendor: String(body.vendor ?? ""),
+      receiptDate: String(body.receiptDate ?? body.receipt_date ?? ""),
+      amount:
+        body.amount !== undefined && body.amount !== null
+          ? String(body.amount)
+          : "",
+      invoiceNumber: String(body.invoiceNumber ?? body.invoice_number ?? ""),
+    });
+    if (!details.success) {
+      return apiError(details.error.issues[0].message, 400);
+    }
+    const receipt = details.data;
+
+    const update = await createProofUpdate({
+      causeId: id,
+      userId: user!.id,
+      milestone: milestoneParsed.milestone,
+      description,
+      media: normalizedMedia,
+      receiptTitle: receipt.receiptTitle,
+      vendor: receipt.vendor,
+      receiptDate: receipt.receiptDate,
+      amount: receipt.amount,
+      invoiceNumber: receipt.invoiceNumber,
+    });
 
     return apiSuccess(update, 201);
   } catch (error: any) {

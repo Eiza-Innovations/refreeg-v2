@@ -23,6 +23,20 @@ export type OpenProofRequirement = {
   status: string;
   deadline: Date;
   cause: { title: string; compliance_paused: boolean };
+  needInfo?: { reason: string | null; message: string | null } | null;
+};
+
+export type CreateProofUpdateInput = {
+  causeId: string;
+  userId: string;
+  milestone: number | null;
+  description: string;
+  media: ProofMediaEntry[];
+  receiptTitle?: string | null;
+  vendor?: string | null;
+  receiptDate?: string | null;
+  amount?: string | null;
+  invoiceNumber?: string | null;
 };
 
 export type ProofUploadDialogProps = {
