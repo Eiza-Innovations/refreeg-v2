@@ -10,17 +10,25 @@ jest.mock("@/lib/donations/crypto-donations", () => ({
   cryptoPlatformTotals: () => Promise.resolve({ amount: 0, causeIds: [] }),
   cryptoGivingSummary: () => Promise.resolve({ count: 0, amount: 0 }),
 }));
+jest.mock("@/lib/donations/donor-counts", () => ({
+  countDonorsByCause: jest.fn().mockResolvedValue({ "cause-1": 1 }),
+}));
 
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     cause: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
     },
     donation: {
       aggregate: jest.fn(),
+      count: jest.fn(),
       findMany: jest.fn(),
       groupBy: jest.fn(),
+    },
+    cause_edits: {
+      findMany: jest.fn(),
     },
     petitions: {
       findMany: jest.fn(),
@@ -63,11 +71,16 @@ const mockPrisma = prisma as unknown as {
   cause: {
     findMany: jest.Mock;
     findUnique: jest.Mock;
+    findFirst: jest.Mock;
   };
   donation: {
     aggregate: jest.Mock;
+    count: jest.Mock;
     findMany: jest.Mock;
     groupBy: jest.Mock;
+  };
+  cause_edits: {
+    findMany: jest.Mock;
   };
   petitions: {
     findMany: jest.Mock;
@@ -94,6 +107,8 @@ describe("dashboard-actions", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (auth as jest.Mock).mockResolvedValue({ user: { id: "user-1" } });
+    mockPrisma.cause_edits.findMany.mockResolvedValue([]);
+    mockPrisma.donation.count.mockResolvedValue(0);
   });
 
   describe("getDashboardStats", () => {
@@ -193,10 +208,12 @@ describe("dashboard-actions", () => {
       const result = await getUserCauses("user-1", "approved");
 
       expect(result).toHaveLength(1);
-      expect(mockPrisma.cause.findMany).toHaveBeenCalledWith({
-        where: { userId: "user-1", status: "approved" },
-        orderBy: { createdAt: "desc" },
-      });
+      expect(mockPrisma.cause.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: "user-1", deleted_at: null, status: "approved" },
+          orderBy: { createdAt: "desc" },
+        }),
+      );
     });
   });
 
@@ -206,7 +223,7 @@ describe("dashboard-actions", () => {
         { id: "cause-1", title: "Cause 1" },
       ]);
       mockPrisma.donation.groupBy.mockResolvedValue([
-        { causeId: "cause-1", _sum: { amount: 300 } },
+        { causeId: "cause-1", _sum: { amount: 300 }, _count: { _all: 1 } },
       ]);
 
       const result = await getUserCausesWithStats("user-1");
@@ -245,15 +262,26 @@ describe("dashboard-actions", () => {
     });
 
     it("returns analytics for a valid cause", async () => {
-      mockPrisma.donation.findMany.mockResolvedValue([
-        {
-          amount: 100,
-          createdAt: new Date(),
-          message: "Great cause",
-          userId: "donor-1",
-        },
+      mockPrisma.donation.aggregate.mockResolvedValue({
+        _sum: { amount: 100 },
+      });
+      mockPrisma.donation.groupBy.mockResolvedValueOnce([
+        { userId: "donor-1" },
       ]);
-      mockPrisma.cause.findUnique.mockResolvedValue({
+      mockPrisma.donation.findMany
+        .mockResolvedValueOnce([{ amount: 100, createdAt: new Date() }])
+        .mockResolvedValueOnce([
+          {
+            message: "Great cause",
+            createdAt: new Date(),
+            userId: "donor-1",
+            is_anonymous: false,
+          },
+        ]);
+      mockPrisma.donation.count
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(1);
+      mockPrisma.cause.findFirst.mockResolvedValue({
         goal: 1000,
         shared: 10,
         createdAt: new Date("2024-01-01T00:00:00.000Z"),
@@ -274,7 +302,7 @@ describe("dashboard-actions", () => {
 
     it("returns null when cause is not found", async () => {
       mockPrisma.donation.findMany.mockResolvedValue([]);
-      mockPrisma.cause.findUnique.mockResolvedValue(null);
+      mockPrisma.cause.findFirst.mockResolvedValue(null);
 
       expect(await getCauseAnalytics(validUuid)).toBeNull();
     });
@@ -458,6 +486,8 @@ describe("profile activity failures", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (auth as jest.Mock).mockResolvedValue({ user: { id: "user-1" } });
+    mockPrisma.cause_edits.findMany.mockResolvedValue([]);
+    mockPrisma.donation.count.mockResolvedValue(0);
   });
   it("counts completed signatures for the authenticated person", async () => {
     mockPrisma.signatures.count.mockResolvedValueOnce(3);

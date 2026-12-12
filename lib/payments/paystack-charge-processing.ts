@@ -165,6 +165,13 @@ export async function processSuccessfulCharge(
     }
   }
 
+  if (
+    String(meta.purpose) === "card_setup" ||
+    String(meta.cause_id) === "card_setup"
+  ) {
+    return { ok: true, reason: "card_setup_verified" };
+  }
+
   if (!meta.cause_id) {
     return { ok: false, reason: "missing_cause_id" };
   }

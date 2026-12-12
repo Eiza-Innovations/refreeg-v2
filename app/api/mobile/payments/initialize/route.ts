@@ -13,6 +13,7 @@ import { isUuid } from "@/lib/uuid";
 import {
   calculatePaymentBreakdown,
   isLocalOnlyPaystackChannel,
+  parseMobileTipAmount,
 } from "@/lib/payments/fee-breakdown";
 import {
   encodeStoreReviewDemoReference,
@@ -76,11 +77,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const rawTip = data.tipAmount ?? data.tip_amount ?? 0;
-    const tipAmount = Number(rawTip);
-    if (!Number.isFinite(tipAmount) || tipAmount < 0) {
-      return apiError("Invalid tip amount", 400);
+    const parsedTip = parseMobileTipAmount(data.tipAmount ?? data.tip_amount);
+    if ("error" in parsedTip) {
+      return apiError(parsedTip.error, 400);
     }
+    const tipAmount = parsedTip.value;
 
     const cause = await prisma.cause.findUnique({
       where: { id: causeId },
@@ -223,8 +224,8 @@ export async function POST(request: NextRequest) {
         total: totalCharge,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Mobile API Payment Initialization Error:", error);
-    return apiError(error.message || "Failed to initialize payment", 500);
+    return apiError("Failed to initialize payment", 500);
   }
 }
