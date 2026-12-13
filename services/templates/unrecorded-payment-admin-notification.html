@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paid but not recorded</title>
+  </head>
+  <body style="margin: 0; padding: 32px 12px; background-color: #faf9f6">
+    <div
+      style="
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 26px 32px;
+        background-color: #ffffff;
+        border: 1px solid #e0e0dc;
+        border-radius: 12px;
+        font-family:
+          &quot;Montserrat&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif;
+        font-size: 15px;
+        line-height: 1.65;
+        color: #414d46;
+      "
+    >
+      <h1
+        style="
+          font-family: &quot;Fraunces&quot;, Georgia, serif;
+          font-size: 25px;
+          color: #0e1b14;
+        "
+      >
+        A payment succeeded but was not recorded
+      </h1>
+      <p>Check it on the provider dashboard and record it by hand.</p>
+      <p>
+        Reference: <strong>{{reference}}</strong><br />
+        Provider: {{provider}}<br />
+        Amount charged: NGN {{amount}}<br />
+        Payer: {{email}}<br />
+        Reason: {{reason}}
+      </p>
+      <p style="font-size: 12px; color: #6f7a72">
+        &copy; {{currentYear}} RefreeG
+      </p>
+    </div>
+  </body>
+</html>

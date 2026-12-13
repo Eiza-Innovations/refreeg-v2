@@ -8,6 +8,14 @@
 const mockCreateDonation = jest.fn();
 const mockVerifyTransactionFull = jest.fn();
 
+jest.mock("@/lib/payments/payment-intents", () => ({
+  clearDonorDetails: jest.fn(),
+}));
+
+jest.mock("@/lib/payments/unrecorded-payments", () => ({
+  flagUnrecordedPayment: jest.fn(),
+}));
+
 jest.mock("@/lib/donations/create-donation", () => ({
   createDonation: (...args: any[]) => mockCreateDonation(...args),
 }));

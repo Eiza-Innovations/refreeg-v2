@@ -2,6 +2,11 @@ import { ICreateSubaccount, TransactionData } from "@/types";
 import axios from "axios";
 import { getBaseURL } from "@/lib/utils";
 import {
+  restorePaymentMetadata,
+  savePaymentIntent,
+} from "@/lib/payments/payment-intents";
+import { PaymentIntentError } from "@/lib/payments/payment-intent-error";
+import {
   resolveFlutterwaveFeeBearer,
   resolveProviderChargeSplit,
 } from "@/lib/payments/fee-breakdown";
@@ -37,6 +42,18 @@ if (!FLUTTERWAVE_SECRET_KEY) {
   console.warn(
     "WARNING: No Flutterwave Secret Key found in environment variables. API calls will fail.",
   );
+}
+
+/** Puts our stored metadata back on a verified transaction. */
+async function withStoredMeta<T extends { tx_ref?: string; meta?: unknown }>(
+  transaction: T | null | undefined,
+) {
+  if (!transaction?.tx_ref) return transaction ?? null;
+  const meta = await restorePaymentMetadata(
+    transaction.tx_ref,
+    transaction.meta,
+  );
+  return { ...transaction, meta };
 }
 
 const Flutterwave = {
@@ -128,6 +145,10 @@ const Flutterwave = {
         requestData.payment_plan = data.plan;
       }
 
+      await savePaymentIntent(
+        requestData.tx_ref as string,
+        requestData.meta as Record<string, unknown>,
+      );
       const response = await this.api.post("/payments", requestData);
 
       return {
@@ -136,6 +157,7 @@ const Flutterwave = {
         access_code: response.data.data.link,
       };
     } catch (error: any) {
+      if (error instanceof PaymentIntentError) throw error;
       console.error("Flutterwave initialization error:", {
         message: error.message,
         response: error.response?.data,
@@ -180,7 +202,7 @@ const Flutterwave = {
       const response = await this.api.get(
         `/transactions/${encodeURIComponent(cleanId)}/verify`,
       );
-      return response.data?.data ?? null;
+      return await withStoredMeta(response.data?.data);
     } catch (error: any) {
       if (error.response?.status === 400 || error.response?.status === 404) {
         return null;
@@ -206,7 +228,7 @@ const Flutterwave = {
       const response = await this.api.get(
         `/transactions/verify_by_reference?tx_ref=${encodeURIComponent(txRef)}`,
       );
-      return response.data?.data ?? null;
+      return await withStoredMeta(response.data?.data);
     } catch (error: any) {
       if (error.response?.status === 400 || error.response?.status === 404) {
         return null;
@@ -615,6 +637,7 @@ const Flutterwave = {
       ];
     }
 
+    await savePaymentIntent(params.reference, params.metadata);
     const response = await this.api.post("/tokenized-charges", body);
     return {
       status: response.data.data.status,

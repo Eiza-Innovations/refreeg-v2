@@ -1,6 +1,12 @@
 import Flutterwave from "@/services/flutterwave";
 import axios from "axios";
 
+jest.mock("@/lib/payments/payment-intents", () => ({
+  clearDonorDetails: jest.fn(),
+  savePaymentIntent: jest.fn(),
+  restorePaymentMetadata: jest.fn(async (_reference, metadata) => metadata),
+}));
+
 jest.mock("axios");
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 

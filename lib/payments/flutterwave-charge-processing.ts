@@ -10,6 +10,8 @@ import {
   parseBooleanMeta,
   rawServiceFee,
 } from "@/lib/payments/fee-breakdown";
+import { clearDonorDetails } from "@/lib/payments/payment-intents";
+import { flagUnrecordedPayment } from "@/lib/payments/unrecorded-payments";
 import type {
   FlutterwaveChargeInput,
   FlutterwaveChargeResult,
@@ -122,7 +124,26 @@ export async function processFlutterwaveCharge({
   const full =
     verifiedTransaction ??
     (await verifyFlutterwaveTransaction(txRef, transactionId));
+  const result = await recordCharge(txRef, full);
 
+  if (result.ok) {
+    await clearDonorDetails(txRef);
+  } else {
+    await flagUnrecordedPayment({
+      reference: txRef,
+      provider: "flutterwave",
+      reason: result.reason,
+      amount: Number(full?.amount),
+      email: full?.customer?.email,
+    });
+  }
+  return result;
+}
+
+async function recordCharge(
+  txRef: string,
+  full: FlutterwaveVerifiedTransaction | null,
+): Promise<FlutterwaveChargeResult> {
   if (!full || full.status !== "successful") {
     return { ok: false, reason: "not_successful" };
   }

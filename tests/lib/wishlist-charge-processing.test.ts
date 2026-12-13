@@ -10,6 +10,14 @@ const mockRecordWishlistContribution = jest.fn();
 const mockGetWishlistGiftByReference = jest.fn();
 const mockVerifyTransactionFull = jest.fn();
 
+jest.mock("@/lib/payments/payment-intents", () => ({
+  clearDonorDetails: jest.fn(),
+}));
+
+jest.mock("@/lib/payments/unrecorded-payments", () => ({
+  flagUnrecordedPayment: jest.fn(),
+}));
+
 jest.mock("@/actions/wishlists/wishlist-actions", () => ({
   recordWishlistContribution: (...args: any[]) =>
     mockRecordWishlistContribution(...args),

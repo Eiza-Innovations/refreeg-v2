@@ -4,6 +4,10 @@ import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processi
 import { createSubscription } from "@/actions";
 import crypto from "crypto";
 
+jest.mock("@/lib/payments/payment-intents", () => ({
+  clearDonorDetails: jest.fn(),
+}));
+
 jest.mock("@/lib/campaign-analytics/funnel-server", () => ({
   recordPaymentOutcome: jest.fn().mockResolvedValue(undefined),
 }));

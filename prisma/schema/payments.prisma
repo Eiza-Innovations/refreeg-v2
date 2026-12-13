@@ -1,0 +1,22 @@
+// Our own copy of what we sent to the provider. Paystack sometimes returns
+// bank payments without our metadata, so it cannot be the only copy.
+model PaymentIntent {
+  reference String   @id
+  metadata  Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("payment_intents")
+}
+
+// Money a provider confirmed that we could not record. An admin resolves these.
+// provider and reason are limited by CHECK constraints in the migration.
+model UnrecordedPayment {
+  reference String   @id
+  provider  String
+  reason    String
+  amount    Decimal  @db.Decimal
+  email     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("unrecorded_payments")
+}

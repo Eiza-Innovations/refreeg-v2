@@ -12,6 +12,14 @@ import {
 } from "@/lib/payments/fee-breakdown";
 import { POST } from "@/app/api/webhooks/flutterwave/route";
 
+jest.mock("@/lib/payments/payment-intents", () => ({
+  clearDonorDetails: jest.fn(),
+}));
+
+jest.mock("@/lib/payments/unrecorded-payments", () => ({
+  flagUnrecordedPayment: jest.fn(),
+}));
+
 jest.mock("@/lib/campaign-analytics/funnel-server", () => ({
   recordPaymentOutcome: jest.fn().mockResolvedValue(undefined),
 }));

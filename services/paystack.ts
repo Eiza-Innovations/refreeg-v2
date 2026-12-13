@@ -5,12 +5,17 @@ import { resolveProviderChargeSplit } from "@/lib/payments/fee-breakdown";
 import type {
   PaystackChargeAuthorizationInput,
   PaystackChargeResponse,
+  PaystackCheckout,
 } from "@/types/payment-types";
 import {
   checkCircuit,
   recordFailure,
   recordSuccess,
 } from "@/lib/api/circuit-breaker";
+import {
+  restorePaymentMetadata,
+  savePaymentIntent,
+} from "@/lib/payments/payment-intents";
 
 const PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY;
 
@@ -51,6 +56,8 @@ const Paystack = {
 
   initializeTransaction: async function (data: TransactionData) {
     checkCircuit("paystack");
+    let checkout: PaystackCheckout;
+    let metadata: Record<string, unknown>;
     try {
       if (!Number.isFinite(data.amount) || data.amount <= 0) {
         throw new Error(
@@ -63,6 +70,31 @@ const Paystack = {
         ?.find((entry) => entry?.subaccount?.trim().length)
         ?.subaccount?.trim();
       const isWishlist = Boolean(data.wishlistItemId);
+
+      metadata = {
+        fee_policy: "independent-v1",
+        is_international: split.isInternational,
+        amount: data.amount,
+        tip_amount: split.tipAmount,
+        customer_name: data.full_name,
+        ...(data.wishlistItemId
+          ? { wishlist_item_id: data.wishlistItemId }
+          : { cause_id: data.causeId }),
+        email: data.email,
+        message: data.message ?? "",
+        is_anonymous: Boolean(data.isAnonymous),
+        ...(data.referrer_code ? { ref_v1: data.referrer_code } : {}),
+        ...(data.id ? { user_id: data.id } : {}),
+        ...(data.plan ? { plan: data.plan } : {}),
+        ...(data.pledgeFlow
+          ? {
+              pledge_flow: data.pledgeFlow,
+              pledge_id: data.pledgeId,
+              future_pledge_amount: data.pledgeFutureAmount,
+              reminder_date: data.reminderDate,
+            }
+          : {}),
+      };
 
       const requestData = {
         currency: "NGN",
@@ -86,30 +118,7 @@ const Paystack = {
           : {}),
         ...(data.plan ? { plan: data.plan } : {}),
         channels: split.channels,
-        metadata: {
-          fee_policy: "independent-v1",
-          is_international: split.isInternational,
-          amount: data.amount,
-          tip_amount: split.tipAmount,
-          customer_name: data.full_name,
-          ...(data.wishlistItemId
-            ? { wishlist_item_id: data.wishlistItemId }
-            : { cause_id: data.causeId }),
-          email: data.email,
-          message: data.message ?? "",
-          is_anonymous: Boolean(data.isAnonymous),
-          ...(data.referrer_code ? { ref_v1: data.referrer_code } : {}),
-          ...(data.id ? { user_id: data.id } : {}),
-          ...(data.plan ? { plan: data.plan } : {}),
-          ...(data.pledgeFlow
-            ? {
-                pledge_flow: data.pledgeFlow,
-                pledge_id: data.pledgeId,
-                future_pledge_amount: data.pledgeFutureAmount,
-                reminder_date: data.reminderDate,
-              }
-            : {}),
-        },
+        metadata,
       };
 
       const response = await this.api.post(
@@ -118,11 +127,7 @@ const Paystack = {
       );
 
       recordSuccess("paystack");
-      return response.data.data as {
-        authorization_url: string;
-        reference: string;
-        access_code: string;
-      };
+      checkout = response.data.data;
     } catch (error: any) {
       recordFailure("paystack");
       console.error("Paystack initialization error:", {
@@ -137,6 +142,9 @@ const Paystack = {
           "Failed to initialize payment transaction",
       );
     }
+
+    await savePaymentIntent(checkout.reference, metadata);
+    return checkout;
   },
 
   verifyTransaction: async function (transactionReference: string) {
@@ -155,21 +163,31 @@ const Paystack = {
 
   verifyTransactionFull: async function (transactionReference: string) {
     checkCircuit("paystack");
+    let transaction;
     try {
       const response = await this.api.get(
         `/transaction/verify/${transactionReference}`,
       );
       recordSuccess("paystack");
-      return response.data.data;
+      transaction = response.data.data;
     } catch (error) {
       recordFailure("paystack");
       throw error;
     }
+
+    return {
+      ...transaction,
+      metadata: await restorePaymentMetadata(
+        transactionReference,
+        transaction.metadata,
+      ),
+    };
   },
 
   chargeAuthorization: async function (
     params: PaystackChargeAuthorizationInput,
   ) {
+    await savePaymentIntent(params.reference, params.metadata ?? {});
     checkCircuit("paystack");
     try {
       const totalKobo = Math.round(
@@ -271,10 +289,13 @@ const Paystack = {
   charge: async function (
     payload: Record<string, any>,
   ): Promise<PaystackChargeResponse> {
+    // We choose the reference so the intent exists before any money can move.
+    const reference = payload.reference ?? `rg-${crypto.randomUUID()}`;
+    await savePaymentIntent(reference, payload.metadata ?? {});
     return postWithCircuit<PaystackChargeResponse>(
       this.api,
       "/charge",
-      payload,
+      { ...payload, reference },
       "Failed to initiate Paystack charge",
     );
   },

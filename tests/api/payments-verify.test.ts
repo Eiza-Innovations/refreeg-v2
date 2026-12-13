@@ -6,6 +6,16 @@ import {
   calculateServiceFee,
 } from "@/lib/payments/fee-breakdown";
 
+jest.mock("@/lib/payments/payment-intents", () => ({
+  clearDonorDetails: jest.fn(),
+  savePaymentIntent: jest.fn(),
+  restorePaymentMetadata: jest.fn(async (_reference, metadata) => metadata),
+}));
+
+jest.mock("@/lib/payments/unrecorded-payments", () => ({
+  flagUnrecordedPayment: jest.fn(),
+}));
+
 jest.mock("next/server", () => ({
   NextResponse: {
     json: jest.fn().mockImplementation((body, init) => {

@@ -23,6 +23,7 @@ import {
   recordPaystackFailure,
   recordPaystackSuccess,
 } from "@/lib/payments/paystack-availability";
+import { PaymentIntentError } from "@/lib/payments/payment-intent-error";
 
 const MIN_DONATION_AMOUNT = 100;
 
@@ -247,6 +248,7 @@ export async function POST(request: NextRequest) {
         }
         break;
       } catch (providerError: unknown) {
+        if (providerError instanceof PaymentIntentError) throw providerError;
         lastFailedProvider = candidate;
         if (candidate === "paystack") {
           recordPaystackFailure();

@@ -44,7 +44,22 @@ export type PaystackChargeResult =
   | { ok: true; reason: string; gift?: WishlistGiftSummary | null }
   | { ok: false; reason: string };
 
+export interface PaystackCheckout {
+  authorization_url: string;
+  reference: string;
+  access_code: string;
+}
+
+export interface UnrecordedPaymentInput {
+  reference: string;
+  provider: PaymentProviderType;
+  reason: string;
+  amount: number;
+  email?: string;
+}
+
 export interface VerifiedPaystackTx {
+  customer?: { email?: string };
   status?: string;
   amount?: number;
   currency?: string;

@@ -3,6 +3,7 @@
 import nodemailer from "nodemailer";
 import { headers } from "next/headers";
 import { getClientIp } from "@/lib/api/client-ip";
+import type { UnrecordedPaymentInput } from "@/types/payment-types";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/actions/users/auth-actions";
 import { getProfile } from "@/actions/users/profile-actions";
@@ -1613,4 +1614,26 @@ export async function sendCampaignRemovedDonorEmail(params: {
       currentYear: new Date().getFullYear(),
     },
   });
+}
+
+export async function sendUnrecordedPaymentAdminNotification(
+  payment: UnrecordedPaymentInput,
+) {
+  const { getAdminEmails } = await import("@/lib/auth/admin-auth");
+  const adminEmails = await getAdminEmails();
+
+  await Promise.all(
+    adminEmails.map((email: string) =>
+      sendMail({
+        to: email,
+        subject: `Paid but not recorded: ${payment.reference}`,
+        templateName: "unrecorded-payment-admin-notification",
+        context: {
+          ...payment,
+          email: payment.email ?? "unknown",
+          currentYear: new Date().getFullYear(),
+        },
+      }),
+    ),
+  );
 }

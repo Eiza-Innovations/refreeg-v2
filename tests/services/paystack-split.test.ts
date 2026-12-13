@@ -1,3 +1,9 @@
+jest.mock("@/lib/payments/payment-intents", () => ({
+  clearDonorDetails: jest.fn(),
+  savePaymentIntent: jest.fn(),
+  restorePaymentMetadata: jest.fn(async (_reference, metadata) => metadata),
+}));
+
 import Paystack from "@/services/paystack";
 import {
   calculateProviderFee,

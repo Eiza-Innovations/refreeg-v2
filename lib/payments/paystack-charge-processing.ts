@@ -10,6 +10,8 @@ import {
   processPledgeAuthorizationSuccess,
   processPledgeScheduledChargeSuccess,
 } from "@/lib/payments/pledge-provider";
+import { clearDonorDetails } from "@/lib/payments/payment-intents";
+import { flagUnrecordedPayment } from "@/lib/payments/unrecorded-payments";
 import type {
   PaystackChargeResult,
   VerifiedPaystackTx,
@@ -61,7 +63,26 @@ export async function processSuccessfulCharge(
       reference,
       "paystack",
     )) as VerifiedPaystackTx);
+  const result = await recordCharge(reference, full);
 
+  if (result.ok) {
+    await clearDonorDetails(reference);
+  } else {
+    await flagUnrecordedPayment({
+      reference,
+      provider: "paystack",
+      reason: result.reason,
+      amount: Number(full.amount) / 100,
+      email: full.customer?.email,
+    });
+  }
+  return result;
+}
+
+async function recordCharge(
+  reference: string,
+  full: VerifiedPaystackTx,
+): Promise<PaystackChargeResult> {
   if (full.status !== "success") {
     return { ok: false, reason: "not_success" };
   }
