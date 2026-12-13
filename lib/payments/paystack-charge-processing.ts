@@ -1,6 +1,7 @@
 import { createDonation } from "@/lib/donations/create-donation";
 import { revalidateLiveAnnouncements } from "@/lib/causes/live-announcements";
 import { verifyTransactionFull } from "@/services/payment-provider";
+import { findPaystackIntentMetadata } from "@/lib/payments/paystack-payment-intent";
 import { calculateLegacyCheckoutTotals } from "@/lib/payments/legacy-fees";
 import {
   calculatePaymentBreakdown,
@@ -15,7 +16,7 @@ import type {
   VerifiedPaystackTx,
 } from "@/types/payment-types";
 
-function expectedKoboFor(
+export function expectedKoboFor(
   full: VerifiedPaystackTx,
   giftNaira: number,
   tipNaira: number,
@@ -165,13 +166,20 @@ export async function processSuccessfulCharge(
     }
   }
 
-  if (!meta.cause_id) {
+  const donationMeta = meta.cause_id
+    ? meta
+    : (await findPaystackIntentMetadata(reference))?.metadata;
+  if (!donationMeta?.cause_id) {
     return { ok: false, reason: "missing_cause_id" };
   }
 
-  const donationNaira = Number(meta.amount);
-  const tipNaira = Number(meta.tip_amount || 0);
-  const check = expectedKoboFor(full, donationNaira, tipNaira);
+  const donationNaira = Number(donationMeta.amount);
+  const tipNaira = Number(donationMeta.tip_amount || 0);
+  const check = expectedKoboFor(
+    { ...full, metadata: donationMeta },
+    donationNaira,
+    tipNaira,
+  );
 
   if (!check.ok) {
     console.error(
@@ -181,20 +189,20 @@ export async function processSuccessfulCharge(
   }
 
   await createDonation(
-    String(meta.cause_id),
-    meta.user_id ? String(meta.user_id) : null,
+    String(donationMeta.cause_id),
+    donationMeta.user_id ? String(donationMeta.user_id) : null,
     {
-      amount: Number(meta.amount),
-      name: String(meta.customer_name || ""),
-      email: String(meta.email || ""),
-      message: String(meta.message || ""),
-      isAnonymous: parseBooleanMeta(meta.is_anonymous),
-      tip_amount: Number(meta.tip_amount || 0),
+      amount: Number(donationMeta.amount),
+      name: String(donationMeta.customer_name || ""),
+      email: String(donationMeta.email || ""),
+      message: String(donationMeta.message || ""),
+      isAnonymous: parseBooleanMeta(donationMeta.is_anonymous),
+      tip_amount: Number(donationMeta.tip_amount || 0),
     },
     undefined,
     reference,
     "paystack",
-    meta.ref_v1 ? String(meta.ref_v1) : undefined,
+    donationMeta.ref_v1 ? String(donationMeta.ref_v1) : undefined,
   );
   revalidateLiveAnnouncements();
 

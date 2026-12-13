@@ -11,6 +11,7 @@ import {
 import { InitiateDonationSchema } from "@/utils/api-bot/schemas";
 import { prisma } from "@/lib/prisma";
 import Paystack from "@/services/paystack";
+import { savePaystackPaymentIntent } from "@/lib/payments/paystack-payment-intent";
 import { TransactionData } from "@/types";
 import { logApiRequest } from "@/utils/api-bot/request-logger";
 import {
@@ -291,6 +292,11 @@ export async function POST(req: NextRequest) {
 
     const paystackResponse =
       await Paystack.initializeTransaction(transactionData);
+    await savePaystackPaymentIntent(
+      paystackResponse.reference,
+      transactionData,
+      { api_campaign_id: data.campaign_id },
+    );
 
     const response = successResponse(paystackResponse);
     await logApiRequest({
