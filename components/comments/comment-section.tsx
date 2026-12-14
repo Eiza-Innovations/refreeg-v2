@@ -1,30 +1,25 @@
 "use client";
 
-import { Comment } from "@/types/common-types";
+import { useState } from "react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Heading, P, Small } from "@/components/marketing/Typography";
 import { CommentComponent } from "./comment";
 import { CommentForm } from "./comment-form";
-import { useState } from "react";
-
-interface CommentsSectionProps {
-  comments: Comment[];
-  causeId: string;
-  currentUserId?: string;
-  onCommentAdded?: (newComment: Comment) => void;
-  onCommentDeleted?: (commentId: string) => void;
-  entityType?: "cause" | "petition";
-}
+import type { Comment, CommentsSectionProps } from "@/types/comment-types";
 
 export function CommentsSection({
   comments,
   causeId,
   currentUserId,
+  causeOwnerId,
   onCommentAdded,
   onCommentDeleted,
-  entityType,
+  entityType = "cause",
 }: CommentsSectionProps) {
   const [localComments, setLocalComments] = useState<Comment[]>(comments);
 
-  const handleCommentAdded = async (newComment: Comment) => {
+  const handleCommentAdded = (newComment: Comment) => {
     setLocalComments((prev) => [newComment, ...prev]);
     onCommentAdded?.(newComment);
   };
@@ -34,46 +29,67 @@ export function CommentsSection({
     onCommentDeleted?.(deletedCommentId);
   };
 
+  const handleCommentUpdated = (updatedComment: Comment) => {
+    setLocalComments((prev) =>
+      prev.map((c) => (c.id === updatedComment.id ? updatedComment : c)),
+    );
+  };
+
   return (
-    <>
-      {currentUserId && (
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold mb-3">Post a Comment</h3>
+    <div className="space-y-6">
+      {currentUserId ? (
+        <div>
+          <Heading as="h3" size="panel" className="mb-3 font-medium">
+            Post a Comment
+          </Heading>
           <CommentForm
             causeId={causeId}
             onCommentAdded={handleCommentAdded}
             entityType={entityType}
           />
         </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-surface p-4">
+          <P className="text-sm text-ink/75">
+            Sign in to leave a comment, reply to supporters, or heart messages.
+          </P>
+          <Button asChild variant="ink" size="sm">
+            <Link href="/auth/signin">Sign in</Link>
+          </Button>
+        </div>
       )}
 
       <div>
-        <h3 className="text-lg font-semibold mb-4">Recent Comments</h3>
+        <Heading as="h3" size="panel" className="mb-4 font-medium">
+          Recent Comments
+        </Heading>
 
         {localComments.length > 0 ? (
-          <div className="space-y-6">
+          <div className="space-y-5">
             {localComments.map((comment) => (
               <CommentComponent
                 key={comment.id}
                 comment={comment}
                 causeId={causeId}
                 currentUserId={currentUserId}
+                causeOwnerId={causeOwnerId}
                 onCommentDeleted={handleCommentDeleted}
+                onCommentUpdated={handleCommentUpdated}
                 entityType={entityType}
               />
             ))}
           </div>
         ) : (
-          <div className="text-center py-8">
-            <p className="text-muted-foreground">No comments yet</p>
+          <div className="py-8 text-center">
+            <P className="text-ink/60">No comments yet</P>
             {currentUserId && (
-              <p className="text-sm text-muted-foreground mt-2">
-                Be the first to share your thoughts
-              </p>
+              <Small className="mt-1 block text-ink/50">
+                Be the first to share words of support
+              </Small>
             )}
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }

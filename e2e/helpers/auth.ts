@@ -81,10 +81,17 @@ export async function signIn(
       }),
   ]);
 
-  await expect(page.getByText(/Welcome back/i).first()).toBeVisible({
-    timeout: 60_000,
-  });
+  await expectSignedIn(page, email);
   console.log("Signed in successfully.");
+}
+
+/** Login is confirmed by the session and the dashboard route, not page copy. */
+export async function expectSignedIn(page: Page, email = TEST_EMAIL) {
+  await expect(page).toHaveURL(/\/dashboard/);
+  const response = await page.request.get("/api/auth/session");
+  expect(response.ok()).toBe(true);
+  const session = await response.json();
+  expect(session?.user?.email?.toLowerCase()).toBe(email.toLowerCase());
 }
 
 export async function signOutIfNeeded(page: Page) {

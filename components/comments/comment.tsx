@@ -1,274 +1,297 @@
 "use client";
 
-import { formatDistanceToNow } from "date-fns";
-import Image from "next/image";
-import Link from "next/link";
-import { Comment } from "@/types/common-types";
-import { ReplyForm } from "./reply-form";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Pencil, Trash2 } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
+import { Badge } from "@/components/ui/badge";
+import { FieldError } from "@/components/ui/field-error";
+import { P, Small, Span } from "@/components/marketing/Typography";
+import { CommentActionsBar } from "./comment-actions-bar";
+import { CommentAvatar } from "./comment-avatar";
+import { DeleteCommentDialog } from "./delete-comment-dialog";
 import { EditCommentForm } from "./edit-comment-form";
-import { getMediaUrl, isProxyMediaUrl } from "@/lib/s3/media";
-
-interface CommentProps {
-  comment: Comment;
-  causeId: string;
-  currentUserId?: string;
-  onCommentDeleted: (commentId: string) => void;
-  entityType?: "cause" | "petition";
-}
+import { ReplyForm } from "./reply-form";
+import {
+  commentRepliesQueryKey,
+  useCommentReplies,
+  useDeleteCommentMutation,
+  useToggleCommentLikeMutation,
+  useUpdateCommentMutation,
+} from "@/hooks/use-comments";
+import type { Comment, CommentItemProps } from "@/types/comment-types";
 
 export function CommentComponent({
   comment,
   causeId,
   currentUserId,
+  causeOwnerId,
   onCommentDeleted,
-  entityType,
-}: CommentProps) {
+  onCommentUpdated,
+  onReplyClick,
+  entityType = "cause",
+  isReply = false,
+}: CommentItemProps) {
+  const queryClient = useQueryClient();
+  const [displayedComment, setDisplayedComment] = useState<Comment>(comment);
   const [showReplies, setShowReplies] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const [replies, setReplies] = useState<Comment[]>([]);
-  const [isLoadingReplies, setIsLoadingReplies] = useState(false);
-  const [repliesCount, setRepliesCount] = useState(comment.replies_count || 0);
+  const [isReplyBoxOpen, setIsReplyBoxOpen] = useState(false);
+  const [replyMention, setReplyMention] = useState<string | undefined>();
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [repliesCount, setRepliesCount] = useState(comment.replies_count ?? 0);
+  const [likesCount, setLikesCount] = useState(comment.likes_count ?? 0);
+  const [likedByMe, setLikedByMe] = useState(Boolean(comment.liked_by_me));
 
-  const handleToggleReplies = async () => {
-    if (!showReplies && replies.length === 0 && repliesCount > 0) {
-      setIsLoadingReplies(true);
-      try {
-        const response = await fetch(
-          `/api/comments/replies/${comment.id}?entityType=${
-            entityType || "cause"
-          }`,
-        );
-        if (response.ok) {
-          const fetchedReplies = await response.json();
-          setReplies(fetchedReplies);
-        }
-      } catch (error) {
-        console.error("Failed to fetch replies:", error);
-      } finally {
-        setIsLoadingReplies(false);
-      }
-    }
-    setShowReplies(!showReplies);
-  };
+  const isCause = entityType === "cause";
+  const isOwner = Boolean(
+    currentUserId && displayedComment.user_id === currentUserId,
+  );
+  const isCreator = Boolean(
+    displayedComment.is_creator ||
+    (causeOwnerId && displayedComment.user_id === causeOwnerId),
+  );
+  const authorName =
+    displayedComment.user.full_name ||
+    displayedComment.author_name ||
+    "Anonymous";
+  const profileHref = displayedComment.user.username
+    ? `/${displayedComment.user.username}`
+    : null;
+  const canReply =
+    Boolean(currentUserId) && !displayedComment.id.startsWith("signer-");
 
-  const handleDelete = async () => {
-    try {
-      const response = await fetch(`/api/comments/${comment.id}`, {
-        method: "DELETE",
-      });
+  const repliesQuery = useCommentReplies(
+    displayedComment.id,
+    entityType,
+    showReplies && !isReply,
+  );
+  const updateMutation = useUpdateCommentMutation();
+  const deleteMutation = useDeleteCommentMutation();
+  const likeMutation = useToggleCommentLikeMutation();
 
-      if (response.ok) {
-        onCommentDeleted(comment.id);
-      }
-    } catch (error) {
-      console.error("Failed to delete comment:", error);
-    }
-  };
+  const handleToggleLike = () => {
+    if (!currentUserId || !isCause || likeMutation.isPending) return;
+    const prevLiked = likedByMe;
+    const prevCount = likesCount;
+    setLikedByMe(!prevLiked);
+    setLikesCount(Math.max(0, prevCount + (prevLiked ? -1 : 1)));
 
-  const handleEdit = async (content: string) => {
-    try {
-      const response = await fetch(`/api/comments/${comment.id}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
+    likeMutation.mutate(
+      { commentId: displayedComment.id },
+      {
+        onSuccess: (result) => {
+          setLikedByMe(result.liked);
+          setLikesCount(result.likes_count);
         },
-        body: JSON.stringify({ content }),
-      });
-
-      if (response.ok) {
-        const updatedComment = await response.json();
-        setReplies(
-          replies.map((r) => (r.id === updatedComment.id ? updatedComment : r)),
-        );
-        setIsEditing(false);
-      }
-    } catch (error) {
-      console.error("Failed to update comment:", error);
-    }
+        onError: () => {
+          setLikedByMe(prevLiked);
+          setLikesCount(prevCount);
+        },
+      },
+    );
   };
 
-  const getProfileLink = () => {
-    const hasUsername = !!comment.user.username;
-    const isCurrentUser = currentUserId === comment.user_id;
-
-    if (isCurrentUser && !hasUsername) {
-      return "/dashboard/settings";
-    }
-
-    if (!isCurrentUser && !hasUsername) {
-      return "#";
-    }
-
-    return `/${comment.user.username}`;
+  const handleSaveEdit = async (content: string) => {
+    updateMutation.mutate(
+      { commentId: displayedComment.id, content, entityType },
+      {
+        onSuccess: (updated) => {
+          const merged = { ...displayedComment, ...updated };
+          setDisplayedComment(merged);
+          onCommentUpdated?.(merged);
+          setIsEditing(false);
+        },
+      },
+    );
   };
 
-  const profileLink = getProfileLink();
-  const hasUsername = !!comment.user.username;
-  const isCurrentUser = currentUserId === comment.user_id;
+  const handleConfirmDelete = () => {
+    deleteMutation.mutate(
+      { commentId: displayedComment.id, entityType },
+      {
+        onSuccess: () => {
+          setDeleteDialogOpen(false);
+          onCommentDeleted(displayedComment.id);
+        },
+      },
+    );
+  };
+
+  const handleReplyAdded = () => {
+    setRepliesCount((count) => count + 1);
+    setShowReplies(true);
+    setIsReplyBoxOpen(false);
+    setReplyMention(undefined);
+  };
+
+  const replies = repliesQuery.data ?? [];
 
   return (
-    <div className="border-b pb-4 mb-4">
+    <div
+      className={
+        isReply ? "pt-3" : "border-b border-hairline pb-5 last:border-b-0"
+      }
+    >
       <div className="flex gap-3">
-        <div className="flex-shrink-0">
-          <Link
-            href={profileLink}
-            onClick={(e) => {
-              if (!isCurrentUser && !hasUsername) {
-                e.preventDefault();
-              }
-            }}
-          >
-            {comment.user.profile_photo ? (
-              <Image
-                src={
-                  getMediaUrl(comment.user.profile_photo) ||
-                  "/placeholder-user.jpg"
-                }
-                alt={comment.user.full_name || "User"}
-                width={40}
-                height={40}
-                className="rounded-full"
-                unoptimized={isProxyMediaUrl(
-                  getMediaUrl(comment.user.profile_photo),
-                )}
-              />
-            ) : (
-              <div
-                className={`w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center ${
-                  !isCurrentUser && !hasUsername
-                    ? "cursor-default"
-                    : "cursor-pointer"
-                }`}
+        <CommentAvatar
+          name={authorName}
+          photo={displayedComment.user.profile_photo}
+          href={profileHref}
+          size={isReply ? "sm" : "md"}
+        />
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {profileHref ? (
+              <Link
+                href={profileHref}
+                className="text-sm font-semibold text-ink hover:underline"
               >
-                <span className="text-sm font-medium">
-                  {comment.user.full_name?.charAt(0).toUpperCase() || "U"}
-                </span>
-              </div>
+                {authorName}
+              </Link>
+            ) : (
+              <Span className="text-sm font-semibold text-ink">
+                {authorName}
+              </Span>
             )}
-          </Link>
-        </div>
-        <div className="flex-grow">
-          <div className="flex items-center gap-2">
-            <Link
-              href={profileLink}
-              onClick={(e) => {
-                if (!isCurrentUser && !hasUsername) {
-                  e.preventDefault();
-                }
-              }}
-              className={`font-medium ${
-                !isCurrentUser && !hasUsername
-                  ? "text-gray-500 cursor-default no-underline"
-                  : "hover:underline"
-              }`}
-            >
-              {comment.user.full_name || "Anonymous"}
-              {isCurrentUser && !hasUsername && (
-                <span
-                  className="text-xs text-orange-600 ml-1"
-                  title="Set up your username in settings"
-                >
-                  *
-                </span>
-              )}
-              {!isCurrentUser && !hasUsername && (
-                <span
-                  className="text-xs text-gray-400 ml-1"
-                  title="This user hasn't set up their profile"
-                >
-                  •
-                </span>
-              )}
-            </Link>
-            <span className="text-sm text-muted-foreground">
-              {formatDistanceToNow(new Date(comment.created_at), {
+
+            {displayedComment.is_donor && (
+              <Badge variant="forest" className="px-2 py-0 text-[11px]">
+                Donor
+              </Badge>
+            )}
+            {isCreator && (
+              <Badge variant="live" className="px-2 py-0 text-[11px]">
+                Creator
+              </Badge>
+            )}
+
+            <Small className="text-xs text-ink/55">
+              {formatDistanceToNow(new Date(displayedComment.created_at), {
                 addSuffix: true,
               })}
-              {comment.is_edited && (
-                <sup className="text-xs text-muted-foreground ml-1">
-                  (edited)
-                </sup>
-              )}
-            </span>
+              {displayedComment.is_edited && " · edited"}
+            </Small>
           </div>
 
           {isEditing ? (
             <EditCommentForm
-              initialContent={comment.content}
-              onSave={handleEdit}
-              onCancel={() => setIsEditing(false)}
+              initialContent={displayedComment.content}
+              onSave={handleSaveEdit}
+              onCancel={() => {
+                setIsEditing(false);
+                updateMutation.reset();
+              }}
+              isPending={updateMutation.isPending}
+              errorMessage={updateMutation.error?.message}
             />
           ) : (
-            <p className="mt-1 text-sm">{comment.content}</p>
+            <P className="mt-1.5 whitespace-pre-wrap break-words text-sm text-ink/90">
+              {displayedComment.content}
+            </P>
           )}
 
-          <div className="mt-2 flex items-center gap-4">
-            <button
-              onClick={handleToggleReplies}
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-              disabled={isLoadingReplies}
-            >
-              {isLoadingReplies
-                ? "Loading..."
-                : repliesCount === 1
-                  ? "1 reply"
-                  : `${repliesCount} replies`}
-            </button>
+          <CommentActionsBar
+            isCause={isCause}
+            isReply={isReply}
+            isOwner={isOwner}
+            isEditing={isEditing}
+            canReply={canReply}
+            isSignedIn={Boolean(currentUserId)}
+            likedByMe={likedByMe}
+            likesCount={likesCount}
+            likePending={likeMutation.isPending}
+            repliesCount={repliesCount}
+            showReplies={showReplies}
+            onToggleLike={handleToggleLike}
+            onReply={() => {
+              if (isReply && onReplyClick) {
+                onReplyClick(authorName);
+              } else {
+                setReplyMention(undefined);
+                setIsReplyBoxOpen((open) => !open);
+              }
+            }}
+            onToggleReplies={() => setShowReplies((open) => !open)}
+            onEdit={() => setIsEditing(true)}
+            onDelete={() => setDeleteDialogOpen(true)}
+          />
 
-            {currentUserId === comment.user_id && (
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setIsEditing(true)}
-                  className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
-                >
-                  <Pencil size={14} /> Edit
-                </button>
-                <button
-                  onClick={handleDelete}
-                  className="text-sm text-muted-foreground hover:text-destructive transition-colors flex items-center gap-1"
-                >
-                  <Trash2 size={14} /> Delete
-                </button>
-              </div>
-            )}
-          </div>
-
-          {currentUserId && !isEditing && (
-            <div className="mt-3">
-              <ReplyForm
-                causeId={causeId}
-                parentId={comment.id}
-                onReplyAdded={(newReply) => {
-                  setReplies([...replies, newReply]);
-                  setRepliesCount(repliesCount + 1);
-                }}
-                entityType={entityType}
-              />
-            </div>
+          {!isReply && canReply && isReplyBoxOpen && (
+            <ReplyForm
+              causeId={causeId}
+              parentId={displayedComment.id}
+              onReplyAdded={handleReplyAdded}
+              onCancel={() => {
+                setIsReplyBoxOpen(false);
+                setReplyMention(undefined);
+              }}
+              initialMention={replyMention}
+              entityType={entityType}
+              autoOpen
+            />
           )}
         </div>
       </div>
 
-      {showReplies && replies.length > 0 && (
-        <div className="ml-12 mt-4 space-y-4 border-l-2 pl-4">
+      {!isReply && showReplies && (
+        <div className="ml-8 mt-3 space-y-2 border-l-2 border-hairline pl-4 sm:ml-12">
+          {repliesQuery.isLoading && (
+            <Small className="block py-2 text-xs text-ink/55">
+              Loading replies...
+            </Small>
+          )}
+          <FieldError message={repliesQuery.error?.message} />
           {replies.map((reply) => (
             <CommentComponent
               key={reply.id}
               comment={reply}
               causeId={causeId}
               currentUserId={currentUserId}
-              onCommentDeleted={(deletedId) => {
-                setReplies(replies.filter((r) => r.id !== deletedId));
-                setRepliesCount(repliesCount - 1);
-              }}
+              causeOwnerId={causeOwnerId}
               entityType={entityType}
+              isReply
+              onReplyClick={(targetName) => {
+                setReplyMention(targetName);
+                setIsReplyBoxOpen(true);
+              }}
+              onCommentUpdated={(updatedReply) => {
+                const key = commentRepliesQueryKey(
+                  displayedComment.id,
+                  entityType,
+                );
+                queryClient.setQueryData<Comment[]>(key, (current) =>
+                  current?.map((r) =>
+                    r.id === updatedReply.id ? updatedReply : r,
+                  ),
+                );
+              }}
+              onCommentDeleted={(deletedId) => {
+                const key = commentRepliesQueryKey(
+                  displayedComment.id,
+                  entityType,
+                );
+                queryClient.setQueryData<Comment[]>(key, (current) =>
+                  current?.filter((r) => r.id !== deletedId),
+                );
+                setRepliesCount((count) => Math.max(0, count - 1));
+              }}
             />
           ))}
         </div>
       )}
+
+      <DeleteCommentDialog
+        open={deleteDialogOpen}
+        onOpenChange={(open) => {
+          setDeleteDialogOpen(open);
+          if (!open) deleteMutation.reset();
+        }}
+        onConfirm={handleConfirmDelete}
+        isPending={deleteMutation.isPending}
+        errorMessage={deleteMutation.error?.message}
+      />
     </div>
   );
 }

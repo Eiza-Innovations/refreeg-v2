@@ -3,69 +3,71 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { FieldError } from "@/components/ui/field-error";
+import { useValidator } from "@/hooks/use-validator";
+import { useCreateCommentMutation } from "@/hooks/use-comments";
+import {
+  COMMENT_MAX_LENGTH,
+  commentSchema,
+  type CommentFormValues,
+} from "@/lib/schemas/comment.schema";
+import type { CommentFormProps } from "@/types/comment-types";
 
 export function CommentForm({
   causeId,
   onCommentAdded,
-  entityType,
-}: {
-  causeId: string;
-  onCommentAdded: (comment: any) => void;
-  entityType?: "cause" | "petition";
-}) {
-  const [content, setContent] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  entityType = "cause",
+}: CommentFormProps) {
+  const [form, setForm] = useState<CommentFormValues>({ content: "" });
+  const { errors, validate, clearError } = useValidator({
+    store: form,
+    schema: commentSchema,
+  });
+  const createMutation = useCreateCommentMutation();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!content.trim()) return;
+  const setFormFields = <K extends keyof CommentFormValues>(
+    key: K,
+    value: CommentFormValues[K],
+  ) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    clearError(key);
+    if (createMutation.error) createMutation.reset();
+  };
 
-    setIsSubmitting(true);
-    try {
-      const response = await fetch("/api/comments", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!validate()) return;
+    if (createMutation.isPending) return;
+
+    createMutation.mutate(
+      { causeId, content: form.content.trim(), entityType },
+      {
+        onSuccess: (created) => {
+          onCommentAdded(created);
+          setForm({ content: "" });
         },
-        body: JSON.stringify({
-          causeId,
-          content,
-          entityType,
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error("Failed to post comment:", errorData);
-        throw new Error(errorData.error || "Failed to post comment");
-      }
-
-      const newComment = await response.json();
-      onCommentAdded(newComment);
-      setContent("");
-    } catch (error) {
-      console.error("Failed to post comment:", error);
-    } finally {
-      setIsSubmitting(false);
-    }
+      },
+    );
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
       <Textarea
-        placeholder="Share words of support or helpful opinions"
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
+        placeholder="Share words of support or ask the creator a question..."
+        value={form.content}
+        onChange={(event) => setFormFields("content", event.target.value)}
         rows={3}
-        className="resize-none"
+        maxLength={COMMENT_MAX_LENGTH}
+        className="resize-none bg-surface"
       />
+      <FieldError message={errors.content ?? createMutation.error?.message} />
       <div className="flex justify-end">
         <Button
           type="submit"
           variant="ink"
-          disabled={isSubmitting || !content.trim()}
+          disabled={createMutation.isPending || !form.content.trim()}
         >
-          {isSubmitting ? "Posting..." : "Post Comment"}
+          {createMutation.isPending ? "Posting..." : "Post Comment"}
         </Button>
       </div>
     </form>

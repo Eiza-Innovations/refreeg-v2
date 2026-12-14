@@ -49,7 +49,7 @@ export default async function CauseDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const cause = await getCause(id);
+  const [cause, session] = await Promise.all([getCause(id), auth()]);
 
   if (!cause) {
     notFound();
@@ -59,14 +59,13 @@ export default async function CauseDetailPage({
     redirect(causePublicPath(cause));
   }
 
-  const [donors, comments, session, proofUpdates] = await Promise.all([
+  const user = session?.user;
+
+  const [donors, comments, proofUpdates] = await Promise.all([
     listDonationsForCause(cause.id),
-    listCommentsForCause(cause.id),
-    auth(),
+    listCommentsForCause(cause.id, user?.id, cause.user_id),
     listApprovedProofUpdates(cause.id),
   ]);
-
-  const user = session?.user;
 
   const isOwner = user?.id === cause.user_id;
   if (cause.status === "removed" && !isOwner) {

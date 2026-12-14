@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { MessagesSquare, ChevronDown } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -29,7 +30,7 @@ export function TabsCard({
   activeTab: TabKey;
   setActiveTab: (value: TabKey) => void;
 }) {
-  const commentCount = comments.length;
+  const [commentCount, setCommentCount] = useState(comments.length);
 
   return (
     <motion.div
@@ -74,7 +75,7 @@ export function TabsCard({
             <div className="flex items-center gap-2 text-sm text-ink/70">
               <MessagesSquare className="h-4 w-4 text-forest" />
               <Span className="text-sm text-ink/70">
-                {commentCount} comments
+                {commentCount} {commentCount === 1 ? "comment" : "comments"}
               </Span>
             </div>
             <div className="mt-4">
@@ -82,6 +83,11 @@ export function TabsCard({
                 comments={comments}
                 causeId={cause.id}
                 currentUserId={currentUserId}
+                causeOwnerId={cause.user_id}
+                onCommentAdded={() => setCommentCount((count) => count + 1)}
+                onCommentDeleted={() =>
+                  setCommentCount((count) => Math.max(0, count - 1))
+                }
                 entityType="cause"
               />
             </div>

@@ -1,7 +1,12 @@
 import { prisma } from "@/lib/prisma";
-import { Comment } from "@/types/common-types";
+import type { Comment } from "@/types/comment-types";
 import { recordEventCore as recordEvent } from "@/lib/rewards/reward-core";
-import { mapUserToCommentUser } from "@/lib/comments/map-comment-user";
+import {
+  COMMENT_USER_SELECT,
+  enrichCauseComments,
+  toggleCommentLikeCore,
+} from "@/lib/comments/comment-service";
+import { rankCommentsForFeed } from "@/lib/comments/rank-comments";
 import { sendNewCommentEmail } from "@/services/mail";
 
 export async function createComment(
@@ -17,49 +22,39 @@ export async function createComment(
     data: {
       cause_id: causeId,
       user_id: dbUserId,
-      content,
+      content: content.trim(),
       parent_id: parentId || null,
       is_edited: false,
     },
     include: {
-      user: {
-        select: { fullName: true, profilePhoto: true, username: true },
-      },
+      user: { select: COMMENT_USER_SELECT },
     },
   });
 
-  if (dbUserId) {
-    try {
-      const recent = await prisma.events.findFirst({
-        where: { user_id: dbUserId, event_type: "comment" },
-        orderBy: { created_at: "desc" },
-        select: { id: true, created_at: true },
+  try {
+    const recent = await prisma.events.findFirst({
+      where: { user_id: dbUserId, event_type: "comment" },
+      orderBy: { created_at: "desc" },
+      select: { id: true, created_at: true },
+    });
+
+    const withinCooldown =
+      recent?.created_at &&
+      Date.now() - new Date(recent.created_at).getTime() < 60 * 1000;
+
+    if (!withinCooldown) {
+      await recordEvent({
+        type: "comment",
+        userId: dbUserId,
+        metadata: {
+          cause_id: causeId,
+          comment_id: comment.id,
+          has_parent: Boolean(parentId),
+        },
       });
-
-      let shouldRecord = true;
-      if (recent?.created_at) {
-        const last = new Date(recent.created_at).getTime();
-        const now = Date.now();
-        const windowMs = 60 * 1000;
-        if (now - last < windowMs) {
-          shouldRecord = false;
-        }
-      }
-
-      if (shouldRecord) {
-        await recordEvent({
-          type: "comment",
-          userId: dbUserId,
-          metadata: {
-            cause_id: causeId,
-            comment_id: comment.id,
-            has_parent: !!parentId,
-          },
-        });
-      }
-    } catch (eventError) {
-      console.error("Error recording comment event:", eventError);
     }
+  } catch (eventError) {
+    console.error("Error recording comment event:", eventError);
   }
 
   try {
@@ -73,17 +68,17 @@ export async function createComment(
     console.error("Error emitting comment SSE:", e);
   }
 
+  let causeOwnerId: string | null = null;
   try {
     const causeWithOwner = await prisma.cause.findUnique({
       where: { id: causeId },
       select: {
         title: true,
         userId: true,
-        user: {
-          select: { fullName: true, email: true },
-        },
+        user: { select: { fullName: true, email: true } },
       },
     });
+    causeOwnerId = causeWithOwner?.userId ?? null;
 
     if (causeWithOwner && causeWithOwner.userId !== dbUserId) {
       const ownerEmail = causeWithOwner.user?.email;
@@ -100,7 +95,7 @@ export async function createComment(
           ownerName,
           commenterName,
           causeTitle: causeWithOwner.title,
-          commentText: content,
+          commentText: comment.content,
           causeUrl: `${appUrl}/campaigns/${causeId}`,
         }).catch((err) =>
           console.error("Error sending new comment email:", err),
@@ -114,11 +109,15 @@ export async function createComment(
     );
   }
 
+  const [enriched] = await enrichCauseComments([comment], {
+    causeId,
+    causeOwnerId,
+    currentUserId: dbUserId,
+  });
+
   return {
-    ...comment,
-    created_at: comment.created_at.toISOString(),
-    updated_at: comment.updated_at.toISOString(),
-    user: mapUserToCommentUser(comment.user),
+    ...enriched,
+    replies_count: 0,
   };
 }
 
@@ -130,7 +129,7 @@ export async function updateComment(
   const result = await prisma.comments.updateMany({
     where: { id: commentId, user_id: userId },
     data: {
-      content,
+      content: content.trim(),
       is_edited: true,
       updated_at: new Date(),
     },
@@ -145,20 +144,18 @@ export async function updateComment(
   const updated = await prisma.comments.findUnique({
     where: { id: commentId },
     include: {
-      user: {
-        select: { fullName: true, profilePhoto: true, username: true },
-      },
+      user: { select: COMMENT_USER_SELECT },
     },
   });
 
   if (!updated) throw new Error("Comment not found after update");
 
-  return {
-    ...updated,
-    created_at: updated.created_at.toISOString(),
-    updated_at: updated.updated_at.toISOString(),
-    user: mapUserToCommentUser(updated.user),
-  };
+  const [enriched] = await enrichCauseComments([updated], {
+    causeId: updated.cause_id,
+    currentUserId: userId,
+  });
+
+  return enriched;
 }
 
 export async function deleteComment(commentId: string, userId: string) {
@@ -175,14 +172,17 @@ export async function deleteComment(commentId: string, userId: string) {
   return true;
 }
 
-export async function listCommentsForCause(causeId: string) {
+export async function listCommentsForCause(
+  causeId: string,
+  currentUserId?: string | null,
+  causeOwnerId?: string | null,
+): Promise<Comment[]> {
   const comments = await prisma.comments.findMany({
     where: { cause_id: causeId, parent_id: null },
     orderBy: { created_at: "desc" },
+    take: 200,
     include: {
-      user: {
-        select: { fullName: true, profilePhoto: true, username: true },
-      },
+      user: { select: COMMENT_USER_SELECT },
     },
   });
 
@@ -200,30 +200,48 @@ export async function listCommentsForCause(causeId: string) {
     replyCounts.map((r) => [r.parent_id, r._count.id]),
   );
 
-  return comments.map((comment) => ({
-    ...comment,
-    created_at: comment.created_at.toISOString(),
-    updated_at: comment.updated_at.toISOString(),
-    user: mapUserToCommentUser(comment.user),
-    replies_count: replyCountMap.get(comment.id) || 0,
-  })) as Comment[];
+  const enriched = await enrichCauseComments(comments, {
+    causeId,
+    causeOwnerId,
+    currentUserId,
+    replyCountMap,
+  });
+
+  return rankCommentsForFeed(enriched);
 }
 
-export async function listRepliesForComment(commentId: string) {
+export async function listRepliesForComment(
+  commentId: string,
+  currentUserId?: string | null,
+): Promise<Comment[]> {
   const replies = await prisma.comments.findMany({
     where: { parent_id: commentId },
     orderBy: { created_at: "asc" },
+    take: 100,
     include: {
-      user: {
-        select: { fullName: true, profilePhoto: true, username: true },
-      },
+      user: { select: COMMENT_USER_SELECT },
     },
   });
 
-  return replies.map((reply) => ({
-    ...reply,
-    created_at: reply.created_at.toISOString(),
-    updated_at: reply.updated_at.toISOString(),
-    user: mapUserToCommentUser(reply.user),
-  })) as Comment[];
+  if (replies.length === 0) return [];
+
+  const replyIds = replies.map((r) => r.id);
+  const nestedCounts = await prisma.comments.groupBy({
+    by: ["parent_id"],
+    where: { parent_id: { in: replyIds } },
+    _count: { id: true },
+  });
+  const replyCountMap = new Map(
+    nestedCounts.map((r) => [r.parent_id, r._count.id]),
+  );
+
+  return enrichCauseComments(replies, {
+    causeId: replies[0].cause_id,
+    currentUserId,
+    replyCountMap,
+  });
+}
+
+export async function toggleCommentLike(commentId: string, userId: string) {
+  return toggleCommentLikeCore(commentId, userId);
 }
