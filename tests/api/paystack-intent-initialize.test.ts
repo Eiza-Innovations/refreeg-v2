@@ -27,6 +27,9 @@ jest.mock("@/lib/prisma", () => ({
     cause: { findUnique: jest.fn() },
     user: { findUnique: jest.fn() },
     api_campaigns: { findFirst: jest.fn(), update: jest.fn() },
+    $transaction: jest.fn((run) =>
+      run(jest.requireMock("@/lib/prisma").prisma),
+    ),
     api_donations: { findFirst: jest.fn(), create: jest.fn() },
     paystack_payment_intents: { create: jest.fn(), findUnique: jest.fn() },
   },

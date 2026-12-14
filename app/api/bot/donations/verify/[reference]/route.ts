@@ -6,10 +6,8 @@ import {
 } from "@/utils/api-bot/api-auth";
 import { prisma } from "@/lib/prisma";
 import Paystack from "@/services/paystack";
-import { expectedKoboFor } from "@/lib/payments/paystack-charge-processing";
+import { recordBotDonation } from "@/lib/payments/bot-donation";
 import { findPaystackIntentMetadata } from "@/lib/payments/paystack-payment-intent";
-import type { VerifiedPaystackTx } from "@/types/payment-types";
-import { dispatchWebhook } from "@/utils/api-bot/webhook-utils";
 import { logApiRequest } from "@/utils/api-bot/request-logger";
 import {
   successResponse,
@@ -160,48 +158,27 @@ export async function GET(
       return response;
     }
 
-    let metadata = transaction.metadata;
-    if (!metadata?.cause_id) {
-      const intent = await findPaystackIntentMetadata(reference);
-      const saved: VerifiedPaystackTx["metadata"] = intent?.apiCampaignId
-        ? { ...intent.metadata, cause_id: intent.apiCampaignId }
-        : undefined;
-      const amountMatches =
-        saved &&
-        expectedKoboFor(
-          { ...transaction, metadata: saved },
-          Number(saved.amount),
-          Number(saved.tip_amount),
-        ).ok;
+    const rejectCharge = async (message: string) => {
+      const response = errorResponse(message, ApiErrorCode.BAD_REQUEST, 400);
+      await logApiRequest({
+        request: req,
+        statusCode: response.status,
+        apiKeyId: auth.apiKeyId,
+        userId: auth.userId,
+        mode: auth.mode,
+        errorCode: ApiErrorCode.BAD_REQUEST,
+        startedAt,
+      });
+      return response;
+    };
 
-      if (!amountMatches) {
-        const response = errorResponse(
-          saved
-            ? "Charged amount does not match the initialized donation"
-            : "Transaction has no campaign details",
-          ApiErrorCode.BAD_REQUEST,
-          400,
-        );
-        await logApiRequest({
-          request: req,
-          statusCode: response.status,
-          apiKeyId: auth.apiKeyId,
-          userId: auth.userId,
-          mode: auth.mode,
-          errorCode: ApiErrorCode.BAD_REQUEST,
-          startedAt,
-        });
-        return response;
-      }
-      metadata = saved;
+    const metadata = transaction.metadata?.cause_id
+      ? transaction.metadata
+      : await findPaystackIntentMetadata(reference);
+    if (!metadata?.cause_id) {
+      return rejectCharge("Transaction has no campaign details");
     }
-    const amount = Number(metadata.amount);
-    const tipAmount = Number(metadata.tip_amount || 0);
-    const campaignId = metadata.cause_id;
-    const donorEmail = metadata.email;
-    const donorName = metadata.customer_name;
-    const isAnonymous = metadata.is_anonymous;
-    const message = metadata.message;
+    const campaignId = String(metadata.cause_id);
 
     let existingDonation;
     try {
@@ -234,12 +211,7 @@ export async function GET(
     try {
       campaign = await prisma.api_campaigns.findFirst({
         where: { id: campaignId },
-        select: {
-          id: true,
-          title: true,
-          developer_id: true,
-          raised_amount: true,
-        },
+        select: { developer_id: true },
       });
     } catch (err) {
       campaignError = err;
@@ -281,28 +253,26 @@ export async function GET(
       return response;
     }
 
-    let donation;
+    let recorded;
     let donationError;
     try {
-      donation = await prisma.api_donations.create({
-        data: {
-          api_campaign_id: campaignId,
-          amount,
-          tip_amount: tipAmount,
-          donor_name: donorName,
-          donor_email: donorEmail,
-          message,
-          is_anonymous: isAnonymous,
-          status: "success",
-          paystack_reference: reference,
-          mode: "live",
-        },
-      });
+      recorded = await recordBotDonation(
+        reference,
+        transaction,
+        metadata,
+        campaign.developer_id,
+      );
     } catch (err) {
       donationError = err;
     }
 
-    if (donationError || !donation) {
+    if (recorded && !recorded.ok) {
+      return rejectCharge(
+        "Charged amount does not match the initialized donation",
+      );
+    }
+
+    if (!recorded) {
       console.error("Failed to record donation:", donationError);
       const response = errorResponse(
         "Failed to record donation",
@@ -321,29 +291,7 @@ export async function GET(
       return response;
     }
 
-    try {
-      const newRaisedAmount = Number(campaign.raised_amount) + amount;
-      await prisma.api_campaigns.update({
-        where: { id: campaignId },
-        data: { raised_amount: newRaisedAmount },
-      });
-    } catch (err) {
-      console.error("Failed to update campaign total", err);
-    }
-
-    dispatchWebhook(campaign.developer_id, "donation.success", {
-      id: donation.id,
-      campaign_id: campaignId,
-      amount: amount,
-      tip_amount: tipAmount,
-      total_amount: amount + tipAmount,
-      donor_name: donorName,
-      donor_email: donorEmail,
-      status: "success",
-      reference: reference,
-      metadata: metadata || {},
-    }).catch(console.error);
-
+    const { donation } = recorded;
     const response = successResponse({
       id: donation.id,
       amount: donation.amount,

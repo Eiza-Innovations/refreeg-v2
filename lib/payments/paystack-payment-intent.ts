@@ -55,7 +55,7 @@ export async function findPaystackIntentMetadata(reference: string) {
   const metadata: NonNullable<VerifiedPaystackTx["metadata"]> = {
     fee_policy: "independent-v1",
     is_international: intent.is_international,
-    cause_id: intent.cause_id ?? undefined,
+    cause_id: intent.cause_id ?? intent.api_campaign_id ?? undefined,
     user_id: intent.user_id ?? undefined,
     amount: Number(intent.amount),
     tip_amount: Number(intent.tip_amount),
@@ -65,5 +65,5 @@ export async function findPaystackIntentMetadata(reference: string) {
     is_anonymous: intent.is_anonymous,
     ref_v1: intent.referrer_code ?? undefined,
   };
-  return { metadata, apiCampaignId: intent.api_campaign_id };
+  return metadata;
 }

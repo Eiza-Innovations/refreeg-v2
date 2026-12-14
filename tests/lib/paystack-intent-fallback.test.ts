@@ -109,15 +109,9 @@ describe("Paystack intent fallback", () => {
     expect(prisma.donation.create).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["there is no intent", null],
-    [
-      "the intent is for a bot campaign",
-      { ...intent, cause_id: null, api_campaign_id: "api-1" },
-    ],
-  ])("returns missing_cause_id when %s", async (_case, saved) => {
+  it("returns missing_cause_id when there is no intent", async () => {
     mockVerify.mockResolvedValue(charge(paidKobo));
-    findIntent.mockResolvedValue(saved);
+    findIntent.mockResolvedValue(null);
 
     await expect(processSuccessfulCharge("ref-3")).resolves.toEqual({
       ok: false,

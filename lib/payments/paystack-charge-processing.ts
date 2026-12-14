@@ -2,11 +2,12 @@ import { createDonation } from "@/lib/donations/create-donation";
 import { revalidateLiveAnnouncements } from "@/lib/causes/live-announcements";
 import { verifyTransactionFull } from "@/services/payment-provider";
 import { findPaystackIntentMetadata } from "@/lib/payments/paystack-payment-intent";
-import { calculateLegacyCheckoutTotals } from "@/lib/payments/legacy-fees";
+import { expectedKoboFor } from "@/lib/payments/charge-amount";
+import { parseBooleanMeta } from "@/lib/payments/fee-breakdown";
 import {
-  calculatePaymentBreakdown,
-  parseBooleanMeta,
-} from "@/lib/payments/fee-breakdown";
+  findBotCampaign,
+  recordBotDonation,
+} from "@/lib/payments/bot-donation";
 import {
   processPledgeAuthorizationSuccess,
   processPledgeScheduledChargeSuccess,
@@ -15,42 +16,6 @@ import type {
   PaystackChargeResult,
   VerifiedPaystackTx,
 } from "@/types/payment-types";
-
-export function expectedKoboFor(
-  full: VerifiedPaystackTx,
-  giftNaira: number,
-  tipNaira: number,
-): { ok: boolean; chargedKobo: number; expectedTotalNaira: number } {
-  const isInternational = parseBooleanMeta(full.metadata?.is_international);
-  const expectedTotalNaira = calculatePaymentBreakdown({
-    amount: giftNaira,
-    provider: "paystack",
-    tipAmount: tipNaira,
-    isInternational,
-  }).totalCharge;
-
-  const expectedTotalKobo = Math.round(expectedTotalNaira * 100);
-  const legacyTotalsKobo = calculateLegacyCheckoutTotals(
-    giftNaira,
-    "paystack",
-    tipNaira,
-  ).map((total) => Math.round(total * 100));
-
-  const chargedKobo = Number(full.amount);
-
-  return {
-    ok:
-      Number.isFinite(chargedKobo) &&
-      Number.isFinite(giftNaira) &&
-      giftNaira > 0 &&
-      Number.isFinite(tipNaira) &&
-      tipNaira >= 0 &&
-      (chargedKobo === expectedTotalKobo ||
-        (!full.metadata?.fee_policy && legacyTotalsKobo.includes(chargedKobo))),
-    chargedKobo,
-    expectedTotalNaira,
-  };
-}
 
 export async function processSuccessfulCharge(
   reference: string,
@@ -168,9 +133,22 @@ export async function processSuccessfulCharge(
 
   const donationMeta = meta.cause_id
     ? meta
-    : (await findPaystackIntentMetadata(reference))?.metadata;
+    : await findPaystackIntentMetadata(reference);
   if (!donationMeta?.cause_id) {
     return { ok: false, reason: "missing_cause_id" };
+  }
+
+  const botCampaign = await findBotCampaign(donationMeta.cause_id);
+  if (botCampaign) {
+    const bot = await recordBotDonation(
+      reference,
+      full,
+      donationMeta,
+      botCampaign.developer_id,
+    );
+    return bot.ok
+      ? { ok: true, reason: "bot_donation_created" }
+      : { ok: false, reason: bot.reason };
   }
 
   const donationNaira = Number(donationMeta.amount);
