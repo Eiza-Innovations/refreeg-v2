@@ -123,11 +123,7 @@ export default async function PetitionDetailPage({
             category={petition.category}
             createdAt={petition.created_at}
             creatorName={petition.user?.name}
-            creatorHref={
-              creatorUsername
-                ? `/${creatorUsername}`
-                : `/profile/${petition.user_id}`
-            }
+            creatorHref={creatorUsername ? `/${creatorUsername}` : undefined}
             status={petition.status}
             socials={socials}
           />

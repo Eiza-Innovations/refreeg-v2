@@ -3,7 +3,7 @@ import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { getVerificationStatus } from "@/actions/users/kyc-actions";
-import { prisma } from "@/lib/prisma";
+import { getOrCreateDiditSessionForUser } from "@/lib/didit-session";
 import {
   isOrganizationAccount,
   ORGANIZATION_KYC_MESSAGE,
@@ -83,53 +83,6 @@ export async function POST(request: NextRequest) {
       return apiError(ORGANIZATION_KYC_MESSAGE, 403);
     }
 
-    const existingKyc = await prisma.kyc_verifications.findFirst({
-      where: { user_id: user!.id },
-      orderBy: { created_at: "desc" },
-    });
-
-    if (existingKyc?.status === "approved") {
-      return apiError("KYC already approved", 409);
-    }
-
-    if (
-      existingKyc &&
-      (existingKyc.status === "in_progress" ||
-        existingKyc.status === "pending") &&
-      !body.force_new &&
-      existingKyc.document_url
-    ) {
-      const parts = existingKyc.document_url.split(":::");
-      const existingSessionId = parts[0];
-      const existingUrl =
-        parts[1] ||
-        `https://verification.didit.me/v3/session/${existingSessionId}`;
-      const existingToken = parts[2] || "";
-
-      if (existingSessionId) {
-        return apiSuccess(
-          {
-            session_id: existingSessionId,
-            session_token: existingToken,
-            verification_url: existingUrl,
-            resumed: true,
-          },
-          200,
-        );
-      }
-    }
-
-    await prisma.kyc_verifications.updateMany({
-      where: {
-        user_id: user!.id,
-        status: { in: ["in_progress", "pending"] },
-      },
-      data: {
-        status: "abandoned",
-        verification_notes: "Superseded by new verification session",
-      },
-    });
-
     let callbackUrl = "refreeg://kyc/callback";
     if (body.callback_url !== undefined && body.callback_url !== null) {
       if (
@@ -141,53 +94,35 @@ export async function POST(request: NextRequest) {
       callbackUrl = body.callback_url.trim();
     }
 
-    const apiKey =
-      process.env.DIDIT_API_KEY || process.env.DIDIT_CLIENT_SECRET || "";
+    const result = await getOrCreateDiditSessionForUser({
+      userId: user!.id,
+      callbackUrl,
+      forceNew: Boolean(body.force_new),
+      fallbackName: user!.fullName || "RefreeG User",
+      sourceNote: "Session initialized via RefreeG mobile app",
+    });
 
-    const diditResponse = await fetch(
-      "https://verification.didit.me/v3/session/",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          workflow_id: process.env.DIDIT_WORKFLOW_ID || "",
-          callback: callbackUrl,
-          vendor_data: user!.id,
-        }),
-      },
-    );
-
-    if (!diditResponse.ok) {
-      const errorText = await diditResponse.text();
-      console.error("Didit session creation error:", errorText);
-      return apiError("Failed to create verification session", 502);
+    if (!result.ok) {
+      return apiError(result.error, result.statusCode);
     }
 
-    const diditData = await diditResponse.json();
-    const sessionId = diditData.session_id;
-    const sessionToken = diditData.session_token || diditData.token || "";
-    const verificationUrl =
-      diditData.url || `https://verification.didit.me/v3/session/${sessionId}`;
-
-    await prisma.kyc_verifications.create({
-      data: {
-        user_id: user!.id,
-        document_type: "didit",
-        document_url: `${sessionId}:::${verificationUrl}:::${sessionToken}`,
-        status: "in_progress",
-        verification_notes: "Session initialized via RefreeG mobile app",
-        full_name: user!.fullName || "RefreeG User",
-      },
-    });
+    if (result.resumed) {
+      return apiSuccess(
+        {
+          session_id: result.sessionId,
+          session_token: result.sessionToken,
+          verification_url: result.url,
+          resumed: true,
+        },
+        200,
+      );
+    }
 
     return apiSuccess(
       {
-        session_id: sessionId,
-        session_token: sessionToken,
-        verification_url: verificationUrl,
+        session_id: result.sessionId,
+        session_token: result.sessionToken,
+        verification_url: result.url,
       },
       201,
     );

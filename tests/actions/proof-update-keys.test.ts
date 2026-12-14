@@ -24,10 +24,11 @@ import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import { submitProofUpdate } from "@/actions/causes/proof-update-actions";
 
-const form = (media: string) => {
+const form = (media: string, milestone?: string) => {
   const fd = new FormData();
   fd.append("causeId", "cause-1");
   fd.append("description", "Bought school supplies for the whole class.");
+  if (milestone) fd.append("milestone", milestone);
   fd.append("media", media);
   return fd;
 };
@@ -91,6 +92,7 @@ describe("submitProofUpdate with pre-uploaded keys", () => {
           key: "uploads/causes/user-1/cause-1/documents/x.pdf",
           name: "x.pdf",
         }),
+        "25",
       ),
     );
 

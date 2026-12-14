@@ -286,6 +286,11 @@ describe("donations", () => {
 
       const result = await listDonationsForCause("cause-1");
 
+      expect(mockPrisma.donation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { causeId: "cause-1", status: "completed" },
+        }),
+      );
       expect(result[0].amount).toBe(5000);
       expect(result[0].created_at).toBe("2026-01-01T00:00:00.000Z");
       expect(result[0]).not.toHaveProperty("email");

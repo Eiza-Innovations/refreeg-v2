@@ -6,6 +6,9 @@ import {
 } from "@/utils/api-bot/api-auth";
 import { prisma } from "@/lib/prisma";
 import Paystack from "@/services/paystack";
+import { expectedKoboFor } from "@/lib/payments/paystack-charge-processing";
+import { findPaystackIntentMetadata } from "@/lib/payments/paystack-payment-intent";
+import type { VerifiedPaystackTx } from "@/types/payment-types";
 import { dispatchWebhook } from "@/utils/api-bot/webhook-utils";
 import { logApiRequest } from "@/utils/api-bot/request-logger";
 import {
@@ -157,7 +160,41 @@ export async function GET(
       return response;
     }
 
-    const metadata = transaction.metadata;
+    let metadata = transaction.metadata;
+    if (!metadata?.cause_id) {
+      const intent = await findPaystackIntentMetadata(reference);
+      const saved: VerifiedPaystackTx["metadata"] = intent?.apiCampaignId
+        ? { ...intent.metadata, cause_id: intent.apiCampaignId }
+        : undefined;
+      const amountMatches =
+        saved &&
+        expectedKoboFor(
+          { ...transaction, metadata: saved },
+          Number(saved.amount),
+          Number(saved.tip_amount),
+        ).ok;
+
+      if (!amountMatches) {
+        const response = errorResponse(
+          saved
+            ? "Charged amount does not match the initialized donation"
+            : "Transaction has no campaign details",
+          ApiErrorCode.BAD_REQUEST,
+          400,
+        );
+        await logApiRequest({
+          request: req,
+          statusCode: response.status,
+          apiKeyId: auth.apiKeyId,
+          userId: auth.userId,
+          mode: auth.mode,
+          errorCode: ApiErrorCode.BAD_REQUEST,
+          startedAt,
+        });
+        return response;
+      }
+      metadata = saved;
+    }
     const amount = Number(metadata.amount);
     const tipAmount = Number(metadata.tip_amount || 0);
     const campaignId = metadata.cause_id;
