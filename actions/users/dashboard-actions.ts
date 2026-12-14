@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth/auth";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
+import { loadCauseAnalytics } from "@/lib/causes/cause-analytics";
 import { wishlistGiftDonorFilter } from "@/lib/wishlist/giving";
 import {
   cryptoDonorIds,
@@ -336,110 +337,18 @@ export async function getUserPetitionsWithStats(userId: string) {
 }
 
 export async function getCauseAnalytics(causeId: string) {
-  if (!UUID_REGEX.test(causeId)) return null;
+  const session = await auth();
+  if (!session?.user?.id || !UUID_REGEX.test(causeId)) return null;
 
   try {
-    const [fiat, crypto] = await Promise.all([
-      prisma.donation.findMany({
-        where: { causeId, status: "completed" },
-        select: { amount: true, createdAt: true, message: true, userId: true },
-      }),
-      listCryptoAmounts([causeId], new Date(0)),
-    ]);
-    const donations = [
-      ...fiat,
-      ...crypto.map((d) => ({
-        amount: d.amount_in_naira,
-        createdAt: d.created_at,
-        message: null,
-        userId: d.user_id,
-      })),
-    ];
-
-    const totalDonations = donations.reduce(
-      (sum, d) => sum + Number(d.amount || 0),
-      0,
-    );
-    const uniqueDonors = new Set(donations.map((d) => d.userId).filter(Boolean))
-      .size;
-    const averageDonation =
-      uniqueDonors > 0 ? totalDonations / uniqueDonors : 0;
-
     const cause = await prisma.cause.findUnique({
       where: { id: causeId },
-      select: { goal: true, shared: true, createdAt: true },
+      select: { userId: true },
     });
 
-    if (!cause) return null;
+    if (!cause || cause.userId !== session.user.id) return null;
 
-    const goalNum = Number(cause.goal || 0);
-    const sharedNum = Number(cause.shared || 0);
-
-    const completionPercentage =
-      goalNum > 0 ? (totalDonations / goalNum) * 100 : 0;
-
-    let daysActive = 0;
-    if (cause.createdAt) {
-      daysActive = Math.ceil(
-        (new Date().getTime() - new Date(cause.createdAt).getTime()) /
-          (1000 * 60 * 60 * 24),
-      );
-    }
-
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-    const dailyDonations = donations
-      .filter((d) => d.createdAt && new Date(d.createdAt) >= thirtyDaysAgo)
-      .reduce(
-        (acc, donation) => {
-          const date = new Date(donation.createdAt!)
-            .toISOString()
-            .split("T")[0];
-          if (!acc[date]) {
-            acc[date] = 0;
-          }
-          acc[date] += Number(donation.amount || 0);
-          return acc;
-        },
-        {} as Record<string, number>,
-      );
-
-    const dailyDonationsArray = Object.entries(dailyDonations).map(
-      ([date, amount]) => ({
-        date,
-        amount,
-      }),
-    );
-
-    const engagement = {
-      shares: sharedNum,
-      comments: donations.filter((d) => d.message && d.message.trim() !== "")
-        .length,
-      views: 0,
-      conversionRate: sharedNum > 0 ? (uniqueDonors / sharedNum) * 100 : 0,
-    };
-
-    return {
-      overview: {
-        totalDonations,
-        totalDonors: uniqueDonors,
-        averageDonation,
-        completionPercentage,
-        daysActive,
-      },
-      donations: {
-        daily: dailyDonationsArray,
-      },
-      engagement,
-      comments: donations
-        .filter((d) => d.message && d.message.trim() !== "")
-        .map((d) => ({
-          message: d.message,
-          date: d.createdAt?.toISOString() || "",
-          donorId: d.userId,
-        })),
-    };
+    return await loadCauseAnalytics(causeId);
   } catch (error) {
     console.error("Error fetching cause analytics:", error);
     return null;
