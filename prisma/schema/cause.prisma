@@ -65,7 +65,7 @@ model Cause {
   proof_requirements   campaign_proof_requirements[]
   proof_updates        campaign_proof_updates[]
   funnel_events        campaign_funnel_events[]
-  paystack_payment_intents paystack_payment_intents[]
+  payment_intents      paystack_payment_intents[]
 
   @@index([daysActive], map: "idx_causes_days_active")
   @@index([image], map: "idx_causes_image")

@@ -8,8 +8,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-/// Our own copy of a Paystack checkout, used when a charge comes back without its metadata.
-/// Exactly one of cause_id / api_campaign_id is set (CHECK in the migration).
+/// Fallback for charges returned without metadata; one of cause_id / api_campaign_id is set.
 model paystack_payment_intents {
   reference        String         @id @db.VarChar
   cause_id         String?        @db.Uuid
