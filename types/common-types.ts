@@ -118,23 +118,7 @@ export interface ICreateSubaccount {
   business_mobile?: string;
 }
 
-export interface Comment {
-  id: string;
-  cause_id: string;
-  user_id: string;
-  content: string;
-  created_at: string;
-  updated_at: string;
-  is_edited: boolean;
-  parent_id: string | null;
-  user: {
-    full_name: string | null;
-    profile_photo: string | null;
-    username?: string | null;
-  };
-  replies?: Comment[];
-  replies_count?: number;
-}
+export type { Comment } from "./comment-types";
 
 export interface Event {
   id: string;

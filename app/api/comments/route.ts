@@ -1,105 +1,107 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
-
-function formatUser(
-  user:
-    | {
-        id: string;
-        fullName: string | null;
-        profilePhoto: string | null;
-        username: string | null;
-      }
-    | null
-    | undefined,
-) {
-  if (!user) return null;
-  return {
-    id: user.id,
-    full_name: user.fullName,
-    profile_photo: user.profilePhoto,
-    username: user.username,
-  };
-}
+import {
+  createComment,
+  listCommentsForCause,
+} from "@/actions/causes/comment-actions";
+import { mapUserToCommentUser } from "@/lib/comments/map-comment-user";
+import { COMMENT_USER_SELECT } from "@/lib/comments/comment-service";
+import { commentSchema } from "@/lib/schemas/comment.schema";
+import { isUuid } from "@/lib/uuid";
 
 export async function POST(request: NextRequest) {
   const session = await auth();
 
   if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json(
+      { error: "Please sign in to post a comment" },
+      { status: 401 },
+    );
   }
 
-  const { causeId, content, parentId, entityType } = await request.json();
-
-  if (
-    !causeId ||
-    !content ||
-    typeof content !== "string" ||
-    content.trim().length === 0 ||
-    content.length > 2000
-  ) {
+  let body: Record<string, unknown>;
+  try {
+    const parsed = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json(
+        { error: "Invalid request body" },
+        { status: 400 },
+      );
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
     return NextResponse.json(
-      { error: "Content must be provided and not exceed 2000 characters" },
+      { error: "Invalid JSON payload" },
+      { status: 400 },
+    );
+  }
+
+  const causeId = typeof body.causeId === "string" ? body.causeId.trim() : "";
+  const parentId =
+    typeof body.parentId === "string" && body.parentId.trim()
+      ? body.parentId.trim()
+      : undefined;
+  const entityType = body.entityType === "petition" ? "petition" : "cause";
+
+  if (!causeId || !isUuid(causeId)) {
+    return NextResponse.json(
+      { error: "Valid campaign ID is required" },
+      { status: 400 },
+    );
+  }
+
+  if (parentId && !isUuid(parentId)) {
+    return NextResponse.json(
+      { error: "Invalid parent comment ID" },
+      { status: 400 },
+    );
+  }
+
+  const parsedContent = commentSchema.safeParse({ content: body.content });
+  if (!parsedContent.success) {
+    return NextResponse.json(
+      { error: parsedContent.error.issues[0]?.message || "Invalid comment" },
       { status: 400 },
     );
   }
 
   try {
-    const isPetition = entityType === "petition";
     const userId = session.user.id;
+    const cleanContent = parsedContent.data.content;
 
-    if (isPetition) {
+    if (entityType === "petition") {
       const comment = await prisma.petition_comments.create({
         data: {
           petition_id: causeId,
           user_id: userId,
-          content: content.trim(),
+          content: cleanContent,
           parent_id: parentId || null,
           is_edited: false,
         },
       });
       const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: {
-          id: true,
-          fullName: true,
-          profilePhoto: true,
-          username: true,
-        },
+        select: COMMENT_USER_SELECT,
       });
       return NextResponse.json(
-        { ...comment, user: formatUser(user) },
-        { status: 201 },
-      );
-    } else {
-      const comment = await prisma.comments.create({
-        data: {
-          cause_id: causeId,
-          user_id: userId,
-          content: content.trim(),
-          parent_id: parentId || null,
-          is_edited: false,
+        {
+          ...comment,
+          created_at: comment.created_at.toISOString(),
+          updated_at: comment.created_at.toISOString(),
+          user: mapUserToCommentUser(user),
+          replies_count: 0,
         },
-        include: {
-          user: {
-            select: {
-              id: true,
-              fullName: true,
-              profilePhoto: true,
-              username: true,
-            },
-          },
-        },
-      });
-      const { user, ...rest } = comment;
-      return NextResponse.json(
-        { ...rest, user: formatUser(user) },
         { status: 201 },
       );
     }
-  } catch (error: any) {
+
+    const created = await createComment(causeId, userId, cleanContent, parentId);
+    return NextResponse.json(created, { status: 201 });
+  } catch (error) {
+    console.error("Failed to create comment:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to create comment" },
+      { error: "Failed to create comment" },
       { status: 500 },
     );
   }
@@ -110,59 +112,42 @@ export async function GET(request: NextRequest) {
   const causeId = searchParams.get("causeId");
   const entityType = searchParams.get("entityType");
 
-  if (!causeId)
+  if (!causeId) {
     return NextResponse.json({ error: "causeId required" }, { status: 400 });
+  }
 
   try {
-    const isPetition = entityType === "petition";
-
-    if (isPetition) {
+    if (entityType === "petition") {
       const comments = await prisma.petition_comments.findMany({
         where: { petition_id: causeId, parent_id: null },
         orderBy: { created_at: "desc" },
         take: 100,
       });
-      const userIds = [...new Set(comments.map((c) => c.user_id))];
-      const users = await prisma.user.findMany({
-        where: { id: { in: userIds } },
-        select: {
-          id: true,
-          fullName: true,
-          profilePhoto: true,
-          username: true,
-        },
-      });
+      const userIds = Array.from(new Set(comments.map((c) => c.user_id)));
+      const users =
+        userIds.length > 0
+          ? await prisma.user.findMany({
+              where: { id: { in: userIds } },
+              select: COMMENT_USER_SELECT,
+            })
+          : [];
       const userMap = new Map(users.map((u) => [u.id, u]));
       const result = comments.map((c) => ({
         ...c,
-        user: formatUser(userMap.get(c.user_id)),
-      }));
-      return NextResponse.json(result);
-    } else {
-      const comments = await prisma.comments.findMany({
-        where: { cause_id: causeId, parent_id: null },
-        orderBy: { created_at: "desc" },
-        take: 100,
-        include: {
-          user: {
-            select: {
-              id: true,
-              fullName: true,
-              profilePhoto: true,
-              username: true,
-            },
-          },
-        },
-      });
-      const result = comments.map(({ user, ...rest }) => ({
-        ...rest,
-        user: formatUser(user),
+        created_at: c.created_at.toISOString(),
+        updated_at: c.created_at.toISOString(),
+        user: mapUserToCommentUser(userMap.get(c.user_id)),
       }));
       return NextResponse.json(result);
     }
-  } catch (error: any) {
+
+    const session = await auth();
+    const comments = await listCommentsForCause(causeId, session?.user?.id);
+    return NextResponse.json(comments);
+  } catch (error) {
+    console.error("Failed to fetch comments:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to fetch comments" },
+      { error: "Failed to fetch comments" },
       { status: 500 },
     );
   }
