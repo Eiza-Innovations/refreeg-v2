@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn, TEST_EMAIL } from "./helpers/auth";
+import { expectSignedIn, signIn, TEST_EMAIL } from "./helpers/auth";
 
 test.describe("RefreeG Production — Auth", () => {
   test.setTimeout(120_000);
@@ -7,16 +7,7 @@ test.describe("RefreeG Production — Auth", () => {
   test("should sign in and land on dashboard", async ({ page }) => {
     await signIn(page);
 
-    await expect(page).toHaveURL(/\/dashboard/);
-    await expect(
-      page.getByRole("heading", { name: /Welcome back/i }).first(),
-    ).toBeVisible({ timeout: 30_000 });
-    await expect(
-      page.getByRole("link", { name: /Create cause/i }).first(),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: /Manage Causes/i }).first(),
-    ).toBeVisible();
+    await expectSignedIn(page);
     console.log(`Dashboard ready for ${TEST_EMAIL}`);
   });
 

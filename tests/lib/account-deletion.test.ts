@@ -20,6 +20,7 @@ const mockTx = {
   },
   wishlist_items: { updateMany: jest.fn() },
   wishlist_contributions: { updateMany: jest.fn() },
+  paystack_payment_intents: { updateMany: jest.fn() },
   pledges: { findMany: jest.fn(), updateMany: jest.fn() },
   subscriptions: { findMany: jest.fn(), updateMany: jest.fn() },
   organization: { findUnique: jest.fn(), deleteMany: jest.fn() },

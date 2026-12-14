@@ -8,6 +8,7 @@ import {
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import Paystack from "@/services/paystack";
+import { savePaystackPaymentIntent } from "@/lib/payments/paystack-payment-intent";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
 import {
@@ -196,7 +197,7 @@ export async function POST(request: NextRequest) {
       channels = ["bank"];
     }
 
-    const response = await Paystack.initializeTransaction({
+    const transactionData = {
       amount: numAmount,
       email: normalizedEmail,
       causeId,
@@ -212,6 +213,11 @@ export async function POST(request: NextRequest) {
       id: authUser?.id,
       referrer_code: referrerCode,
       channels,
+    };
+    const response = await Paystack.initializeTransaction(transactionData);
+    await savePaystackPaymentIntent(response.reference, transactionData, {
+      cause_id: causeId,
+      user_id: authUser?.id,
     });
 
     return apiSuccess({
