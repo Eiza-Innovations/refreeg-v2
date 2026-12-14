@@ -372,6 +372,22 @@ export async function executeUserAccountDeletion(
           },
         });
 
+        await tx.paystack_payment_intents.updateMany({
+          where: {
+            OR: [
+              { user_id: userId },
+              ...(emailInsensitive ? [{ donor_email: emailInsensitive }] : []),
+            ],
+          },
+          data: {
+            user_id: null,
+            donor_name: anonymizedName,
+            donor_email: anonymizedEmail,
+            message: null,
+            is_anonymous: true,
+          },
+        });
+
         await tx.crypto_donations.updateMany({
           where: { user_id: userId },
           data: {

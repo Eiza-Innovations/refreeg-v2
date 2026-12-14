@@ -52,6 +52,10 @@ export interface VerifiedPaystackTx {
   metadata?: Record<string, string | number | boolean | undefined>;
 }
 
+/** A campaign checkout is either for a cause or for a bot API campaign. */
+export type PaystackIntentTarget =
+  { cause_id: string; user_id?: string | null } | { api_campaign_id: string };
+
 export interface VerifyPaymentOutcome {
   verified: boolean;
   pending: boolean;

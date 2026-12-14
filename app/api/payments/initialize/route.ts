@@ -14,6 +14,7 @@ import {
   normalizeCallbackUrl,
   resolvePayoutSubaccount,
 } from "@/lib/payments/initialize-helpers";
+import { savePaystackPaymentIntent } from "@/lib/payments/paystack-payment-intent";
 import { selectPaymentProvider } from "@/lib/payments/select-provider";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { parseJsonObjectBody } from "@/lib/api/response";
@@ -265,6 +266,13 @@ export async function POST(request: NextRequest) {
         { success: false, error: "Failed to initialize payment" },
         { status: 502 },
       );
+    }
+
+    if (activeProvider === "paystack" && !data.wishlistItemId) {
+      await savePaystackPaymentIntent(response.reference, data, {
+        cause_id: data.causeId!,
+        user_id: data.id,
+      });
     }
 
     if (data.wishlistItemId) {

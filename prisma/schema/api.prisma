@@ -49,6 +49,7 @@ model api_campaigns {
   mode                 String                 @default("test")
   bank_account_id      String?                @db.Uuid
   api_campaign_reports api_campaign_reports[]
+  payment_intents      paystack_payment_intents[]
 }
 
 model api_donations {
