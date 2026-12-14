@@ -40,9 +40,9 @@ export function ItemRowCard({
   onPickImage,
   onRemoveImage,
 }: ItemRowCardProps) {
-  // Live commission + gross-target preview for the price being typed. The price
-  // input always holds the ORIGINAL price; the target is shown alongside so the
-  // creator sees the 5% markup without it being fed back into the field.
+  // Live commission + payout preview for the price being typed. The price input
+  // always holds the ORIGINAL price; the creator sees the 5% deduction and their
+  // 95% payout without anything being fed back into the field.
   const livePreview = previewItemPricing(Number(row.price) || 0);
 
   return (
@@ -112,12 +112,13 @@ export function ItemRowCard({
         {livePreview.enabled && Number(row.price) > 0 && (
           <div className="rounded-lg border border-hairline bg-bone/40 p-3 text-[13px] text-ink/75">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-medium text-ink">
-              <span>Funding target:</span>
+              <span>You receive:</span>
               <span className="tabular-nums">
-                {formatNaira(livePreview.fundingTarget)}
+                {formatNaira(livePreview.creatorNet)}
               </span>
               <span className="font-normal text-ink/50">
-                (incl. {formatNaira(livePreview.commission)} RefreeG commission)
+                (RefreeG deducts a {formatNaira(livePreview.commission)}{" "}
+                commission from what this item raises)
               </span>
             </div>
             <p className="mt-1 text-[12px] leading-5 text-ink/55">

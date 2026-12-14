@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Search as SearchIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Command } from "@/components/ui/command";
@@ -11,11 +11,13 @@ import { DiscoverSearchResults } from "./discover-search-results";
 
 export function DiscoverSearch({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
+  const resultsId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const search = useDiscoverSearch({
     onNavigate: () => setOpen(false),
   });
+  const showResults = open && Boolean(search.query.trim());
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -61,7 +63,8 @@ export function DiscoverSearch({ compact = false }: { compact?: boolean }) {
           <Input
             ref={inputRef}
             role="combobox"
-            aria-expanded={open}
+            aria-controls={resultsId}
+            aria-expanded={showResults}
             aria-haspopup="listbox"
             aria-label="Search campaigns, petitions and NGOs"
             title="Search (Ctrl/⌘ K)"
@@ -96,8 +99,9 @@ export function DiscoverSearch({ compact = false }: { compact?: boolean }) {
           )}
         </div>
 
-        {open && search.query.trim() && (
+        {showResults && (
           <div
+            id={resultsId}
             className={cn(
               "absolute top-full z-50 mt-2 rounded-2xl border border-hairline bg-surface shadow-subtle",
               compact

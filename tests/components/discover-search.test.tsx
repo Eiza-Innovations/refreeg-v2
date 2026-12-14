@@ -85,6 +85,10 @@ describe("DiscoverSearch (inline combobox)", () => {
 
     fireEvent.focus(screen.getByRole("combobox"));
 
+    expect(screen.getByRole("combobox")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(screen.queryByText("Recent searches")).toBeNull();
     expect(screen.queryByText(/Start typing/i)).toBeNull();
@@ -95,6 +99,10 @@ describe("DiscoverSearch (inline combobox)", () => {
 
     const input = screen.getByRole("combobox");
     fireEvent.focus(input);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    expect(
+      document.getElementById(input.getAttribute("aria-controls")!),
+    ).toContainElement(screen.getByRole("listbox"));
     fireEvent.change(input, { target: { value: "lagos" } });
 
     expect(mockSearch.setQuery).toHaveBeenCalledWith("lagos");
@@ -146,6 +154,7 @@ describe("DiscoverSearch (inline combobox)", () => {
 
     fireEvent.keyDown(input, { key: "Escape" });
 
+    expect(input).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("Campaigns")).toBeNull();
     expect(input).toBeInTheDocument();
     expect(mockSearch.setQuery).not.toHaveBeenCalled();

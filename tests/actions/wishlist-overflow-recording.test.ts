@@ -48,19 +48,22 @@ import {
 process.env.WISHLIST_COMMISSION_BPS = "500";
 process.env.WISHLIST_COMMISSION_ENABLED = "1";
 
-/** Commission-priced item row as the FOR UPDATE lock would return it. */
+/** Deduction-priced item row as the FOR UPDATE lock would return it. */
 function lockedItem(overrides: Record<string, unknown> = {}) {
   return {
     id: "item-9",
     name: "Study desk",
     price: "100000",
-    contributed: "84000",
+    contributed: "79000",
     funded_at: null,
-    funding_target: "105000",
+    // Deduction model: givers fund the item price; the 5% commission budget
+    // reconciles with the 5% of gross already collected (79,000 * 0.05).
+    funding_target: "100000",
     commission_amount: "5000",
-    net_allocated: "80000",
-    commission_collected: "4000",
-    pricing_version: 2,
+    net_allocated: "75050",
+    commission_collected: "3950",
+    legacy_net_baseline: "0",
+    pricing_version: 3,
     sort_order: 0,
     wishlist_id: "w-1",
     ...overrides,
@@ -137,9 +140,9 @@ describe("recordWishlistContribution (commission ledger + overflow)", () => {
       id: "item-9",
       name: "Study desk",
       price: "100000",
-      contributed: "84000",
+      contributed: "79000",
       wishlist_id: "w-1",
-      pricing_version: 2,
+      pricing_version: 3,
     });
     (prisma.wishlists.findUnique as jest.Mock).mockResolvedValue({
       id: "w-1",
@@ -171,17 +174,18 @@ describe("recordWishlistContribution (commission ledger + overflow)", () => {
     expect(allocs).toHaveLength(1);
     expect(allocs[0].item_id).toBe("item-9");
     expect(Number(allocs[0].gross)).toBe(21000);
-    expect(Number(allocs[0].net)).toBe(20000);
-    expect(Number(allocs[0].commission)).toBe(1000);
-    expect(allocs[0].pricing_version).toBe(2);
+    // The gift finishes the item: exact remainders -> 95% net, 5% commission.
+    expect(Number(allocs[0].net)).toBe(19950);
+    expect(Number(allocs[0].commission)).toBe(1050);
+    expect(allocs[0].pricing_version).toBe(3);
 
     // Item counters incremented by gross/net/commission.
     const itemUpdates = tx.__itemUpdates as { id: string; data: any }[];
     expect(itemUpdates).toHaveLength(1);
     expect(Number(itemUpdates[0].data.contributed.increment)).toBe(21000);
-    expect(Number(itemUpdates[0].data.net_allocated.increment)).toBe(20000);
+    expect(Number(itemUpdates[0].data.net_allocated.increment)).toBe(19950);
     expect(Number(itemUpdates[0].data.commission_collected.increment)).toBe(
-      1000,
+      1050,
     );
 
     // Ledger row carries the actual settled net + commission.
@@ -190,23 +194,23 @@ describe("recordWishlistContribution (commission ledger + overflow)", () => {
       data: any;
     }[];
     expect(contribUpdates).toHaveLength(1);
-    expect(contribUpdates[0].data.creator_net).toBe(20000);
-    expect(contribUpdates[0].data.commission).toBe(1000);
+    expect(contribUpdates[0].data.creator_net).toBe(19950);
+    expect(contribUpdates[0].data.commission).toBe(1050);
     expect(contribUpdates[0].data.settlement_flagged).toBe(false);
   });
 
   it("splits an oversized gift across open items with one allocation row each and one service fee", async () => {
     const tx = makeTx([
-      lockedItem({ id: "item-9", name: "Study desk", contributed: "84000" }),
+      lockedItem({ id: "item-9", name: "Study desk", contributed: "79000" }),
       lockedItem({
         id: "item-2",
         name: "Generator",
         price: "1000000",
-        contributed: "840000",
-        funding_target: "1050000",
+        contributed: "790000",
+        funding_target: "1000000",
         commission_amount: "50000",
-        net_allocated: "800000",
-        commission_collected: "40000",
+        net_allocated: "750500",
+        commission_collected: "39500",
         sort_order: 1,
       }),
     ]);
@@ -225,20 +229,20 @@ describe("recordWishlistContribution (commission ledger + overflow)", () => {
     const desk = allocs.find((a) => a.item_id === "item-9")!;
     const gen = allocs.find((a) => a.item_id === "item-2")!;
     expect(Number(desk.gross)).toBe(21000);
-    expect(Number(desk.net)).toBe(20000);
-    expect(Number(desk.commission)).toBe(1000);
+    expect(Number(desk.net)).toBe(19950);
+    expect(Number(desk.commission)).toBe(1050);
     expect(Number(gen.gross)).toBe(84000);
-    expect(Number(gen.net)).toBe(80000);
-    expect(Number(gen.commission)).toBe(4000);
+    expect(Number(gen.net)).toBe(79800);
+    expect(Number(gen.commission)).toBe(4200);
 
-    // One contribution row, summed net 100,000 and commission 5,000.
+    // One contribution row, summed net 99,750 and commission 5,250 (95% / 5%).
     expect(result.paystack_reference).toBe("ref_2");
     const contribUpdates = tx.__contributionUpdates as {
       id: string;
       data: any;
     }[];
-    expect(contribUpdates[0].data.creator_net).toBe(100000);
-    expect(contribUpdates[0].data.commission).toBe(5000);
+    expect(contribUpdates[0].data.creator_net).toBe(99750);
+    expect(contribUpdates[0].data.commission).toBe(5250);
 
     expect(sendWishlistGiftReceiptEmail).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -254,7 +258,7 @@ describe("recordWishlistContribution (commission ledger + overflow)", () => {
 
   it("flags unabsorbable residue in a race instead of creating a credit row", async () => {
     // Only item-9 with 21,000 room; gift 30,000 leaves 9,000 residue.
-    const tx = makeTx([lockedItem({ id: "item-9", contributed: "84000" })]);
+    const tx = makeTx([lockedItem({ id: "item-9", contributed: "79000" })]);
     (prisma.$transaction as jest.Mock).mockImplementation((cb) => cb(tx));
 
     const result = await recordWishlistContribution(
@@ -311,8 +315,8 @@ describe("recordWishlistContribution (commission ledger + overflow)", () => {
   });
 
   it("sends a funded email only for items this payment newly finishes", async () => {
-    // item-9 needs exactly 21,000 to finish (105,000 - 84,000).
-    const tx = makeTx([lockedItem({ id: "item-9", contributed: "84000" })]);
+    // item-9 needs exactly 21,000 to finish (100,000 - 79,000).
+    const tx = makeTx([lockedItem({ id: "item-9", contributed: "79000" })]);
     (prisma.$transaction as jest.Mock).mockImplementation((cb) => cb(tx));
 
     await recordWishlistContribution(
@@ -325,7 +329,12 @@ describe("recordWishlistContribution (commission ledger + overflow)", () => {
 
     expect(sendWishlistItemFundedEmail).toHaveBeenCalledTimes(1);
     expect(sendWishlistItemFundedEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ itemName: "Study desk", amount: 21000 }),
+      expect.objectContaining({
+        itemName: "Study desk",
+        amount: 21000,
+        netAmount: 19950,
+        commission: 1050,
+      }),
     );
   });
 });

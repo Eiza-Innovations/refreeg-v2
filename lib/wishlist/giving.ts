@@ -156,6 +156,7 @@ export async function assertWishlistAcceptingGifts(
       contributedKobo: toKobo(item.contributed),
       netAllocatedKobo: toKobo(item.net_allocated),
       commissionCollectedKobo: toKobo(item.commission_collected),
+      legacyNetBaselineKobo: toKobo(item.legacy_net_baseline),
       fundedAt: item.funded_at,
       pricingVersion: item.pricing_version ?? 1,
       sortOrder: item.sort_order,
@@ -172,12 +173,14 @@ export async function assertWishlistAcceptingGifts(
         contributedKobo: toKobo(other.contributed),
         netAllocatedKobo: toKobo(other.net_allocated),
         commissionCollectedKobo: toKobo(other.commission_collected),
+        legacyNetBaselineKobo: toKobo(other.legacy_net_baseline),
         fundedAt: null,
         pricingVersion: other.pricing_version ?? 1,
         sortOrder: other.sort_order,
       })),
   ];
 
+  const targetSnapshot = snapshots.find((s) => s.id === item.id);
   const allocation = allocatePaymentAcrossItems({
     targetItemId: item.id,
     grossGiftKobo: toKobo(amount),
@@ -196,6 +199,9 @@ export async function assertWishlistAcceptingGifts(
     capacity: allocation.capacity / 100,
     wishlistId: item.wishlist_id,
     targetItemId: item.id,
+    // Pricing-era snapshot for the payment intent ledger (1 legacy, 2 retired
+    // markup, 3 deduction). Recorded verbatim; never inferred from the parts.
+    pricingVersion: targetSnapshot?.pricingVersion ?? 1,
   };
 
   if (!owner.subAccountCode) {

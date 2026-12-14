@@ -24,15 +24,15 @@ export interface WishlistItem {
   funded_at: string | null;
   created_at: string;
   updated_at: string;
-  /** Commission pricing version: 1 = legacy (no commission), 2 = commission markup. */
+  /** Commission pricing version: 1 = legacy (no commission), 2 = retired markup, 3 = deduction. */
   pricing_version?: number | null;
   /** Commission rate in basis points (500 = 5%). 0 for legacy/fully-funded. */
   commission_rate_bps?: number | null;
-  /** Materialized commission budget C (naira). 0 for legacy/fully-funded items. */
+  /** Materialized deduction commission budget C (naira). 0 for legacy rows. */
   commission_amount?: number | null;
-  /** Gross funding target T = price + commission_amount (naira). Null on legacy rows; readers fall back to `price`. */
+  /** Gross funding target T (naira); equals `price` under the deduction model. Null on legacy rows; readers fall back to `price`. */
   funding_target?: number | null;
-  /** Eligible legacy net funding L before commission activation (naira). */
+  /** Exempt legacy gross funding L before commission activation (naira). */
   legacy_net_baseline?: number | null;
   /** Creator net allocated from commission-era gifts (expected, naira). */
   net_allocated?: number | null;
@@ -172,4 +172,6 @@ export interface WishlistGiftQuote {
   capacity: number;
   wishlistId: string;
   targetItemId: string;
+  /** Pricing-era snapshot of the target item (1 legacy, 2 retired markup, 3 deduction). */
+  pricingVersion: number;
 }

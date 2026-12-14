@@ -435,6 +435,10 @@ async function sendContributionEmails(args: {
     wishlistUrl,
     giftNote: data.message,
     splits: isSplit ? breakdown : undefined,
+    // Deduction-model disclosure: what the owner actually receives from this
+    // gift after the 5% commission. 0 (legacy gifts) hides the block.
+    creatorNet: settled?.netTotal,
+    commission: settled?.commissionTotal,
   }).catch((err) =>
     console.error("Error sending wishlist contribution email:", err),
   );
@@ -450,6 +454,8 @@ async function sendContributionEmails(args: {
       itemName: part.itemName,
       amount: part.gross,
       wishlistUrl,
+      netAmount: part.net,
+      commission: part.commission,
     }).catch((err) =>
       console.error("Error sending wishlist funded email:", err),
     );

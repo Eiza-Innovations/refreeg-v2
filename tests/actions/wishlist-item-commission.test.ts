@@ -43,10 +43,10 @@ const createdItem = (data: Record<string, unknown>) => ({
   funded_at: null,
   created_at: new Date(),
   updated_at: new Date(),
-  pricing_version: 2,
+  pricing_version: 3,
   commission_rate_bps: 500,
   commission_amount: 5000,
-  funding_target: 105000,
+  funding_target: 100000,
   legacy_net_baseline: 0,
   net_allocated: 0,
   commission_collected: 0,
@@ -62,7 +62,7 @@ describe("addWishlistItem / updateWishlistItem — commission pricing", () => {
     (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([]);
   });
 
-  it("creates a 100,000 item with target 105,000 and commission 5,000 (5% markup)", async () => {
+  it("creates a 100,000 item priced at its item price with a 5,000 deduction budget", async () => {
     (prisma.wishlist_items.create as jest.Mock).mockImplementation(({ data }) =>
       Promise.resolve(createdItem(data as Record<string, unknown>)),
     );
@@ -78,8 +78,9 @@ describe("addWishlistItem / updateWishlistItem — commission pricing", () => {
       .data;
     expect(created.price).toBe(100000);
     expect(Number(created.commission_amount)).toBe(5000);
-    expect(Number(created.funding_target)).toBe(105000);
-    expect(created.pricing_version).toBe(2);
+    // Deduction model: givers fund the item price; commission is carved out.
+    expect(Number(created.funding_target)).toBe(100000);
+    expect(created.pricing_version).toBe(3);
     expect(created.commission_rate_bps).toBe(500);
     expect(created.commission_applied_at).toBeInstanceOf(Date);
   });
@@ -98,11 +99,11 @@ describe("addWishlistItem / updateWishlistItem — commission pricing", () => {
 
     const created = (prisma.wishlist_items.create as jest.Mock).mock.calls[0][0]
       .data;
-    expect(Number(created.funding_target)).toBe(210000); // 200k + 10k, not a client value
-    expect(Number(created.commission_amount)).toBe(10000);
+    expect(Number(created.funding_target)).toBe(200000); // item price, not a client value
+    expect(Number(created.commission_amount)).toBe(10000); // 5% deduction budget
   });
 
-  it("editing an unfunded item to 200,000 yields target 210,000 with no compounding", async () => {
+  it("editing an unfunded item to 200,000 yields a 10,000 deduction budget with no compounding", async () => {
     (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([
       { id: "item-1", sort_order: 0 },
     ]);
@@ -135,7 +136,7 @@ describe("addWishlistItem / updateWishlistItem — commission pricing", () => {
     const updated = (prisma.wishlist_items.update as jest.Mock).mock.calls[0][0]
       .data;
     expect(updated.price).toBe(200000);
-    expect(Number(updated.funding_target)).toBe(210000);
+    expect(Number(updated.funding_target)).toBe(200000);
     expect(Number(updated.commission_amount)).toBe(10000);
   });
 

@@ -2,18 +2,31 @@
  * Wishlist commission arithmetic — the single authoritative source for every
  * commission, target and allocation number in the app.
  *
- * Contract (from the approved pricing spec):
- * - 5% commission is a MARKUP on top of the original item price, not a 5% cut of
- *   gross gifts. The creator receives the full original price when fully funded.
+ * Contract (deduction model, supersedes the retired 5% markup):
+ * - The 5% commission is a DEDUCTION from the amount creators raise through
+ *   their wishlists, NOT a markup on item prices. Donors give toward the item
+ *   price; the funding target equals the item price; the creator receives 95%
+ *   of what is raised and RefreeG keeps the remaining 5%.
+ * - The deduction is NON-RETROACTIVE. Gross contributed before commission
+ *   activation (legacy gifts, and markup-era gifts on migrated rows) is exempt
+ *   via `legacy_net_baseline` / the materialized budget, so historical
+ *   contributions, completed settlements and fully funded items are preserved.
  * - All authoritative money math is integer kobo (naira * 100). Never binary
- *   floating point. Prisma Decimal values are converted to kobe integers here.
- * - Rounding is round-half-up, applied cumulatively against each item's net and
- *   commission budgets so the final allocation consumes the exact remainder.
+ *   floating point. Prisma Decimal values are converted to kobo integers here.
+ * - Rounding is round-half-up, applied cumulatively against each item's budgets
+ *   so repeated gifts reconcile exactly and the final gift consumes the exact
+ *   remainder (gross = net + commission holds on every allocation row — this is
+ *   DB CHECK-enforced on wishlist_allocations).
  * - Commission applies to wishlists ONLY. Campaign callers pass commission=0 and
  *   get the unchanged breakdown.
  *
- * Symbols match the handoff doc: P = original price, L = eligible legacy net
- * funding before commission activation, C = commission budget, T = gross target.
+ * Pricing versions: 1 = legacy (no commission), 2 = retired markup (targets
+ * carried price + 5%; the allocator no longer charges commission on these rows —
+ * the migrate-pricing script rewires them to version 3), 3 = deduction.
+ *
+ * Symbols: P = item price (= funding target), L = exempt legacy gross funding
+ * before commission activation, C = deduction commission budget,
+ * T = funding target (T = P under the deduction model).
  */
 
 import { Prisma } from "@prisma/client";
@@ -25,8 +38,11 @@ export function wishlistCommissionBps(): number {
   return Math.min(Math.trunc(raw), 10_000);
 }
 
-/** Pricing version: 1 = legacy (no commission), 2 = commission markup. */
-export const COMMISSION_PRICING_VERSION = 2 as const;
+/**
+ * Pricing version: 1 = legacy (no commission), 2 = retired markup, 3 = deduction.
+ */
+export const COMMISSION_PRICING_VERSION = 3 as const;
+export const MARKUP_PRICING_VERSION = 2 as const;
 export const LEGACY_PRICING_VERSION = 1 as const;
 
 /** Whether the server-controlled commission flag is enabled for new quotes. */
@@ -68,9 +84,11 @@ export function roundHalfUp(value: number): number {
 }
 
 /**
- * Commission budget C for an item.
- *   C = round_half_up(max(P - L, 0) * bps / 10000)   (in kobo)
- * Fully funded legacy items have L = P so C = 0 and retain their historical target.
+ * Deduction commission budget C for an item, in kobo.
+ *   C = round_half_up(max(P - L, 0) * bps / 10000)
+ * L is the exempt legacy gross funding already applied before commission
+ * activation, so only the outstanding amount to be raised carries commission.
+ * Fully funded legacy items have L = P so C = 0 and retain their history.
  */
 export function computeCommissionBudgetKobo(
   priceKobo: Kobo,
@@ -83,24 +101,21 @@ export function computeCommissionBudgetKobo(
 }
 
 /**
- * Gross funding target T = P + C, in kobo.
- * For legacy rows without a materialized target, callers pass commissionKobo=0
- * and receive T = P (unchanged historical behaviour).
+ * Gross funding target T under the deduction model: the item price itself.
+ * The commission is carved out of the creator's share of what is raised, so it
+ * no longer inflates what givers are asked to fund.
  */
-export function computeFundingTargetKobo(
-  priceKobo: Kobo,
-  commissionBudgetKobo: Kobo,
-): Kobo {
-  return priceKobo + commissionBudgetKobo;
+export function computeFundingTargetKobo(priceKobo: Kobo): Kobo {
+  return priceKobo;
 }
 
 export interface ItemPricingSnapshot {
   id: string;
   /** Original item price P (kobo). */
   priceKobo: Kobo;
-  /** Materialized commission budget C (kobo); 0 for legacy/fully-funded. */
+  /** Materialized deduction commission budget C (kobo); 0 for legacy rows. */
   commissionBudgetKobo: Kobo;
-  /** Gross funding target T = P + C (kobo). Falls back to price when null. */
+  /** Gross funding target T = P (kobo). Falls back to price when null/absent. */
   fundingTargetKobo: Kobo;
   /** Gross contributions already applied (kobo). */
   contributedKobo: Kobo;
@@ -108,8 +123,10 @@ export interface ItemPricingSnapshot {
   netAllocatedKobo: Kobo;
   /** Commission already collected from commission-era gifts (kobo). */
   commissionCollectedKobo: Kobo;
+  /** Exempt legacy gross funding L before commission activation (kobo). */
+  legacyNetBaselineKobo: Kobo;
   fundedAt: Date | string | null;
-  /** Pricing version: 1 legacy, 2 commission. */
+  /** Pricing version: 1 legacy, 2 retired markup, 3 deduction. */
   pricingVersion: number;
   sortOrder: number;
 }
@@ -128,12 +145,12 @@ export function grossRemainingKobo(item: ItemPricingSnapshot): Kobo {
   return Math.max(remaining, 0);
 }
 
-/** Net budget remaining = price - legacyBaseline - netAllocated. */
+/** Creator net budget remaining = (target - commission budget) - net allocated. */
 export function netBudgetRemainingKobo(item: ItemPricingSnapshot): Kobo {
   return Math.max(
-    item.priceKobo -
-      item.netAllocatedKobo -
-      (item.pricingVersion >= COMMISSION_PRICING_VERSION ? 0 : 0),
+    effectiveTargetKobo(item) -
+      item.commissionBudgetKobo -
+      item.netAllocatedKobo,
     0,
   );
 }
@@ -144,16 +161,18 @@ export function commissionBudgetRemainingKobo(item: ItemPricingSnapshot): Kobo {
 }
 
 /**
- * Allocate a single gross gift `g` against one item's budgets, using the
- * cumulative round-half-up rule so repeated gifts reconcile exactly to the
- * budgets and the final gift consumes the exact remainder.
+ * Allocate a single gross gift `g` against one item's budgets under the
+ * deduction model, using the cumulative round-half-up rule so repeated gifts
+ * reconcile exactly to the budgets and the final gift consumes the exact
+ * remainder with gross = net + commission (DB CHECK-enforced per row).
  *
  * Returns { gross, net, commission } in kobo with gross = net + commission,
- * net <= netBudgetRemaining, commission <= commissionBudgetRemaining,
- * and (net + commission) <= grossRemaining.
+ * commission <= commissionBudgetRemaining and net <= netBudgetRemaining.
  *
- * `priorGrossAllocated` / `priorNetAllocated` / `priorCommissionAllocated` are
- * this item's already-allocated totals from previous gifts in this pricing epoch.
+ * `priorGrossAllocatedKobo` / `priorNetAllocatedKobo` / `priorCommissionAllocatedKobo`
+ * are this item's already-allocated totals. The proportional rule is era-relative:
+ * commission accrues on the gross raised since the exempt legacy baseline, so a
+ * migrated item's historical gifts are never re-charged.
  */
 export function allocateGiftToItem(args: {
   grossGiftKobo: Kobo;
@@ -170,8 +189,9 @@ export function allocateGiftToItem(args: {
   const gross = Math.max(Math.min(grossGiftKobo, grossRemaining), 0);
   if (gross <= 0) return { gross: 0, net: 0, commission: 0 };
 
-  // For legacy items (pricing_version 1, no commission budget), the whole gross
-  // is net and commission is 0 — preserves historical allocation exactly.
+  // Legacy and retired-markup rows (pricing_version < 3, or no budget): the
+  // whole gross is net and commission is 0 — preserves historical allocation
+  // exactly until migrate-pricing rewires the row to the deduction model.
   if (
     item.pricingVersion < COMMISSION_PRICING_VERSION ||
     item.commissionBudgetKobo <= 0
@@ -184,38 +204,45 @@ export function allocateGiftToItem(args: {
     item.commissionBudgetKobo - args.priorCommissionAllocatedKobo,
     0,
   );
+  // Creator's remaining share: whatever gross room is left after the remaining
+  // commission budget. Deriving net from gross this way keeps gross = net +
+  // commission exact on every row, including legacy-baseline items (the prior
+  // markup rule returned net = price - priorNet here, which could breach it).
   const netBudgetRemaining = Math.max(
-    item.priceKobo - args.priorNetAllocatedKobo,
+    grossBudget - commissionBudgetRemaining,
     0,
   );
 
   // If this gift finishes the item's gross budget, consume exact remainders so
   // net + commission reconcile to the budgets with no residue.
   if (gross >= grossBudget) {
-    return {
-      gross: grossBudget,
-      net: netBudgetRemaining,
-      commission: commissionBudgetRemaining,
-    };
+    const commission = Math.min(commissionBudgetRemaining, gross);
+    return { gross: grossBudget, net: grossBudget - commission, commission };
   }
 
-  // Cumulative round-half-up against the FULL item budget (not the remainder),
-  // then subtract prior allocations — this is the rule from the handoff:
-  //   commissionDelta = round_half_up((priorGross + g) * C / T) - priorCommission
-  const totalTarget = effectiveTargetKobo(item);
+  // Cumulative round-half-up against the commission-era gross (exempting the
+  // legacy baseline), then subtract prior allocations:
+  //   commissionDelta = round_half_up((priorEraGross + g) * C / eraTarget) - priorCommission
+  const eraGross = Math.max(
+    args.priorGrossAllocatedKobo - item.legacyNetBaselineKobo,
+    0,
+  );
+  const eraTarget = Math.max(
+    effectiveTargetKobo(item) - item.legacyNetBaselineKobo,
+    1,
+  );
   const cumulativeCommission = roundHalfUp(
-    ((args.priorGrossAllocatedKobo + gross) * item.commissionBudgetKobo) /
-      totalTarget,
+    ((eraGross + gross) * item.commissionBudgetKobo) / eraTarget,
   );
   let commission = Math.max(
     cumulativeCommission - args.priorCommissionAllocatedKobo,
     0,
   );
-  // Clamp to the remaining commission budget (rounding can overshoot by 1 kobo).
-  if (commission > commissionBudgetRemaining)
-    commission = commissionBudgetRemaining;
+  // Clamp to the remaining commission budget (rounding can overshoot by 1 kobo)
+  // and to this gift (net can never go negative).
+  commission = Math.min(commission, commissionBudgetRemaining, gross);
   let net = gross - commission;
-  // Clamp net to remaining net budget (defensive; should already hold).
+  // Clamp net to the creator's remaining share (defensive; should already hold).
   if (net > netBudgetRemaining) {
     net = netBudgetRemaining;
     commission = gross - net;
@@ -334,9 +361,10 @@ export function allocatePaymentAcrossItems(args: {
 }
 
 /**
- * Pricing snapshot a newly-created or unfunded-edited item should store.
- * Commission is computed from the original price only (never from a prior
- * funding_target), so repeated edits to an unfunded item never compound.
+ * Pricing snapshot a newly-created or unfunded-edited item should store under
+ * the deduction model: target = price, budget = round(price * bps). Commission
+ * derives from the original price only (never from a prior target), so repeated
+ * edits to an unfunded item never compound.
  */
 export function priceItemForCommission(priceKobo: Kobo): {
   pricingVersion: number;
@@ -362,19 +390,18 @@ export function priceItemForCommission(priceKobo: Kobo): {
     pricingVersion: COMMISSION_PRICING_VERSION,
     commissionRateBps: bps,
     commissionAmountKobo,
-    fundingTargetKobo: computeFundingTargetKobo(
-      priceKobo,
-      commissionAmountKobo,
-    ),
+    fundingTargetKobo: computeFundingTargetKobo(priceKobo),
     legacyNetBaselineKobo: 0,
   };
 }
 
 /**
- * Migration pricing for a legacy item with eligible net funding L already applied.
- *   C = round_half_up(max(P - L, 0) * bps / 10000)
- *   T = P + C
- * Fully funded items (contributed >= price, or funded_at set) keep C = 0, T = price.
+ * Migration pricing for a legacy (version 1) item with exempt gross funding L
+ * already applied:
+ *   C = round_half_up(max(P - L, 0) * bps / 10000)   (deducted from new gifts)
+ *   T = P
+ * Fully funded items (contributed >= price, or funded_at set) keep C = 0, T = P,
+ * pricing_version 1: their settlements are complete and must not be re-charged.
  * Overfunded historical anomalies are preserved (not truncated); callers flag them.
  */
 export function migrateLegacyItemPricing(args: {
@@ -408,8 +435,8 @@ export function migrateLegacyItemPricing(args: {
     };
   }
 
-  // Eligible legacy net L = min(contributed, price) — commission only on the
-  // outstanding original price, never on historical overfunding.
+  // Exempt legacy gross L = min(contributed, price) — commission is deducted
+  // only from gifts raised after activation, never from historical funding.
   const legacyNetBaselineKobo = Math.min(contributedKobo, priceKobo);
   const commissionAmountKobo = computeCommissionBudgetKobo(
     priceKobo,
@@ -420,12 +447,82 @@ export function migrateLegacyItemPricing(args: {
     pricingVersion: COMMISSION_PRICING_VERSION,
     commissionRateBps: bps,
     commissionAmountKobo,
-    fundingTargetKobo: computeFundingTargetKobo(
-      priceKobo,
-      commissionAmountKobo,
-    ),
+    fundingTargetKobo: computeFundingTargetKobo(priceKobo),
     legacyNetBaselineKobo,
     isFullyFunded,
+    isOverfunded,
+  };
+}
+
+/**
+ * Migration pricing for a retired markup (version 2) item being rewired to the
+ * deduction model. Historical markup-era counters are preserved untouched; the
+ * new budget covers only the outstanding amount, so the remaining commission is
+ * exactly 5% of what is still to be raised:
+ *   C_total = commissionCollected + round_half_up(max(P - contributed, 0) * bps / 10000)
+ *   T = P
+ * Items whose gross already reached the item price (they were collected toward
+ * the inflated markup target) are fully funded under the new target: migration
+ * stamps funded_at, reprices the target to P and preserves the counters and
+ * pricing_version exactly (`reachedPrice` tells the script to do so). Rows with
+ * funded_at already set never reach this function — the script skips them.
+ */
+export function migrateMarkupItemPricing(args: {
+  priceKobo: Kobo;
+  contributedKobo: Kobo;
+  /** Current materialized markup budget on the row (naira-era kobo). */
+  currentCommissionAmountKobo: Kobo;
+  commissionCollectedKobo: Kobo;
+  currentRateBps: number;
+}): {
+  pricingVersion: number;
+  commissionRateBps: number;
+  commissionAmountKobo: Kobo;
+  fundingTargetKobo: Kobo;
+  legacyNetBaselineKobo: Kobo;
+  reachedPrice: boolean;
+  isOverfunded: boolean;
+} {
+  const {
+    priceKobo,
+    contributedKobo,
+    currentCommissionAmountKobo,
+    commissionCollectedKobo,
+    currentRateBps,
+  } = args;
+  const reachedPrice = contributedKobo >= priceKobo;
+  const isOverfunded = contributedKobo > priceKobo;
+
+  const bps = wishlistCommissionBps();
+  if (reachedPrice || !isWishlistCommissionEnabled() || bps <= 0) {
+    // The item price is already covered: preserve the markup-era counters,
+    // reprice the displayed target to the item price, and let the script stamp
+    // funded_at under the deduction version (no further commission can accrue
+    // on a funded row, and the allocation gate treats it as fully funded).
+    return {
+      pricingVersion: COMMISSION_PRICING_VERSION,
+      commissionRateBps: currentRateBps,
+      commissionAmountKobo: Math.max(
+        currentCommissionAmountKobo,
+        commissionCollectedKobo,
+      ),
+      fundingTargetKobo: priceKobo,
+      legacyNetBaselineKobo: 0,
+      reachedPrice,
+      isOverfunded,
+    };
+  }
+
+  const outstanding = Math.max(priceKobo - contributedKobo, 0);
+  const commissionAmountKobo =
+    commissionCollectedKobo + roundHalfUp((outstanding * bps) / 10_000);
+  return {
+    pricingVersion: COMMISSION_PRICING_VERSION,
+    commissionRateBps: bps,
+    commissionAmountKobo,
+    fundingTargetKobo: computeFundingTargetKobo(priceKobo),
+    legacyNetBaselineKobo: 0,
+    reachedPrice,
     isOverfunded,
   };
 }

@@ -184,6 +184,19 @@
                     </td>
                   </tr>
                 </table>
+                {{#if showCommission}}
+                <p
+                  style="
+                    font-size: 14px;
+                    line-height: 1.65;
+                    color: #414d46;
+                    margin: 0 0 14px 0;
+                  "
+                >
+                  After the 5% RefreeG commission (&#8358;{{commission}}), you
+                  receive &#8358;{{netAmount}} from this item&rsquo;s gifts.
+                </p>
+                {{/if}}
 
                 <table
                   role="presentation"

@@ -164,9 +164,10 @@ export async function POST(request: NextRequest) {
     data.isInternational = Boolean(data.isInternational);
     // Wishlist commission: fold the quoted commission into RefreeG's provider
     // split share so the creator subaccount receives (gross - commission) = net
-    // directly at settlement. Campaigns leave commission unset (0) and are
-    // byte-for-byte unchanged. The giver's total charge is NOT affected —
-    // commission is carved out of the gross gift, not added on top.
+    // directly at settlement. Under the deduction model the commission is the
+    // 5% carved out of what the creator raises, so the giver's total charge is
+    // NOT affected — it is carved out of the gross gift, not added on top.
+    // Campaigns leave commission unset (0) and are byte-for-byte unchanged.
     const wishlistCommission = wishlistQuote?.commissionTotal || undefined;
     data.commission = wishlistCommission;
 
@@ -278,9 +279,7 @@ export async function POST(request: NextRequest) {
             serviceFee: activeBreakdown.serviceFee,
             quotedProcessorFee: activeBreakdown.providerFee,
             totalCharged: activeBreakdown.totalCharge,
-            pricingVersion: wishlistQuote.parts.some((p) => p.commission > 0)
-              ? 2
-              : 1,
+            pricingVersion: wishlistQuote.pricingVersion ?? 1,
             destinationSnapshot:
               recordedProvider === "paystack"
                 ? (wishlistOwner?.subAccountCode ?? null)

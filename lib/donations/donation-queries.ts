@@ -15,7 +15,7 @@ const RECENT_DAYS = 30;
 export async function listDonationsForCause(causeId: string): Promise<Donor[]> {
   const [rows, crypto] = await Promise.all([
     prisma.donation.findMany({
-      where: { causeId },
+      where: { causeId, status: "completed" },
       select: {
         id: true,
         name: true,

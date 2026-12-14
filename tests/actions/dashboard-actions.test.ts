@@ -261,6 +261,18 @@ describe("dashboard-actions", () => {
       expect(mockPrisma.donation.findMany).not.toHaveBeenCalled();
     });
 
+    it("returns null when caller is unauthenticated or not the cause owner", async () => {
+      (auth as jest.Mock).mockResolvedValueOnce(null);
+      expect(await getCauseAnalytics(validUuid)).toBeNull();
+      expect(mockPrisma.cause.findFirst).not.toHaveBeenCalled();
+
+      mockPrisma.cause.findFirst.mockResolvedValueOnce({
+        userId: "other-user",
+      });
+      expect(await getCauseAnalytics(validUuid)).toBeNull();
+      expect(mockPrisma.donation.findMany).not.toHaveBeenCalled();
+    });
+
     it("returns analytics for a valid cause", async () => {
       mockPrisma.donation.aggregate.mockResolvedValue({
         _sum: { amount: 100 },
@@ -281,11 +293,13 @@ describe("dashboard-actions", () => {
       mockPrisma.donation.count
         .mockResolvedValueOnce(0)
         .mockResolvedValueOnce(1);
-      mockPrisma.cause.findFirst.mockResolvedValue({
-        goal: 1000,
-        shared: 10,
-        createdAt: new Date("2024-01-01T00:00:00.000Z"),
-      });
+      mockPrisma.cause.findFirst
+        .mockResolvedValueOnce({ userId: "user-1" })
+        .mockResolvedValueOnce({
+          goal: 1000,
+          shared: 10,
+          createdAt: new Date("2024-01-01T00:00:00.000Z"),
+        });
 
       const result = await getCauseAnalytics(validUuid);
 

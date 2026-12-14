@@ -217,3 +217,25 @@ export interface KycStatusCount {
   status: string;
   count: number;
 }
+
+export interface DiditSessionParams {
+  userId: string;
+  callbackUrl: string;
+  forceNew?: boolean;
+  fallbackName?: string | null;
+  sourceNote?: string;
+}
+
+export type DiditSessionResult =
+  | {
+      ok: true;
+      sessionId: string;
+      sessionToken: string;
+      url: string;
+      resumed: boolean;
+    }
+  | {
+      ok: false;
+      statusCode: number;
+      error: string;
+    };
