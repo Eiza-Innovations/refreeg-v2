@@ -186,7 +186,9 @@ describe("toggleCommentLikeCore", () => {
         count: jest.fn().mockResolvedValue(1),
       },
     };
-    mockTransaction.mockImplementationOnce(async (cb: (tx: typeof txAdd) => unknown) => cb(txAdd));
+    mockTransaction.mockImplementationOnce(
+      async (cb: (tx: typeof txAdd) => unknown) => cb(txAdd),
+    );
 
     const liked = await toggleCommentLikeCore("comment-1", "user-1");
     expect(liked).toEqual({ liked: true, likes_count: 1 });
@@ -200,7 +202,9 @@ describe("toggleCommentLikeCore", () => {
         count: jest.fn().mockResolvedValue(0),
       },
     };
-    mockTransaction.mockImplementationOnce(async (cb: (tx: typeof txRemove) => unknown) => cb(txRemove));
+    mockTransaction.mockImplementationOnce(
+      async (cb: (tx: typeof txRemove) => unknown) => cb(txRemove),
+    );
 
     const unliked = await toggleCommentLikeCore("comment-1", "user-1");
     expect(unliked).toEqual({ liked: false, likes_count: 0 });

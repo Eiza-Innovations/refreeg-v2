@@ -1,3 +1,7 @@
+-- DropForeignKey
+ALTER TABLE "comments" DROP CONSTRAINT "comments_cause_id_fkey";
+ALTER TABLE "comments" DROP CONSTRAINT "comments_user_id_fkey";
+
 -- AlterTable: allow guest/anonymous donor comments, link to donations, cascade parent replies
 ALTER TABLE "comments"
   ALTER COLUMN "user_id" DROP NOT NULL,
@@ -22,6 +26,14 @@ CREATE INDEX "idx_comment_likes_comment_id" ON "comment_likes"("comment_id");
 CREATE INDEX "idx_comment_likes_user_id" ON "comment_likes"("user_id");
 
 -- AddForeignKey
+ALTER TABLE "comments"
+  ADD CONSTRAINT "comments_cause_id_fkey"
+  FOREIGN KEY ("cause_id") REFERENCES "causes"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "comments"
+  ADD CONSTRAINT "comments_user_id_fkey"
+  FOREIGN KEY ("user_id") REFERENCES "profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
 ALTER TABLE "comments"
   ADD CONSTRAINT "comments_donation_id_fkey"
   FOREIGN KEY ("donation_id") REFERENCES "donations"("id") ON DELETE SET NULL ON UPDATE CASCADE;

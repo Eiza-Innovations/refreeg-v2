@@ -171,6 +171,3 @@ export interface CommentActionsBarProps {
   onEdit: () => void;
   onDelete: () => void;
 }
-
-
-

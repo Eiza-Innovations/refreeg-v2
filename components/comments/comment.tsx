@@ -44,17 +44,22 @@ export function CommentComponent({
   const [likedByMe, setLikedByMe] = useState(Boolean(comment.liked_by_me));
 
   const isCause = entityType === "cause";
-  const isOwner = Boolean(currentUserId && displayedComment.user_id === currentUserId);
+  const isOwner = Boolean(
+    currentUserId && displayedComment.user_id === currentUserId,
+  );
   const isCreator = Boolean(
     displayedComment.is_creator ||
-      (causeOwnerId && displayedComment.user_id === causeOwnerId),
+    (causeOwnerId && displayedComment.user_id === causeOwnerId),
   );
   const authorName =
-    displayedComment.user.full_name || displayedComment.author_name || "Anonymous";
+    displayedComment.user.full_name ||
+    displayedComment.author_name ||
+    "Anonymous";
   const profileHref = displayedComment.user.username
     ? `/${displayedComment.user.username}`
     : null;
-  const canReply = Boolean(currentUserId) && !displayedComment.id.startsWith("signer-");
+  const canReply =
+    Boolean(currentUserId) && !displayedComment.id.startsWith("signer-");
 
   const repliesQuery = useCommentReplies(
     displayedComment.id,
@@ -123,7 +128,11 @@ export function CommentComponent({
   const replies = repliesQuery.data ?? [];
 
   return (
-    <div className={isReply ? "pt-3" : "border-b border-hairline pb-5 last:border-b-0"}>
+    <div
+      className={
+        isReply ? "pt-3" : "border-b border-hairline pb-5 last:border-b-0"
+      }
+    >
       <div className="flex gap-3">
         <CommentAvatar
           name={authorName}
@@ -142,7 +151,9 @@ export function CommentComponent({
                 {authorName}
               </Link>
             ) : (
-              <Span className="text-sm font-semibold text-ink">{authorName}</Span>
+              <Span className="text-sm font-semibold text-ink">
+                {authorName}
+              </Span>
             )}
 
             {displayedComment.is_donor && (
@@ -251,7 +262,9 @@ export function CommentComponent({
                   entityType,
                 );
                 queryClient.setQueryData<Comment[]>(key, (current) =>
-                  current?.map((r) => (r.id === updatedReply.id ? updatedReply : r)),
+                  current?.map((r) =>
+                    r.id === updatedReply.id ? updatedReply : r,
+                  ),
                 );
               }}
               onCommentDeleted={(deletedId) => {

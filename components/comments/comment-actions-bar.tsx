@@ -37,7 +37,9 @@ export function CommentActionsBar({
           aria-pressed={likedByMe}
           title={isSignedIn ? "Heart comment" : "Sign in to heart"}
           className={`h-7 gap-1.5 rounded-md px-2 text-xs hover:bg-warm-neutral ${
-            likedByMe ? "text-rust hover:text-rust" : "text-ink/60 hover:text-rust"
+            likedByMe
+              ? "text-rust hover:text-rust"
+              : "text-ink/60 hover:text-rust"
           }`}
         >
           <Heart

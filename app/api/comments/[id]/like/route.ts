@@ -17,19 +17,13 @@ export async function POST(
 
   const { id } = await params;
   if (!isUuid(id)) {
-    return NextResponse.json(
-      { error: "Invalid comment id" },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Invalid comment id" }, { status: 400 });
   }
 
   try {
     const result = await toggleCommentLike(id, session.user.id);
     if (!result) {
-      return NextResponse.json(
-        { error: "Comment not found" },
-        { status: 404 },
-      );
+      return NextResponse.json({ error: "Comment not found" }, { status: 404 });
     }
     return NextResponse.json(result, { status: 200 });
   } catch (error) {

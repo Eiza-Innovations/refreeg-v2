@@ -43,7 +43,9 @@ export function useCommentReplies(
     enabled,
     queryFn: async () => {
       const params = new URLSearchParams({ parentId, entityType });
-      const response = await fetch(`/api/comments/replies?${params.toString()}`);
+      const response = await fetch(
+        `/api/comments/replies?${params.toString()}`,
+      );
       return parseJsonOrThrow<Comment[]>(response, "Failed to load replies");
     },
   });

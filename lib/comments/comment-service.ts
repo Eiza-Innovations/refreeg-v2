@@ -40,9 +40,7 @@ export async function enrichCauseComments(
   const commentIds = rows.map((row) => row.id);
   const authorUserIds = Array.from(
     new Set(
-      rows
-        .map((row) => row.user_id)
-        .filter((id): id is string => Boolean(id)),
+      rows.map((row) => row.user_id).filter((id): id is string => Boolean(id)),
     ),
   );
 

@@ -11,10 +11,7 @@ export async function GET(request: Request) {
   const entityType = searchParams.get("entityType");
 
   if (!parentId) {
-    return NextResponse.json(
-      { error: "parentId required" },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "parentId required" }, { status: 400 });
   }
 
   try {

@@ -96,7 +96,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const created = await createComment(causeId, userId, cleanContent, parentId);
+    const created = await createComment(
+      causeId,
+      userId,
+      cleanContent,
+      parentId,
+    );
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
     console.error("Failed to create comment:", error);
