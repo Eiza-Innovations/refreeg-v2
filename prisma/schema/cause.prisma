@@ -96,6 +96,7 @@ model Donation {
   payment_provider   String?   @default("paystack") @db.VarChar
   cause              Cause     @relation(fields: [causeId], references: [id])
   user               User?     @relation(fields: [userId], references: [id])
+  comment            comments?
 
   @@index([causeId], map: "idx_donations_cause_id")
   @@index([userId], map: "idx_donations_user_id")
@@ -235,20 +236,40 @@ model cause_shares {
 }
 
 model comments {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  cause_id   String   @db.Uuid
-  user_id    String   @db.Uuid
-  content    String
-  parent_id  String?  @db.Uuid
-  created_at DateTime @default(now()) @db.Timestamptz(6)
-  updated_at DateTime @default(now()) @db.Timestamptz(6)
-  is_edited  Boolean? @default(false)
-  cause      Cause    @relation(fields: [cause_id], references: [id])
-  user       User     @relation(fields: [user_id], references: [id])
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cause_id    String          @db.Uuid
+  user_id     String?         @db.Uuid
+  author_name String?         @db.VarChar(120)
+  donation_id String?         @unique(map: "uniq_comments_donation_id") @db.Uuid
+  content     String
+  parent_id   String?         @db.Uuid
+  created_at  DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime        @default(now()) @db.Timestamptz(6)
+  is_edited   Boolean?        @default(false)
+  cause       Cause           @relation(fields: [cause_id], references: [id], onDelete: Cascade)
+  user        User?           @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  donation    Donation?       @relation(fields: [donation_id], references: [id], onDelete: SetNull)
+  parent      comments?       @relation("CommentReplies", fields: [parent_id], references: [id], onDelete: Cascade)
+  replies     comments[]      @relation("CommentReplies")
+  likes       comment_likes[]
 
   @@index([cause_id], map: "idx_comments_cause_id")
+  @@index([cause_id, parent_id, created_at(sort: Desc)], map: "idx_comments_cause_parent_created")
   @@index([parent_id], map: "idx_comments_parent_id")
   @@index([user_id], map: "idx_comments_user_id")
+}
+
+model comment_likes {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  comment_id String   @db.Uuid
+  user_id    String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  comment    comments @relation(fields: [comment_id], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([comment_id, user_id], map: "uniq_comment_likes_comment_user")
+  @@index([comment_id], map: "idx_comment_likes_comment_id")
+  @@index([user_id], map: "idx_comment_likes_user_id")
 }
 
 model crypto_donations {

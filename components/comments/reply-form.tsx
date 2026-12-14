@@ -1,94 +1,112 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { FieldError } from "@/components/ui/field-error";
+import { useValidator } from "@/hooks/use-validator";
+import { useCreateCommentMutation } from "@/hooks/use-comments";
+import {
+  COMMENT_MAX_LENGTH,
+  commentSchema,
+  type CommentFormValues,
+} from "@/lib/schemas/comment.schema";
+import type { ReplyFormProps } from "@/types/comment-types";
 
 export function ReplyForm({
   causeId,
   parentId,
   onReplyAdded,
-  entityType,
-}: {
-  causeId: string;
-  parentId: string;
-  onReplyAdded: (reply: any) => void;
-  entityType?: "cause" | "petition";
-}) {
-  const [content, setContent] = useState("");
-  const [isReplying, setIsReplying] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  onCancel,
+  initialMention,
+  entityType = "cause",
+  autoOpen = false,
+}: ReplyFormProps) {
+  const [form, setForm] = useState<CommentFormValues>({
+    content: initialMention ? `@${initialMention} ` : "",
+  });
+  const [isReplying, setIsReplying] = useState(autoOpen);
+  const { errors, validate, clearError } = useValidator({
+    store: form,
+    schema: commentSchema,
+  });
+  const createMutation = useCreateCommentMutation();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!content.trim()) return;
-
-    setIsSubmitting(true);
-    try {
-      const response = await fetch("/api/comments", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          causeId,
-          parentId,
-          content,
-          entityType,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to post reply");
+  useEffect(() => {
+    if (autoOpen) {
+      setIsReplying(true);
+      if (initialMention) {
+        setForm({ content: `@${initialMention} ` });
       }
-
-      const newReply = await response.json();
-      onReplyAdded(newReply);
-      setContent("");
-      setIsReplying(false);
-    } catch (error) {
-      console.error("Failed to post reply:", error);
-    } finally {
-      setIsSubmitting(false);
     }
+  }, [autoOpen, initialMention]);
+
+  const setFormFields = <K extends keyof CommentFormValues>(
+    key: K,
+    value: CommentFormValues[K],
+  ) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    clearError(key);
+    if (createMutation.error) createMutation.reset();
   };
 
-  if (!isReplying) {
-    return (
-      <button
-        onClick={() => setIsReplying(true)}
-        className="text-sm text-muted-foreground hover:text-green-600 transition-colors duration-200"
-      >
-        Reply
-      </button>
+  const handleClose = () => {
+    setIsReplying(false);
+    setForm({ content: "" });
+    onCancel?.();
+  };
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!validate()) return;
+    if (createMutation.isPending) return;
+
+    createMutation.mutate(
+      {
+        causeId,
+        parentId,
+        content: form.content.trim(),
+        entityType,
+      },
+      {
+        onSuccess: (created) => {
+          onReplyAdded(created);
+          setForm({ content: "" });
+          setIsReplying(false);
+        },
+      },
     );
-  }
+  };
+
+  if (!isReplying) return null;
 
   return (
-    <form onSubmit={handleSubmit} className="mt-2 space-y-2">
+    <form onSubmit={handleSubmit} className="mt-3 space-y-2">
       <Textarea
-        placeholder="Write your reply..."
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
+        placeholder="Write a reply..."
+        value={form.content}
+        onChange={(event) => setFormFields("content", event.target.value)}
         rows={2}
-        className="resize-none"
+        maxLength={COMMENT_MAX_LENGTH}
+        className="resize-none bg-surface text-sm"
         autoFocus
       />
-      <div className="flex gap-2">
+      <FieldError message={errors.content ?? createMutation.error?.message} />
+      <div className="flex items-center gap-2">
         <Button
           type="submit"
           variant="ink"
           size="sm"
-          disabled={isSubmitting || !content.trim()}
+          disabled={createMutation.isPending || !form.content.trim()}
         >
-          {isSubmitting ? "Posting..." : "Post Reply"}
+          {createMutation.isPending ? "Posting..." : "Post Reply"}
         </Button>
         <Button
           type="button"
           variant="surface"
           size="sm"
-          onClick={() => setIsReplying(false)}
-          disabled={isSubmitting}
+          onClick={handleClose}
+          disabled={createMutation.isPending}
         >
           Cancel
         </Button>

@@ -17,6 +17,13 @@ jest.mock("@/lib/prisma", () => ({
     cause: {
       findUnique: jest.fn(),
     },
+    donation: {
+      findMany: jest.fn(),
+    },
+    comment_likes: {
+      groupBy: jest.fn(),
+      findMany: jest.fn(),
+    },
   },
 }));
 
@@ -57,6 +64,8 @@ const mockPrisma = prisma as unknown as {
   };
   events: { findFirst: jest.Mock };
   cause: { findUnique: jest.Mock };
+  donation: { findMany: jest.Mock };
+  comment_likes: { groupBy: jest.Mock; findMany: jest.Mock };
 };
 
 const commentRecord = {
@@ -82,6 +91,10 @@ describe("comment-actions", () => {
     (sendNewCommentEmail as jest.Mock).mockResolvedValue({ success: true });
     mockPrisma.events.findFirst.mockResolvedValue(null);
     mockPrisma.cause.findUnique.mockResolvedValue(null);
+    mockPrisma.donation.findMany.mockResolvedValue([]);
+    mockPrisma.comment_likes.groupBy.mockResolvedValue([]);
+    mockPrisma.comment_likes.findMany.mockResolvedValue([]);
+    mockPrisma.comments.groupBy.mockResolvedValue([]);
   });
 
   describe("createComment", () => {
