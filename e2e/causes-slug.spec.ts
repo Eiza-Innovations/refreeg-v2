@@ -22,9 +22,7 @@ async function loadApprovedCause() {
   }
 }
 
-test.describe("Campaign slug URLs", () => {
-  test.describe.configure({ mode: "serial" });
-
+test.describe("Campaign listing links", () => {
   test("listing cards link to slug paths, not UUIDs", async ({ page }) => {
     await page.goto("/causes", {
       waitUntil: "domcontentloaded",
@@ -48,7 +46,9 @@ test.describe("Campaign slug URLs", () => {
       expect(segment).not.toMatch(UUID_RE);
     }
   });
+});
 
+test.describe("Campaign UUID redirects", () => {
   test("slug URL loads the campaign and UUID URL redirects to it", async ({
     page,
   }) => {
