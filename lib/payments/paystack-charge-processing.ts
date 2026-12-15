@@ -166,6 +166,13 @@ export async function processSuccessfulCharge(
     }
   }
 
+  if (
+    String(meta.purpose) === "card_setup" ||
+    String(meta.cause_id) === "card_setup"
+  ) {
+    return { ok: true, reason: "card_setup_verified" };
+  }
+
   const donationMeta = meta.cause_id
     ? meta
     : (await findPaystackIntentMetadata(reference))?.metadata;

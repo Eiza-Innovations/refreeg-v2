@@ -1,8 +1,10 @@
 import { auth } from "@/lib/auth/auth";
 import { cache } from "react";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { loadCauseAnalytics } from "@/lib/causes/cause-analytics";
 import { wishlistGiftDonorFilter } from "@/lib/wishlist/giving";
+import { countDonorsByCause } from "@/lib/donations/donor-counts";
 import {
   cryptoDonorIds,
   cryptoGivingTotals,
@@ -14,8 +16,37 @@ import {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const safeCreatorCauseSelect = {
+  id: true,
+  userId: true,
+  title: true,
+  slug: true,
+  description: true,
+  category: true,
+  goal: true,
+  raised: true,
+  shared: true,
+  status: true,
+  rejectionReason: true,
+  image: true,
+  daysActive: true,
+  start_date: true,
+  end_date: true,
+  createdAt: true,
+  updatedAt: true,
+  summary: true,
+  location: true,
+  compliance_paused: true,
+  paused: true,
+  verified_status: true,
+} satisfies Prisma.CauseSelect;
+
 const loadUserCauses = cache((userId: string) =>
-  prisma.cause.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }),
+  prisma.cause.findMany({
+    where: { userId, deleted_at: null },
+    select: safeCreatorCauseSelect,
+    orderBy: { createdAt: "desc" },
+  }),
 );
 
 const loadUserCausesWithRaised = cache(async (userId: string) => {
@@ -287,13 +318,14 @@ export async function getDonationTrends(userId: string, days?: number) {
 
 export async function getUserCauses(userId: string, status?: string) {
   try {
-    const whereClause: any = { userId };
+    const whereClause: Prisma.CauseWhereInput = { userId, deleted_at: null };
     if (status && status !== "all") {
       whereClause.status = status;
     }
 
     const causes = await prisma.cause.findMany({
       where: whereClause,
+      select: safeCreatorCauseSelect,
       orderBy: { createdAt: "desc" },
     });
 
@@ -310,9 +342,24 @@ export async function getUserCausesWithStats(userId: string) {
 
     if (causes.length === 0) return [];
 
+    const causeIds = causes.map((c) => c.id);
+    const [donorsByCause, pendingEdits] = await Promise.all([
+      countDonorsByCause(causeIds),
+      prisma.cause_edits.findMany({
+        where: { original_cause_id: { in: causeIds }, status: "pending" },
+        select: { original_cause_id: true },
+      }),
+    ]);
+
+    const pendingEditIds = new Set(
+      pendingEdits.map((row) => row.original_cause_id),
+    );
+
     return causes.map((cause) => ({
       ...cause,
       raised: raisedByCause[cause.id] || 0,
+      donorsCount: donorsByCause[cause.id] || 0,
+      hasPendingEdit: pendingEditIds.has(cause.id),
     }));
   } catch (error) {
     console.error("Error fetching user causes with stats:", error);
@@ -341,8 +388,8 @@ export async function getCauseAnalytics(causeId: string) {
   if (!session?.user?.id || !UUID_REGEX.test(causeId)) return null;
 
   try {
-    const cause = await prisma.cause.findUnique({
-      where: { id: causeId },
+    const cause = await prisma.cause.findFirst({
+      where: { id: causeId, deleted_at: null },
       select: { userId: true },
     });
 

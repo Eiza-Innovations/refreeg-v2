@@ -148,7 +148,7 @@ exports[`PUT mobile cause rejects {"endDate":"nope"} 1`] = `
 exports[`PUT mobile cause rejects {"goal":-1} 1`] = `
 {
   "body": {
-    "error": "Goal must be a positive number",
+    "error": "Goal must be at least ₦100",
     "success": false,
   },
   "status": 400,

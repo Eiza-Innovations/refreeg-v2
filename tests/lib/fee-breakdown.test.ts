@@ -4,6 +4,8 @@
 import {
   calculatePaymentBreakdown,
   isLocalOnlyPaystackChannel,
+  MAX_MOBILE_TIP_AMOUNT_NAIRA,
+  parseMobileTipAmount,
   PAYSTACK_INTERNATIONAL_CHANNELS,
   PAYSTACK_LOCAL_CHANNELS,
   resolveFlutterwaveFeeBearer,
@@ -337,5 +339,17 @@ describe("Flutterwave customer-borne fees", () => {
 
     expect(split.totalCharge).toBe(1_010_000);
     expect(split.providerSplitCharge).toBe(10_000);
+  });
+
+  it("parseMobileTipAmount handles valid, empty, and invalid tip values", () => {
+    expect(parseMobileTipAmount(undefined)).toEqual({ value: 0 });
+    expect(parseMobileTipAmount("")).toEqual({ value: 0 });
+    expect(parseMobileTipAmount(" 250.555 ")).toEqual({ value: 250.56 });
+    expect(parseMobileTipAmount(true)).toEqual({ error: "Invalid tip amount" });
+    expect("error" in parseMobileTipAmount(-1)).toBe(true);
+    expect(
+      "error" in parseMobileTipAmount(MAX_MOBILE_TIP_AMOUNT_NAIRA + 1),
+    ).toBe(true);
+    expect("error" in parseMobileTipAmount("not-a-number")).toBe(true);
   });
 });

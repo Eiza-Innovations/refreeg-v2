@@ -13,6 +13,7 @@ import Paystack from "@/services/paystack";
 import {
   calculatePaymentBreakdown,
   isLocalOnlyPaystackChannel,
+  parseMobileTipAmount,
 } from "@/lib/payments/fee-breakdown";
 import {
   decodeStoreReviewDemoReference,
@@ -242,9 +243,13 @@ export async function POST(request: NextRequest) {
       causeSubAccountCode = cause.user?.subAccountCode?.trim() || null;
     }
 
-    const tipAmount = isCardSetup ? 0 : Number(data.tipAmount ?? 0);
-    if (!Number.isFinite(tipAmount) || tipAmount < 0) {
-      return apiError("Invalid tip amount", 400);
+    let tipAmount = 0;
+    if (!isCardSetup) {
+      const parsedTip = parseMobileTipAmount(data.tipAmount ?? data.tip_amount);
+      if ("error" in parsedTip) {
+        return apiError(parsedTip.error, 400);
+      }
+      tipAmount = parsedTip.value;
     }
     const channel =
       typeof data.channel === "string" && data.channel

@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { listCommentsForCause } from "@/actions/causes/comment-actions";
 import { listApprovedProofUpdates } from "@/lib/causes/proof-updates";
+import { countDonorsByCause } from "@/lib/donations/donor-counts";
 import { prisma } from "@/lib/prisma";
 import type { MobileCauseRow } from "@/types/mobile-cause-types";
 
@@ -78,15 +79,19 @@ async function sumPledged(causeId: string) {
 /** The campaign screen payload in the mobile app's snake_case shape. */
 export async function buildMobileCauseDetail(cause: MobileCauseRow) {
   // A failing side panel must not take the whole campaign screen down.
-  const [donorsPage, comments, proofUpdates, pledged] = await Promise.all([
-    listMobileDonorsPage(cause.id, 50, 0).catch(() => ({
-      donors: [],
-      total: 0,
-    })),
-    listCommentsForCause(cause.id, undefined, cause.userId).catch(() => []),
-    listApprovedProofUpdates(cause.id).catch(() => []),
-    sumPledged(cause.id).catch(() => 0),
-  ]);
+  const [donorsPage, donorsCount, comments, proofUpdates, pledged] =
+    await Promise.all([
+      listMobileDonorsPage(cause.id, 50, 0).catch(() => ({
+        donors: [],
+        total: 0,
+      })),
+      countDonorsByCause([cause.id])
+        .then((counts) => counts[cause.id] ?? 0)
+        .catch(() => 0),
+      listCommentsForCause(cause.id, undefined, cause.userId).catch(() => []),
+      listApprovedProofUpdates(cause.id).catch(() => []),
+      sumPledged(cause.id).catch(() => 0),
+    ]);
 
   return {
     id: cause.id,
@@ -97,6 +102,7 @@ export async function buildMobileCauseDetail(cause: MobileCauseRow) {
     category: cause.category,
     goal: Number(cause.goal ?? 0),
     raised: Number(cause.raised ?? 0),
+    donors_count: donorsCount,
     shared: Number(cause.shared ?? 0),
     status: cause.status,
     rejection_reason: cause.rejectionReason,
@@ -127,7 +133,6 @@ export async function buildMobileCauseDetail(cause: MobileCauseRow) {
     location: cause.location || null,
     faqs: cause.faqs || [],
     pledged,
-    donors_count: donorsPage.total,
     donors: donorsPage.donors,
     comments,
     proof_updates: proofUpdates,

@@ -23,6 +23,7 @@ export interface Cause {
   category: string;
   goal: number;
   raised: number;
+  donors_count?: number;
   status: CauseStatus;
   rejection_reason: string | null;
   created_at: string;

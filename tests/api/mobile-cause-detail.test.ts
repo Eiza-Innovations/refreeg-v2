@@ -4,7 +4,11 @@
 import { NextRequest } from "next/server";
 import { DELETE, GET, PUT } from "@/app/api/mobile/causes/[id]/route";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
-import { removeCause } from "@/lib/causes/remove-cause";
+import {
+  CauseDeleteBlockedError,
+  removeCause,
+} from "@/lib/causes/remove-cause";
+import { countDonorsByCause } from "@/lib/donations/donor-counts";
 import { getBlockedUserIds } from "@/lib/moderation/moderation-service";
 import { listCommentsForCause } from "@/actions/causes/comment-actions";
 import { prisma } from "@/lib/prisma";
@@ -12,7 +16,13 @@ import { prisma } from "@/lib/prisma";
 jest.mock("@/lib/auth/mobile-auth", () => ({
   authenticateMobileRequest: jest.fn(),
 }));
-jest.mock("@/lib/causes/remove-cause", () => ({ removeCause: jest.fn() }));
+jest.mock("@/lib/donations/donor-counts", () => ({
+  countDonorsByCause: jest.fn(),
+}));
+jest.mock("@/lib/causes/remove-cause", () => {
+  class CauseDeleteBlockedError extends Error {}
+  return { CauseDeleteBlockedError, removeCause: jest.fn() };
+});
 jest.mock("@/lib/moderation/moderation-service", () => ({
   getBlockedUserIds: jest.fn(),
 }));
@@ -98,6 +108,7 @@ beforeEach(() => {
     },
   ]);
   db.donation.count.mockResolvedValue(1);
+  (countDonorsByCause as jest.Mock).mockResolvedValue({ [id]: 1 });
   db.pledges.aggregate.mockResolvedValue({ _sum: { amount: "75" } });
   db.campaign_follows.findFirst.mockResolvedValue(null);
   db.cause_edits.findFirst.mockResolvedValue(null);
@@ -220,5 +231,15 @@ describe("DELETE mobile cause", () => {
     auth.mockResolvedValue({ user: { id: "owner" } });
     expect((await DELETE(request("DELETE"), params)).status).toBe(200);
     expect(removeCause).toHaveBeenCalledWith(id);
+  });
+
+  it("returns 409 when cause deletion is blocked", async () => {
+    auth.mockResolvedValue({ user: { id: "owner" } });
+    (removeCause as jest.Mock).mockRejectedValueOnce(
+      new CauseDeleteBlockedError("Cannot delete a cause with donations"),
+    );
+
+    const response = await DELETE(request("DELETE"), params);
+    expect(response.status).toBe(409);
   });
 });

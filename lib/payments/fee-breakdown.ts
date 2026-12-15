@@ -42,8 +42,37 @@ export function isLocalOnlyPaystackChannel(channel?: unknown): boolean {
   return PAYSTACK_LOCAL_ONLY_MOBILE_CHANNELS.has(channel.trim().toLowerCase());
 }
 
+export const MAX_MOBILE_TIP_AMOUNT_NAIRA = 1_000_000;
+
 export function parseBooleanMeta(value: unknown): boolean {
   return value === true || String(value).trim().toLowerCase() === "true";
+}
+
+/**
+ * Validates optional user tip amounts from mobile payment payloads.
+ * Rejects booleans, non-numeric strings, negatives, and excessive tips.
+ */
+export function parseMobileTipAmount(
+  raw: unknown,
+): { value: number } | { error: string } {
+  if (raw === undefined || raw === null || raw === "") {
+    return { value: 0 };
+  }
+  if (typeof raw === "boolean") {
+    return { error: "Invalid tip amount" };
+  }
+  const num =
+    typeof raw === "number"
+      ? raw
+      : typeof raw === "string" && raw.trim() !== ""
+        ? Number(raw.trim())
+        : Number.NaN;
+  if (!Number.isFinite(num) || num < 0 || num > MAX_MOBILE_TIP_AMOUNT_NAIRA) {
+    return {
+      error: `Tip amount must be between ₦0 and ₦${MAX_MOBILE_TIP_AMOUNT_NAIRA.toLocaleString()}`,
+    };
+  }
+  return { value: Math.round(num * 100) / 100 };
 }
 
 /**
