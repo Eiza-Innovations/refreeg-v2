@@ -75,6 +75,7 @@ model User {
   cause_shares                cause_shares[]
   causes                      Cause[]
   comments                    comments[]
+  comment_likes               comment_likes[]
   crypto_donations            crypto_donations[]
   donations                   Donation[]
   petition_comments           petition_comments[]

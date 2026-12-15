@@ -2,6 +2,7 @@ import "server-only";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { DISCOVER_CACHE_TAG } from "@/lib/causes/discover-constants";
 import { invalidateMobileCachePrefix } from "@/lib/api/mobile-cache";
+import { createCommentFromDonation } from "@/lib/comments/donation-comment";
 import { notifyFollowersOfFunding } from "@/lib/donations/follower-milestones";
 import { mapDonation } from "@/lib/donations/map-donation";
 import { sendCauseDonationEmails } from "@/lib/payments/cause-donation-emails";
@@ -65,6 +66,20 @@ export async function runDonationEffects(created: CreatedDonation) {
       prisma.pledges.updateMany({
         where: { cause_id: causeId, email: donorEmail, status: "pending" },
         data: { status: "fulfilled" },
+      }),
+    );
+  }
+
+  if (created.donorMessage?.trim()) {
+    await attempt("Error creating donor comment", () =>
+      createCommentFromDonation({
+        donationId: donation.id,
+        causeId,
+        userId,
+        donorName: created.donorName,
+        message: created.donorMessage,
+        isAnonymous: created.isAnonymous,
+        createdAt: donation.createdAt ?? undefined,
       }),
     );
   }

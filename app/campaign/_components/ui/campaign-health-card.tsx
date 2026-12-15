@@ -87,10 +87,10 @@ export function CampaignHealthCard({
               <div className="border-t border-hairline pt-3">
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="sm"
+                  variant="bare"
+                  size="bare"
                   onClick={() => setShowAllDonorsModal(true)}
-                  className="h-auto w-full justify-between px-0 py-0 text-xs font-semibold text-forest hover:bg-transparent hover:opacity-80"
+                  className="w-full justify-between text-xs font-semibold text-forest hover:text-forest/80"
                 >
                   View all donors ({recentDonors.length})
                   <ChevronRight className="h-4 w-4" />

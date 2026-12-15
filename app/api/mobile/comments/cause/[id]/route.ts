@@ -9,6 +9,11 @@ import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
 import { createComment } from "@/actions/causes/comment-actions";
+import {
+  COMMENT_USER_SELECT,
+  enrichCauseComments,
+} from "@/lib/comments/comment-service";
+import { rankCommentsForFeed } from "@/lib/comments/rank-comments";
 import { getBlockedUserIds } from "@/lib/moderation/moderation-service";
 
 export async function OPTIONS() {
@@ -32,26 +37,31 @@ export async function GET(
     const offset = Math.max(isNaN(rawOffset) ? 0 : rawOffset, 0);
 
     let blockedUserIds: string[] = [];
+    let currentUserId: string | null = null;
     if (request.headers.get("authorization")) {
       const authResult = await authenticateMobileRequest(request);
       if (authResult.errorResponse) return authResult.errorResponse;
-      blockedUserIds = await getBlockedUserIds(authResult.user!.id);
+      currentUserId = authResult.user!.id;
+      blockedUserIds = await getBlockedUserIds(currentUserId);
     }
 
     const causeExists = await prisma.cause.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, userId: true },
     });
     if (!causeExists) {
       return apiError("Cause not found", 404);
     }
 
+    const blockedFilter =
+      blockedUserIds.length > 0
+        ? { OR: [{ user_id: null }, { user_id: { notIn: blockedUserIds } }] }
+        : {};
+
     const whereClause = {
       cause_id: id,
       parent_id: null,
-      ...(blockedUserIds.length > 0
-        ? { user_id: { notIn: blockedUserIds } }
-        : {}),
+      ...blockedFilter,
     };
 
     const [topLevelComments, total] = await Promise.all([
@@ -61,14 +71,7 @@ export async function GET(
         skip: offset,
         take: limit,
         include: {
-          user: {
-            select: {
-              id: true,
-              fullName: true,
-              username: true,
-              profilePhoto: true,
-            },
-          },
+          user: { select: COMMENT_USER_SELECT },
         },
       }),
       prisma.comments.count({
@@ -82,36 +85,45 @@ export async function GET(
         ? await prisma.comments.findMany({
             where: {
               parent_id: { in: parentIds },
-              ...(blockedUserIds.length > 0
-                ? { user_id: { notIn: blockedUserIds } }
-                : {}),
+              ...blockedFilter,
             },
             orderBy: { created_at: "asc" },
             include: {
-              user: {
-                select: {
-                  id: true,
-                  fullName: true,
-                  username: true,
-                  profilePhoto: true,
-                },
-              },
+              user: { select: COMMENT_USER_SELECT },
             },
           })
         : [];
 
-    const repliesByParent = new Map<string, typeof repliesList>();
-    for (const reply of repliesList) {
+    const [enrichedParents, enrichedReplies] = await Promise.all([
+      enrichCauseComments(topLevelComments, {
+        causeId: id,
+        causeOwnerId: causeExists.userId,
+        currentUserId,
+      }),
+      enrichCauseComments(repliesList, {
+        causeId: id,
+        causeOwnerId: causeExists.userId,
+        currentUserId,
+      }),
+    ]);
+
+    const repliesByParent = new Map<string, typeof enrichedReplies>();
+    for (const reply of enrichedReplies) {
       if (!reply.parent_id) continue;
       const list = repliesByParent.get(reply.parent_id) ?? [];
       list.push(reply);
       repliesByParent.set(reply.parent_id, list);
     }
 
-    const comments = topLevelComments.map((comment) => ({
-      ...comment,
-      replies: repliesByParent.get(comment.id) ?? [],
-    }));
+    const rankedParents = rankCommentsForFeed(enrichedParents);
+    const comments = rankedParents.map((comment) => {
+      const replies = repliesByParent.get(comment.id) ?? [];
+      return {
+        ...comment,
+        replies_count: replies.length,
+        replies,
+      };
+    });
 
     return apiPaginated(comments, total, limit, offset);
   } catch (error: any) {
