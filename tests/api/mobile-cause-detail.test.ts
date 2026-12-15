@@ -30,7 +30,7 @@ jest.mock("@/lib/prisma", () => ({
   prisma: {
     cause: { findUnique: jest.fn() },
     cause_edits: { findFirst: jest.fn() },
-    donation: { findMany: jest.fn() },
+    donation: { findMany: jest.fn(), count: jest.fn() },
     pledges: { aggregate: jest.fn() },
     campaign_follows: { findFirst: jest.fn() },
     $transaction: jest.fn(),
@@ -97,6 +97,7 @@ beforeEach(() => {
       createdAt: new Date("2026-01-03T00:00:00Z"),
     },
   ]);
+  db.donation.count.mockResolvedValue(1);
   db.pledges.aggregate.mockResolvedValue({ _sum: { amount: "75" } });
   db.campaign_follows.findFirst.mockResolvedValue(null);
   db.cause_edits.findFirst.mockResolvedValue(null);
