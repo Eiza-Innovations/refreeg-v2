@@ -9,37 +9,83 @@ export async function loadCauseAnalytics(causeId: string) {
   if (!isUuid(causeId)) return null;
 
   try {
-    const cause = await prisma.cause.findUnique({
-      where: { id: causeId },
+    const cause = await prisma.cause.findFirst({
+      where: { id: causeId, deleted_at: null },
       select: { goal: true, shared: true, createdAt: true },
     });
 
     if (!cause) return null;
 
-    const [fiat, crypto] = await Promise.all([
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const completedFiatWhere = { causeId, status: "completed" } as const;
+    const withMessageWhere = {
+      ...completedFiatWhere,
+      AND: [{ message: { not: null } }, { message: { not: "" } }],
+    };
+
+    const [
+      fiatAggregate,
+      fiatDistinctUsers,
+      fiatGuestCount,
+      fiatCommentCount,
+      fiatRecentDonations,
+      fiatRecentComments,
+      cryptoAll,
+      cryptoRecent,
+    ] = await Promise.all([
+      prisma.donation.aggregate({
+        where: completedFiatWhere,
+        _sum: { amount: true },
+      }),
+      prisma.donation.groupBy({
+        by: ["userId"],
+        where: { ...completedFiatWhere, userId: { not: null } },
+      }),
+      prisma.donation.count({
+        where: { ...completedFiatWhere, userId: null },
+      }),
+      prisma.donation.count({
+        where: withMessageWhere,
+      }),
       prisma.donation.findMany({
-        where: { causeId, status: "completed" },
-        select: { amount: true, createdAt: true, message: true, userId: true },
+        where: {
+          ...completedFiatWhere,
+          createdAt: { gte: thirtyDaysAgo },
+        },
+        select: { amount: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+        take: 5000,
+      }),
+      prisma.donation.findMany({
+        where: withMessageWhere,
+        select: {
+          message: true,
+          createdAt: true,
+          userId: true,
+          is_anonymous: true,
+        },
+        orderBy: { createdAt: "desc" },
+        take: 50,
       }),
       listCryptoAmounts([causeId], new Date(0)),
+      listCryptoAmounts([causeId], thirtyDaysAgo),
     ]);
 
-    const donations = [
-      ...fiat,
-      ...crypto.map((d) => ({
-        amount: d.amount_in_naira,
-        createdAt: d.created_at,
-        message: null,
-        userId: d.user_id,
-      })),
-    ];
-
-    const totalDonations = donations.reduce(
-      (sum, d) => sum + Number(d.amount || 0),
+    const cryptoTotalAmount = cryptoAll.reduce(
+      (sum, d) => sum + Number(d.amount_in_naira || 0),
       0,
     );
-    const uniqueDonors = new Set(donations.map((d) => d.userId).filter(Boolean))
-      .size;
+    const totalDonations =
+      Number(fiatAggregate._sum.amount || 0) + cryptoTotalAmount;
+
+    const identifiedDonorIds = new Set([
+      ...fiatDistinctUsers.map((d) => d.userId).filter(Boolean),
+      ...cryptoAll.map((d) => d.user_id).filter(Boolean),
+    ]);
+    const anonymousCryptoCount = cryptoAll.filter((d) => !d.user_id).length;
+    const uniqueDonors =
+      identifiedDonorIds.size + fiatGuestCount + anonymousCryptoCount;
     const averageDonation =
       uniqueDonors > 0 ? totalDonations / uniqueDonors : 0;
 
@@ -56,28 +102,26 @@ export async function loadCauseAnalytics(causeId: string) {
       );
     }
 
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const recentDonations = [
+      ...fiatRecentDonations,
+      ...cryptoRecent.map((d) => ({
+        amount: d.amount_in_naira,
+        createdAt: d.created_at,
+      })),
+    ];
 
-    const dailyDonations = donations
-      .filter((d) => d.createdAt && new Date(d.createdAt) >= thirtyDaysAgo)
-      .reduce(
-        (acc, donation) => {
-          const date = new Date(donation.createdAt!)
-            .toISOString()
-            .split("T")[0];
-          acc[date] = (acc[date] || 0) + Number(donation.amount || 0);
-          return acc;
-        },
-        {} as Record<string, number>,
-      );
+    const dailyDonations = recentDonations.reduce(
+      (acc, donation) => {
+        if (!donation.createdAt) return acc;
+        const date = new Date(donation.createdAt).toISOString().split("T")[0];
+        acc[date] = (acc[date] || 0) + Number(donation.amount || 0);
+        return acc;
+      },
+      {} as Record<string, number>,
+    );
 
     const dailyDonationsArray = Object.entries(dailyDonations).map(
       ([date, amount]) => ({ date, amount }),
-    );
-
-    const commentedDonations = donations.filter(
-      (d) => d.message && d.message.trim() !== "",
     );
 
     return {
@@ -93,15 +137,17 @@ export async function loadCauseAnalytics(causeId: string) {
       },
       engagement: {
         shares: sharedNum,
-        comments: commentedDonations.length,
+        comments: fiatCommentCount,
         views: 0,
         conversionRate: sharedNum > 0 ? (uniqueDonors / sharedNum) * 100 : 0,
       },
-      comments: commentedDonations.map((d) => ({
-        message: d.message,
-        date: d.createdAt?.toISOString() || "",
-        donorId: d.userId,
-      })),
+      comments: fiatRecentComments
+        .filter((d) => d.message && d.message.trim() !== "")
+        .map((d) => ({
+          message: d.message,
+          date: d.createdAt?.toISOString() || "",
+          donorId: d.is_anonymous ? null : d.userId,
+        })),
     };
   } catch (error) {
     console.error("Error fetching cause analytics:", error);

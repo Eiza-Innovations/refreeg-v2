@@ -1,11 +1,17 @@
 import { NextRequest } from "next/server";
-import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
+import {
+  apiSuccess,
+  apiError,
+  handleCorsPreflight,
+  parseJsonObjectBody,
+} from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import Paystack from "@/services/paystack";
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
 import { decodeStoreReviewDemoReference } from "@/lib/auth/store-review-demo";
+import type { VerifiedPaystackTx } from "@/types/payment-types";
 
 export async function OPTIONS() {
   return handleCorsPreflight();
@@ -49,16 +55,18 @@ async function handleVerification(reference: string | null) {
     });
   }
 
-  const isSuccessful = await Paystack.verifyTransaction(trimmedReference);
+  const full = (await Paystack.verifyTransactionFull(
+    trimmedReference,
+  )) as VerifiedPaystackTx | null;
 
-  if (!isSuccessful) {
+  if (!full || full.status !== "success") {
     return apiSuccess({
       verified: false,
       message: "Transaction was not successful or could not be verified",
     });
   }
 
-  const processResult = await processSuccessfulCharge(trimmedReference);
+  const processResult = await processSuccessfulCharge(trimmedReference, full);
   if (!processResult.ok) {
     return apiError(
       "Payment verification succeeded but donation could not be recorded",
@@ -66,29 +74,47 @@ async function handleVerification(reference: string | null) {
     );
   }
 
-  const donation = await prisma.donation.findFirst({
-    where: { paystack_reference: trimmedReference },
-    include: {
-      cause: {
-        select: {
-          id: true,
-          title: true,
-          raised: true,
-          goal: true,
-          category: true,
-        },
-      },
-    },
-  });
+  const channel = typeof full.channel === "string" ? full.channel : null;
+  const totalChargedKobo = Number(full.amount ?? 0);
+  const totalChargedNaira =
+    Number.isFinite(totalChargedKobo) && totalChargedKobo > 0
+      ? totalChargedKobo / 100
+      : null;
+
+  const donation =
+    processResult.reason === "card_setup_verified"
+      ? null
+      : await prisma.donation.findFirst({
+          where: { paystack_reference: trimmedReference },
+          include: {
+            cause: {
+              select: {
+                id: true,
+                title: true,
+                raised: true,
+                goal: true,
+                category: true,
+              },
+            },
+          },
+        });
+
+  const resolvedTotalCharged =
+    totalChargedNaira ??
+    (donation ? Number(donation.amount) + Number(donation.tip_amount || 0) : 0);
 
   return apiSuccess({
     verified: true,
     reference: trimmedReference,
+    channel,
+    totalCharged: resolvedTotalCharged,
     donation: donation
       ? {
           id: donation.id,
           amount: Number(donation.amount),
           tipAmount: Number(donation.tip_amount || 0),
+          totalCharged: resolvedTotalCharged,
+          channel,
           donorName: donation.is_anonymous ? "Anonymous" : donation.name,
           message: donation.message,
           isAnonymous: donation.is_anonymous,
@@ -106,7 +132,7 @@ export async function GET(request: NextRequest) {
   try {
     const rateLimited = enforceRateLimit(request, {
       namespace: "mobile_payments_verify",
-      limit: 20,
+      limit: 40,
       windowMs: 60_000,
     });
     if (rateLimited) return rateLimited;
@@ -114,9 +140,9 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const reference = searchParams.get("reference");
     return await handleVerification(reference);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Mobile API Payment Verification Error (GET):", error);
-    return apiError(error.message || "Failed to verify payment", 500);
+    return apiError("Failed to verify payment", 500);
   }
 }
 
@@ -124,16 +150,18 @@ export async function POST(request: NextRequest) {
   try {
     const rateLimited = enforceRateLimit(request, {
       namespace: "mobile_payments_verify",
-      limit: 20,
+      limit: 40,
       windowMs: 60_000,
     });
     if (rateLimited) return rateLimited;
 
-    const body = await request.json();
-    const reference = body?.reference;
+    const parsed = await parseJsonObjectBody(request);
+    if ("response" in parsed) return parsed.response;
+    const reference =
+      typeof parsed.data.reference === "string" ? parsed.data.reference : null;
     return await handleVerification(reference);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Mobile API Payment Verification Error (POST):", error);
-    return apiError(error.message || "Failed to verify payment", 500);
+    return apiError("Failed to verify payment", 500);
   }
 }

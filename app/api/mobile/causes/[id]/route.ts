@@ -1,10 +1,16 @@
 import { NextRequest } from "next/server";
-import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
+import {
+  apiSuccess,
+  apiError,
+  handleCorsPreflight,
+  parseJsonObjectBody,
+} from "@/lib/api/response";
 import {
   withMobileCache,
   invalidateMobileCachePrefix,
 } from "@/lib/api/mobile-cache";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
+import { MIN_CAUSE_GOAL } from "@/lib/causes/campaign-constants";
 import {
   buildMobileCauseDetail,
   mobileCauseInclude,
@@ -15,7 +21,10 @@ import {
   parseMobileCauseSchedule,
 } from "@/lib/causes/mobile-cause-edit";
 import { hasPendingCauseEdit } from "@/lib/causes/pending-cause-edit";
-import { removeCause } from "@/lib/causes/remove-cause";
+import {
+  CauseDeleteBlockedError,
+  removeCause,
+} from "@/lib/causes/remove-cause";
 import { getBlockedUserIds } from "@/lib/moderation/moderation-service";
 import { isUuid } from "@/lib/uuid";
 import { prisma } from "@/lib/prisma";
@@ -42,7 +51,7 @@ async function requireOwnCause(
   if (!isUuid(id)) return { refusal: apiError("Invalid cause id", 400) };
 
   const cause = await prisma.cause.findUnique({ where: { id } });
-  if (!cause) return { refusal: notFound() };
+  if (!cause || cause.deleted_at) return { refusal: notFound() };
   if (cause.userId !== userId) {
     return { refusal: apiError(`Unauthorized to ${verb} this cause`, 403) };
   }
@@ -71,7 +80,7 @@ export async function GET(
       where: isUuid(id) ? { id } : { slug: id },
       include: mobileCauseInclude,
     });
-    if (!cause) return notFound();
+    if (!cause || cause.deleted_at) return notFound();
 
     const isPublic = cause.status === "approved" && !cause.compliance_paused;
     if (!isPublic && authUserId !== cause.userId) return notFound();
@@ -122,7 +131,9 @@ export async function PUT(
     );
     if (refusal) return refusal;
 
-    const body: MobileCauseEditBody = await request.json();
+    const parsed = await parseJsonObjectBody(request);
+    if ("response" in parsed) return parsed.response;
+    const body = parsed.data as MobileCauseEditBody;
     const uploadError = mobileCauseUploadError(body, user!.id);
     if (uploadError) return apiError(uploadError, 400);
 
@@ -135,9 +146,15 @@ export async function PUT(
     const schedule = parseMobileCauseSchedule(body);
     if ("error" in schedule) return apiError(schedule.error, 400);
 
+    if (typeof body.goal === "boolean") {
+      return apiError("Goal must be a valid number", 400);
+    }
     const goal = Number(body.goal ?? cause.goal);
-    if (body.goal != null && !(Number.isFinite(goal) && goal > 0)) {
-      return apiError("Goal must be a positive number", 400);
+    if (
+      body.goal != null &&
+      !(Number.isFinite(goal) && goal >= MIN_CAUSE_GOAL)
+    ) {
+      return apiError(`Goal must be at least ₦${MIN_CAUSE_GOAL}`, 400);
     }
 
     const edit = await createMobileCauseEdit(
@@ -175,7 +192,10 @@ export async function DELETE(
     invalidateMobileCachePrefix("causes:");
 
     return apiSuccess({ message: "Cause deleted successfully" });
-  } catch (error) {
+  } catch (error: unknown) {
+    if (error instanceof CauseDeleteBlockedError) {
+      return apiError(error.message, 409);
+    }
     return serverError("Delete", error);
   }
 }

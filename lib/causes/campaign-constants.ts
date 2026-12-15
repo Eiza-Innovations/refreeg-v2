@@ -4,6 +4,7 @@ export const GIVE_MODAL_PRESETS = [2000, 5000, 10000] as const;
 export const TIP_PRESETS = [10, 100, 500] as const;
 export const TABS = ["Comments", "FAQ"] as const;
 export const MIN_DONATION_AMOUNT = 100;
+export const MIN_CAUSE_GOAL = 100;
 
 export const CAUSE_STATUS_VARIANT = {
   approved: "live",
