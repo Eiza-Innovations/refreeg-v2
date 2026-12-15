@@ -31,6 +31,7 @@ exports[`GET mobile cause returns the public detail in the app's shape 1`] = `
         "tip_amount": 0,
       },
     ],
+    "donors_count": 1,
     "end_date": null,
     "faqs": [],
     "goal": 1000,
@@ -147,7 +148,7 @@ exports[`PUT mobile cause rejects {"endDate":"nope"} 1`] = `
 exports[`PUT mobile cause rejects {"goal":-1} 1`] = `
 {
   "body": {
-    "error": "Goal must be a positive number",
+    "error": "Goal must be at least ₦100",
     "success": false,
   },
   "status": 400,
