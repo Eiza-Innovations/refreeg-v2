@@ -35,6 +35,10 @@ const transporter = nodemailer.createTransport({
 
 // - hello@: general communication (welcome, organization invitations).
 // refreegcorrespondence@gmail.com is for grants and service admin only and
+import type {
+  AdminActionCodeEmail,
+  EizaSupplyRequestedEmail,
+} from "@/types/eiza-supply-types";
 
 const SENDERS = {
   noreply: process.env.EMAIL_FROM_NOREPLY || "noreply@refreeg.com",
@@ -1617,11 +1621,7 @@ export async function sendCampaignRemovedDonorEmail(params: {
   });
 }
 
-export async function sendAdminActionCodeEmail(context: {
-  email: string;
-  userName: string;
-  code: string;
-}) {
+export async function sendAdminActionCodeEmail(context: AdminActionCodeEmail) {
   return sendMail({
     to: context.email,
     subject: "Your EIZA supply approval code",
@@ -1634,15 +1634,9 @@ export async function sendAdminActionCodeEmail(context: {
   });
 }
 
-export async function sendEizaSupplyRequestedEmail(context: {
-  email: string;
-  userName: string;
-  requesterName: string;
-  action: string;
-  amount: string;
-  reason: string;
-  totalAfter: string;
-}) {
+export async function sendEizaSupplyRequestedEmail(
+  context: EizaSupplyRequestedEmail,
+) {
   return sendMail({
     to: context.email,
     subject: `${context.requesterName} asked you to approve an EIZA ${context.action}`,

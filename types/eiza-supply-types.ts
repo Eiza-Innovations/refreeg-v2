@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import type { prisma } from "@/lib/prisma";
+import type { Option } from "@/types/options";
 
 export type EizaSupplyAction = "mint" | "burn";
 export type EizaSupplyStatus = "pending" | "approved" | "rejected";
@@ -70,7 +71,7 @@ export type SupplyOptionSelectProps = {
   label: string;
   placeholder?: string;
   value: string;
-  options: readonly { label: string; value: string }[];
+  options: readonly Option[];
   error?: string;
   onChange: (value: string) => void;
 };
@@ -90,3 +91,19 @@ export type SupplyCodeFieldProps = {
 };
 
 export type EizaSupplyDb = Prisma.TransactionClient | typeof prisma;
+
+export type AdminActionCodeEmail = {
+  email: string;
+  userName: string;
+  code: string;
+};
+
+export type EizaSupplyRequestedEmail = {
+  email: string;
+  userName: string;
+  requesterName: string;
+  action: string;
+  amount: string;
+  reason: string;
+  totalAfter: string;
+};
