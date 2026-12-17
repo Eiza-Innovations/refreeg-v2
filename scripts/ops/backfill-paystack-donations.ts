@@ -10,6 +10,7 @@ import { recordDonation } from "../../lib/donations/record-donation";
 import { calculatePaymentBreakdown } from "../../lib/payments/fee-breakdown";
 import { prisma } from "../../lib/prisma";
 import Paystack from "../../services/paystack";
+
 const apply = process.argv.includes("--apply");
 const references = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 
