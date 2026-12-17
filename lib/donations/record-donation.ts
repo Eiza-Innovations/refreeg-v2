@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { addToRaised } from "@/lib/donations/add-to-raised";
 import { syncMilestoneRequirementsSafely } from "@/lib/causes/proof-milestones";
 import { prisma } from "@/lib/prisma";
 
@@ -9,10 +10,7 @@ export async function recordDonation(
   const donation = await prisma.$transaction(async (tx) => {
     const created = await tx.donation.create({ data });
 
-    await tx.cause.update({
-      where: { id: data.causeId },
-      data: { raised: { increment: data.amount } },
-    });
+    await addToRaised(tx, data.causeId, data.amount);
 
     return created;
   });
