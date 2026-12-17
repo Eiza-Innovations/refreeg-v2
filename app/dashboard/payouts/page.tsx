@@ -54,6 +54,7 @@ export default async function PayoutsPage() {
           bank_name: profile.bank_name,
           account_name: profile.account_name,
           sub_account_code: profile.sub_account_code,
+          payout_country: profile.payout_country,
         }}
         user={{
           id: session.user.id,
