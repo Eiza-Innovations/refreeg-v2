@@ -1,11 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
+import { auth } from "@/lib/auth/auth";
 import {
   countCausesByCategory,
   listCauses,
 } from "@/actions/causes/cause-list-actions";
+import { saveInterests } from "@/lib/users/save-interests";
 import { interestOptions } from "@/lib/causes/interest-categories";
 import type { Cause } from "@/types/cause-types";
 import type { InterestOptionWithCount } from "@/types/interest-types";
@@ -54,17 +54,11 @@ export async function getMatchedCausesCount(
   return categoryIds.reduce((sum, id) => sum + (countsByCategory[id] ?? 0), 0);
 }
 
-export async function saveUserInterests(
-  userId: string,
-  data: { interests: string[]; location?: string },
-): Promise<void> {
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      interests: data.interests,
-      interest_location: data.location || null,
-    },
-  });
-
-  revalidatePath("/dashboard");
+export async function saveUserInterests(data: {
+  interests: string[];
+  location?: string;
+}): Promise<void> {
+  const session = await auth();
+  if (!session?.user?.id) throw new Error("You need to be signed in.");
+  await saveInterests(session.user.id, data);
 }
