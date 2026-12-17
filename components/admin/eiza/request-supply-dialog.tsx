@@ -15,10 +15,10 @@ import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { dialogContentClass, fieldClass } from "@/components/ui/field-styles";
-import { SupplyAmountInput } from "@/components/admin/eiza/supply-amount-input";
-import { SupplyCodeField } from "@/components/admin/eiza/supply-code-field";
-import { SupplyOptionSelect } from "@/components/admin/eiza/supply-option-select";
-import { SupplyPreview } from "@/components/admin/eiza/supply-preview";
+import { SupplyAmountInput } from "@/components/admin/eiza/SupplyAmountInput";
+import { SupplyCodeField } from "@/components/admin/eiza/SupplyCodeField";
+import { SupplyOptionSelect } from "@/components/admin/eiza/SupplyOptionSelect";
+import { SupplyPreview } from "@/components/admin/eiza/SupplyPreview";
 import { useToast } from "@/hooks/use-toast";
 import { useRequestEizaSupply } from "@/hooks/use-eiza-supply";
 import { useValidator } from "@/hooks/use-validator";
@@ -47,7 +47,6 @@ export function RequestSupplyDialog({
   };
 
   const [open, setOpen] = useState(false);
-  const [submitError, setSubmitError] = useState<string>();
   const [form, setForm] = useState(emptyForm);
   const setFormFields = (key: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -57,6 +56,7 @@ export function RequestSupplyDialog({
     schema: eizaSupplyRequestSchema,
   });
   const request = useRequestEizaSupply();
+  const submitError = request.data?.error ?? request.error?.message;
   const { toast } = useToast();
   const preview = previewSupplyChange(
     snapshot.overview,
@@ -73,23 +73,20 @@ export function RequestSupplyDialog({
     setOpen(next);
     if (next) return;
     setForm(emptyForm);
-    setSubmitError(undefined);
+    request.reset();
   };
 
   const handleSubmit = () => {
-    setSubmitError(undefined);
     if (!validate() || request.isPending) return;
-    if (preview.error) return setSubmitError(preview.error);
     request.mutate(eizaSupplyRequestSchema.parse(form), {
       onSuccess: (result) => {
-        if (!result.success) return setSubmitError(result.error);
+        if (!result.success) return;
         changeOpen(false);
         toast({
           title: `${isMint ? "Mint" : "Burn"} sent for approval`,
           description: "Supply changes once the second approver signs off.",
         });
       },
-      onError: (failure) => setSubmitError(failure.message),
     });
   };
 

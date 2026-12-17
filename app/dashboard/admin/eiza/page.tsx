@@ -1,5 +1,5 @@
 import { WorkspaceFrame } from "@/components/admin/workspace/workspace-frame";
-import { EizaSupplyWorkspace } from "@/components/admin/eiza/eiza-supply-workspace";
+import { EizaSupplyWorkspace } from "@/components/admin/eiza/EizaSupplyWorkspace";
 
 export const metadata = { title: "EIZA coins" };
 

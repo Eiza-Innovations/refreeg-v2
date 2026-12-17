@@ -1,5 +1,6 @@
 "use client";
 
+import { CoinDot } from "@/components/admin/eiza/CoinDot";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,10 +29,7 @@ export function SupplyAmountInput({
           }
           className={cn(largeFieldClass, "pr-10 tabular-nums")}
         />
-        <span
-          aria-hidden
-          className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-gold"
-        />
+        <CoinDot className="absolute right-3 top-1/2 -translate-y-1/2" />
       </div>
       <FieldError message={error} />
     </div>

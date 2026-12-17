@@ -25,21 +25,26 @@ import type { SupplyRequestDecisionProps } from "@/types/eiza-supply-types";
 
 export function RejectSupplyDialog({ change }: SupplyRequestDecisionProps) {
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string>();
   const reject = useRejectEizaSupply();
+
+  const error = reject.data?.error ?? reject.error?.message;
 
   const handleReject = () => {
     if (reject.isPending) return;
-    setError(undefined);
     reject.mutate(change.id, {
-      onSuccess: (result) =>
-        result.success ? setOpen(false) : setError(result.error),
-      onError: (failure) => setError(failure.message),
+      onSuccess: (result) => {
+        if (result.success) setOpen(false);
+      },
     });
   };
 
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    if (!next) reject.reset();
+  };
+
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog open={open} onOpenChange={changeOpen}>
       <AlertDialogTrigger asChild>
         <Button variant="surface" size="sm">
           Reject

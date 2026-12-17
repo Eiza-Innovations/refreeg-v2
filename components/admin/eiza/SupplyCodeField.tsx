@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
@@ -21,15 +20,7 @@ export function SupplyCodeField({
   onChange,
 }: SupplyCodeFieldProps) {
   const send = useSendEizaSupplyCode();
-  const [sendError, setSendError] = useState<string>();
-
-  const sendCode = () => {
-    setSendError(undefined);
-    send.mutate(undefined, {
-      onSuccess: (result) => setSendError(result.error),
-      onError: (failure) => setSendError(failure.message),
-    });
-  };
+  const sendError = send.data?.error ?? send.error?.message;
 
   return (
     <div className="space-y-2">
@@ -55,7 +46,7 @@ export function SupplyCodeField({
           type="button"
           variant="surface"
           className="h-11 rounded-xl"
-          onClick={sendCode}
+          onClick={() => send.mutate()}
           disabled={disabled || send.isPending}
         >
           {send.isPending ? "Sending…" : "Send code"}

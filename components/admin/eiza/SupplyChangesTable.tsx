@@ -3,7 +3,6 @@
 import { Panel } from "@/components/admin/workspace/panel";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
-import { EmptyState } from "@/components/ui/empty-state";
 import {
   approvedByLabel,
   signedAmount,
@@ -58,14 +57,13 @@ export function SupplyChangesTable({
         )
       }
     >
-      {changes.length === 0 ? (
-        <EmptyState
-          title="No supply changes yet"
-          description="Mints and burns show here once they're requested."
-        />
-      ) : (
-        <DataTable columns={supplyChangeColumns} data={changes} pageSize={20} />
-      )}
+      <DataTable
+        columns={supplyChangeColumns}
+        data={changes}
+        pageSize={20}
+        pagination
+        emptyMessage="No supply changes yet. Mints and burns show here once they're requested."
+      />
     </Panel>
   );
 }

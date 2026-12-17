@@ -4,9 +4,11 @@ import { WorkspacePageHeader } from "@/components/admin/workspace/WorkspacePageH
 import { Skeleton } from "@/components/ui/skeleton";
 import { FieldError } from "@/components/ui/field-error";
 import { RequestSupplyDialog } from "@/components/admin/eiza/request-supply-dialog";
-import { SupplyApprovalBanner } from "@/components/admin/eiza/supply-approval-banner";
-import { SupplyChangesTable } from "@/components/admin/eiza/supply-changes-table";
-import { SupplyStatCards } from "@/components/admin/eiza/supply-stat-cards";
+import { SupplyApprovalBanner } from "@/components/admin/eiza/SupplyApprovalBanner";
+import { SupplyChangesTable } from "@/components/admin/eiza/SupplyChangesTable";
+import { CoinDot } from "@/components/admin/eiza/CoinDot";
+import { MetricCards } from "@/components/admin/workspace/metric-cards";
+import { formatCoins } from "@/lib/rewards/eiza-supply-math";
 import { useEizaSupply } from "@/hooks/use-eiza-supply";
 
 export function EizaSupplyWorkspace() {
@@ -39,7 +41,34 @@ export function EizaSupplyWorkspace() {
               overview={snapshot.overview}
             />
           ))}
-          <SupplyStatCards overview={snapshot.overview} />
+          <MetricCards
+            metrics={[
+              {
+                label: "Total supply",
+                value: snapshot.overview.totalSupply,
+                note: `Cap ${formatCoins(snapshot.overview.cap)}`,
+              },
+              {
+                label: "In circulation",
+                value: snapshot.overview.inCirculation,
+                note: `Held by ${formatCoins(snapshot.overview.holders)} users`,
+              },
+              {
+                label: "Treasury",
+                value: snapshot.overview.treasury,
+                note: "Unissued rewards",
+              },
+              {
+                label: "Burned to date",
+                value: snapshot.overview.burnedToDate,
+                note: "Since launch",
+              },
+            ].map((metric) => ({
+              ...metric,
+              value: formatCoins(metric.value),
+              icon: <CoinDot />,
+            }))}
+          />
           <SupplyChangesTable changes={snapshot.changes} />
         </>
       )}
