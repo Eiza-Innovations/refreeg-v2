@@ -26,6 +26,7 @@ const verifiedOwner: WishlistOwnerSnapshot = {
   flutterwaveSubAccountId: null,
   accountNumber: "1234567890",
   bankName: "Access Bank",
+  payoutCountry: null,
 };
 
 const unverifiedOwner = { ...verifiedOwner, subAccountCode: null };
@@ -152,6 +153,14 @@ describe("assertWishlistAcceptingGifts (checkout guards)", () => {
     expect(result.otherRemaining).toBe(0);
 
     expect(prisma.wishlist_contributions.aggregate).not.toHaveBeenCalled();
+  });
+
+  it("loads where the owner is paid, so checkout can route foreign owners", async () => {
+    const findItem = prisma.wishlist_items.findUnique as jest.Mock;
+    findItem.mockResolvedValue(item());
+    await assertWishlistAcceptingGifts("item-9", 2500);
+    const owner = findItem.mock.calls[0][0].select.wishlist.select.user;
+    expect(owner.select.payoutCountry).toBe(true);
   });
 
   it("caps an unverified owner's collections at the KYC threshold", async () => {
