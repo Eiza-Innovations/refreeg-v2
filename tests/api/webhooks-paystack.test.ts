@@ -1,7 +1,7 @@
 import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";
 import { POST } from "@/app/api/webhooks/paystack/route";
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
-import { createSubscription } from "@/actions";
+import { createSubscription } from "@/lib/donations/subscriptions";
 import crypto from "crypto";
 
 jest.mock("@/lib/campaign-analytics/funnel-server", () => ({
@@ -12,7 +12,7 @@ jest.mock("@/lib/payments/paystack-charge-processing", () => ({
   processSuccessfulCharge: jest.fn(),
 }));
 
-jest.mock("@/actions", () => ({
+jest.mock("@/lib/donations/subscriptions", () => ({
   createSubscription: jest.fn(),
 }));
 

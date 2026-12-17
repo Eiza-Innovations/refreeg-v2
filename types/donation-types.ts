@@ -47,3 +47,13 @@ export type CauseDonationEmailInput = {
   reference?: string | null;
   isAnonymous?: boolean;
 };
+
+export interface CreateSubscriptionData {
+  user_id?: string;
+  cause_id: string;
+  paystack_subscription_code: string;
+  paystack_email_token?: string;
+  amount: number;
+  interval: string;
+  status?: string;
+}

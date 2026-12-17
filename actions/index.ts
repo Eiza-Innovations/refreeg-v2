@@ -11,6 +11,4 @@ export * from "./admin/role-actions";
 export * from "./users/user-actions";
 export * from "./users/event-reward-actions";
 export * from "./donations/pledge-actions";
-export * from "./donations/subscription-actions";
-export * from "./users/referral-attribution";
 export * from "./users/leaderboard-actions";
