@@ -201,6 +201,8 @@ export interface SelectPaymentProviderInput {
   paystackAvailable?: boolean;
   flutterwaveConfigured?: boolean;
   ownerSubaccounts?: OwnerSplitReadiness;
+  /** Creator is paid outside Nigeria, which only Flutterwave can split to. */
+  ownerPayoutAbroad?: boolean;
 }
 
 export interface SelectPaymentProviderResult {

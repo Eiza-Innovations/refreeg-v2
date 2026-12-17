@@ -48,6 +48,8 @@ export interface BankDetailsFormData {
   accountName: string;
   sub_account_code?: string;
   flutterwave_sub_account_id?: string;
+  payoutCountry?: string;
+  branchCode?: string;
 }
 
 export interface DonationFormData {
@@ -116,6 +118,8 @@ export interface ICreateSubaccount {
   business_name: string;
   business_email?: string;
   business_mobile?: string;
+  country?: string;
+  branch_code?: string;
 }
 
 export type { Comment } from "./comment-types";

@@ -122,3 +122,29 @@ describe("selectPaymentProvider", () => {
     });
   });
 });
+
+describe("selectPaymentProvider for creators outside Nigeria", () => {
+  it("uses Flutterwave only, even on a Paystack-locked channel", () => {
+    const result = selectPaymentProvider({
+      ownerPayoutAbroad: true,
+      channel: "bank_transfer",
+    });
+
+    expect(result.primaryProvider).toBe("flutterwave");
+    expect(result.fallbackProvider).toBeNull();
+  });
+
+  it.each([
+    ["recurring pledges", { isRecurringPledge: true }],
+    ["Flutterwave being unconfigured", { flutterwaveConfigured: false }],
+  ])("offers no provider for %s", (_name, override) => {
+    const result = selectPaymentProvider({
+      ownerPayoutAbroad: true,
+      paystackAvailable: true,
+      ...override,
+    });
+
+    expect(result.primaryProvider).toBeNull();
+    expect(result.fallbackProvider).toBeNull();
+  });
+});

@@ -231,7 +231,10 @@ const Flutterwave = {
       business_email: data.business_email || "no-reply@refreeg.com",
       business_mobile: mobile,
       business_contact_mobile: mobile,
-      country: "NG",
+      country: data.country || "NG",
+      ...(data.branch_code
+        ? { meta: [{ bank_branch: data.branch_code }] }
+        : {}),
       split_type: "percentage",
       split_value: 0.02,
     };
@@ -280,18 +283,31 @@ const Flutterwave = {
     }
   },
 
-  listBanks: async function () {
+  listBanks: async function (country = "NG") {
     try {
-      const response = await this.api.get("/banks/NG");
+      const response = await this.api.get(
+        `/banks/${encodeURIComponent(country)}`,
+      );
 
       return (response.data.data || []).map((bank: any) => ({
+        id: bank.id,
         name: bank.name,
         code: bank.code,
-      })) as { name: string; code: string }[];
+      })) as { id: number; name: string; code: string }[];
     } catch (error) {
       console.error("Error fetching banks from Flutterwave:", error);
       return [];
     }
+  },
+
+  listBankBranches: async function (bankId: string) {
+    const response = await this.api.get(
+      `/banks/${encodeURIComponent(bankId)}/branches`,
+    );
+    return (response.data.data || []).map((branch: any) => ({
+      name: branch.branch_name,
+      code: branch.branch_code,
+    })) as { name: string; code: string }[];
   },
 
   getBankCode: async function (bankName: string) {
