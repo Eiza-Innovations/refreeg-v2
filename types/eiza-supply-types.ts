@@ -39,7 +39,7 @@ export type EizaSupplySnapshot = {
   canAct: boolean;
 };
 
-export type EizaSupplyUser = { fullName: string | null; email: string | null };
+export type EizaSupplyUser = { fullName: string | null };
 
 /** What the server returns; the hook turns it into the snapshot. */
 export type EizaSupplyRecords = Pick<
@@ -51,7 +51,7 @@ export type EizaSupplyRecords = Pick<
     requestedBy: EizaSupplyUser;
     approver: EizaSupplyUser;
   })[];
-  approvers: (EizaSupplyUser & { id: string })[];
+  approvers: (EizaSupplyUser & { id: string; email: string | null })[];
 };
 
 export type EizaSupplyResult =

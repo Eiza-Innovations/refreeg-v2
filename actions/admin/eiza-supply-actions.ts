@@ -72,8 +72,8 @@ export async function getEizaSupply(): Promise<EizaSupplyResult> {
           status: true,
           approverId: true,
           createdAt: true,
-          requestedBy: { select: nameSelect },
-          approver: { select: nameSelect },
+          requestedBy: { select: { fullName: true } },
+          approver: { select: { fullName: true } },
         },
       }),
       prisma.role.findMany({
@@ -92,7 +92,8 @@ export async function getEizaSupply(): Promise<EizaSupplyResult> {
           treasury: totals.totalSupply - totals.inCirculation,
         },
         changes,
-        approvers: admins.map(({ user }) => user),
+        // Only someone who can request a change needs the admins' emails.
+        approvers: canAct ? admins.map(({ user }) => user) : [],
         viewerId,
         canAct,
       },
