@@ -563,3 +563,46 @@ export async function getProfileCore(userId: string): Promise<Profile | null> {
   ]).size;
   return mapped;
 }
+
+/** Shared bank-details check for cookie-auth actions and Bearer-auth mobile routes. */
+export async function hasBankDetailsCore(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { accountNumber: true, bankName: true },
+  });
+  return Boolean(user?.accountNumber && user?.bankName);
+}
+
+/** Shared profile-completeness check for cookie-auth actions and Bearer-auth mobile routes. */
+export async function isProfileCompleteCore(
+  userId: string,
+): Promise<{ isComplete: boolean; missingFields: string[] }> {
+  try {
+    const profile = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { fullName: true, profilePhoto: true },
+    });
+
+    if (!profile) {
+      return { isComplete: false, missingFields: ["profile"] };
+    }
+
+    const missingFields: string[] = [];
+
+    if (!profile.fullName || profile.fullName.trim() === "") {
+      missingFields.push("full name");
+    }
+
+    if (!profile.profilePhoto) {
+      missingFields.push("profile picture");
+    }
+
+    return {
+      isComplete: missingFields.length === 0,
+      missingFields,
+    };
+  } catch (error) {
+    console.error("Error in isProfileCompleteCore:", error);
+    return { isComplete: false, missingFields: ["profile"] };
+  }
+}

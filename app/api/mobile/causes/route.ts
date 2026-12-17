@@ -9,9 +9,9 @@ import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { listCauses, countCauses } from "@/actions/causes/cause-list-actions";
 import { getBlockedUserIds } from "@/lib/moderation/moderation-service";
 import {
-  hasBankDetails,
-  isProfileComplete,
-} from "@/actions/users/profile-actions";
+  hasBankDetailsCore,
+  isProfileCompleteCore,
+} from "@/lib/users/profile-core";
 import {
   withMobileCache,
   invalidateMobileCachePrefix,
@@ -111,8 +111,8 @@ export async function POST(request: NextRequest) {
     }
 
     const [hasBankInfo, profileStatus] = await Promise.all([
-      hasBankDetails(user!.id),
-      isProfileComplete(user!.id),
+      hasBankDetailsCore(user!.id),
+      isProfileCompleteCore(user!.id),
     ]);
 
     if (!hasBankInfo || !profileStatus.isComplete) {

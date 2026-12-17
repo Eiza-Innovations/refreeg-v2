@@ -10,6 +10,8 @@ import {
   completeOnboardingCore,
   createOnboardingProfileCore,
   getProfileCore,
+  hasBankDetailsCore,
+  isProfileCompleteCore,
   mapPrismaToProfile,
   OnboardingValidationError,
   saveStep1ProgressCore,
@@ -61,8 +63,8 @@ export async function getProfile(userId: string): Promise<Profile | null> {
 }
 
 export async function hasBankDetails(userId: string): Promise<boolean> {
-  const profile = await getProfile(userId);
-  return !!(profile && profile.account_number && profile.bank_name);
+  await assertSelf(userId);
+  return hasBankDetailsCore(userId);
 }
 
 export async function updateProfile(
@@ -549,34 +551,7 @@ export async function completeOnboarding(userId: string): Promise<void> {
 export async function isProfileComplete(
   userId: string,
 ): Promise<{ isComplete: boolean; missingFields: string[] }> {
-  try {
-    const profile = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { fullName: true, profilePhoto: true },
-    });
-
-    if (!profile) {
-      return { isComplete: false, missingFields: ["profile"] };
-    }
-
-    const missingFields: string[] = [];
-
-    if (!profile.fullName || profile.fullName.trim() === "") {
-      missingFields.push("full name");
-    }
-
-    if (!profile.profilePhoto) {
-      missingFields.push("profile picture");
-    }
-
-    return {
-      isComplete: missingFields.length === 0,
-      missingFields,
-    };
-  } catch (error) {
-    console.error("Error in isProfileComplete:", error);
-    return { isComplete: false, missingFields: ["profile"] };
-  }
+  return isProfileCompleteCore(userId);
 }
 
 export async function hasKycVerification(

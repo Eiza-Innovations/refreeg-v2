@@ -2,9 +2,9 @@ import { NextRequest } from "next/server";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import {
-  hasBankDetails,
-  isProfileComplete,
-} from "@/actions/users/profile-actions";
+  hasBankDetailsCore,
+  isProfileCompleteCore,
+} from "@/lib/users/profile-core";
 import { getOrganizationGate } from "@/lib/organizations/verification-gate";
 
 export async function OPTIONS() {
@@ -17,8 +17,8 @@ export async function GET(request: NextRequest) {
 
   try {
     const [hasBankInfo, profileStatus, organization] = await Promise.all([
-      hasBankDetails(user!.id),
-      isProfileComplete(user!.id),
+      hasBankDetailsCore(user!.id),
+      isProfileCompleteCore(user!.id),
       getOrganizationGate(user!.id, "create"),
     ]);
 
