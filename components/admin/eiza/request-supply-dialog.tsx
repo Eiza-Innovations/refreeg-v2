@@ -63,7 +63,7 @@ export function RequestSupplyDialog({
     action,
     Number(form.amount) || 0,
   );
-  const verb = isMint ? "mint" : "burn";
+  const actionLabel = isMint ? "Mint" : "Burn";
   const approverOptions = snapshot.approvers.map((approver) => ({
     label: `${approver.name} · Super admin`,
     value: approver.id,
@@ -83,7 +83,7 @@ export function RequestSupplyDialog({
         if (!result.success) return;
         changeOpen(false);
         toast({
-          title: `${isMint ? "Mint" : "Burn"} sent for approval`,
+          title: `${actionLabel} sent for approval`,
           description: "Supply changes once the second approver signs off.",
         });
       },
@@ -94,13 +94,13 @@ export function RequestSupplyDialog({
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button variant={isMint ? "ink" : "surface"} size="sm">
-          {isMint ? "Mint" : "Burn"}
+          {actionLabel}
         </Button>
       </DialogTrigger>
       <DialogContent className={`${dialogContentClass} sm:max-w-md`}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-fraunces text-2xl font-normal">
-            {isMint ? "Mint" : "Burn"} EIZA
+            {actionLabel} EIZA
             <Badge variant="live">Super admin only</Badge>
           </DialogTitle>
         </DialogHeader>
@@ -168,7 +168,7 @@ export function RequestSupplyDialog({
             onClick={handleSubmit}
             disabled={request.isPending || approverOptions.length === 0}
           >
-            {request.isPending ? "Sending…" : `Request ${verb}`}
+            {request.isPending ? "Sending…" : `Request ${action}`}
           </Button>
         </DialogFooter>
       </DialogContent>

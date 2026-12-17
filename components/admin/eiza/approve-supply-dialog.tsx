@@ -31,7 +31,6 @@ export function ApproveSupplyDialog({ change }: SupplyRequestDecisionProps) {
   const approve = useApproveEizaSupply();
   const submitError = approve.data?.error ?? approve.error?.message;
   const { toast } = useToast();
-  const verb = change.action === "mint" ? "mint" : "burn";
 
   const handleApprove = () => {
     if (!validate() || approve.isPending) return;
@@ -39,7 +38,9 @@ export function ApproveSupplyDialog({ change }: SupplyRequestDecisionProps) {
       onSuccess: (result) => {
         if (!result.success) return;
         setOpen(false);
-        toast({ title: `${formatCoins(change.amount)} EIZA ${verb} approved` });
+        toast({
+          title: `${formatCoins(change.amount)} EIZA ${change.action} approved`,
+        });
       },
     });
   };
@@ -59,7 +60,7 @@ export function ApproveSupplyDialog({ change }: SupplyRequestDecisionProps) {
       <DialogContent className={`${dialogContentClass} sm:max-w-md`}>
         <DialogHeader>
           <DialogTitle>
-            Approve the {verb} of {formatCoins(change.amount)} EIZA
+            Approve the {change.action} of {formatCoins(change.amount)} EIZA
           </DialogTitle>
           <DialogDescription>
             {change.requestedBy} asked for this: {change.reason}. Supply changes
@@ -87,7 +88,7 @@ export function ApproveSupplyDialog({ change }: SupplyRequestDecisionProps) {
             onClick={handleApprove}
             disabled={approve.isPending}
           >
-            {approve.isPending ? "Approving…" : `Approve ${verb}`}
+            {approve.isPending ? "Approving…" : `Approve ${change.action}`}
           </Button>
         </DialogFooter>
       </DialogContent>
