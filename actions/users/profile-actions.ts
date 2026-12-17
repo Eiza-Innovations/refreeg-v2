@@ -4,12 +4,12 @@ import type { ProfileUpdateResult } from "@/types/profile-types";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth/auth";
-import { cryptoGivingTotals } from "@/lib/donations/crypto-donations";
 import { isReservedUsername } from "@/utils/username";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
 import {
   completeOnboardingCore,
   createOnboardingProfileCore,
+  getProfileCore,
   mapPrismaToProfile,
   OnboardingValidationError,
   saveStep1ProgressCore,
@@ -53,28 +53,7 @@ function assertOwnProfile(sessionUserId: string, userId: string): void {
 export async function getProfile(userId: string): Promise<Profile | null> {
   await assertSelf(userId);
   try {
-    const [profile, fundedCauses, crypto] = await Promise.all([
-      prisma.user.findUnique({
-        where: { id: userId },
-        omit: { password: true },
-      }),
-
-      prisma.donation.findMany({
-        where: { userId, status: "completed" },
-        select: { causeId: true },
-        distinct: ["causeId"],
-      }),
-      cryptoGivingTotals(userId),
-    ]);
-
-    if (!profile) return null;
-
-    const mapped = mapPrismaToProfile(profile);
-    mapped.causes_count = new Set([
-      ...fundedCauses.map((d) => d.causeId),
-      ...crypto.causeIds,
-    ]).size;
-    return mapped;
+    return await getProfileCore(userId);
   } catch (error) {
     console.error("Error fetching profile:", error);
     throw error;
