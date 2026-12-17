@@ -1,3 +1,4 @@
+import { nigerianPayoutWhere } from "@/lib/payments/payout-country";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import Flutterwave from "@/services/flutterwave";
@@ -20,6 +21,7 @@ export async function POST() {
     const users = await prisma.user.findMany({
       where: {
         flutterwaveSubAccountId: null,
+        OR: nigerianPayoutWhere,
         accountNumber: { not: null },
         bankName: { not: null },
       },

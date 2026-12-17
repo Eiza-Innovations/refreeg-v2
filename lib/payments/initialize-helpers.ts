@@ -1,4 +1,5 @@
 import type { TransactionData } from "@/types";
+import { isForeignPayoutCountry } from "@/lib/payments/payout-country";
 import type {
   FlutterwaveApiErrorShape,
   ProvisionFlutterwaveSubaccountOptions,
@@ -119,6 +120,14 @@ export async function provisionFlutterwaveSubaccount(
     };
   }
 
+  // Foreign subaccounts need a branch code, so they are only created at save time.
+  if (isForeignPayoutCountry(ownerUser.payoutCountry)) {
+    return {
+      subaccountId: null,
+      error: "Payout account outside Nigeria must be saved again in settings",
+    };
+  }
+
   const Flutterwave = (await import("@/services/flutterwave")).default;
   const resolveBankCode =
     options.resolveBankCode ??
@@ -202,6 +211,7 @@ export async function loadOwnerUser(
       phone: true,
       subAccountCode: true,
       flutterwaveSubAccountId: true,
+      payoutCountry: true,
     },
   });
 }

@@ -1,6 +1,7 @@
 import { createDonation } from "@/lib/donations/create-donation";
 import { revalidateLiveAnnouncements } from "@/lib/causes/live-announcements";
 import { prisma } from "@/lib/prisma";
+import { isForeignPayoutCountry } from "@/lib/payments/payout-country";
 import { verifyTransactionFull } from "@/services/payment-provider";
 import Paystack from "@/services/paystack";
 import { sendPledgeConfirmationEmail } from "@/services/mail";
@@ -263,8 +264,18 @@ export async function chargeDuePledgesForToday() {
 
       const profile = await prisma.user.findUnique({
         where: { id: causeRow.userId },
-        select: { subAccountCode: true },
+        select: { subAccountCode: true, payoutCountry: true },
       });
+
+      // A Paystack charge could not be split to a creator outside Nigeria.
+      if (isForeignPayoutCountry(profile?.payoutCountry)) {
+        results.push({
+          pledgeId: pledge.id,
+          ok: false,
+          error: "payout_outside_nigeria",
+        });
+        continue;
+      }
 
       const subaccount = profile?.subAccountCode?.trim() || undefined;
       const pledgeAmount = Number(pledge.amount);

@@ -154,6 +154,7 @@ export async function clearBankDetails(userId: string): Promise<Profile> {
         accountName: null,
         subAccountCode: null,
         flutterwaveSubAccountId: null,
+        payoutCountry: null,
       },
     });
 
