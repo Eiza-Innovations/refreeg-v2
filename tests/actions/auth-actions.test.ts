@@ -60,11 +60,10 @@ import {
   getCurrentUser,
   signUpAction,
   trackLogin,
-  initializeUserWallet,
-  recordSignupReward,
   requestPasswordResetAction,
   resetPasswordAction,
 } from "@/actions/users/auth-actions";
+import { initializeUserWallet } from "@/lib/users/signup-wallet";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
@@ -228,30 +227,6 @@ describe("auth-actions", () => {
 
       expect(result).toEqual(newWallet);
       expect(mockPrisma.userStreak.create).toHaveBeenCalled();
-    });
-  });
-
-  describe("recordSignupReward", () => {
-    it("returns existing reward when already recorded", async () => {
-      const existing = { id: "reward-1" };
-      mockPrisma.rewardTransaction.findFirst.mockResolvedValue(existing);
-
-      const result = await recordSignupReward("user-1");
-
-      expect(result).toEqual(existing);
-      expect(mockPrisma.rewardTransaction.create).not.toHaveBeenCalled();
-    });
-
-    it("creates reward and updates wallet balance", async () => {
-      mockPrisma.rewardTransaction.findFirst.mockResolvedValue(null);
-      mockPrisma.rewardTransaction.create.mockResolvedValue({ id: "reward-2" });
-      mockPrisma.userWallet.findUnique.mockResolvedValue({ balance: 0 });
-      mockPrisma.userWallet.upsert.mockResolvedValue({ balance: 1 });
-
-      const result = await recordSignupReward("user-1", 1);
-
-      expect(result).toEqual({ id: "reward-2" });
-      expect(mockPrisma.userWallet.upsert).toHaveBeenCalled();
     });
   });
 
