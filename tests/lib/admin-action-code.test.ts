@@ -9,6 +9,8 @@ jest.mock("@/lib/prisma", () => ({
       update: jest.fn(),
       updateMany: jest.fn(),
     },
+    $executeRaw: jest.fn(),
+    $transaction: jest.fn(),
   },
 }));
 
@@ -31,7 +33,10 @@ describe("admin action codes", () => {
   afterAll(() => {
     process.env.AUTH_SECRET = secret;
   });
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (prisma.$transaction as jest.Mock).mockImplementation((run) => run(prisma));
+  });
 
   it("won't send a second code within a minute", async () => {
     codes.findFirst.mockResolvedValue({ createdAt: new Date() });
@@ -52,45 +57,42 @@ describe("admin action codes", () => {
     );
   });
 
-  it("counts a wrong code", async () => {
-    codes.findFirst.mockResolvedValue({
-      id: "c1",
-      codeHash: hashOtpCode("111111"),
-      attempts: 0,
-      expiresAt: inTenMinutes(),
-    });
+  const stored = () => ({
+    id: "c1",
+    codeHash: hashOtpCode("111111"),
+    expiresAt: inTenMinutes(),
+  });
+  const claim = {
+    where: { id: "c1", usedAt: null, attempts: { lt: 5 } },
+    data: { attempts: { increment: 1 } },
+  };
+
+  it("counts a try before comparing the code", async () => {
+    codes.findFirst.mockResolvedValue(stored());
+    codes.updateMany.mockResolvedValueOnce({ count: 1 });
     expect(await consumeAdminActionCode("u1", "222222")).toBe(
       "That code is wrong.",
     );
-    expect(codes.update).toHaveBeenCalledWith({
-      where: { id: "c1" },
-      data: { attempts: { increment: 1 } },
-    });
+    expect(codes.updateMany).toHaveBeenCalledWith(claim);
   });
 
-  it("locks the code after five wrong tries", async () => {
-    codes.findFirst.mockResolvedValue({
-      id: "c1",
-      codeHash: hashOtpCode("111111"),
-      attempts: 5,
-      expiresAt: inTenMinutes(),
-    });
+  it("refuses even the right code once the tries are used up", async () => {
+    codes.findFirst.mockResolvedValue(stored());
+    codes.updateMany.mockResolvedValueOnce({ count: 0 });
     expect(await consumeAdminActionCode("u1", "111111")).toBe(
       "Too many wrong codes. Send a new one.",
     );
   });
 
   it("spends a right code once", async () => {
-    codes.findFirst.mockResolvedValue({
-      id: "c1",
-      codeHash: hashOtpCode("111111"),
-      attempts: 0,
-      expiresAt: inTenMinutes(),
-    });
-    codes.updateMany.mockResolvedValueOnce({ count: 1 });
-    expect(await consumeAdminActionCode("u1", "111111")).toBeNull();
+    codes.findFirst.mockResolvedValue(stored());
+    codes.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
 
-    codes.updateMany.mockResolvedValueOnce({ count: 0 });
+    expect(await consumeAdminActionCode("u1", "111111")).toBeNull();
     expect(await consumeAdminActionCode("u1", "111111")).toBe(
       "That code was already used. Send a new one.",
     );

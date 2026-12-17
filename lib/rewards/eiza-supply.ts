@@ -1,13 +1,10 @@
 import "server-only";
-import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { EizaSupplyTotals } from "@/types/eiza-supply-types";
-
-type Db = Prisma.TransactionClient | typeof prisma;
+import type { EizaSupplyDb, EizaSupplyTotals } from "@/types/eiza-supply-types";
 
 /** Approved mints minus approved burns, and what users hold. */
 export async function getEizaSupplyTotals(
-  db: Db = prisma,
+  db: EizaSupplyDb = prisma,
 ): Promise<EizaSupplyTotals & { holders: number }> {
   const [sums, held] = await Promise.all([
     db.eizaSupplyRequest.groupBy({

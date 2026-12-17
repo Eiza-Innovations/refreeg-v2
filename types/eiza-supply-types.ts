@@ -1,3 +1,5 @@
+import type { Prisma, PrismaClient } from "@prisma/client";
+
 export type EizaSupplyAction = "mint" | "burn";
 export type EizaSupplyStatus = "pending" | "approved" | "rejected";
 
@@ -85,3 +87,5 @@ export type SupplyCodeFieldProps = {
   disabled?: boolean;
   onChange: (value: string) => void;
 };
+
+export type EizaSupplyDb = Prisma.TransactionClient | PrismaClient;

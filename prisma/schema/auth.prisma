@@ -110,6 +110,7 @@ model User {
 
   @@index([isBlocked], map: "idx_profiles_is_blocked")
   @@index([createdAt], map: "idx_profiles_created_at")
+  @@index([total_points])
   @@map("profiles")
 }
 

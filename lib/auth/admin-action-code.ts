@@ -1,4 +1,5 @@
 import "server-only";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { generateOtpCode, hashOtpCode, otpMatches } from "@/lib/auth/otp";
 
@@ -10,26 +11,32 @@ const MAX_ATTEMPTS = 5;
 export async function issueAdminActionCode(
   userId: string,
 ): Promise<{ code: string } | { error: string }> {
-  const latest = await prisma.adminActionCode.findFirst({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    select: { createdAt: true },
-  });
-  if (latest && Date.now() - latest.createdAt.getTime() < RESEND_AFTER_MS) {
-    return {
-      error: "A code was just sent. Wait a minute before asking again.",
-    };
-  }
+  // Locked per admin so two calls can't both pass the resend check.
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw(
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`,
+    );
+    const latest = await tx.adminActionCode.findFirst({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    });
+    if (latest && Date.now() - latest.createdAt.getTime() < RESEND_AFTER_MS) {
+      return {
+        error: "A code was just sent. Wait a minute before asking again.",
+      };
+    }
 
-  const code = generateOtpCode();
-  await prisma.adminActionCode.create({
-    data: {
-      userId,
-      codeHash: hashOtpCode(code),
-      expiresAt: new Date(Date.now() + CODE_TTL_MS),
-    },
+    const code = generateOtpCode();
+    await tx.adminActionCode.create({
+      data: {
+        userId,
+        codeHash: hashOtpCode(code),
+        expiresAt: new Date(Date.now() + CODE_TTL_MS),
+      },
+    });
+    return { code };
   });
-  return { code };
 }
 
 /** Checks the admin's latest unused code and spends it. Returns an error or null. */
@@ -40,21 +47,18 @@ export async function consumeAdminActionCode(
   const latest = await prisma.adminActionCode.findFirst({
     where: { userId, usedAt: null },
     orderBy: { createdAt: "desc" },
-    select: { id: true, codeHash: true, attempts: true, expiresAt: true },
+    select: { id: true, codeHash: true, expiresAt: true },
   });
   if (!latest || latest.expiresAt < new Date()) {
     return "Your code has expired. Send a new one.";
   }
-  if (latest.attempts >= MAX_ATTEMPTS) {
-    return "Too many wrong codes. Send a new one.";
-  }
-  if (!otpMatches(code, latest.codeHash)) {
-    await prisma.adminActionCode.update({
-      where: { id: latest.id },
-      data: { attempts: { increment: 1 } },
-    });
-    return "That code is wrong.";
-  }
+  // The try is claimed before comparing, so parallel guesses can't skip the limit.
+  const claimed = await prisma.adminActionCode.updateMany({
+    where: { id: latest.id, usedAt: null, attempts: { lt: MAX_ATTEMPTS } },
+    data: { attempts: { increment: 1 } },
+  });
+  if (claimed.count === 0) return "Too many wrong codes. Send a new one.";
+  if (!otpMatches(code, latest.codeHash)) return "That code is wrong.";
 
   // Spending is conditional so one code can't authorise two actions at once.
   const spent = await prisma.adminActionCode.updateMany({
