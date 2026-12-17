@@ -6,10 +6,10 @@
  *   tsx scripts/ops/backfill-paystack-donations.ts <reference...> [--apply]
  */
 import "dotenv/config";
-import { PrismaClient } from "@prisma/client";
+import { recordDonation } from "../../lib/donations/record-donation";
 import { calculatePaymentBreakdown } from "../../lib/payments/fee-breakdown";
-
-const prisma = new PrismaClient();
+import { prisma } from "../../lib/prisma";
+import Paystack from "../../services/paystack";
 const apply = process.argv.includes("--apply");
 const references = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 
@@ -25,31 +25,23 @@ function findTip(gift: number, chargedKobo: number) {
   return null;
 }
 
-async function verify(reference: string) {
-  const response = await fetch(
-    `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
-    { headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}` } },
-  );
-  const body = await response.json();
-  if (!response.ok) throw new Error(`Paystack: ${body.message}`);
-  return body.data;
-}
-
 async function backfill(reference: string) {
   const skip = (reason: string) => console.log(`SKIP ${reference}: ${reason}`);
 
-  const existing = await prisma.donation.findFirst({
+  const existing = await prisma.donation.findUnique({
     where: { paystack_reference: reference },
+    select: { id: true },
   });
   if (existing) return skip("already recorded");
 
   const intent = await prisma.campaign_funnel_events.findFirst({
     where: { reference, step: "payment" },
     orderBy: { created_at: "desc" },
+    select: { amount: true, cause_id: true, user_id: true },
   });
   if (!intent?.amount) return skip("no funnel record of campaign and amount");
 
-  const tx = await verify(reference);
+  const tx = await Paystack.verifyTransactionFull(reference);
   if (tx.status !== "success") return skip(`status is ${tx.status}`);
   if (tx.currency !== "NGN") return skip(`currency is ${tx.currency}`);
 
@@ -65,28 +57,28 @@ async function backfill(reference: string) {
   );
   if (!apply) return;
 
-  // The donor's anonymity choice was lost too, so default to anonymous.
-  await prisma.$transaction([
-    prisma.donation.create({
-      data: {
-        causeId: intent.cause_id,
-        userId: intent.user_id,
-        paystack_reference: reference,
-        payment_provider: "paystack",
-        amount: gift,
-        tip_amount: tip,
-        name: "Anonymous",
-        email,
-        is_anonymous: true,
-        status: "completed",
-        createdAt: new Date(tx.paid_at),
-      },
-    }),
-    prisma.cause.update({
-      where: { id: intent.cause_id },
-      data: { raised: { increment: gift } },
-    }),
-  ]);
+  try {
+    // The donor's anonymity choice was lost too, so default to anonymous.
+    await recordDonation({
+      causeId: intent.cause_id,
+      userId: intent.user_id,
+      paystack_reference: reference,
+      payment_provider: "paystack",
+      amount: gift,
+      tip_amount: tip,
+      name: "Anonymous",
+      email,
+      is_anonymous: true,
+      status: "completed",
+      createdAt: new Date(tx.paid_at),
+    });
+  } catch (error) {
+    // A late webhook can record the same reference first.
+    if ((error as { code?: string }).code === "P2002") {
+      return skip("already recorded");
+    }
+    throw error;
+  }
 }
 
 async function main() {
