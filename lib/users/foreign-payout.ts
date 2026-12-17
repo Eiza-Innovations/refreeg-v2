@@ -1,7 +1,7 @@
 import Flutterwave from "@/services/flutterwave";
 import { prisma } from "@/lib/prisma";
 import { mapPrismaToProfile } from "@/lib/users/profile-core";
-import { payoutCountryOptions } from "@/lib/options/payout-country.options";
+import { findPayoutCountry } from "@/lib/payments/payout-country";
 import { foreignAccountNumberSchema } from "@/lib/schemas/bank.schema";
 import type { ForeignPayoutInput } from "@/types/payout-types";
 
@@ -10,7 +10,7 @@ import type { ForeignPayoutInput } from "@/types/payout-types";
  * creates the subaccount, so a saved account is always a payable one.
  */
 export async function saveForeignPayoutAccount(input: ForeignPayoutInput) {
-  const country = payoutCountryOptions.find((c) => c.value === input.country);
+  const country = findPayoutCountry(input.country);
   if (!country) return { error: "Payouts are not supported in this country" };
 
   const number = foreignAccountNumberSchema.safeParse(input.accountNumber);

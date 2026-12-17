@@ -5,6 +5,7 @@ jest.mock("@/lib/prisma", () => ({
       update: jest.fn(),
       updateMany: jest.fn(),
     },
+    $transaction: jest.fn((writes: unknown[]) => Promise.all(writes)),
   },
 }));
 

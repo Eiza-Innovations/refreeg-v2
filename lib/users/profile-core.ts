@@ -282,12 +282,12 @@ export async function updateBankDetailsCore(
 
   try {
     // Leaving a foreign account must not keep paying its subaccount.
-    await prisma.user.updateMany({
+    const dropForeignAccount = prisma.user.updateMany({
       where: { id: userId, payoutCountry: { not: null } },
       data: { payoutCountry: null, flutterwaveSubAccountId: null },
     });
 
-    const data = await prisma.user.update({
+    const saveAccount = prisma.user.update({
       where: { id: userId },
       data: {
         accountNumber: bankData.accountNumber,
@@ -301,6 +301,11 @@ export async function updateBankDetailsCore(
           : {}),
       },
     });
+
+    const [, data] = await prisma.$transaction([
+      dropForeignAccount,
+      saveAccount,
+    ]);
 
     return mapPrismaToProfile(data);
   } catch (error) {

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listBanks } from "@/services/payment-provider";
 import Flutterwave from "@/services/flutterwave";
-import { payoutCountryOptions } from "@/lib/options/payout-country.options";
-import { isForeignPayoutCountry } from "@/lib/payments/payout-country";
+import {
+  findPayoutCountry,
+  isForeignPayoutCountry,
+} from "@/lib/payments/payout-country";
 import type { PaymentProviderType } from "@/types";
 
 export async function GET(request: NextRequest) {
@@ -12,8 +14,7 @@ export async function GET(request: NextRequest) {
     ) as PaymentProviderType | null;
     const country = request.nextUrl.searchParams.get("country");
     const isAbroad =
-      isForeignPayoutCountry(country) &&
-      payoutCountryOptions.some((c) => c.value === country);
+      isForeignPayoutCountry(country) && Boolean(findPayoutCountry(country));
     const banks = isAbroad
       ? await Flutterwave.listBanks(country!)
       : await listBanks(provider || undefined);
