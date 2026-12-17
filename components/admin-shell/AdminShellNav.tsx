@@ -6,6 +6,7 @@ import {
   Activity,
   BarChart3,
   Building2,
+  CircleDollarSign,
   Coins,
   Contact,
   Database,
@@ -76,6 +77,16 @@ const navGroups: { label: string; items: NavItem[] }[] = [
         title: "Crypto",
         href: "/dashboard/admin/crypto",
         icon: Coins,
+      },
+    ],
+  },
+  {
+    label: "Money",
+    items: [
+      {
+        title: "EIZA coins",
+        href: "/dashboard/admin/eiza",
+        icon: CircleDollarSign,
       },
     ],
   },

@@ -57,3 +57,13 @@ ones, `admin` and `manager`:
 | Raised, chart, active campaigns | same queries as Analytics                                                                       |
 
 Fund releases and withdrawals from the design are not shown: there is no data model for them yet.
+
+## EIZA supply (`/dashboard/admin/eiza`)
+
+Mint and burn requests with a named second approver. Admins request and approve; managers can only view.
+
+- `eiza_supply_requests`: one row per mint or burn. Total supply = approved mints − approved burns (no supply until the first approved mint). Cap is `EIZA_SUPPLY_CAP` (250,000,000) in `lib/rewards/eiza-supply-math.ts`.
+- In circulation = `profiles.total_points`. Treasury = total supply − in circulation. A burn can only take from the treasury.
+- Requester and approver must differ (CHECK constraint and server check). Approvals take a Postgres advisory lock and recheck the cap and treasury.
+- "2FA" is a 6-digit code emailed on request (`admin_action_codes`, `lib/auth/admin-action-code.ts`): 10-minute expiry, 5 tries, one resend a minute, single use.
+- The named approver gets the `eiza-supply-requested` email (the required `mint_burn` trigger) and sees a banner with Reject and Approve.
