@@ -157,7 +157,7 @@ describe("assertWishlistAcceptingGifts (checkout guards)", () => {
 
   it("loads where the owner is paid, so checkout can route foreign owners", async () => {
     const findItem = prisma.wishlist_items.findUnique as jest.Mock;
-    findItem.mockResolvedValue(item());
+    findItem.mockResolvedValue(itemRow());
     await assertWishlistAcceptingGifts("item-9", 2500);
     const owner = findItem.mock.calls[0][0].select.wishlist.select.user;
     expect(owner.select.payoutCountry).toBe(true);

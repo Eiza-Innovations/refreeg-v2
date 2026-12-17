@@ -36,6 +36,7 @@ export async function POST() {
         username: true,
         subAccountCode: true,
         flutterwaveSubAccountId: true,
+        payoutCountry: true,
       },
     });
 
