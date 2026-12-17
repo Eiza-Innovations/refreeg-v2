@@ -1,6 +1,13 @@
 import { calculatePaymentBreakdown } from "@/lib/payments/fee-breakdown";
 import { prisma } from "@/lib/prisma";
-import { assertWishlistAcceptingGifts } from "@/lib/wishlist/giving";
+import {
+  FOREIGN_PAYOUT_CHECKOUT_ERROR,
+  isForeignPayoutCountry,
+} from "@/lib/payments/payout-country";
+import {
+  assertWishlistAcceptingGifts,
+  WishlistGiftBlockedError,
+} from "@/lib/wishlist/giving";
 import { toIso } from "@/lib/wishlist/mappers";
 import { wishlistSharePath } from "@/lib/wishlist/payout";
 import { createWishlistPaymentIntentCore } from "@/lib/wishlist/wishlist-payment-intent";
@@ -18,6 +25,10 @@ export async function prepareMobileWishlistPayment(
     params.wishlistItemId,
     params.amount,
   );
+  // Mobile pays through Paystack only, which cannot settle abroad.
+  if (isForeignPayoutCountry(owner.payoutCountry)) {
+    throw new WishlistGiftBlockedError(FOREIGN_PAYOUT_CHECKOUT_ERROR);
+  }
   const wishlistCommission = quote.commissionTotal || undefined;
   const breakdown = calculatePaymentBreakdown({
     amount: params.amount,

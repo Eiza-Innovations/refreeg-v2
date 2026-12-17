@@ -1,4 +1,3 @@
-import { nigerianPayoutWhere } from "../../lib/payments/payout-country";
 import { PrismaClient } from "@prisma/client";
 import Flutterwave from "../../services/flutterwave";
 
@@ -14,7 +13,6 @@ async function main() {
       accountName: { not: null },
       subAccountCode: { not: null },
       flutterwaveSubAccountId: null,
-      OR: nigerianPayoutWhere,
     },
     select: {
       id: true,
