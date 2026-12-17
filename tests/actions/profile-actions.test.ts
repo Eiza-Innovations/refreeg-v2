@@ -51,10 +51,6 @@ import {
   hasBankDetails,
   updateProfile,
   checkUsernameAvailability,
-  isProfileComplete,
-  hasCompletedOnboarding,
-  getCurrentOnboardingStep,
-  getOnboardingData,
   getOrganizationOnboardingData,
   hasKycVerification,
   getOnboardingProgress,
@@ -62,6 +58,12 @@ import {
   saveStep1Progress,
   saveStep2Progress,
 } from "@/actions/users/profile-actions";
+import {
+  hasCompletedOnboarding,
+  getCurrentOnboardingStep,
+  getOnboardingData,
+} from "@/lib/users/onboarding-reads";
+import { isProfileCompleteCore } from "@/lib/users/profile-core";
 
 const mockPrisma = prisma as unknown as {
   user: { findUnique: jest.Mock; update: jest.Mock };
@@ -273,14 +275,14 @@ describe("profile-actions", () => {
     });
   });
 
-  describe("isProfileComplete", () => {
+  describe("isProfileCompleteCore", () => {
     it("returns complete when full name and photo exist", async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         fullName: "Test User",
         profilePhoto: "photo.jpg",
       });
 
-      const result = await isProfileComplete("user-1");
+      const result = await isProfileCompleteCore("user-1");
 
       expect(result).toEqual({ isComplete: true, missingFields: [] });
     });
@@ -291,7 +293,7 @@ describe("profile-actions", () => {
         profilePhoto: null,
       });
 
-      const result = await isProfileComplete("user-1");
+      const result = await isProfileCompleteCore("user-1");
 
       expect(result.isComplete).toBe(false);
       expect(result.missingFields).toEqual(

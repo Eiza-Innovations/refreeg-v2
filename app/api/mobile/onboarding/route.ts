@@ -2,11 +2,11 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
+import { checkUsernameAvailability } from "@/actions/users/profile-actions";
 import {
   getOnboardingData,
   getCurrentOnboardingStep,
-  checkUsernameAvailability,
-} from "@/actions/users/profile-actions";
+} from "@/lib/users/onboarding-reads";
 import {
   createOnboardingProfileCore,
   OnboardingValidationError,
