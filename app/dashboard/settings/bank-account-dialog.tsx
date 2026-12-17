@@ -1,8 +1,9 @@
 "use client";
 
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { BankAccountFields } from "./bank-account-fields";
-import { dialogClass, type BankProfile } from "./bank-account.shared";
+import { BankAccountFields } from "@/components/profile/BankAccountFields";
+import type { BankProfile } from "@/types/payout-types";
+import { dialogClass } from "./bank-account.shared";
 
 export function BankAccountDialog({
   open,

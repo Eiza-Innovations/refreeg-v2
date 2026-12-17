@@ -55,6 +55,7 @@ export function BankAccountFields({
   });
 
   const needsBranch = payoutCountryNeedsBranch(formData.payoutCountry);
+  const branch = branches.find((b) => b.code === formData.branchCode);
 
   const handleSubmit = async (e: React.FormEvent) => {
     const saved = await handleBankSubmit(e);
@@ -139,9 +140,7 @@ export function BankAccountFields({
             label="Branch"
             placeholder="Select your branch"
             options={branches}
-            value={
-              branches.find((b) => b.code === formData.branchCode)?.name ?? ""
-            }
+            value={branch?.name ?? ""}
             disabled={branches.length === 0}
             onSelect={(name) =>
               handleBankChange(

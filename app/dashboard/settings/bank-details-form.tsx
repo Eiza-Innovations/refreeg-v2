@@ -14,12 +14,8 @@ import {
 import { clearBankDetails } from "@/actions/users/profile-actions";
 import { useToast } from "@/hooks/use-toast";
 import { BankAccountDialog } from "./bank-account-dialog";
-import {
-  emptyAccount,
-  hasAccount,
-  maskAccount,
-  type BankProfile,
-} from "./bank-account.shared";
+import type { BankProfile } from "@/types/payout-types";
+import { emptyAccount, hasAccount, maskAccount } from "./bank-account.shared";
 import { RemoveBankAccountDialog } from "./remove-bank-account-dialog";
 
 export function BankDetailsForm({

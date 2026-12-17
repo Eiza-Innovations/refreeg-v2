@@ -9,11 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Icons } from "@/components/layout/Icons";
-import {
-  dialogClass,
-  maskAccount,
-  type BankProfile,
-} from "./bank-account.shared";
+import type { BankProfile } from "@/types/payout-types";
+import { dialogClass, maskAccount } from "./bank-account.shared";
 
 export function RemoveBankAccountDialog({
   open,
