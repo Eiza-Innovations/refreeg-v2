@@ -27,12 +27,12 @@ export default function Home() {
   return (
     <div className="flex flex-col min-h-screen mt-12 md:mt-16 ">
       <Hero />
+      <LiveSpotlight />
+      <LiveCampaigns />
       <WishlistBand />
       <Suspense fallback={<HomeWishlistCarouselSkeleton />}>
         <HomeWishlistCarousel />
       </Suspense>
-      <LiveSpotlight />
-      <LiveCampaigns />
 
       <div className="mx-8">
         <RoutedOnChain />
