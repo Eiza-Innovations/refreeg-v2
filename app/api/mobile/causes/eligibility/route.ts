@@ -5,6 +5,10 @@ import {
   hasBankDetailsCore,
   isProfileCompleteCore,
 } from "@/lib/users/profile-core";
+import {
+  getIndividualKycBlockMessage,
+  getLatestKycStatus,
+} from "@/lib/auth/require-kyc";
 import { getOrganizationGate } from "@/lib/organizations/verification-gate";
 
 export async function OPTIONS() {
@@ -16,17 +20,33 @@ export async function GET(request: NextRequest) {
   if (errorResponse) return errorResponse;
 
   try {
-    const [hasBankInfo, profileStatus, organization] = await Promise.all([
-      hasBankDetailsCore(user!.id),
-      isProfileCompleteCore(user!.id),
-      getOrganizationGate(user!.id, "create"),
-    ]);
+    const [hasBankInfo, profileStatus, organization, kycStatus] =
+      await Promise.all([
+        hasBankDetailsCore(user!.id),
+        isProfileCompleteCore(user!.id),
+        getOrganizationGate(user!.id, "create"),
+        getLatestKycStatus(user!.id),
+      ]);
+
+    const isKycVerified = organization.isOrganization
+      ? !organization.block
+      : kycStatus === "approved";
+    const verificationMessage =
+      organization.block?.message ??
+      (organization.isOrganization
+        ? null
+        : getIndividualKycBlockMessage(kycStatus));
 
     return apiSuccess({
-      canCreate: hasBankInfo && profileStatus.isComplete && !organization.block,
-      verificationMessage: organization.block?.message ?? null,
+      canCreate:
+        hasBankInfo &&
+        profileStatus.isComplete &&
+        isKycVerified &&
+        !organization.block,
+      verificationMessage,
       hasBankDetails: hasBankInfo,
       isProfileComplete: profileStatus.isComplete,
+      isKycVerified,
       missingFields: profileStatus.missingFields,
     });
   } catch (error: any) {
