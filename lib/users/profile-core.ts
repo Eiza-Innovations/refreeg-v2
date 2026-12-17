@@ -139,6 +139,7 @@ export function mapPrismaToProfile(p: any): Profile {
     account_name: p.accountName,
     sub_account_code: p.subAccountCode,
     flutterwave_sub_account_id: p.flutterwaveSubAccountId || null,
+    payout_country: p.payoutCountry || null,
     profile_photo: p.profilePhoto,
     is_blocked: p.isBlocked ?? false,
     referral_code: p.referralCode || null,
@@ -280,6 +281,12 @@ export async function updateBankDetailsCore(
   }
 
   try {
+    // Leaving a foreign account must not keep paying its subaccount.
+    await prisma.user.updateMany({
+      where: { id: userId, payoutCountry: { not: null } },
+      data: { payoutCountry: null, flutterwaveSubAccountId: null },
+    });
+
     const data = await prisma.user.update({
       where: { id: userId },
       data: {
@@ -287,7 +294,7 @@ export async function updateBankDetailsCore(
         bankName: bankData.bankName,
         accountName: bankData.accountName,
         ...(bankData.sub_account_code !== undefined
-          ? { subAccountCode: bankData.sub_account_code }
+          ? { subAccountCode: bankData.sub_account_code || null }
           : {}),
         ...(bankData.flutterwave_sub_account_id
           ? { flutterwaveSubAccountId: bankData.flutterwave_sub_account_id }
