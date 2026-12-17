@@ -77,6 +77,7 @@ exports[`PUT mobile cause queues the edit and its sections for review 1`] = `
   "data": {
     "category": "Education",
     "days_active": 10,
+    "description": "Books",
     "end_date": 2026-02-11T00:00:00.000Z,
     "goal": 2000,
     "image": "cover.jpg",
