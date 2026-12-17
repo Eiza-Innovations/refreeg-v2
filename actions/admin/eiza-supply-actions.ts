@@ -2,8 +2,11 @@
 
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { auth } from "@/lib/auth/auth";
-import { getUserRole } from "@/lib/auth/admin-auth";
+import {
+  isAdmin,
+  requireAdmin,
+  requireAdminOrManager,
+} from "@/lib/auth/admin-auth";
 import {
   consumeAdminActionCode,
   issueAdminActionCode,
@@ -40,26 +43,23 @@ const nameSelect = { fullName: true, email: true } as const;
 const shortName = (user: { fullName: string | null }) =>
   deriveShortDisplayName(user.fullName, "Admin");
 
-async function sessionRole() {
-  const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) return null;
-  return { userId, role: await getUserRole(userId) };
-}
+const ADMINS_ONLY = "Only admins can do this";
+const NOT_WAITING = "This request isn't waiting for you";
+const CODE_NOT_SENT = "Couldn't send the code. Try again.";
 
-async function requireSuperAdmin() {
-  const viewer = await sessionRole();
-  return viewer?.role === "admin" ? viewer.userId : null;
-}
+const adminId = () =>
+  requireAdmin().then(
+    (user) => user.id as string,
+    () => null,
+  );
 
 export async function getEizaSupply(): Promise<EizaSupplyResult> {
-  const viewer = await sessionRole();
-  if (!viewer || viewer.role === "user") {
-    return { success: false, error: "Unauthorized" };
-  }
+  const viewer = await requireAdminOrManager().catch(() => null);
+  const viewerId = viewer?.id;
+  if (!viewerId) return { success: false, error: "Unauthorized" };
 
   try {
-    const [totals, rows, admins] = await Promise.all([
+    const [totals, changes, admins, canAct] = await Promise.all([
       getEizaSupplyTotals(),
       prisma.eizaSupplyRequest.findMany({
         orderBy: { createdAt: "desc" },
@@ -77,9 +77,10 @@ export async function getEizaSupply(): Promise<EizaSupplyResult> {
         },
       }),
       prisma.role.findMany({
-        where: { role: "admin", user_id: { not: viewer.userId } },
+        where: { role: "admin", user_id: { not: viewerId } },
         select: { user: { select: { id: true, ...nameSelect } } },
       }),
+      isAdmin(viewerId),
     ]);
 
     return {
@@ -90,23 +91,10 @@ export async function getEizaSupply(): Promise<EizaSupplyResult> {
           cap: EIZA_SUPPLY_CAP,
           treasury: totals.totalSupply - totals.inCirculation,
         },
-        changes: rows.map((row) => ({
-          id: row.id,
-          action: row.action,
-          amount: row.amount,
-          reason: row.reason,
-          status: row.status,
-          requestedBy: shortName(row.requestedBy),
-          approver: shortName(row.approver),
-          approverId: row.approverId,
-          createdAt: row.createdAt.toISOString(),
-        })),
-        approvers: admins.map(({ user }) => ({
-          id: user.id,
-          name: user.fullName || user.email || "Admin",
-        })),
-        viewerId: viewer.userId,
-        canAct: viewer.role === "admin",
+        changes,
+        approvers: admins.map(({ user }) => user),
+        viewerId,
+        canAct,
       },
     };
   } catch (error) {
@@ -116,8 +104,8 @@ export async function getEizaSupply(): Promise<EizaSupplyResult> {
 }
 
 export async function sendEizaSupplyCode(): Promise<EizaActionResult> {
-  const userId = await requireSuperAdmin();
-  if (!userId) return { success: false, error: "Only admins can do this" };
+  const userId = await adminId();
+  if (!userId) return { success: false, error: ADMINS_ONLY };
 
   try {
     const issued = await issueAdminActionCode(userId);
@@ -137,18 +125,18 @@ export async function sendEizaSupplyCode(): Promise<EizaActionResult> {
     });
     return sent.success
       ? { success: true }
-      : { success: false, error: "Couldn't send the code. Try again." };
+      : { success: false, error: CODE_NOT_SENT };
   } catch (error) {
     console.error("[EizaSupply] Failed to send code:", error);
-    return { success: false, error: "Couldn't send the code. Try again." };
+    return { success: false, error: CODE_NOT_SENT };
   }
 }
 
 export async function requestEizaSupplyChange(
   input: EizaSupplyRequestInput,
 ): Promise<EizaActionResult> {
-  const userId = await requireSuperAdmin();
-  if (!userId) return { success: false, error: "Only admins can do this" };
+  const userId = await adminId();
+  if (!userId) return { success: false, error: ADMINS_ONLY };
 
   const parsed = eizaSupplyRequestSchema.safeParse(input);
   if (!parsed.success) {
@@ -160,7 +148,7 @@ export async function requestEizaSupplyChange(
   }
 
   try {
-    if ((await getUserRole(approverId)) !== "admin") {
+    if (!(await isAdmin(approverId))) {
       return { success: false, error: "The second approver must be an admin" };
     }
     const preview = previewSupplyChange(
@@ -203,8 +191,8 @@ export async function requestEizaSupplyChange(
 export async function approveEizaSupplyChange(
   input: EizaSupplyApproveInput,
 ): Promise<EizaActionResult> {
-  const userId = await requireSuperAdmin();
-  if (!userId) return { success: false, error: "Only admins can do this" };
+  const userId = await adminId();
+  if (!userId) return { success: false, error: ADMINS_ONLY };
 
   const parsed = eizaSupplyApproveSchema.safeParse(input);
   if (!parsed.success) {
@@ -228,7 +216,7 @@ export async function approveEizaSupplyChange(
         },
         select: { action: true, amount: true },
       });
-      if (!request) return "This request isn't waiting for you";
+      if (!request) return NOT_WAITING;
 
       const preview = previewSupplyChange(
         await getEizaSupplyTotals(tx),
@@ -237,11 +225,16 @@ export async function approveEizaSupplyChange(
       );
       if (preview.error) return preview.error;
 
-      await tx.eizaSupplyRequest.update({
-        where: { id: parsed.data.requestId },
+      // Rejecting takes no lock, so the write is conditional too.
+      const approved = await tx.eizaSupplyRequest.updateMany({
+        where: {
+          id: parsed.data.requestId,
+          status: "pending",
+          approverId: userId,
+        },
         data: { status: "approved", decidedAt: new Date() },
       });
-      return null;
+      return approved.count === 1 ? null : NOT_WAITING;
     });
     if (error) return { success: false, error };
 
@@ -259,10 +252,10 @@ export async function approveEizaSupplyChange(
 export async function rejectEizaSupplyChange(
   requestId: string,
 ): Promise<EizaActionResult> {
-  const userId = await requireSuperAdmin();
-  if (!userId) return { success: false, error: "Only admins can do this" };
+  const userId = await adminId();
+  if (!userId) return { success: false, error: ADMINS_ONLY };
   if (!z.string().uuid().safeParse(requestId).success) {
-    return { success: false, error: "This request isn't waiting for you" };
+    return { success: false, error: NOT_WAITING };
   }
 
   try {
@@ -271,7 +264,7 @@ export async function rejectEizaSupplyChange(
       data: { status: "rejected", decidedAt: new Date() },
     });
     if (rejected.count === 0) {
-      return { success: false, error: "This request isn't waiting for you" };
+      return { success: false, error: NOT_WAITING };
     }
     await logAdminActivity("reject-eiza-supply", userId);
     return { success: true };

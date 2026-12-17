@@ -9,6 +9,12 @@ const code = z
   .trim()
   .regex(/^\d{6}$/, "Enter the 6-digit code from your email");
 
+const choosePool = "Choose where the coins go";
+const [firstPool, ...otherPools] = [
+  ...eizaMintPoolOptions,
+  ...eizaBurnPoolOptions,
+].map((option) => option.value);
+
 export const eizaSupplyRequestSchema = z
   .object({
     action: z.enum(["mint", "burn"]),
@@ -17,8 +23,8 @@ export const eizaSupplyRequestSchema = z
       .int("Use whole coins")
       .positive("Enter an amount above zero")
       .max(2_000_000_000, "That amount is too large"),
-    pool: z.enum(["rewards_pool", "unissued_rewards"], {
-      errorMap: () => ({ message: "Choose where the coins go" }),
+    pool: z.enum([firstPool, ...otherPools], {
+      errorMap: () => ({ message: choosePool }),
     }),
     reason: z
       .string()
@@ -33,7 +39,7 @@ export const eizaSupplyRequestSchema = z
       (action === "mint" ? eizaMintPoolOptions : eizaBurnPoolOptions).some(
         (option) => option.value === pool,
       ),
-    { path: ["pool"], message: "Choose where the coins go" },
+    { path: ["pool"], message: choosePool },
   );
 
 export const eizaSupplyApproveSchema = z.object({

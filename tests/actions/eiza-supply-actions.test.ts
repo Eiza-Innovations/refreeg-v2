@@ -1,8 +1,11 @@
 /**
  * @jest-environment node
  */
-jest.mock("@/lib/auth/auth", () => ({ auth: jest.fn() }));
-jest.mock("@/lib/auth/admin-auth", () => ({ getUserRole: jest.fn() }));
+jest.mock("@/lib/auth/admin-auth", () => ({
+  isAdmin: jest.fn(),
+  requireAdmin: jest.fn(),
+  requireAdminOrManager: jest.fn(),
+}));
 jest.mock("@/lib/auth/admin-action-code", () => ({
   consumeAdminActionCode: jest.fn(),
   issueAdminActionCode: jest.fn(),
@@ -20,15 +23,13 @@ jest.mock("@/lib/prisma", () => ({
     eizaSupplyRequest: {
       create: jest.fn(),
       findFirst: jest.fn(),
-      update: jest.fn(),
       updateMany: jest.fn(),
     },
     $transaction: jest.fn(),
   },
 }));
 
-import { auth } from "@/lib/auth/auth";
-import { getUserRole } from "@/lib/auth/admin-auth";
+import { isAdmin, requireAdmin } from "@/lib/auth/admin-auth";
 import { consumeAdminActionCode } from "@/lib/auth/admin-action-code";
 import { getEizaSupplyTotals } from "@/lib/rewards/eiza-supply";
 import { prisma } from "@/lib/prisma";
@@ -64,8 +65,8 @@ const supply = prisma.eizaSupplyRequest as unknown as Record<string, jest.Mock>;
 describe("EIZA supply actions", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (auth as jest.Mock).mockResolvedValue({ user: { id: ME } });
-    (getUserRole as jest.Mock).mockResolvedValue("admin");
+    (requireAdmin as jest.Mock).mockResolvedValue({ id: ME });
+    (isAdmin as jest.Mock).mockResolvedValue(true);
     (consumeAdminActionCode as jest.Mock).mockResolvedValue(null);
     (getEizaSupplyTotals as jest.Mock).mockResolvedValue(totals);
     (prisma.$transaction as jest.Mock).mockImplementation((run) =>
@@ -75,7 +76,7 @@ describe("EIZA supply actions", () => {
 
   describe("requestEizaSupplyChange", () => {
     it("refuses managers", async () => {
-      (getUserRole as jest.Mock).mockResolvedValue("manager");
+      (requireAdmin as jest.Mock).mockRejectedValue(new Error("no"));
       const result = await requestEizaSupplyChange(mintInput);
       expect(result).toEqual({
         success: false,
@@ -157,7 +158,7 @@ describe("EIZA supply actions", () => {
           },
         }),
       );
-      expect(supply.update).not.toHaveBeenCalled();
+      expect(supply.updateMany).not.toHaveBeenCalled();
     });
 
     it("rechecks the treasury at approval time", async () => {
@@ -172,18 +173,19 @@ describe("EIZA supply actions", () => {
       expect(result.error).toBe(
         "Only 38,579,700 EIZA is in the treasury to burn",
       );
-      expect(supply.update).not.toHaveBeenCalled();
+      expect(supply.updateMany).not.toHaveBeenCalled();
     });
 
     it("approves a valid request", async () => {
       supply.findFirst.mockResolvedValue({ action: "mint", amount: 5_000_000 });
+      supply.updateMany.mockResolvedValue({ count: 1 });
       const result = await approveEizaSupplyChange({
         requestId: REQUEST,
         code: "482913",
       });
       expect(result).toEqual({ success: true });
-      expect(supply.update).toHaveBeenCalledWith({
-        where: { id: REQUEST },
+      expect(supply.updateMany).toHaveBeenCalledWith({
+        where: { id: REQUEST, status: "pending", approverId: ME },
         data: { status: "approved", decidedAt: expect.any(Date) },
       });
     });

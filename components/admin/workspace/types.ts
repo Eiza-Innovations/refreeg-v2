@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 export type WorkspaceView = "analytics" | "ambassadors" | "users" | "eiza";
 export type Period = "day" | "month" | "year";
 export type Tone = "green" | "red" | "gold" | "blue" | "neutral";
@@ -6,6 +7,8 @@ export type Metric = {
   value: string;
   change?: string;
   tone?: Tone;
+  note?: string;
+  icon?: ReactNode;
 };
 export type WorkItem = {
   id: string;

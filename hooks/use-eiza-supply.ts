@@ -8,17 +8,45 @@ import {
   requestEizaSupplyChange,
   sendEizaSupplyCode,
 } from "@/actions/admin/eiza-supply-actions";
-import type { EizaActionResult } from "@/types/eiza-supply-types";
+import { deriveShortDisplayName } from "@/lib/users/display-name";
+import type {
+  EizaActionResult,
+  EizaSupplyResult,
+  EizaSupplySnapshot,
+  EizaSupplyUser,
+} from "@/types/eiza-supply-types";
 
 const EIZA_SUPPLY_KEY = ["eiza-supply"];
+
+const shortName = (user: EizaSupplyUser) =>
+  deriveShortDisplayName(user.fullName, "Admin");
+
+function toSnapshot(result: EizaSupplyResult) {
+  if (!result.success) return { snapshot: null, error: result.error };
+  const { changes, approvers, ...rest } = result.data;
+  const snapshot: EizaSupplySnapshot = {
+    ...rest,
+    changes: changes.map((change) => ({
+      ...change,
+      requestedBy: shortName(change.requestedBy),
+      approver: shortName(change.approver),
+      createdAt: change.createdAt.toISOString(),
+    })),
+    approvers: approvers.map((approver) => ({
+      id: approver.id,
+      name: approver.fullName || approver.email || "Admin",
+    })),
+  };
+  return { snapshot, error: undefined };
+}
 
 export function useEizaSupply() {
   const query = useQuery({
     queryKey: EIZA_SUPPLY_KEY,
     queryFn: getEizaSupply,
+    select: toSnapshot,
   });
-  const result = query.data;
-  const snapshot = result?.success ? result.data : null;
+  const snapshot = query.data?.snapshot ?? null;
 
   return {
     snapshot,
@@ -29,7 +57,7 @@ export function useEizaSupply() {
           change.status === "pending" &&
           change.approverId === snapshot.viewerId,
       ) ?? [],
-    error: (result && !result.success && result.error) || query.error?.message,
+    error: query.data?.error ?? query.error?.message,
     isLoading: query.isLoading,
   };
 }
