@@ -1,9 +1,6 @@
-export type BankProfile = {
-  account_number: string | null;
-  bank_name: string | null;
-  account_name: string | null;
-  sub_account_code: string | null;
-};
+import type { BankProfile } from "@/types/payout-types";
+
+export type { BankProfile };
 
 export const emptyAccount: BankProfile = {
   account_number: null,

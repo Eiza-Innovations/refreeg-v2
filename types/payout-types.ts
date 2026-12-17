@@ -1,8 +1,23 @@
-import type { BankProfile } from "@/app/dashboard/settings/bank-account.shared";
+import type { Option } from "@/types/options";
 
-export interface PayoutCountryOption {
-  value: string;
-  label: string;
+export interface BankProfile {
+  account_number: string | null;
+  bank_name: string | null;
+  account_name: string | null;
+  sub_account_code: string | null;
+  payout_country?: string | null;
+}
+
+export interface BankBranch {
+  name: string;
+  code: string;
+}
+
+export interface PayoutBank extends BankBranch {
+  id?: number;
+}
+
+export interface PayoutCountryOption extends Option {
   needsBranch: boolean;
 }
 
@@ -34,7 +49,7 @@ export interface BankAccountFieldsProps {
 export interface BankComboboxProps {
   label: string;
   placeholder: string;
-  options: { name: string; code: string }[];
+  options: readonly BankBranch[];
   value: string;
   disabled?: boolean;
   onSelect: (name: string) => void;

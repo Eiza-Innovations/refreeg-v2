@@ -9,6 +9,7 @@ import type {
   FlutterwaveApiErrorShape,
   FlutterwaveSubaccountApiRecord,
 } from "@/types/payment-types";
+import type { BankBranch, PayoutBank } from "@/types/payout-types";
 
 /** Spaces and leading zeros must not hide an existing Flutterwave subaccount. */
 export function normalizeAccountNumber(value: unknown): string {
@@ -293,7 +294,7 @@ const Flutterwave = {
         id: bank.id,
         name: bank.name,
         code: bank.code,
-      })) as { id: number; name: string; code: string }[];
+      })) as PayoutBank[];
     } catch (error) {
       console.error("Error fetching banks from Flutterwave:", error);
       return [];
@@ -307,7 +308,7 @@ const Flutterwave = {
     return (response.data.data || []).map((branch: any) => ({
       name: branch.branch_name,
       code: branch.branch_code,
-    })) as { name: string; code: string }[];
+    })) as BankBranch[];
   },
 
   getBankCode: async function (bankName: string) {

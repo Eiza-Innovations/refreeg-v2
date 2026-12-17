@@ -4,8 +4,12 @@ export function isForeignPayoutCountry(country?: string | null): boolean {
   return Boolean(country && country !== "NG");
 }
 
+export function findPayoutCountry(code?: string | null) {
+  return payoutCountryOptions.find((country) => country.value === code);
+}
+
 export function payoutCountryNeedsBranch(country?: string | null): boolean {
-  return payoutCountryOptions.some((c) => c.value === country && c.needsBranch);
+  return Boolean(findPayoutCountry(country)?.needsBranch);
 }
 
 /** Prisma filter for creators Nigerian bank tooling can act on. */
