@@ -104,6 +104,9 @@ model User {
   initiatedUserBlocks     user_blocks[]      @relation("UserBlocksInitiated")
   receivedUserBlocks      user_blocks[]      @relation("UserBlocksReceived")
   payment_intents         paystack_payment_intents[]
+  requestedEizaSupply     EizaSupplyRequest[] @relation("EizaSupplyRequester")
+  approverEizaSupply      EizaSupplyRequest[] @relation("EizaSupplyApprover")
+  adminActionCodes        AdminActionCode[]
 
   @@index([isBlocked], map: "idx_profiles_is_blocked")
   @@index([createdAt], map: "idx_profiles_created_at")

@@ -1,0 +1,55 @@
+enum EizaSupplyAction {
+  mint
+  burn
+}
+
+enum EizaSupplyStatus {
+  pending
+  approved
+  rejected
+}
+
+enum EizaSupplyPool {
+  rewards_pool
+  unissued_rewards
+}
+
+/// A mint or burn of EIZA. Total supply is the sum of approved mints minus
+/// approved burns; nothing changes until the named approver signs off.
+/// CHECK constraints (migration 20261211120000): amount > 0 and the
+/// approver differs from the requester.
+model EizaSupplyRequest {
+  id            String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  action        EizaSupplyAction
+  amount        Int
+  pool          EizaSupplyPool
+  reason        String
+  status        EizaSupplyStatus @default(pending)
+  requestedById String           @map("requested_by_id") @db.Uuid
+  approverId    String           @map("approver_id") @db.Uuid
+  decidedAt     DateTime?        @map("decided_at") @db.Timestamptz(6)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  requestedBy   User             @relation("EizaSupplyRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  approver      User             @relation("EizaSupplyApprover", fields: [approverId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([status, action])
+  @@index([approverId, status])
+  @@index([requestedById])
+  @@map("eiza_supply_requests")
+}
+
+/// Emailed one-time code an admin types to request or approve a supply change.
+model AdminActionCode {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  attempts  Int       @default(0)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("admin_action_codes")
+}

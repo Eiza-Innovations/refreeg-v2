@@ -50,6 +50,8 @@ type SenderKey = keyof typeof SENDERS;
 // noreply@; the footer points at hello@ for anyone who needs help.
 const SENDER_BY_TEMPLATE: Partial<Record<string, SenderKey>> = {
   "otp-verification": "noreply",
+  "admin-action-code": "noreply",
+  "eiza-supply-requested": "noreply",
   "password-reset": "noreply",
   "email-change-confirm": "noreply",
   "login-notification": "noreply",
@@ -1610,6 +1612,44 @@ export async function sendCampaignRemovedDonorEmail(params: {
       causeTitle: params.causeTitle,
       reasonLabel: params.reasonLabel,
       refundLine: params.refundLine,
+      currentYear: new Date().getFullYear(),
+    },
+  });
+}
+
+export async function sendAdminActionCodeEmail(context: {
+  email: string;
+  userName: string;
+  code: string;
+}) {
+  return sendMail({
+    to: context.email,
+    subject: "Your EIZA supply approval code",
+    templateName: "admin-action-code",
+    context: {
+      userName: context.userName,
+      otpCode: context.code,
+      currentYear: new Date().getFullYear(),
+    },
+  });
+}
+
+export async function sendEizaSupplyRequestedEmail(context: {
+  email: string;
+  userName: string;
+  requesterName: string;
+  action: string;
+  amount: string;
+  reason: string;
+  totalAfter: string;
+}) {
+  return sendMail({
+    to: context.email,
+    subject: `${context.requesterName} asked you to approve an EIZA ${context.action}`,
+    templateName: "eiza-supply-requested",
+    context: {
+      ...context,
+      reviewUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com"}/dashboard/admin/eiza`,
       currentYear: new Date().getFullYear(),
     },
   });
