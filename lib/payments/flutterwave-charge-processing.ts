@@ -189,7 +189,7 @@ export async function processFlutterwaveCharge({
     }
 
     const { recordWishlistContribution } =
-      await import("@/actions/wishlists/wishlist-actions");
+      await import("@/lib/wishlist/contributions");
 
     await recordWishlistContribution(
       String(meta.wishlist_item_id),

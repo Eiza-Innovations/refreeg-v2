@@ -304,7 +304,7 @@ export async function POST(request: NextRequest) {
                   null),
           }
         : undefined;
-      import("@/actions/wishlists/wishlist-actions")
+      import("@/lib/wishlist/contributions")
         .then(({ createWishlistPaymentIntent }) =>
           createWishlistPaymentIntent(response.reference, {
             itemId: data.wishlistItemId!,

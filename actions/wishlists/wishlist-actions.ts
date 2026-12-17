@@ -26,9 +26,3 @@ export {
   getWishlistContributors,
   getWishlistGiftByReference,
 } from "./wishlist-giver-actions";
-
-export {
-  createWishlistPaymentIntent,
-  findWishlistPaymentIntent,
-  recordWishlistContribution,
-} from "./wishlist-contribution-actions";

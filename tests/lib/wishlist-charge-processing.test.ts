@@ -10,9 +10,11 @@ const mockRecordWishlistContribution = jest.fn();
 const mockGetWishlistGiftByReference = jest.fn();
 const mockVerifyTransactionFull = jest.fn();
 
-jest.mock("@/actions/wishlists/wishlist-actions", () => ({
+jest.mock("@/lib/wishlist/contributions", () => ({
   recordWishlistContribution: (...args: any[]) =>
     mockRecordWishlistContribution(...args),
+}));
+jest.mock("@/actions/wishlists/wishlist-actions", () => ({
   getWishlistGiftByReference: (...args: any[]) =>
     mockGetWishlistGiftByReference(...args),
 }));

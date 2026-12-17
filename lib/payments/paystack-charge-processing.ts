@@ -92,7 +92,9 @@ export async function processSuccessfulCharge(
       return { ok: false, reason: "amount_mismatch" };
     }
 
-    const { recordWishlistContribution, getWishlistGiftByReference } =
+    const { recordWishlistContribution } =
+      await import("@/lib/wishlist/contributions");
+    const { getWishlistGiftByReference } =
       await import("@/actions/wishlists/wishlist-actions");
     await recordWishlistContribution(
       String(meta.wishlist_item_id),
@@ -121,11 +123,10 @@ export async function processSuccessfulCharge(
   }
 
   if (reference) {
-    const {
-      findWishlistPaymentIntent,
-      recordWishlistContribution,
-      getWishlistGiftByReference,
-    } = await import("@/actions/wishlists/wishlist-actions");
+    const { findWishlistPaymentIntent, recordWishlistContribution } =
+      await import("@/lib/wishlist/contributions");
+    const { getWishlistGiftByReference } =
+      await import("@/actions/wishlists/wishlist-actions");
     const intent = await findWishlistPaymentIntent(reference);
 
     if (intent && intent.item_id) {

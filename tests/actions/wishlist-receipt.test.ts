@@ -33,7 +33,7 @@ import {
   sendWishlistGiftReceiptEmail,
   sendWishlistItemFundedEmail,
 } from "@/services/mail";
-import { recordWishlistContribution } from "@/actions/wishlists/wishlist-actions";
+import { recordWishlistContribution } from "@/lib/wishlist/contributions";
 
 const contributionRow = {
   id: "c-1",
