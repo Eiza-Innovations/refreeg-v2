@@ -283,7 +283,10 @@ export async function listDiscoverableWishlistsCore(
     user: { username: { not: null } },
   };
 
-  const popularPoolSize = Math.min(Math.max((safeOffset + safeLimit) * 4, 48), 100);
+  const popularPoolSize = Math.min(
+    Math.max((safeOffset + safeLimit) * 4, 48),
+    100,
+  );
   const [rows, total] = await Promise.all([
     prisma.wishlists.findMany({
       where,
