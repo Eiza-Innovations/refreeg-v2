@@ -63,6 +63,7 @@ export async function getOrCreateDiditSessionForUser({
   userId,
   callbackUrl,
   forceNew = false,
+  requireSessionToken = false,
   fallbackName,
   sourceNote = "Session initialized via Didit",
 }: DiditSessionParams): Promise<DiditSessionResult> {
@@ -83,7 +84,7 @@ export async function getOrCreateDiditSessionForUser({
 
   if (isResumable && !forceNew) {
     const parsed = parseStoredSession(existingKyc.document_url);
-    if (parsed) {
+    if (parsed && (!requireSessionToken || parsed.sessionToken.length > 0)) {
       return {
         ok: true,
         sessionId: parsed.sessionId,
@@ -133,7 +134,16 @@ export async function getOrCreateDiditSessionForUser({
   }
 
   const diditData = await diditResponse.json();
-  const sessionId = diditData.session_id;
+  const sessionId =
+    typeof diditData.session_id === "string" ? diditData.session_id : "";
+  if (!sessionId) {
+    console.error("Didit session creation missing session_id:", diditData);
+    return {
+      ok: false,
+      statusCode: 502,
+      error: "Failed to create verification session",
+    };
+  }
   const sessionToken = diditData.session_token || diditData.token || "";
   const verificationUrl =
     diditData.url || `https://verification.didit.me/v3/session/${sessionId}`;

@@ -2,31 +2,15 @@ import { NextRequest } from "next/server";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
-import { getVerificationStatus } from "@/actions/users/kyc-actions";
 import { getOrCreateDiditSessionForUser } from "@/lib/didit-session";
+import {
+  getVerificationStatusCore,
+  isAllowedKycCallbackUrl,
+} from "@/lib/kyc/verification-status";
 import {
   isOrganizationAccount,
   ORGANIZATION_KYC_MESSAGE,
 } from "@/lib/organizations/membership";
-
-const ALLOWED_KYC_CALLBACK_HOSTS = new Set([
-  "refreeg.com",
-  "www.refreeg.com",
-  "apps.refreeg.com",
-]);
-
-function isAllowedKycCallbackUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol === "refreeg:") return true;
-    return (
-      parsed.protocol === "https:" &&
-      ALLOWED_KYC_CALLBACK_HOSTS.has(parsed.hostname.toLowerCase())
-    );
-  } catch {
-    return false;
-  }
-}
 
 export async function OPTIONS() {
   return handleCorsPreflight();
@@ -34,18 +18,21 @@ export async function OPTIONS() {
 
 /**
  * GET /api/mobile/kyc
- * Returns the current KYC verification status for the authenticated user.
+ * Returns the current KYC verification status for the authenticated mobile user.
  */
 export async function GET(request: NextRequest) {
   const { user, errorResponse } = await authenticateMobileRequest(request);
   if (errorResponse) return errorResponse;
 
   try {
-    const status = await getVerificationStatus(user!.id);
-    return apiSuccess(status);
-  } catch (error: any) {
+    const result = await getVerificationStatusCore(user!.id);
+    if (result.error) {
+      return apiError(result.error, 400);
+    }
+    return apiSuccess({ status: result.status });
+  } catch (error: unknown) {
     console.error("Mobile API Get KYC Status Error:", error);
-    return apiError("Internal server error", 500);
+    return apiError("Failed to load verification status", 500);
   }
 }
 
@@ -53,11 +40,7 @@ export async function GET(request: NextRequest) {
  * POST /api/mobile/kyc
  *
  * Creates or resumes a Didit verification session for the authenticated mobile user.
- * - If user has an active pending session (< 15 min) and `force_new` is false,
- *   reuses that session to save cost and allow user to continue.
- * - If creating a new session, marks previous pending sessions as 'abandoned'
- *   to preserve audit history.
- * - Rejects if user is already approved (409).
+ * Requires a `session_token` for native SDK launch.
  */
 export async function POST(request: NextRequest) {
   const { user, errorResponse } = await authenticateMobileRequest(request);
@@ -72,11 +55,19 @@ export async function POST(request: NextRequest) {
   if (rateLimited) return rateLimited;
 
   try {
-    let body: any = {};
+    let body: Record<string, unknown> = {};
     try {
-      body = await request.json();
+      const raw = await request.text();
+      if (raw.trim()) {
+        const parsed: unknown = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          body = parsed as Record<string, unknown>;
+        } else {
+          return apiError("Invalid JSON body", 400);
+        }
+      }
     } catch {
-      body = {};
+      return apiError("Invalid JSON body", 400);
     }
 
     if (await isOrganizationAccount(user!.id)) {
@@ -98,6 +89,7 @@ export async function POST(request: NextRequest) {
       userId: user!.id,
       callbackUrl,
       forceNew: Boolean(body.force_new),
+      requireSessionToken: true,
       fallbackName: user!.fullName || "RefreeG User",
       sourceNote: "Session initialized via RefreeG mobile app",
     });
@@ -126,8 +118,8 @@ export async function POST(request: NextRequest) {
       },
       201,
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Mobile API Create KYC Session Error:", error);
-    return apiError("Internal server error", 500);
+    return apiError("Failed to initialize verification session", 500);
   }
 }
