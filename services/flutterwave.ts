@@ -290,11 +290,13 @@ const Flutterwave = {
         `/banks/${encodeURIComponent(country)}`,
       );
 
-      return (response.data.data || []).map((bank: any) => ({
-        id: bank.id,
-        name: bank.name,
-        code: bank.code,
-      })) as PayoutBank[];
+      return (response.data.data || []).map(
+        (bank: { id: number; name: string; code: string }) => ({
+          id: bank.id,
+          name: bank.name,
+          code: bank.code,
+        }),
+      ) as PayoutBank[];
     } catch (error) {
       console.error("Error fetching banks from Flutterwave:", error);
       return [];
@@ -305,10 +307,12 @@ const Flutterwave = {
     const response = await this.api.get(
       `/banks/${encodeURIComponent(bankId)}/branches`,
     );
-    return (response.data.data || []).map((branch: any) => ({
-      name: branch.branch_name,
-      code: branch.branch_code,
-    })) as BankBranch[];
+    return (response.data.data || []).map(
+      (branch: { branch_name: string; branch_code: string }) => ({
+        name: branch.branch_name,
+        code: branch.branch_code,
+      }),
+    ) as BankBranch[];
   },
 
   getBankCode: async function (bankName: string) {
