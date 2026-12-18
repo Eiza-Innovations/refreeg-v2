@@ -4,7 +4,12 @@ import { prisma } from "@/lib/prisma";
 import { wishlistGiftDonorFilter } from "@/lib/wishlist/giving";
 import { wishlistSharePath } from "@/lib/wishlist/payout";
 import { toIso } from "@/lib/wishlist/mappers";
-import type { WishlistContributor, WishlistGiftSummary } from "@/types";
+import type {
+  WishlistContributionRow,
+  WishlistContributor,
+  WishlistGiftContributionRow,
+  WishlistGiftSummary,
+} from "@/types";
 
 import {
   buildGiftEntryFromContributionRow,
@@ -14,7 +19,6 @@ import {
   requireOwnedWishlist,
   requireSession,
   resolveGiverDisplayName,
-  type ContributionRow,
 } from "./_shared";
 
 export async function getWishlistGivers(wishlistId: string): Promise<{
@@ -33,7 +37,7 @@ export async function getWishlistGivers(wishlistId: string): Promise<{
       where: { item: { wishlist_id: wishlistId }, status: "completed" },
       orderBy: { created_at: "desc" },
       select: contributionRowSelect,
-    })) as unknown as ContributionRow[];
+    })) as unknown as WishlistContributionRow[];
 
     return { success: true, data: mapContributionRowsToContributors(rows) };
   } catch (error) {
@@ -76,16 +80,7 @@ export async function listWishlistGiftsByUsername(
           },
         },
       },
-    })) as unknown as (ContributionRow & {
-      item: {
-        name: string;
-        wishlist: {
-          title: string;
-          slug: string;
-          user: { username: string | null };
-        };
-      } | null;
-    })[];
+    })) as unknown as WishlistGiftContributionRow[];
 
     return rows
       .map(buildGiftEntryFromContributionRow)
@@ -112,7 +107,7 @@ export async function getWishlistContributors(wishlistId: string): Promise<{
       where: { item: { wishlist_id: wishlistId } },
       orderBy: { created_at: "desc" },
       select: contributionRowSelect,
-    })) as unknown as ContributionRow[];
+    })) as unknown as WishlistContributionRow[];
 
     return { success: true, data: mapContributionRowsToContributors(rows) };
   } catch (error) {
@@ -158,7 +153,7 @@ export async function getWishlistGiftByReference(reference: string): Promise<{
       is_anonymous: row.is_anonymous,
       user_id: row.user_id,
       name: row.name,
-      user: row.user as ContributionRow["user"],
+      user: row.user as WishlistContributionRow["user"],
     });
 
     return {

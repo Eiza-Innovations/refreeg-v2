@@ -24,6 +24,7 @@ jest.mock("@/lib/payments/paystack-charge-processing", () => ({
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     donation: { findFirst: jest.fn() },
+    wishlist_contributions: { findFirst: jest.fn() },
   },
 }));
 

@@ -14,13 +14,9 @@ import {
   koboToDecimalNaira,
   isWishlistCommissionEnabled,
 } from "@/lib/wishlist/commission";
-import type { WishlistItem } from "@/types";
+import type { ItemActionResult } from "@/types/wishlist-types";
 
-import {
-  requireOwnedItem,
-  requireSession,
-  type ItemActionResult,
-} from "./_shared";
+import { requireOwnedItem, requireSession } from "./_shared";
 
 export async function addWishlistItem(
   wishlistId: string,
