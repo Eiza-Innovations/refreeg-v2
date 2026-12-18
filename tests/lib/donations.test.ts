@@ -49,7 +49,7 @@ jest.mock("@/lib/event-bus", () => ({
   },
 }));
 
-jest.mock("@/actions/users/referral-attribution", () => ({
+jest.mock("@/lib/referrals/attribution", () => ({
   recordDonorReferralAttribution: jest
     .fn()
     .mockResolvedValue({ recorded: true }),
@@ -57,7 +57,7 @@ jest.mock("@/actions/users/referral-attribution", () => ({
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { recordDonorReferralAttribution } from "@/actions/users/referral-attribution";
+import { recordDonorReferralAttribution } from "@/lib/referrals/attribution";
 import { recordEventCore as recordEvent } from "@/lib/rewards/reward-core";
 import { sendDonationReceivedEmail } from "@/services/mail";
 import { listCryptoDonationsForUser } from "@/lib/donations/crypto-donations";

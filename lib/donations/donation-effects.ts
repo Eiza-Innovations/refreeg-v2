@@ -26,7 +26,7 @@ export async function runDonationEffects(created: CreatedDonation) {
   if (referrerCode) {
     await attempt("Failed to record donor referral attribution", async () => {
       const { recordDonorReferralAttribution } =
-        await import("@/actions/users/referral-attribution");
+        await import("@/lib/referrals/attribution");
       await recordDonorReferralAttribution({
         donationId: donation.id,
         causeId,

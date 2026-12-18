@@ -1,17 +1,7 @@
-"use server";
-
+import "server-only";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-
-export interface CreateSubscriptionData {
-  user_id?: string;
-  cause_id: string;
-  paystack_subscription_code: string;
-  paystack_email_token?: string;
-  amount: number;
-  interval: string;
-  status?: string;
-}
+import type { CreateSubscriptionData } from "@/types/donation-types";
 
 export async function createSubscription(data: CreateSubscriptionData) {
   try {
@@ -32,22 +22,5 @@ export async function createSubscription(data: CreateSubscriptionData) {
   } catch (error) {
     console.error("Error creating subscription:", error);
     throw new Error("Failed to create subscription record");
-  }
-}
-
-export async function updateSubscriptionStatus(
-  subscriptionCode: string,
-  status: string,
-) {
-  try {
-    await prisma.subscriptions.updateMany({
-      where: { paystack_subscription_code: subscriptionCode },
-      data: { status },
-    });
-
-    revalidatePath("/dashboard/subscriptions");
-  } catch (error) {
-    console.error("Error updating subscription status:", error);
-    throw new Error("Failed to update subscription status");
   }
 }

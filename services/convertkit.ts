@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 interface ConvertKitSubscriberData {
   email: string;
