@@ -13,6 +13,7 @@ const VALID_TARGET_TYPES: ReportTargetType[] = [
   "comment",
   "cause",
   "petition",
+  "wishlist",
   "user",
 ];
 
