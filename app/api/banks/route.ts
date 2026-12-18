@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listBanks } from "@/services/payment-provider";
+import Flutterwave from "@/services/flutterwave";
+import {
+  findPayoutCountry,
+  isForeignPayoutCountry,
+} from "@/lib/payments/payout-country";
 import type { PaymentProviderType } from "@/types";
 
 export async function GET(request: NextRequest) {
@@ -7,7 +12,23 @@ export async function GET(request: NextRequest) {
     const provider = request.nextUrl.searchParams.get(
       "provider",
     ) as PaymentProviderType | null;
-    const banks = await listBanks(provider || undefined);
+    const country = request.nextUrl.searchParams.get("country");
+    const isAbroad =
+      isForeignPayoutCountry(country) && Boolean(findPayoutCountry(country));
+    const banks = isAbroad
+      ? await Flutterwave.listBanks(country!)
+      : await listBanks(provider || undefined);
+
+    // Flutterwave failures come back as an empty list, so say so.
+    if (isAbroad && banks.length === 0) {
+      return NextResponse.json(
+        {
+          error: "Flutterwave returned no banks for this country",
+          success: false,
+        },
+        { status: 502 },
+      );
+    }
 
     return NextResponse.json({
       success: true,

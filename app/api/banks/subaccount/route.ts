@@ -2,11 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { createDualSubaccounts } from "@/services/payment-provider";
 import { normalizeAccountNumber } from "@/services/flutterwave";
 import type { ICreateSubaccount } from "@/types";
+import type { FlutterwaveApiErrorShape } from "@/types/payment-types";
 import { parseJsonObjectBody } from "@/lib/api/response";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import { createSubaccountSchema } from "@/lib/schemas/bank.schema";
 import { getOrganizationGate } from "@/lib/organizations/verification-gate";
+import { isForeignPayoutCountry } from "@/lib/payments/payout-country";
+import { saveForeignPayoutAccount } from "@/lib/users/foreign-payout";
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -52,6 +55,30 @@ export async function POST(request: NextRequest) {
         phone: true,
       },
     });
+
+    if (isForeignPayoutCountry(validation.data.country)) {
+      const saved = await saveForeignPayoutAccount({
+        userId: session.user.id,
+        country: validation.data.country!,
+        accountNumber: validation.data.account_number,
+        accountName: validation.data.business_name,
+        bankCode: validation.data.bank_code,
+        branchCode: validation.data.branch_code,
+        email: session.user.email || undefined,
+        mobile: profile?.phone?.trim() || undefined,
+      });
+      if (saved.error) {
+        return NextResponse.json(
+          { error: saved.error, success: false },
+          { status: 400 },
+        );
+      }
+      return NextResponse.json({
+        success: true,
+        data: { profile: saved.profile },
+      });
+    }
+
     const sameAccount =
       normalizeAccountNumber(profile?.accountNumber) ===
       normalizeAccountNumber(validation.data.account_number);
@@ -96,7 +123,12 @@ export async function POST(request: NextRequest) {
   } catch (error: unknown) {
     console.error("Error creating subaccounts:", error);
     return NextResponse.json(
-      { error: "Failed to create subaccount", success: false },
+      {
+        error:
+          (error as FlutterwaveApiErrorShape).response?.data?.message ||
+          "Failed to create subaccount",
+        success: false,
+      },
       { status: 500 },
     );
   }
