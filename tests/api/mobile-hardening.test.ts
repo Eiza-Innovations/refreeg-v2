@@ -47,6 +47,11 @@ jest.mock("@/lib/api/rate-limit", () => ({
   enforceRateLimit: jest.fn().mockReturnValue(null),
 }));
 
+jest.mock("@/lib/kyc/verification-status", () => ({
+  getVerificationStatusCore: jest.fn(),
+  isAllowedKycCallbackUrl: jest.fn(() => true),
+}));
+
 jest.mock("@/actions/users/kyc-actions", () => ({
   getVerificationStatus: jest.fn(),
 }));

@@ -6,8 +6,22 @@ jest.mock("@/lib/auth/mobile-auth", () => ({
   authenticateMobileRequest: jest.fn(),
 }));
 
-jest.mock("@/actions/users/kyc-actions", () => ({
-  getVerificationStatus: jest.fn(),
+jest.mock("@/lib/kyc/verification-status", () => ({
+  getVerificationStatusCore: jest.fn(),
+  isAllowedKycCallbackUrl: jest.fn((rawUrl: string) => {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol === "refreeg:") return true;
+      return (
+        parsed.protocol === "https:" &&
+        ["refreeg.com", "www.refreeg.com", "apps.refreeg.com"].includes(
+          parsed.hostname.toLowerCase(),
+        )
+      );
+    } catch {
+      return false;
+    }
+  }),
 }));
 
 jest.mock("@/lib/prisma", () => ({
@@ -24,7 +38,7 @@ jest.mock("@/lib/prisma", () => ({
 
 import { GET, POST } from "@/app/api/mobile/kyc/route";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
-import { getVerificationStatus } from "@/actions/users/kyc-actions";
+import { getVerificationStatusCore } from "@/lib/kyc/verification-status";
 import { prisma } from "@/lib/prisma";
 import { NextRequest } from "next/server";
 
@@ -68,7 +82,7 @@ describe("Mobile KYC Route (/api/mobile/kyc)", () => {
         user: mockUser,
       });
 
-      (getVerificationStatus as jest.Mock).mockResolvedValue({
+      (getVerificationStatusCore as jest.Mock).mockResolvedValue({
         status: {
           id: "kyc-1",
           status: "approved",
@@ -87,7 +101,7 @@ describe("Mobile KYC Route (/api/mobile/kyc)", () => {
       const data = await response.json();
       expect(data.success).toBe(true);
       expect(data.data.status.status).toBe("approved");
-      expect(getVerificationStatus).toHaveBeenCalledWith("user-123");
+      expect(getVerificationStatusCore).toHaveBeenCalledWith("user-123");
     });
   });
 
