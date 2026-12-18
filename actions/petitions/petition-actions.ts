@@ -2,8 +2,7 @@
 
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
-import { revalidatePath, revalidateTag } from "next/cache";
-import { DISCOVER_CACHE_TAG } from "@/lib/causes/discover-constants";
+import { revalidatePath } from "next/cache";
 import { ftsPetitionIds } from "@/lib/causes/search-fts";
 import type {
   Petition,
@@ -19,10 +18,6 @@ import { getCreationBlock } from "@/lib/auth/require-kyc";
 import { notifyManagersOfCreation } from "@/lib/organizations/organization-mail";
 import { getCurrentUser } from "../users/auth-actions";
 import { isAdminOrManager } from "@/lib/auth/admin-auth";
-import {
-  sendPetitionApprovedEmailForUser,
-  sendPetitionRejectedEmailForUser,
-} from "@/services/mail";
 import { sendPetitionSubmissionAdminNotification } from "@/services/mail";
 import { cache } from "react";
 import { isUuid } from "@/lib/uuid";
@@ -532,188 +527,6 @@ export async function countPetitionsByCategory(
     counts[group.category] = group._count._all;
   }
   return counts;
-}
-
-export async function updatePetitionStatus(
-  petitionId: string,
-  status: "approved" | "rejected",
-  rejectionReason?: string,
-): Promise<Petition> {
-  const user = await getCurrentUser();
-  if (!user) throw new Error("Not authenticated");
-
-  const isAuthorized = await isAdminOrManager(user.id);
-  if (!isAuthorized) throw new Error("Unauthorized");
-
-  if (status === "approved") {
-    const edit = await prisma.petition_edits.findFirst({
-      where: {
-        original_petition_id: petitionId,
-        status: "pending",
-      },
-      orderBy: { created_at: "desc" },
-      include: {
-        petition_edit_sections: {
-          select: { heading: true, description: true },
-        },
-      },
-    });
-
-    let updatedPetition;
-
-    if (edit) {
-      updatedPetition = await prisma.petitions.update({
-        where: { id: petitionId },
-        data: {
-          title: edit.title,
-          description: edit.description,
-          category: edit.category,
-          goal: edit.goal,
-          image: edit.image,
-          days_active: edit.days_active,
-          multimedia: edit.multimedia || [],
-          video_links: edit.video_links || [],
-          status: "approved",
-          updated_at: new Date(),
-        },
-      });
-
-      if (edit.petition_edit_sections.length > 0) {
-        await prisma.petition_sections.deleteMany({
-          where: { petition_id: petitionId },
-        });
-
-        await prisma.petition_sections.createMany({
-          data: edit.petition_edit_sections.map((s) => ({
-            petition_id: petitionId,
-            heading: s.heading,
-            description: s.description,
-          })),
-        });
-      }
-
-      await prisma.petition_edit_sections.deleteMany({
-        where: { petition_edit_id: edit.id },
-      });
-      await prisma.petition_edits.delete({
-        where: { id: edit.id },
-      });
-    } else {
-      updatedPetition = await prisma.petitions.update({
-        where: { id: petitionId },
-        data: {
-          status: "approved",
-          updated_at: new Date(),
-        },
-      });
-    }
-
-    try {
-      await sendPetitionApprovedEmailForUser(updatedPetition.user_id, {
-        petitionName: updatedPetition.title,
-      });
-    } catch (emailError) {
-      console.error("Error sending petition approval email:", emailError);
-    }
-
-    revalidatePath("/dashboard/admin/petitions");
-    revalidateTag(DISCOVER_CACHE_TAG);
-    return {
-      ...updatedPetition,
-      goal: Number(updatedPetition.goal),
-      raised: Number(updatedPetition.raised),
-      created_at: updatedPetition.created_at.toISOString(),
-      updated_at: updatedPetition.updated_at.toISOString(),
-    } as unknown as Petition;
-  }
-
-  if (status === "rejected") {
-    const edit = await prisma.petition_edits.findFirst({
-      where: {
-        original_petition_id: petitionId,
-        status: "pending",
-      },
-      orderBy: { created_at: "desc" },
-    });
-
-    if (edit) {
-      await prisma.petition_edits.update({
-        where: { id: edit.id },
-        data: {
-          status: "rejected",
-          rejection_reason: rejectionReason || null,
-        },
-      });
-    }
-
-    const updatedPetition = await prisma.petitions.update({
-      where: { id: petitionId },
-      data: {
-        status: "rejected",
-        rejection_reason: rejectionReason || null,
-        updated_at: new Date(),
-      },
-    });
-
-    try {
-      await sendPetitionRejectedEmailForUser(updatedPetition.user_id, {
-        petitionName: updatedPetition.title,
-        rejectionReason: rejectionReason,
-      });
-    } catch (emailError) {
-      console.error("Error sending petition rejection email:", emailError);
-    }
-
-    revalidatePath("/dashboard/admin/petitions");
-    revalidateTag(DISCOVER_CACHE_TAG);
-    return {
-      ...updatedPetition,
-      goal: Number(updatedPetition.goal),
-      raised: Number(updatedPetition.raised),
-      created_at: updatedPetition.created_at.toISOString(),
-      updated_at: updatedPetition.updated_at.toISOString(),
-    } as unknown as Petition;
-  }
-
-  throw new Error(`Invalid status value: ${status}`);
-}
-
-export async function getPetitionEdits(): Promise<any[]> {
-  const user = await getCurrentUser();
-  if (!user) {
-    throw new Error("Not authenticated");
-  }
-  const authorized = await isAdminOrManager(user.id);
-  if (!authorized) {
-    throw new Error("Unauthorized: Admin or manager access required");
-  }
-
-  const edits = await prisma.petition_edits.findMany({
-    where: { status: "pending" },
-    orderBy: { created_at: "desc" },
-    include: {
-      user: {
-        select: { fullName: true, email: true, profilePhoto: true },
-      },
-      petition_edit_sections: {
-        select: { id: true, heading: true, description: true },
-      },
-    },
-  });
-
-  return edits.map((edit) => ({
-    ...edit,
-    goal: Number(edit.goal),
-    created_at: edit.created_at.toISOString(),
-    updated_at: edit.updated_at.toISOString(),
-    profiles: edit.user
-      ? {
-          full_name: edit.user.fullName,
-          email: edit.user.email,
-          profile_photo: edit.user.profilePhoto,
-        }
-      : undefined,
-  }));
 }
 
 export async function getUserPetitions(userId: string): Promise<Petition[]> {

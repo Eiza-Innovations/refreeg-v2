@@ -1,6 +1,8 @@
 const naira = new Intl.NumberFormat("en-NG", {
   style: "currency",
   currency: "NGN",
+  // Currency defaults to 2 minimum digits; older browsers throw when max is lower.
+  minimumFractionDigits: 0,
   maximumFractionDigits: 0,
 });
 

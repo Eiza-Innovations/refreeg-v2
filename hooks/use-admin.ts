@@ -159,7 +159,8 @@ export function useAdmin(
 
   const approvePetitionMutation = useMutation({
     mutationFn: async (petitionId: string) => {
-      await updatePetitionStatus(petitionId, "approved");
+      const result = await updatePetitionStatus(petitionId, "approved");
+      if (!result.success) throw new Error(result.error);
       return true;
     },
     onSuccess: () => {
@@ -187,7 +188,8 @@ export function useAdmin(
       petitionId: string;
       reason: string;
     }) => {
-      await updatePetitionStatus(petitionId, "rejected", reason);
+      const result = await updatePetitionStatus(petitionId, "rejected", reason);
+      if (!result.success) throw new Error(result.error);
       return true;
     },
     onSuccess: () => {
