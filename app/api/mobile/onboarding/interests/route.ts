@@ -1,10 +1,8 @@
 import { NextRequest } from "next/server";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
-import {
-  getInterestOptions,
-  saveUserInterests,
-} from "@/actions/users/interest-actions";
+import { getInterestOptions } from "@/actions/users/interest-actions";
+import { saveInterests } from "@/lib/users/save-interests";
 import { MIN_INTERESTS_REQUIRED } from "@/lib/causes/interest-categories";
 
 export async function OPTIONS() {
@@ -46,7 +44,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await saveUserInterests(user!.id, { interests, location });
+    await saveInterests(user!.id, { interests, location });
     return apiSuccess({
       message: "Interests saved successfully",
       interests,

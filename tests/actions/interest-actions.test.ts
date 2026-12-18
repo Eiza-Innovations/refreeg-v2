@@ -7,6 +7,7 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
+jest.mock("@/lib/auth/auth", () => ({ auth: jest.fn() }));
 
 jest.mock("@/actions/causes/cause-list-actions", () => ({
   listCauses: jest.fn(),
@@ -18,7 +19,10 @@ import {
   getInterestOptions,
   getMatchedCauses,
   getMatchedCausesCount,
+  saveUserInterests,
 } from "@/actions/users/interest-actions";
+import { auth } from "@/lib/auth/auth";
+import { prisma } from "@/lib/prisma";
 import {
   listCauses,
   countCauses,
@@ -68,6 +72,27 @@ describe("interest-actions", () => {
     it("skips the query when no interest maps to a category", async () => {
       expect(await getMatchedCausesCount([])).toBe(0);
       expect(mockCountByCategory).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("saveUserInterests", () => {
+    it("saves only for the signed-in person", async () => {
+      (auth as jest.Mock).mockResolvedValue({ user: { id: "me" } });
+
+      await saveUserInterests({ interests: ["health"] });
+
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: "me" } }),
+      );
+    });
+
+    it("refuses a signed-out caller", async () => {
+      (auth as jest.Mock).mockResolvedValue(null);
+
+      await expect(
+        saveUserInterests({ interests: ["health"] }),
+      ).rejects.toThrow("signed in");
+      expect(prisma.user.update).not.toHaveBeenCalled();
     });
   });
 

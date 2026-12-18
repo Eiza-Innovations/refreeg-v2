@@ -478,6 +478,7 @@ export async function checkUsernameAvailability(
  * Fetch the organization onboarding data for the owner to pre-fill Step 3B.
  */
 export async function getOrganizationOnboardingData(userId: string) {
+  await assertSelf(userId);
   try {
     const org = await prisma.organization.findFirst({
       where: { ownerId: userId },
@@ -558,6 +559,7 @@ export async function isProfileComplete(
 export async function hasKycVerification(
   userId: string,
 ): Promise<KycVerification | null> {
+  await assertSelf(userId);
   try {
     const parsedId = kycUserIdSchema.safeParse({ userId });
     if (!parsedId.success) return null;

@@ -56,6 +56,7 @@ import {
   getCurrentOnboardingStep,
   getOnboardingData,
   getOrganizationOnboardingData,
+  hasKycVerification,
   getOnboardingProgress,
   createOnboardingProfile,
   saveStep1Progress,
@@ -157,6 +158,19 @@ describe("profile-actions", () => {
       const result = await getProfile("user-1");
 
       expect(result).toBeNull();
+    });
+  });
+
+  describe("reads keyed by user id", () => {
+    it("refuses another person's organisation and KYC records", async () => {
+      await expect(getOrganizationOnboardingData("user-2")).rejects.toThrow(
+        "your own profile",
+      );
+      await expect(hasKycVerification("user-2")).rejects.toThrow(
+        "your own profile",
+      );
+      expect(mockPrisma.organization.findFirst).not.toHaveBeenCalled();
+      expect(mockPrisma.kyc_verifications.findFirst).not.toHaveBeenCalled();
     });
   });
 
