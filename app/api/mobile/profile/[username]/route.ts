@@ -59,6 +59,9 @@ export async function GET(
     const causes = await prisma.cause.findMany({
       where: {
         userId: profile.id,
+        deleted_at: null,
+        paused: false,
+        compliance_paused: false,
         status: { in: ["approved", "active", "completed"] },
       },
       select: {
