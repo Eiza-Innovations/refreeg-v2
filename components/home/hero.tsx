@@ -5,7 +5,7 @@ import { useGsap } from "@/hooks/use-gsap";
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Lead } from "@/components/marketing/Typography";
+import { Lead, Span } from "@/components/marketing/Typography";
 
 const Hero = () => {
   const heroRef = useRef<HTMLDivElement>(null);
@@ -69,15 +69,15 @@ const Hero = () => {
             width={8}
             height={8}
           />
-          <span className="whitespace-nowrap">
+          <Span className="whitespace-nowrap">
             Live on-chain · 10,000+ donations verified
-          </span>
+          </Span>
         </div>
 
         <h1 className="hero-title mt-4 max-w-4xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl">
           Give and see <br className="hidden sm:block" />
           exactly where <br className="hidden sm:block" />
-          it <span className="italic text-brand-blue">lands.</span>
+          it <Span className="italic text-brand-blue">lands.</Span>
         </h1>
 
         <Lead className="hero-description mt-4 max-w-xl">
