@@ -34,6 +34,9 @@ jest.mock("@/lib/causes/live-announcements", () => ({
   revalidateLiveAnnouncements: jest.fn(),
 }));
 jest.mock("@/actions/wishlists/wishlist-actions", () => ({
+  getWishlistGiftByReference: jest.fn().mockResolvedValue(null),
+}));
+jest.mock("@/lib/wishlist/contributions", () => ({
   findWishlistPaymentIntent: jest.fn().mockResolvedValue(null),
 }));
 jest.mock("@/services/payment-provider", () => ({

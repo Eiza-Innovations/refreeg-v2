@@ -37,7 +37,7 @@ jest.mock("@/services/mail", () => ({
 }));
 
 import { prisma } from "@/lib/prisma";
-import { recordWishlistContribution } from "@/actions/wishlists/wishlist-actions";
+import { recordWishlistContribution } from "@/lib/wishlist/contributions";
 import { revalidateSharePath } from "@/lib/wishlist/payout.server";
 import {
   sendWishlistContributionEmail,

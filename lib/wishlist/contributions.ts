@@ -1,5 +1,4 @@
-"use server";
-
+import "server-only";
 import { appUrl as getAppUrl } from "@/lib/app-url";
 
 import { Prisma } from "@prisma/client";
@@ -22,7 +21,7 @@ import type {
   WishlistPaymentQuoteSnapshot,
 } from "@/types";
 
-import { publicUserSelect } from "./_shared";
+import { publicUserSelect } from "@/actions/wishlists/_shared";
 
 export async function createWishlistPaymentIntent(
   reference: string,
