@@ -30,11 +30,13 @@ export async function GET(request: NextRequest) {
       ? Math.min(Math.max(rawLimit, 1), 24)
       : 12;
     const offset = Number.isFinite(rawOffset) ? Math.max(rawOffset, 0) : 0;
+    const sort =
+      searchParams.get("sort") === "popular" ? "popular" : "newest";
 
     const { wishlists, total } = await withMobileCache(
-      `wishlists:discover:${limit}:${offset}`,
+      `wishlists:discover:${sort}:${limit}:${offset}`,
       60_000,
-      () => listDiscoverableWishlistsCore(limit, offset),
+      () => listDiscoverableWishlistsCore(limit, offset, sort),
     );
 
     return apiPaginated(wishlists, total, limit, offset);

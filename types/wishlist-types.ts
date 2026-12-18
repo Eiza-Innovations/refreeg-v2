@@ -220,6 +220,8 @@ export interface WishlistUserListPayload {
   wishlists: WishlistWithItems[];
 }
 
+export type WishlistDiscoverSort = "newest" | "popular";
+
 export interface WishlistDiscoverPage {
   wishlists: DiscoverableWishlist[];
   total: number;
