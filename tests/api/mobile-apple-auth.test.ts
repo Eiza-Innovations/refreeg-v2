@@ -33,7 +33,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-jest.mock("@/actions/users/auth-actions", () => ({
+jest.mock("@/lib/users/signup-wallet", () => ({
   initializeUserWallet: jest.fn(),
 }));
 
@@ -46,7 +46,7 @@ import { jwtVerify } from "jose";
 import { POST } from "@/app/api/mobile/auth/apple/route";
 import { signMobileToken } from "@/lib/auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { initializeUserWallet } from "@/actions/users/auth-actions";
+import { initializeUserWallet } from "@/lib/users/signup-wallet";
 import { trackLoginCore } from "@/lib/rewards/reward-core";
 
 function sha256Hex(value: string): string {

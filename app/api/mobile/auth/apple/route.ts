@@ -5,7 +5,7 @@ import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { signMobileToken } from "@/lib/auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { initializeUserWallet } from "@/actions/users/auth-actions";
+import { initializeUserWallet } from "@/lib/users/signup-wallet";
 import { trackLoginCore } from "@/lib/rewards/reward-core";
 
 const APPLE_JWKS = createRemoteJWKSet(
