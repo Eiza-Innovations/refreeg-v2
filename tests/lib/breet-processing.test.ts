@@ -7,7 +7,7 @@ jest.mock("@/lib/payments/breet", () => ({
   fetchBreetDepositAssets: jest.fn(),
   parseBreetLabel: jest.fn(),
 }));
-jest.mock("@/actions/donations/crypto-actions", () => ({
+jest.mock("@/lib/donations/create-crypto-donation", () => ({
   createCryptoDonation: jest.fn(),
 }));
 import {
@@ -19,7 +19,7 @@ import {
 } from "@/lib/payments/breet-processing";
 import { getBreetEnv, getBreetHeaders } from "@/lib/payments/breet";
 import { safeFetch } from "@/lib/api/http-client";
-import { createCryptoDonation } from "@/actions/donations/crypto-actions";
+import { createCryptoDonation } from "@/lib/donations/create-crypto-donation";
 const trade = {
   id: "trade1",
   address: "address1",

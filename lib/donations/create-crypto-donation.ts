@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
+import { addToRaised } from "@/lib/donations/add-to-raised";
 
 import { sendCauseDonationEmails } from "@/lib/payments/cause-donation-emails";
 import { prisma } from "@/lib/prisma";
@@ -101,10 +102,7 @@ export async function createCryptoDonation(
         },
       });
 
-      await tx.cause.update({
-        where: { id: data.cause_id },
-        data: { raised: { increment: data.amount_in_naira } },
-      });
+      await addToRaised(tx, data.cause_id, data.amount_in_naira);
 
       await recordBreetDeposit(donation.id);
       created = true;

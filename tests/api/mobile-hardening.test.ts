@@ -56,7 +56,7 @@ jest.mock("@/actions/users/kyc-actions", () => ({
   getVerificationStatus: jest.fn(),
 }));
 
-jest.mock("@/actions/donations/crypto-actions", () => ({
+jest.mock("@/lib/donations/create-crypto-donation", () => ({
   createCryptoDonation: jest.fn(),
 }));
 

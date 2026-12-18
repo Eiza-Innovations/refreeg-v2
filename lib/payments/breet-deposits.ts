@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { fetchBreetDepositAssets, parseBreetLabel } from "@/lib/payments/breet";
-import { createCryptoDonation } from "@/actions/donations/crypto-actions";
+import { createCryptoDonation } from "@/lib/donations/create-crypto-donation";
 import { isUuid } from "@/lib/uuid";
 import { creditedDonationNgn } from "@/lib/payments/breet-estimate";
 import {

@@ -34,14 +34,14 @@ import {
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { recordEventCore as recordEvent } from "@/lib/rewards/reward-core";
-import { createCryptoDonation } from "@/actions/donations/crypto-actions";
+import { createCryptoDonation } from "@/lib/donations/create-crypto-donation";
 
 const mockPrisma = prisma as unknown as {
   crypto_donations: { create: jest.Mock };
   $transaction: jest.Mock;
 };
 
-describe("crypto-actions", () => {
+describe("createCryptoDonation module", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (recordEvent as jest.Mock).mockResolvedValue({});
