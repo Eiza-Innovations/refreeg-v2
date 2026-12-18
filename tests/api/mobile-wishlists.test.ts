@@ -133,6 +133,61 @@ describe("Mobile Wishlists API", () => {
     expect(json.meta).toEqual({ total: 1, limit: 10, offset: 0 });
   });
 
+  it("GET /api/mobile/wishlists?sort=popular ranks funded wishlists before newer empty ones", async () => {
+    (prisma.wishlists.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: "wl-empty-new",
+        title: "Brand New Empty",
+        slug: "brand-new-empty",
+        created_at: new Date("2026-12-18T00:00:00Z"),
+        user: { username: "newbie", displayName: "Newbie", fullName: "Newbie" },
+        items: [
+          {
+            price: 10000,
+            contributed: 0,
+            funded_at: null,
+            image_url: "uploads/wishlist-items/u/a.jpg",
+            funding_target: 10000,
+            commission_amount: 0,
+            net_allocated: 0,
+            sort_order: 0,
+          },
+        ],
+      },
+      {
+        id: "wl-funded-older",
+        title: "Funded Older",
+        slug: "funded-older",
+        created_at: new Date("2026-12-10T00:00:00Z"),
+        user: { username: "ada", displayName: "Ada", fullName: "Ada Lovelace" },
+        items: [
+          {
+            price: 10000,
+            contributed: 8000,
+            funded_at: null,
+            image_url: "uploads/wishlist-items/u/b.jpg",
+            funding_target: 10000,
+            commission_amount: 400,
+            net_allocated: 7600,
+            sort_order: 0,
+          },
+        ],
+      },
+    ]);
+    (prisma.wishlists.count as jest.Mock).mockResolvedValue(2);
+
+    const req = new NextRequest(
+      "http://localhost/api/mobile/wishlists?limit=6&offset=0&sort=popular",
+    );
+    const res = await GET_LIST(req);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.data.map((w: { id: string }) => w.id)).toEqual([
+      "wl-funded-older",
+      "wl-empty-new",
+    ]);
+  });
+
   it("GET /api/mobile/wishlists/readiness returns user payout & KYC status", async () => {
     authMock.mockResolvedValue({ user: { id: USER_ID } });
     (prisma.user.findUnique as jest.Mock).mockResolvedValue({

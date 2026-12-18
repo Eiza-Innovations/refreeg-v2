@@ -32,6 +32,7 @@ import type {
   WishlistContributionRow,
   WishlistDetailPayload,
   WishlistDiscoverPage,
+  WishlistDiscoverSort,
   WishlistGiftContributionRow,
   WishlistGiftEntry,
   WishlistReadiness,
@@ -270,6 +271,7 @@ export async function deleteWishlistCore(
 export async function listDiscoverableWishlistsCore(
   limit = 12,
   offset = 0,
+  sort: WishlistDiscoverSort = "newest",
 ): Promise<WishlistDiscoverPage> {
   const safeLimit = Math.min(Math.max(limit, 1), 24);
   const safeOffset = Math.max(offset, 0);
@@ -281,6 +283,10 @@ export async function listDiscoverableWishlistsCore(
     user: { username: { not: null } },
   };
 
+  const popularPoolSize = Math.min(
+    Math.max((safeOffset + safeLimit) * 4, 48),
+    100,
+  );
   const [rows, total] = await Promise.all([
     prisma.wishlists.findMany({
       where,
@@ -289,13 +295,13 @@ export async function listDiscoverableWishlistsCore(
         user: { select: { username: true, displayName: true, fullName: true } },
       },
       orderBy: { created_at: "desc" },
-      skip: safeOffset,
-      take: safeLimit,
+      skip: sort === "popular" ? 0 : safeOffset,
+      take: sort === "popular" ? popularPoolSize : safeLimit,
     }),
     prisma.wishlists.count({ where }),
   ]);
 
-  const wishlists = rows.flatMap((w) => {
+  const mapped = rows.flatMap((w) => {
     const ownerUsername = w.user.username;
     if (!ownerUsername) return [];
     return [
@@ -307,7 +313,26 @@ export async function listDiscoverableWishlistsCore(
     ];
   });
 
-  return { wishlists, total };
+  if (sort === "popular") {
+    mapped.sort((a, b) => {
+      const aHasGifts = a.contributed_total > 0 ? 1 : 0;
+      const bHasGifts = b.contributed_total > 0 ? 1 : 0;
+      if (bHasGifts !== aHasGifts) return bHasGifts - aHasGifts;
+      if (b.contributed_total !== a.contributed_total) {
+        return b.contributed_total - a.contributed_total;
+      }
+      return (
+        new Date(b.created_at ?? 0).getTime() -
+        new Date(a.created_at ?? 0).getTime()
+      );
+    });
+    return {
+      wishlists: mapped.slice(safeOffset, safeOffset + safeLimit),
+      total,
+    };
+  }
+
+  return { wishlists: mapped, total };
 }
 
 export async function listUserWishlistsCore(
