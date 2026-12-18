@@ -24,6 +24,7 @@ import {
   TriangleAlert,
   Users,
 } from "lucide-react";
+import { Span } from "@/components/marketing/Typography";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { useAdminShellSummary } from "@/hooks/use-admin-shell";
 import { EMAIL_ADMIN_PATH } from "@/lib/email/admin-path";
@@ -181,7 +182,7 @@ export function AdminShellNav({ onNavigate }: { onNavigate?: () => void }) {
           className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink/70 transition-colors hover:bg-ink/5 hover:text-ink"
         >
           <Home className="h-4 w-4 shrink-0" />
-          <span className="truncate">Back to home</span>
+          <Span className="truncate">Back to home</Span>
         </Link>
       </div>
 
@@ -208,9 +209,9 @@ export function AdminShellNav({ onNavigate }: { onNavigate?: () => void }) {
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span className="flex-1 truncate">{item.title}</span>
+                <Span className="flex-1 truncate">{item.title}</Span>
                 {count ? (
-                  <span
+                  <Span
                     className={cn(
                       "rounded-full px-2 py-0.5 text-[11px] font-semibold",
                       active
@@ -219,7 +220,7 @@ export function AdminShellNav({ onNavigate }: { onNavigate?: () => void }) {
                     )}
                   >
                     {count}
-                  </span>
+                  </Span>
                 ) : null}
               </Link>
             );
