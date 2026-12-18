@@ -161,6 +161,7 @@ export interface WishlistOwnerSnapshot {
   flutterwaveSubAccountId: string | null;
   accountNumber: string | null;
   bankName: string | null;
+  payoutCountry?: string | null;
 }
 /** Quoted allocation used for the provider split and payment intent. */
 export interface WishlistGiftQuote {

@@ -34,6 +34,19 @@ export function selectPaymentProvider(
     process.env.NEXT_PUBLIC_PAYSTACK_DISABLED !== "true";
   const flutterwaveConfigured = input.flutterwaveConfigured ?? true;
 
+  const recurringOrSavedCard =
+    Boolean(input.isRecurringPledge) ||
+    input.channel?.trim().toLowerCase() === "saved_card";
+
+  if (input.ownerPayoutAbroad) {
+    const usable = flutterwaveConfigured && !recurringOrSavedCard;
+    return {
+      primaryProvider: usable ? "flutterwave" : null,
+      fallbackProvider: null,
+      reason: usable ? "split_readiness" : "no_provider_available",
+    };
+  }
+
   if (!paystackAvailable && !flutterwaveConfigured) {
     return {
       primaryProvider: null,
@@ -57,10 +70,6 @@ export function selectPaymentProvider(
       reason: "flutterwave_unavailable",
     };
   }
-
-  const recurringOrSavedCard =
-    Boolean(input.isRecurringPledge) ||
-    input.channel?.trim().toLowerCase() === "saved_card";
 
   if (recurringOrSavedCard || isPaystackLockedChannel(input.channel)) {
     return {
