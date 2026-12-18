@@ -1,8 +1,7 @@
 import { NextRequest } from "next/server";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
-import { getProfile } from "@/actions/users/profile-actions";
-import { updateProfileCore } from "@/lib/users/profile-core";
+import { getProfileCore, updateProfileCore } from "@/lib/users/profile-core";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
 import type { ProfileFormData } from "@/types";
 
@@ -15,7 +14,7 @@ export async function GET(request: NextRequest) {
   if (errorResponse) return errorResponse;
 
   try {
-    const profile = await getProfile(user!.id);
+    const profile = await getProfileCore(user!.id);
 
     if (!profile) {
       return apiError("Profile not found", 404);

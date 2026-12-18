@@ -205,10 +205,12 @@ jobs:
           INTERNAL_API_KEY: ${{ secrets.INTERNAL_API_KEY }}
           UNSUBSCRIBE_SECRET: ${{ secrets.UNSUBSCRIBE_SECRET }}
           ANNOUNCEMENT_MAX_RECIPIENTS: ${{ secrets.ANNOUNCEMENT_MAX_RECIPIENTS }}
+          FIREBASE_SERVICE_ACCOUNT_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}
           # HEALTH_CHECK_TOKEN intentionally NOT written - the ALB target group
           # health check can't send custom headers, so /api/health must stay
           # unauthenticated (it fails open with no token configured).
         run: |
+          FIREBASE_SERVICE_ACCOUNT_KEY=$(node -e 'const v = process.env.FIREBASE_SERVICE_ACCOUNT_KEY || ""; try { process.stdout.write(v ? JSON.stringify(JSON.parse(v)) : ""); } catch { process.stdout.write(v.replace(/\r?\n/g, "")); }')
           declare -A SECRETS=(
             [DIDIT_WEBHOOK_SECRET]="$DIDIT_WEBHOOK_SECRET"
             [DIDIT_WORKFLOW_ID]="$DIDIT_WORKFLOW_ID"
@@ -258,6 +260,7 @@ jobs:
             [INTERNAL_API_KEY]="$INTERNAL_API_KEY"
             [UNSUBSCRIBE_SECRET]="$UNSUBSCRIBE_SECRET"
             [ANNOUNCEMENT_MAX_RECIPIENTS]="${ANNOUNCEMENT_MAX_RECIPIENTS:-10000}"
+            [FIREBASE_SERVICE_ACCOUNT_KEY]="$FIREBASE_SERVICE_ACCOUNT_KEY"
             [NEXT_PUBLIC_SENTRY_ENVIRONMENT]="production"
             [NODE_ENV]="production"
           )
