@@ -1,0 +1,194 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Eyebrow } from "@/components/ui/eyebrow";
+import { CalloutBanner } from "@/components/ui/callout-banner";
+import {
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { AccountNameField } from "@/components/profile/AccountNameField";
+import { BankCombobox } from "@/components/profile/BankCombobox";
+import { payoutCountryOptions } from "@/lib/options/payout-country.options";
+import { Icons } from "@/components/layout/Icons";
+import { useBank } from "@/hooks/use-bank";
+import { sendBankAccountAddedEmail } from "@/actions/mail/own-account-email-actions";
+import { FieldError } from "@/components/ui/field-error";
+import { payoutCountryNeedsBranch } from "@/lib/payments/payout-country";
+import type { BankAccountFieldsProps } from "@/types/payout-types";
+import { fieldClass } from "@/app/dashboard/settings/bank-account.shared";
+
+export function BankAccountFields({
+  mode,
+  profile,
+  userId,
+  businessEmail,
+  onSaved,
+}: BankAccountFieldsProps) {
+  const {
+    isSubmitting,
+    isVerifying,
+    banks,
+    branches,
+    branchListError,
+    isAbroad,
+    isLoadingBanks,
+    bankListError,
+    verificationError,
+    errors,
+    submitError,
+    formData,
+    handleBankChange,
+    handleBankSubmit,
+  } = useBank({
+    initialData: profile,
+    userId,
+    businessEmail,
+  });
+
+  const needsBranch = payoutCountryNeedsBranch(formData.payoutCountry);
+  const branch = branches.find((b) => b.code === formData.branchCode);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    const saved = await handleBankSubmit(e);
+    if (!saved) return;
+
+    await sendBankAccountAddedEmail({
+      bankName: formData.bankName,
+      accountNumber: formData.accountNumber,
+      accountName: formData.accountName,
+    }).catch(() => undefined);
+
+    onSaved({
+      account_number: formData.accountNumber,
+      bank_name: formData.bankName,
+      account_name: formData.accountName,
+      sub_account_code: isAbroad ? null : formData.sub_account_code,
+      payout_country: isAbroad ? formData.payoutCountry : null,
+    });
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="px-6 pb-6 pt-7 sm:px-7 sm:pb-7 sm:pt-8"
+    >
+      <DialogHeader className="space-y-2 text-left">
+        <DialogTitle className="font-fraunces text-[28px] font-semibold leading-tight text-ink">
+          {mode === "edit" ? "Edit bank account" : "Add bank account"}
+        </DialogTitle>
+        <DialogDescription className="text-sm leading-6 text-ink/60">
+          Donations to causes you list are paid into this account.
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="mt-6 space-y-5">
+        <div className="space-y-2">
+          <Eyebrow className="text-ink/45">Country</Eyebrow>
+          <Select
+            value={formData.payoutCountry}
+            onValueChange={(value) => handleBankChange(value, "payoutCountry")}
+          >
+            <SelectTrigger aria-label="Country" className={fieldClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {payoutCountryOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Eyebrow className="text-ink/45">Account number</Eyebrow>
+          <Input
+            id="accountNumber"
+            name="accountNumber"
+            inputMode="numeric"
+            placeholder={isAbroad ? "Account number" : "10-digit NUBAN"}
+            value={formData.accountNumber}
+            onChange={(e) => handleBankChange(e.target.value, "accountNumber")}
+            className={fieldClass}
+            required
+          />
+          <FieldError message={errors.accountNumber} />
+        </div>
+
+        <BankCombobox
+          label="Bank"
+          placeholder={isLoadingBanks ? "Loading banks..." : "Select your bank"}
+          options={banks}
+          value={formData.bankName}
+          disabled={isLoadingBanks}
+          onSelect={(name) => handleBankChange(name, "bankName")}
+        />
+        <FieldError message={bankListError || errors.bankName} />
+
+        {needsBranch ? (
+          <BankCombobox
+            label="Branch"
+            placeholder="Select your branch"
+            options={branches}
+            value={branch?.name ?? ""}
+            disabled={branches.length === 0}
+            onSelect={(name) =>
+              handleBankChange(
+                branches.find((b) => b.name === name)?.code ?? "",
+                "branchCode",
+              )
+            }
+          />
+        ) : null}
+        <FieldError message={branchListError || errors.branchCode} />
+
+        <AccountNameField
+          value={formData.accountName}
+          isAbroad={isAbroad}
+          isVerifying={isVerifying}
+          verificationError={verificationError}
+          error={errors.accountName}
+          onChange={(value) => handleBankChange(value, "accountName")}
+        />
+
+        <CalloutBanner
+          variant="forest"
+          title="Paid out to this account"
+          description="When someone gives to a cause you list, the donation is sent here."
+        />
+
+        <FieldError message={submitError} />
+
+        <Button
+          type="submit"
+          variant="ink"
+          size="lg"
+          className="w-full"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? (
+            <>
+              <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
+              Saving
+            </>
+          ) : mode === "edit" ? (
+            "Save changes"
+          ) : (
+            "Save bank account"
+          )}
+        </Button>
+      </div>
+    </form>
+  );
+}
