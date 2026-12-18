@@ -222,6 +222,7 @@ export interface DiditSessionParams {
   userId: string;
   callbackUrl: string;
   forceNew?: boolean;
+  requireSessionToken?: boolean;
   fallbackName?: string | null;
   sourceNote?: string;
 }

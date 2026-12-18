@@ -45,8 +45,8 @@ import {
   kycQueueCacheTag,
 } from "@/lib/kyc-review";
 import { kycStatusTabs } from "@/lib/options/kyc-review.options";
+import { getVerificationStatusCore } from "@/lib/kyc/verification-status";
 import { issueReferralRewardOnKycApproval } from "@/lib/rewards/kyc-referral";
-import { syncDiditSessionForRow } from "@/lib/didit-processing";
 
 async function requireAdminUser() {
   const user = await getCurrentUser();
@@ -66,57 +66,7 @@ export async function getVerificationStatus(
       return { status: null, error: "Unauthorized" };
     }
 
-    const parsedId = kycUserIdSchema.safeParse({ userId });
-    if (!parsedId.success) {
-      return {
-        status: null,
-        error: parsedId.error.issues[0]?.message ?? "Invalid user id",
-      };
-    }
-
-    let data = await prisma.kyc_verifications.findFirst({
-      where: { user_id: userId },
-      orderBy: { created_at: "desc" },
-    });
-
-    if (
-      data?.document_type === "didit" &&
-      ["pending", "in_progress", "resubmitted", "rejected"].includes(
-        data.status,
-      )
-    ) {
-      if (parseDiditSessionId(data.document_url)) {
-        try {
-          if (await syncDiditSessionForRow(data)) {
-            const updated = await prisma.kyc_verifications.findUnique({
-              where: { id: data.id },
-            });
-            if (updated) data = updated;
-          }
-        } catch (syncError) {
-          console.error("[KYC Sync] Error syncing Didit session:", syncError);
-        }
-      } else if (data.status !== "resubmitted" && data.status !== "rejected") {
-        data.status = "in_progress";
-      }
-    }
-
-    if (data?.document_url) {
-      if (data.document_type === "didit" && data.document_url.includes(":::")) {
-        data.document_url =
-          data.document_url.split(":::")[1] || data.document_url;
-      }
-
-      if (
-        !data.document_url.startsWith("http") &&
-        !data.document_url.startsWith("/api/s3/image")
-      ) {
-        (data as any).document_url =
-          `/api/s3/image?key=${encodeURIComponent(data.document_url)}`;
-      }
-    }
-
-    return { status: data as KycVerification | null, error: null };
+    return await getVerificationStatusCore(userId);
   } catch (error) {
     console.error("Error getting verification status:", error);
     return {
