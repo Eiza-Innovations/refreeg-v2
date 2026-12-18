@@ -1,28 +1,32 @@
 import { NextRequest } from "next/server";
 import {
-  apiSuccess,
   apiError,
+  apiSuccess,
   handleCorsPreflight,
   parseJsonObjectBody,
 } from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
-import Paystack from "@/services/paystack";
-import { savePaystackPaymentIntent } from "@/lib/payments/paystack-payment-intent";
-import { prisma } from "@/lib/prisma";
-import { isUuid } from "@/lib/uuid";
-import {
-  calculatePaymentBreakdown,
-  isLocalOnlyPaystackChannel,
-  parseMobileTipAmount,
-} from "@/lib/payments/fee-breakdown";
 import {
   encodeStoreReviewDemoReference,
   isStoreReviewDemoAccount,
 } from "@/lib/auth/store-review-demo";
-
-const MIN_DONATION_AMOUNT = 100;
-const MAX_DONATION_AMOUNT = 10_000_000;
+import {
+  calculatePaymentBreakdown,
+  isLocalOnlyPaystackChannel,
+} from "@/lib/payments/fee-breakdown";
+import {
+  loadPayableMobileCause,
+  parseMobileInitializeInput,
+  resolveMobilePaystackChannels,
+} from "@/lib/payments/mobile-initialize-helpers";
+import { savePaystackPaymentIntent } from "@/lib/payments/paystack-payment-intent";
+import { WishlistGiftBlockedError } from "@/lib/wishlist/giving";
+import {
+  prepareMobileWishlistPayment,
+  recordMobileWishlistIntent,
+} from "@/lib/wishlist/mobile-wishlist-payment";
+import Paystack from "@/services/paystack";
 
 export async function OPTIONS() {
   return handleCorsPreflight();
@@ -37,109 +41,62 @@ export async function POST(request: NextRequest) {
     });
     if (rateLimited) return rateLimited;
 
-    let authUser:
-      { id: string; email: string; fullName: string | null } | undefined;
-    if (request.headers.get("authorization")) {
-      const authResult = await authenticateMobileRequest(request);
-      if (authResult.errorResponse) return authResult.errorResponse;
-      authUser = authResult.user;
-    }
+    const authResult = request.headers.get("authorization")
+      ? await authenticateMobileRequest(request)
+      : null;
+    if (authResult?.errorResponse) return authResult.errorResponse;
+    const authUser = authResult?.user;
 
     const parsedBody = await parseJsonObjectBody(request);
     if (!parsedBody.ok) return parsedBody.response;
     const data = parsedBody.data;
 
-    if (
-      !data.amount ||
-      !data.email ||
-      typeof data.causeId !== "string" ||
-      !data.causeId
-    ) {
-      return apiError("Missing required fields (amount, email, causeId)", 400);
+    const parsedInput = parseMobileInitializeInput(data, Boolean(authUser));
+    if (!parsedInput.ok) return parsedInput.response;
+    const {
+      causeId,
+      wishlistItemId,
+      amount: numAmount,
+      tipAmount,
+      email: normalizedEmail,
+      callbackUrl,
+    } = parsedInput;
+
+    let causeSubaccount: string | null = null;
+    if (causeId) {
+      const causeResult = await loadPayableMobileCause(causeId);
+      if (!causeResult.ok) return causeResult.response;
+      causeSubaccount = causeResult.subAccountCode;
     }
 
-    const causeId = data.causeId;
-    if (!isUuid(causeId)) {
-      return apiError("Invalid causeId format", 400);
-    }
-
-    const numAmount = Number(data.amount);
-    if (!Number.isFinite(numAmount) || numAmount < MIN_DONATION_AMOUNT) {
-      return apiError(
-        `Minimum donation amount is ₦${MIN_DONATION_AMOUNT}`,
-        400,
-      );
-    }
-
-    if (numAmount > MAX_DONATION_AMOUNT) {
-      return apiError(
-        `Maximum donation amount is ₦${MAX_DONATION_AMOUNT.toLocaleString()}`,
-        400,
-      );
-    }
-
-    const parsedTip = parseMobileTipAmount(data.tipAmount ?? data.tip_amount);
-    if ("error" in parsedTip) {
-      return apiError(parsedTip.error, 400);
-    }
-    const tipAmount = parsedTip.value;
-
-    const cause = await prisma.cause.findUnique({
-      where: { id: causeId },
-      select: {
-        status: true,
-        paused: true,
-        compliance_paused: true,
-        user: {
-          select: { subAccountCode: true },
-        },
-      },
-    });
-
-    if (!cause) {
-      return apiError("Cause not found", 404);
-    }
-
-    if (cause.compliance_paused) {
-      return apiError(
-        "This campaign is not currently accepting donations. The organizer needs to post a fund-use update.",
-        403,
-      );
-    }
-
-    if (cause.status !== "approved" || cause.paused) {
-      return apiError("This cause is not accepting donations currently", 403);
-    }
-
-    const rawCallbackUrl =
-      typeof data.callback_url === "string" && data.callback_url.trim()
-        ? data.callback_url.trim()
-        : "refreeg://payment/verify";
-    let parsedCallbackUrl: URL;
-    try {
-      parsedCallbackUrl = new URL(rawCallbackUrl);
-    } catch {
-      return apiError("Invalid callback_url format", 400);
-    }
-    const allowedProtocols =
-      process.env.NODE_ENV === "production"
-        ? new Set(["refreeg:", "https:"])
-        : new Set(["refreeg:", "https:", "http:"]);
-    if (!allowedProtocols.has(parsedCallbackUrl.protocol)) {
-      return apiError("Unsupported callback_url protocol", 400);
-    }
-    const callbackUrl = parsedCallbackUrl.toString();
-    const normalizedEmail = String(data.email).trim().toLowerCase();
     const isInternational =
       !isLocalOnlyPaystackChannel(data.channel) &&
       Boolean(data.isInternational);
-    const breakdown = calculatePaymentBreakdown({
-      amount: numAmount,
-      provider: "paystack",
-      tipAmount,
-      isInternational,
-    });
-    const { serviceFee, providerFee, totalCharge } = breakdown;
+
+    let wishlistPayment = null;
+    if (wishlistItemId) {
+      try {
+        wishlistPayment = await prepareMobileWishlistPayment({
+          wishlistItemId,
+          amount: numAmount,
+          isInternational,
+        });
+      } catch (wishlistError) {
+        if (wishlistError instanceof WishlistGiftBlockedError) {
+          return apiError(wishlistError.message, 422);
+        }
+        throw wishlistError;
+      }
+    }
+
+    const { serviceFee, providerFee, totalCharge } = wishlistPayment
+      ? wishlistPayment
+      : calculatePaymentBreakdown({
+          amount: numAmount,
+          provider: "paystack",
+          tipAmount,
+          isInternational,
+        });
 
     const normalizedMessage =
       typeof data.message === "string" ? data.message : "";
@@ -149,12 +106,19 @@ export async function POST(request: NextRequest) {
       [data.donorName, data.name, data.full_name].find(
         (v): v is string => typeof v === "string" && v.trim().length > 0,
       ) ?? null;
-
-    const effectiveDonorName: string = data.isAnonymous
+    const effectiveDonorName = data.isAnonymous
       ? "Anonymous"
       : providedName || authUser?.fullName || "Supporter";
 
-    if (isStoreReviewDemoAccount(authUser?.email)) {
+    const breakdownPayload = {
+      amount: numAmount,
+      serviceFee,
+      providerFee,
+      tipAmount,
+      total: totalCharge,
+    };
+
+    if (causeId && isStoreReviewDemoAccount(authUser?.email)) {
       const demoReference = encodeStoreReviewDemoReference({
         causeId,
         amount: numAmount,
@@ -163,7 +127,6 @@ export async function POST(request: NextRequest) {
         message: normalizedMessage,
         isAnonymous: Boolean(data.isAnonymous),
       });
-
       const demoRedirectUrl = new URL(callbackUrl);
       demoRedirectUrl.searchParams.set("reference", demoReference);
 
@@ -172,35 +135,24 @@ export async function POST(request: NextRequest) {
         access_code: "store_review_demo_code",
         reference: demoReference,
         isStoreReviewDemo: true,
-        breakdown: {
-          amount: numAmount,
-          serviceFee,
-          providerFee,
-          tipAmount,
-          total: totalCharge,
-        },
+        breakdown: breakdownPayload,
       });
     }
 
-    const subaccounts = cause.user?.subAccountCode
-      ? [{ subaccount: cause.user.subAccountCode, share: numAmount * 100 }]
-      : undefined;
-
-    let channels: string[] | undefined = undefined;
-    if (data.channel === "card") {
-      channels = ["card"];
-    } else if (data.channel === "bank_transfer") {
-      channels = ["bank_transfer"];
-    } else if (data.channel === "ussd") {
-      channels = ["ussd"];
-    } else if (data.channel === "opay") {
-      channels = ["bank"];
-    }
+    const subaccounts = wishlistPayment
+      ? wishlistPayment.subaccounts
+      : causeSubaccount
+        ? [{ subaccount: causeSubaccount, share: numAmount * 100 }]
+        : undefined;
 
     const transactionData = {
       amount: numAmount,
       email: normalizedEmail,
-      causeId,
+      ...(causeId ? { causeId } : {}),
+      ...(wishlistItemId ? { wishlistItemId } : {}),
+      ...(wishlistPayment?.wishlistCommission
+        ? { commission: wishlistPayment.wishlistCommission }
+        : {}),
       full_name: effectiveDonorName,
       serviceFee,
       providerFee,
@@ -212,23 +164,41 @@ export async function POST(request: NextRequest) {
       isAnonymous: Boolean(data.isAnonymous),
       id: authUser?.id,
       referrer_code: referrerCode,
-      channels,
+      channels: resolveMobilePaystackChannels(data.channel),
     };
+
     const response = await Paystack.initializeTransaction(transactionData);
-    await savePaystackPaymentIntent(response.reference, transactionData, {
-      cause_id: causeId,
-      user_id: authUser?.id,
-    });
+    if (wishlistPayment && wishlistItemId && authUser) {
+      await recordMobileWishlistIntent({
+        reference: response.reference,
+        itemId: wishlistItemId,
+        userId: authUser.id,
+        amount: numAmount,
+        name: effectiveDonorName,
+        email: normalizedEmail,
+        isAnonymous: Boolean(data.isAnonymous),
+        message: normalizedMessage,
+        prepared: wishlistPayment,
+      });
+    } else if (causeId) {
+      await savePaystackPaymentIntent(response.reference, transactionData, {
+        cause_id: causeId,
+        user_id: authUser?.id,
+      });
+    }
 
     return apiSuccess({
       ...response,
-      breakdown: {
-        amount: numAmount,
-        serviceFee,
-        providerFee,
-        tipAmount,
-        total: totalCharge,
-      },
+      breakdown: breakdownPayload,
+      ...(wishlistPayment
+        ? {
+            splits: wishlistPayment.quote.parts.map((part) => ({
+              itemId: part.itemId,
+              itemName: part.itemName,
+              amount: part.gross / 100,
+            })),
+          }
+        : {}),
     });
   } catch (error: unknown) {
     console.error("Mobile API Payment Initialization Error:", error);
