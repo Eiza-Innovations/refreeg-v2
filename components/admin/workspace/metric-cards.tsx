@@ -26,9 +26,12 @@ export function MetricCards({
             <>
               <Small className="block">{metric.label}</Small>
               <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
-                <Strong className="text-[27px] leading-none tracking-[-1px] tabular-nums">
-                  {metric.value}
-                </Strong>
+                <div className="flex items-center gap-2">
+                  {metric.icon}
+                  <Strong className="text-[27px] leading-none tracking-[-1px] tabular-nums">
+                    {metric.value}
+                  </Strong>
+                </div>
                 {metric.change && (
                   <Chip
                     tone={metric.tone}
@@ -38,6 +41,9 @@ export function MetricCards({
                   </Chip>
                 )}
               </div>
+              {metric.note && (
+                <Small className="mt-2 block text-ink/50">{metric.note}</Small>
+              )}
             </>
           )}
         </Panel>
