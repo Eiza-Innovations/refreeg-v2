@@ -5,7 +5,8 @@ import { DATA_RETENTION_POLICY } from "@/lib/config/retention";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
 
-export type ReportTargetType = "comment" | "cause" | "petition" | "user";
+export type ReportTargetType =
+  "comment" | "cause" | "petition" | "wishlist" | "user";
 export type ReportStatus = "pending" | "actioned" | "dismissed";
 export type ModerationAction = "dismiss" | "remove_content" | "block_user";
 
@@ -132,6 +133,23 @@ async function resolveReportedUserIdFromTarget(
       );
     }
     return petition.user_id ?? null;
+  }
+
+  if (targetType === "wishlist") {
+    const wishlist = await prisma.wishlists.findUnique({
+      where: { id: targetId },
+      select: { user_id: true },
+    });
+    if (!wishlist) {
+      throw new ModerationValidationError("Wishlist not found", 404);
+    }
+    if (trimmedExplicit && wishlist.user_id !== trimmedExplicit) {
+      throw new ModerationValidationError(
+        "reportedUserId does not match wishlist creator",
+        400,
+      );
+    }
+    return wishlist.user_id ?? null;
   }
 
   throw new ModerationValidationError("Invalid targetType", 400);
@@ -401,6 +419,9 @@ export async function listModerationReports(options?: {
   const petitionIds = rawReports
     .filter((r) => r.target_type === "petition" && isUuid(r.target_id))
     .map((r) => r.target_id);
+  const wishlistIds = rawReports
+    .filter((r) => r.target_type === "wishlist" && isUuid(r.target_id))
+    .map((r) => r.target_id);
 
   const now = new Date();
   const [
@@ -408,6 +429,7 @@ export async function listModerationReports(options?: {
     comments,
     causes,
     petitions,
+    wishlists,
     pending,
     actioned,
     dismissed,
@@ -442,6 +464,12 @@ export async function listModerationReports(options?: {
           select: { id: true, title: true },
         })
       : Promise.resolve([]),
+    wishlistIds.length > 0
+      ? prisma.wishlists.findMany({
+          where: { id: { in: wishlistIds } },
+          select: { id: true, title: true },
+        })
+      : Promise.resolve([]),
     prisma.content_reports.count({ where: { status: "pending" } }),
     prisma.content_reports.count({ where: { status: "actioned" } }),
     prisma.content_reports.count({ where: { status: "dismissed" } }),
@@ -455,6 +483,7 @@ export async function listModerationReports(options?: {
   for (const c of comments) previewMap.set(`comment:${c.id}`, c.content);
   for (const c of causes) previewMap.set(`cause:${c.id}`, c.title);
   for (const p of petitions) previewMap.set(`petition:${p.id}`, p.title);
+  for (const w of wishlists) previewMap.set(`wishlist:${w.id}`, w.title);
 
   const nowMs = now.getTime();
   const reports: ModerationReportItem[] = rawReports.map((r) => {
@@ -610,7 +639,8 @@ export async function resolveModerationReport(input: {
       } as const;
     }
 
-    let invalidatedPrefix: "causes:" | "petitions:" | null = null;
+    let invalidatedPrefix: "causes:" | "petitions:" | "wishlists:" | null =
+      null;
 
     if (input.action === "remove_content" || input.action === "block_user") {
       if (report.target_type === "comment" && isUuid(report.target_id)) {
@@ -644,6 +674,18 @@ export async function resolveModerationReport(input: {
           },
         });
         invalidatedPrefix = "petitions:";
+      } else if (
+        report.target_type === "wishlist" &&
+        isUuid(report.target_id)
+      ) {
+        await tx.wishlists.updateMany({
+          where: { id: report.target_id },
+          data: {
+            status: "archived",
+            is_public: false,
+          },
+        });
+        invalidatedPrefix = "wishlists:";
       }
     }
 
