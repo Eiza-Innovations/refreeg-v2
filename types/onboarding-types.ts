@@ -205,3 +205,21 @@ export type InterestCardProps = {
   selected: boolean;
   onToggle: () => void;
 };
+
+/** Saved answers, used to resume the onboarding wizard. */
+export type OnboardingSnapshot = {
+  accountType: string;
+  organizationPurpose: string;
+  gender: string;
+  profile: {
+    firstName: string;
+    lastName: string;
+    displayName: string;
+    username: string;
+    bio: string;
+    location: string;
+    phone: string;
+    email: string;
+    profilePhoto?: string;
+  };
+};

@@ -1,9 +1,7 @@
 import { auth } from "@/lib/auth/auth";
 import { redirect } from "next/navigation";
-import {
-  hasBankDetails,
-  isProfileComplete,
-} from "@/actions/users/profile-actions";
+import { hasBankDetails } from "@/actions/users/profile-actions";
+import { isProfileCompleteCore } from "@/lib/users/profile-core";
 import CreateCauseForm from "./create-cause-form";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { Eyebrow } from "@/components/ui/eyebrow";
@@ -19,7 +17,7 @@ export default async function CreateCausePage() {
 
   const hasBankInfo = await hasBankDetails(session.user.id as string);
   const { isComplete: profileComplete, missingFields } =
-    await isProfileComplete(session.user.id as string);
+    await isProfileCompleteCore(session.user.id as string);
 
   if (hasBankInfo && profileComplete) {
     return <CreateCauseForm />;
