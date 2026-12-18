@@ -6,7 +6,12 @@ import { updateBankDetails } from "@/actions/users/profile-actions";
 import { isForeignPayoutCountry } from "@/lib/payments/payout-country";
 import { bankDetailsSchema } from "@/lib/schemas/bank.schema";
 import type { BankDetailsFormData, ICreateSubaccount } from "@/types";
-import type { UseBankProps } from "@/types/payout-types";
+import type {
+  BankBranch,
+  BankProfile,
+  PayoutBank,
+  UseBankProps,
+} from "@/types/payout-types";
 
 const toForm = (data: UseBankProps["initialData"]) => ({
   accountNumber: data?.account_number || "",
@@ -16,6 +21,9 @@ const toForm = (data: UseBankProps["initialData"]) => ({
   payoutCountry: data?.payout_country || "NG",
   branchCode: "",
 });
+
+const profileKey = (profile: BankProfile) =>
+  `${profile.account_number}-${profile.bank_name}-${profile.account_name}`;
 
 async function requestData(url: string, body?: object) {
   const response = await fetch(
@@ -43,7 +51,7 @@ export function useBank({ initialData, userId, businessEmail }: UseBankProps) {
     schema: bankDetailsSchema,
   });
 
-  const bankQuery = useQuery<{ id?: number; name: string; code: string }[]>({
+  const bankQuery = useQuery<PayoutBank[]>({
     queryKey: ["payout-banks", country],
     queryFn: () =>
       requestData(isAbroad ? `/api/banks?country=${country}` : "/api/banks"),
@@ -51,7 +59,7 @@ export function useBank({ initialData, userId, businessEmail }: UseBankProps) {
   const banks = bankQuery.data ?? [];
   const bank = banks.find((b) => b.name === formData.bankName);
 
-  const branchQuery = useQuery<{ name: string; code: string }[]>({
+  const branchQuery = useQuery<BankBranch[]>({
     queryKey: ["payout-branches", bank?.id],
     queryFn: () => requestData(`/api/banks/branches?bankId=${bank?.id}`),
     enabled: isAbroad && Boolean(bank?.id),
@@ -60,7 +68,7 @@ export function useBank({ initialData, userId, businessEmail }: UseBankProps) {
   useEffect(() => {
     if (!initialData) return;
 
-    const currentKey = `${initialData.account_number}-${initialData.bank_name}-${initialData.account_name}`;
+    const currentKey = profileKey(initialData);
 
     if (!hasUserInteracted && currentKey !== lastInitialDataRef.current) {
       setFormData(toForm(initialData));
@@ -155,7 +163,7 @@ export function useBank({ initialData, userId, businessEmail }: UseBankProps) {
     onSuccess: (profile) => {
       queryClient.setQueryData(["profile", userId], profile);
       setHasUserInteracted(false);
-      lastInitialDataRef.current = `${profile.account_number}-${profile.bank_name}-${profile.account_name}`;
+      lastInitialDataRef.current = profileKey(profile);
       toast({
         title: "Success",
         description: "Bank details updated successfully",
@@ -176,11 +184,12 @@ export function useBank({ initialData, userId, businessEmail }: UseBankProps) {
   return {
     isSubmitting: save.isPending,
     isVerifying: verification.isPending,
-    verificationFailed: verification.isError,
+    verificationError: verification.error?.message,
     errors,
     submitError: save.error?.message,
     banks,
     branches: branchQuery.data ?? [],
+    branchListError: branchQuery.error?.message,
     isAbroad,
     isLoadingBanks: bankQuery.isLoading,
     bankListError: bankQuery.error?.message,

@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Icons } from "@/components/layout/Icons";
+import { Span } from "@/components/marketing/Typography";
 import type { BankProfile } from "@/types/payout-types";
 import { dialogClass, maskAccount } from "./bank-account.shared";
 
@@ -39,10 +40,10 @@ export function RemoveBankAccountDialog({
             </DialogTitle>
             <DialogDescription className="text-sm leading-6 text-ink/60">
               Donations to causes you list will stop being paid to{" "}
-              <span className="font-medium text-ink">
+              <Span className="font-medium text-ink">
                 {account.bank_name} ·{" "}
                 {maskAccount(account.account_number || "")}
-              </span>{" "}
+              </Span>{" "}
               until you add another account.
             </DialogDescription>
           </DialogHeader>

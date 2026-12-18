@@ -54,3 +54,12 @@ export interface BankComboboxProps {
   disabled?: boolean;
   onSelect: (name: string) => void;
 }
+
+export interface AccountNameFieldProps {
+  value: string;
+  isAbroad: boolean;
+  isVerifying: boolean;
+  verificationError?: string;
+  error?: string;
+  onChange: (value: string) => void;
+}

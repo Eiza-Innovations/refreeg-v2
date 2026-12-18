@@ -16,7 +16,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { BankCombobox } from "./bank-combobox";
+import { AccountNameField } from "@/components/profile/AccountNameField";
+import { BankCombobox } from "@/components/profile/BankCombobox";
 import { payoutCountryOptions } from "@/lib/options/payout-country.options";
 import { Icons } from "@/components/layout/Icons";
 import { useBank } from "@/hooks/use-bank";
@@ -24,8 +25,7 @@ import { sendBankAccountAddedEmail } from "@/actions/mail/own-account-email-acti
 import { FieldError } from "@/components/ui/field-error";
 import { payoutCountryNeedsBranch } from "@/lib/payments/payout-country";
 import type { BankAccountFieldsProps } from "@/types/payout-types";
-import { cn } from "@/lib/utils";
-import { fieldClass } from "./bank-account.shared";
+import { fieldClass } from "@/app/dashboard/settings/bank-account.shared";
 
 export function BankAccountFields({
   mode,
@@ -39,10 +39,11 @@ export function BankAccountFields({
     isVerifying,
     banks,
     branches,
+    branchListError,
     isAbroad,
     isLoadingBanks,
     bankListError,
-    verificationFailed,
+    verificationError,
     errors,
     submitError,
     formData,
@@ -150,47 +151,16 @@ export function BankAccountFields({
             }
           />
         ) : null}
-        <FieldError message={errors.branchCode} />
+        <FieldError message={branchListError || errors.branchCode} />
 
-        <div className="space-y-2">
-          <Eyebrow className="text-ink/45">Account name</Eyebrow>
-          <div className="relative">
-            <Input
-              id="accountName"
-              name="accountName"
-              placeholder={
-                isVerifying
-                  ? "Checking this account..."
-                  : verificationFailed || isAbroad
-                    ? "Enter the name on the account"
-                    : "Filled in after the account is checked"
-              }
-              value={isVerifying ? "" : formData.accountName}
-              onChange={(e) => handleBankChange(e.target.value, "accountName")}
-              readOnly={
-                isVerifying ||
-                (!isAbroad && !!formData.accountName && !verificationFailed)
-              }
-              className={cn(
-                fieldClass,
-                isVerifying && "bg-bone text-ink/50 italic",
-              )}
-              required
-            />
-            {isVerifying ? (
-              <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                <Icons.spinner className="h-4 w-4 animate-spin text-ink/40" />
-              </div>
-            ) : null}
-          </div>
-          <FieldError
-            message={
-              verificationFailed
-                ? "The name on this account could not be confirmed. Enter it exactly as it appears on the bank record."
-                : errors.accountName
-            }
-          />
-        </div>
+        <AccountNameField
+          value={formData.accountName}
+          isAbroad={isAbroad}
+          isVerifying={isVerifying}
+          verificationError={verificationError}
+          error={errors.accountName}
+          onChange={(value) => handleBankChange(value, "accountName")}
+        />
 
         <CalloutBanner
           variant="forest"
