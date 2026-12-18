@@ -190,3 +190,44 @@ export type PetitionStoryProps = {
 export type MediaErrors = { coverImage?: string; multimedia?: string };
 
 export type SignPetitionInput = PetitionSignFields & { petitionId: string };
+
+export type PetitionDecisionResult = { success: boolean; error?: string };
+
+type AdminPetitionProfiles = {
+  full_name: string | null;
+  email: string | null;
+  profile_photo: string | null;
+};
+
+export type AdminPetitionRow = {
+  id: string;
+  title: string;
+  category: string;
+  goal: number;
+  raised: number;
+  status: string;
+  rejection_reason: string | null;
+  image: string | null;
+  created_at: Date;
+  updated_at: Date;
+  user_id: string;
+  profiles: AdminPetitionProfiles;
+};
+
+export type AdminPetitionEdit = Omit<AdminPetitionRow, "raised"> & {
+  original_petition_id: string;
+  description: string;
+  multimedia: string[];
+  video_links: string[];
+  days_active: number | null;
+  user: {
+    fullName: string | null;
+    email: string | null;
+    profilePhoto: string | null;
+  };
+  petition_edit_sections: {
+    id: string;
+    heading: string;
+    description: string;
+  }[];
+};

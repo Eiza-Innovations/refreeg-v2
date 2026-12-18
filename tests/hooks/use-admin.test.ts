@@ -34,6 +34,7 @@ import {
   getCauseEdits,
 } from "@/actions/admin/admin-cause-actions";
 import {
+  updatePetitionStatus,
   listAdminPetitions,
   getPetitionEdits,
 } from "@/actions/admin/admin-petition-actions";
@@ -47,6 +48,7 @@ const mockListAdminCauses = listAdminCauses as jest.Mock;
 const mockGetCauseEdits = getCauseEdits as jest.Mock;
 const mockListAdminPetitions = listAdminPetitions as jest.Mock;
 const mockGetPetitionEdits = getPetitionEdits as jest.Mock;
+const mockUpdatePetitionStatus = updatePetitionStatus as jest.Mock;
 const mockToast = toast as jest.Mock;
 
 const createWrapper = () => {
@@ -197,5 +199,54 @@ describe("useAdmin", () => {
     await waitFor(() => expect(mockListAdminCauses).toHaveBeenCalledTimes(1));
     expect(mockGetCauseEdits).toHaveBeenCalledTimes(1);
     expect(mockUpdateCauseStatus).toHaveBeenCalledWith("cause-1", "approved");
+  });
+
+  it("refetches petitions after approving one", async () => {
+    mockUpdatePetitionStatus.mockResolvedValue({ success: true });
+
+    const { result } = renderHook(() => useAdmin("admin-1", "pending"), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    mockListAdminPetitions.mockClear();
+
+    await act(async () => {
+      await result.current.approvePetition("petition-1");
+    });
+
+    await waitFor(() =>
+      expect(mockListAdminPetitions).toHaveBeenCalledTimes(1),
+    );
+    expect(mockUpdatePetitionStatus).toHaveBeenCalledWith(
+      "petition-1",
+      "approved",
+    );
+  });
+
+  it("shows the server's error when a petition decision fails", async () => {
+    mockUpdatePetitionStatus.mockResolvedValue({
+      success: false,
+      error: "This petition was already reviewed or no longer exists",
+    });
+
+    const { result } = renderHook(() => useAdmin("admin-1", "pending"), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    await act(async () => {
+      await result.current
+        .rejectPetition("petition-1", "Incomplete")
+        .catch(() => undefined);
+    });
+
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: "This petition was already reviewed or no longer exists",
+        variant: "destructive",
+      }),
+    );
   });
 });
