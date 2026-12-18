@@ -7,6 +7,10 @@ import {
 } from "@/lib/api/response";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
+import {
+  FOREIGN_PAYOUT_CHECKOUT_ERROR,
+  isForeignPayoutCountry,
+} from "@/lib/payments/payout-country";
 import { prisma } from "@/lib/prisma";
 import { isUuid } from "@/lib/uuid";
 import Paystack from "@/services/paystack";
@@ -225,7 +229,7 @@ export async function POST(request: NextRequest) {
           status: true,
           paused: true,
           compliance_paused: true,
-          user: { select: { subAccountCode: true } },
+          user: { select: { subAccountCode: true, payoutCountry: true } },
         },
       });
       if (!cause) {
@@ -239,6 +243,9 @@ export async function POST(request: NextRequest) {
       }
       if (cause.status !== "approved" || cause.paused) {
         return apiError("This cause is not accepting donations currently", 403);
+      }
+      if (isForeignPayoutCountry(cause.user?.payoutCountry)) {
+        return apiError(FOREIGN_PAYOUT_CHECKOUT_ERROR, 403);
       }
       causeSubAccountCode = cause.user?.subAccountCode?.trim() || null;
     }

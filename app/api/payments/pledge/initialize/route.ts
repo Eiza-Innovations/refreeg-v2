@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/auth";
+import {
+  FOREIGN_PAYOUT_CHECKOUT_ERROR,
+  isForeignPayoutCountry,
+} from "@/lib/payments/payout-country";
 import { prisma } from "@/lib/prisma";
 import Paystack from "@/services/paystack";
 import { getBaseURL } from "@/lib/utils";
@@ -82,8 +86,15 @@ export async function POST(request: NextRequest) {
 
     const profile = await prisma.user.findUnique({
       where: { id: cause.userId },
-      select: { subAccountCode: true },
+      select: { subAccountCode: true, payoutCountry: true },
     });
+
+    if (isForeignPayoutCountry(profile?.payoutCountry)) {
+      return NextResponse.json(
+        { error: FOREIGN_PAYOUT_CHECKOUT_ERROR, success: false },
+        { status: 403 },
+      );
+    }
 
     const subaccount = profile?.subAccountCode?.trim() || "";
 

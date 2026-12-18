@@ -1,3 +1,7 @@
+import {
+  FOREIGN_PAYOUT_CHECKOUT_ERROR,
+  isForeignPayoutCountry,
+} from "@/lib/payments/payout-country";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api/response";
@@ -175,7 +179,7 @@ export async function loadPayableMobileCause(
       status: true,
       paused: true,
       compliance_paused: true,
-      user: { select: { subAccountCode: true } },
+      user: { select: { subAccountCode: true, payoutCountry: true } },
     },
   });
 
@@ -198,6 +202,13 @@ export async function loadPayableMobileCause(
         "This cause is not accepting donations currently",
         403,
       ),
+    };
+  }
+
+  if (isForeignPayoutCountry(cause.user?.payoutCountry)) {
+    return {
+      ok: false,
+      response: apiError(FOREIGN_PAYOUT_CHECKOUT_ERROR, 403),
     };
   }
 

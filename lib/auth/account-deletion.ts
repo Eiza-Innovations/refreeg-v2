@@ -746,6 +746,7 @@ export async function executeUserAccountDeletion(
               bankName: null,
               subAccountCode: null,
               flutterwaveSubAccountId: null,
+              payoutCountry: null,
               solana_wallet: null,
               crypto_wallets: Prisma.DbNull,
               twitter_url: null,
