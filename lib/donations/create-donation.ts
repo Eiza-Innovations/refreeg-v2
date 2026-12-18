@@ -1,7 +1,7 @@
 import "server-only";
-import { syncMilestoneRequirementsSafely } from "@/lib/causes/proof-milestones";
 import { runDonationEffects } from "@/lib/donations/donation-effects";
 import { mapDonation } from "@/lib/donations/map-donation";
+import { recordDonation } from "@/lib/donations/record-donation";
 import { prisma } from "@/lib/prisma";
 import { resolvePublicDisplayName } from "@/lib/users/display-name";
 import type { Donation, DonationFormData, PaymentProviderType } from "@/types";
@@ -60,31 +60,18 @@ export async function createDonation(
       if (existing) return mapDonation(existing);
     }
 
-    donation = await prisma.$transaction(async (tx) => {
-      const created = await tx.donation.create({
-        data: {
-          causeId,
-          ...(userId ? { userId } : {}),
-          ...(paystackReference
-            ? { paystack_reference: paystackReference }
-            : {}),
-          payment_provider: paymentProvider,
-          amount,
-          tip_amount: tipAmount > 0 ? tipAmount : donationData.tip_amount || 0,
-          name: donor.isAnonymous ? "Anonymous" : donor.name,
-          email: donationData.email,
-          message: donationData.message || null,
-          is_anonymous: donor.isAnonymous,
-          status: "completed",
-        },
-      });
-
-      await tx.cause.update({
-        where: { id: causeId },
-        data: { raised: { increment: amount } },
-      });
-
-      return created;
+    donation = await recordDonation({
+      causeId,
+      ...(userId ? { userId } : {}),
+      ...(paystackReference ? { paystack_reference: paystackReference } : {}),
+      payment_provider: paymentProvider,
+      amount,
+      tip_amount: tipAmount > 0 ? tipAmount : donationData.tip_amount || 0,
+      name: donor.isAnonymous ? "Anonymous" : donor.name,
+      email: donationData.email,
+      message: donationData.message || null,
+      is_anonymous: donor.isAnonymous,
+      status: "completed",
     });
   } catch (error) {
     // Two webhooks for one charge: the loser returns the winner's row.
@@ -97,7 +84,6 @@ export async function createDonation(
     throw error;
   }
 
-  await syncMilestoneRequirementsSafely(causeId);
   await runDonationEffects({
     donation,
     causeId,
