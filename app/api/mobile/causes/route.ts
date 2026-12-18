@@ -9,14 +9,18 @@ import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { listCauses, countCauses } from "@/actions/causes/cause-list-actions";
 import { getBlockedUserIds } from "@/lib/moderation/moderation-service";
 import {
-  hasBankDetails,
-  isProfileComplete,
-} from "@/actions/users/profile-actions";
+  hasBankDetailsCore,
+  isProfileCompleteCore,
+} from "@/lib/users/profile-core";
 import {
   withMobileCache,
   invalidateMobileCachePrefix,
 } from "@/lib/api/mobile-cache";
 import { isOwnUploadKey } from "@/lib/s3/owned-key";
+import {
+  getIndividualKycBlockMessage,
+  getLatestKycStatus,
+} from "@/lib/auth/require-kyc";
 import { getOrganizationGate } from "@/lib/organizations/verification-gate";
 import { notifyManagersOfCreation } from "@/lib/organizations/organization-mail";
 import { prisma } from "@/lib/prisma";
@@ -105,15 +109,22 @@ export async function POST(request: NextRequest) {
   if (errorResponse) return errorResponse;
 
   try {
-    const organization = await getOrganizationGate(user!.id, "create");
+    const [organization, kycStatus, hasBankInfo, profileStatus] =
+      await Promise.all([
+        getOrganizationGate(user!.id, "create"),
+        getLatestKycStatus(user!.id),
+        hasBankDetailsCore(user!.id),
+        isProfileCompleteCore(user!.id),
+      ]);
     if (organization.block) {
       return apiError(organization.block.message, 403);
     }
-
-    const [hasBankInfo, profileStatus] = await Promise.all([
-      hasBankDetails(user!.id),
-      isProfileComplete(user!.id),
-    ]);
+    if (!organization.isOrganization) {
+      const kycMessage = getIndividualKycBlockMessage(kycStatus);
+      if (kycMessage) {
+        return apiError(kycMessage, 403);
+      }
+    }
 
     if (!hasBankInfo || !profileStatus.isComplete) {
       const missing: string[] = [];

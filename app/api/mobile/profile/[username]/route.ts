@@ -2,7 +2,9 @@ import { NextRequest } from "next/server";
 import { apiSuccess, apiError, handleCorsPreflight } from "@/lib/api/response";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
 import { wishlistGiftDonorFilter } from "@/lib/wishlist/giving";
+import { buildPublicWishlistSummary } from "@/lib/wishlist/wishlist-presenters";
 import { prisma } from "@/lib/prisma";
+import { isUuid } from "@/lib/uuid";
 import {
   cryptoGivingSummary,
   cryptoRaisedByCause,
@@ -12,8 +14,18 @@ export async function OPTIONS() {
   return handleCorsPreflight();
 }
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PUBLIC_PROFILE_USER_SELECT = {
+  id: true,
+  email: true,
+  fullName: true,
+  displayName: true,
+  username: true,
+  bio: true,
+  profilePhoto: true,
+  isVerified: true,
+  accountType: true,
+  location: true,
+} as const;
 
 export async function GET(
   request: NextRequest,
@@ -29,15 +41,17 @@ export async function GET(
     const { user: authUser } = await authenticateMobileRequest(request);
 
     let profile = null;
-    if (UUID_REGEX.test(username)) {
+    if (isUuid(username)) {
       profile = await prisma.user.findUnique({
         where: { id: username },
+        select: PUBLIC_PROFILE_USER_SELECT,
       });
     }
 
     if (!profile) {
       profile = await prisma.user.findUnique({
         where: { username },
+        select: PUBLIC_PROFILE_USER_SELECT,
       });
     }
 
@@ -49,6 +63,7 @@ export async function GET(
             { fullName: { equals: username, mode: "insensitive" } },
           ],
         },
+        select: PUBLIC_PROFILE_USER_SELECT,
       });
     }
 
@@ -59,6 +74,9 @@ export async function GET(
     const causes = await prisma.cause.findMany({
       where: {
         userId: profile.id,
+        deleted_at: null,
+        paused: false,
+        compliance_paused: false,
         status: { in: ["approved", "active", "completed"] },
       },
       select: {
@@ -98,15 +116,29 @@ export async function GET(
       fiatDonors +
       Object.values(cryptoByCause).reduce((sum, c) => sum + c.count, 0);
 
-    const [fiatMade, cryptoMade, wishlistGifts] = await Promise.all([
-      prisma.donation.count({
-        where: { userId: profile.id, status: "completed" },
-      }),
-      cryptoGivingSummary(profile.id),
-      prisma.wishlist_contributions.count({
-        where: wishlistGiftDonorFilter(profile.id, profile.email),
-      }),
-    ]);
+    const [fiatMade, cryptoMade, wishlistGifts, publicWishlists] =
+      await Promise.all([
+        prisma.donation.count({
+          where: { userId: profile.id, status: "completed" },
+        }),
+        cryptoGivingSummary(profile.id),
+        prisma.wishlist_contributions.count({
+          where: wishlistGiftDonorFilter(profile.id, profile.email),
+        }),
+        prisma.wishlists.findMany({
+          where: {
+            user_id: profile.id,
+            status: "active",
+            deleted_at: null,
+            is_public: true,
+          },
+          include: {
+            items: { orderBy: { sort_order: "asc" } },
+          },
+          orderBy: { created_at: "desc" },
+          take: 10,
+        }),
+      ]);
 
     let isFollowing = false;
     if (authUser?.id && causeIds.length > 0) {
@@ -150,9 +182,13 @@ export async function GET(
         daysActive: c.daysActive,
         createdAt: c.createdAt,
       })),
+      wishlists: publicWishlists.map((w) => ({
+        ...buildPublicWishlistSummary(w),
+        ownerUsername: profile.username,
+      })),
       isFollowing,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Mobile API Get Profile by Username Error:", error);
     return apiError("Internal server error", 500);
   }

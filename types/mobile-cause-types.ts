@@ -15,6 +15,7 @@ export type MobileCauseRow = Omit<
 export type MobileCauseEditBody = {
   title?: string;
   category?: string;
+  description?: string;
   goal?: number | string | null;
   coverImageS3Key?: string;
   multimediaS3Keys?: string[];

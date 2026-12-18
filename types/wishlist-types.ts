@@ -175,3 +175,191 @@ export interface WishlistGiftQuote {
   /** Pricing-era snapshot of the target item (1 legacy, 2 retired markup, 3 deduction). */
   pricingVersion: number;
 }
+
+export interface WishlistReadiness {
+  signedIn: boolean;
+  username: string | null;
+  payoutState: WishlistOwnerPayoutState;
+  kycVerified: boolean;
+  bankAdded: boolean;
+  blockMessage?: string | null;
+}
+
+export interface WishlistDetailPayload {
+  wishlist: WishlistWithItems;
+  ownerUsername: string;
+  ownerName: string | null;
+  ownerPhotoUrl: string | null;
+  viewerIsOwner: boolean;
+  ownerPayoutReady: boolean;
+  ownerPayoutState: WishlistOwnerPayoutState;
+  givers: WishlistContributor[];
+}
+
+export interface WishlistActionResult<T = undefined> {
+  success: boolean;
+  error?: string;
+  status?: number;
+  data?: T;
+}
+
+export interface WishlistQuotePayload {
+  quote: OverflowSplitQuote;
+  breakdown: {
+    amount: number;
+    serviceFee: number;
+    providerFee: number;
+    commission: number;
+    creatorNet: number;
+    total: number;
+  };
+}
+
+export interface WishlistUserListPayload {
+  username: string | null;
+  wishlists: WishlistWithItems[];
+}
+
+export type WishlistDiscoverSort = "newest" | "popular";
+
+export interface WishlistDiscoverPage {
+  wishlists: DiscoverableWishlist[];
+  total: number;
+}
+
+export interface WishlistContributionRow {
+  id: string;
+  amount: unknown;
+  name: string | null;
+  message: string | null;
+  is_anonymous: boolean | null;
+  created_at: Date | string | null;
+  user_id: string | null;
+  user: {
+    displayName: string | null;
+    fullName: string | null;
+    username: string | null;
+    donationPreference: string | null;
+  } | null;
+  item: { name: string } | null;
+}
+
+export interface WishlistPaymentQuoteSnapshot {
+  wishlistId: string;
+  ownerUserId: string;
+  creatorNet: number;
+  commission: number;
+  serviceFee: number;
+  quotedProcessorFee: number;
+  totalCharged: number;
+  pricingVersion: number;
+  destinationSnapshot: string | null;
+}
+
+export interface PreparedMobileWishlistPayment {
+  owner: WishlistOwnerSnapshot;
+  quote: WishlistGiftQuote;
+  serviceFee: number;
+  providerFee: number;
+  totalCharge: number;
+  wishlistCommission: number | undefined;
+  subaccounts: { subaccount: string; share: number }[] | undefined;
+}
+
+export interface ItemActionResult {
+  success: boolean;
+  error?: string;
+  data?: WishlistItem;
+}
+
+export interface CreateWishlistInput {
+  title: string;
+  message?: string;
+  isPublic?: boolean;
+}
+
+export interface UpdateWishlistInput {
+  title?: string;
+  message?: string;
+  isPublic?: boolean;
+  status?: "active" | "archived";
+}
+
+export interface AddWishlistItemInput {
+  name: string;
+  price: number;
+  note?: string;
+  imageUrl?: string | null;
+}
+
+export interface UpdateWishlistItemInput {
+  name?: string;
+  price?: number;
+  note?: string;
+  imageUrl?: string | null;
+  sort_order?: number;
+}
+
+export interface WishlistPaymentIntentInput {
+  itemId: string;
+  userId: string | null;
+  amount: number;
+  name: string;
+  email: string;
+  isAnonymous: boolean;
+  message: string;
+  paymentProvider: "paystack" | "flutterwave";
+  quote?: WishlistPaymentQuoteSnapshot;
+}
+
+export interface PrepareMobileWishlistPaymentInput {
+  wishlistItemId: string;
+  amount: number;
+  isInternational: boolean;
+}
+
+export interface RecordMobileWishlistIntentInput {
+  reference: string;
+  itemId: string;
+  userId: string;
+  amount: number;
+  name: string;
+  email: string;
+  isAnonymous: boolean;
+  message: string;
+  prepared: PreparedMobileWishlistPayment;
+}
+
+export interface ResolveGiverDisplayInput {
+  is_anonymous: boolean | null;
+  user_id: string | null;
+  name: string | null;
+  user: WishlistContributionRow["user"];
+}
+
+export interface PublicWishlistSummarySource {
+  id: string;
+  title: string;
+  slug: string;
+  created_at: Date | string | null;
+  items: {
+    price: unknown;
+    contributed: unknown;
+    funded_at: Date | string | null;
+    image_url: string | null;
+    funding_target?: unknown;
+    commission_amount?: unknown;
+    net_allocated?: unknown;
+  }[];
+}
+
+export interface WishlistGiftContributionRow extends WishlistContributionRow {
+  item: {
+    name: string;
+    wishlist: {
+      title: string;
+      slug: string;
+      user: { username: string | null };
+    };
+  } | null;
+}

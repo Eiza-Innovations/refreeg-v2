@@ -1,4 +1,5 @@
 import { genderOptions } from "@/lib/options/profile.options";
+import { cryptoGivingTotals } from "@/lib/donations/crypto-donations";
 import { MAX_BIO_LENGTH } from "@/lib/schemas/profile-update.schema";
 import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
@@ -532,4 +533,76 @@ export async function completeOnboardingCore(userId: string): Promise<void> {
     data: { onboarding_completed: true },
     select: { id: true },
   });
+}
+
+/**
+ * Loads a user's full profile plus `causes_count` without reading NextAuth
+ * cookies, so both cookie-authenticated Server Actions and Bearer-authenticated
+ * mobile routes can share one implementation.
+ */
+export async function getProfileCore(userId: string): Promise<Profile | null> {
+  const [profile, fundedCauses, crypto] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      omit: { password: true },
+    }),
+    prisma.donation.findMany({
+      where: { userId, status: "completed" },
+      select: { causeId: true },
+      distinct: ["causeId"],
+    }),
+    cryptoGivingTotals(userId),
+  ]);
+
+  if (!profile) return null;
+
+  const mapped = mapPrismaToProfile(profile);
+  mapped.causes_count = new Set([
+    ...fundedCauses.map((d) => d.causeId),
+    ...crypto.causeIds,
+  ]).size;
+  return mapped;
+}
+
+/** Shared bank-details check for cookie-auth actions and Bearer-auth mobile routes. */
+export async function hasBankDetailsCore(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { accountNumber: true, bankName: true },
+  });
+  return Boolean(user?.accountNumber && user?.bankName);
+}
+
+/** Shared profile-completeness check for cookie-auth actions and Bearer-auth mobile routes. */
+export async function isProfileCompleteCore(
+  userId: string,
+): Promise<{ isComplete: boolean; missingFields: string[] }> {
+  try {
+    const profile = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { fullName: true, profilePhoto: true },
+    });
+
+    if (!profile) {
+      return { isComplete: false, missingFields: ["profile"] };
+    }
+
+    const missingFields: string[] = [];
+
+    if (!profile.fullName || profile.fullName.trim() === "") {
+      missingFields.push("full name");
+    }
+
+    if (!profile.profilePhoto) {
+      missingFields.push("profile picture");
+    }
+
+    return {
+      isComplete: missingFields.length === 0,
+      missingFields,
+    };
+  } catch (error) {
+    console.error("Error in isProfileCompleteCore:", error);
+    return { isComplete: false, missingFields: ["profile"] };
+  }
 }

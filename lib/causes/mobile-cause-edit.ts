@@ -67,6 +67,8 @@ export function createMobileCauseEdit(
         user_id: cause.userId,
         title: body.title || cause.title,
         category: body.category || cause.category,
+        description:
+          body.description || body.summary || cause.description || "",
         goal,
         image: body.coverImageS3Key || cause.image,
         days_active: schedule.daysActive || cause.daysActive,

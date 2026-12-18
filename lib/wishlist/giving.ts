@@ -14,6 +14,9 @@ import type {
 
 export const UNVERIFIED_WISHLIST_CAP = 500_000;
 
+/** Domain error safe to surface to clients when a wishlist gift cannot be accepted. */
+export class WishlistGiftBlockedError extends Error {}
+
 export async function assertWishlistAcceptingGifts(
   wishlistItemId: string,
   amount: number,
@@ -61,11 +64,15 @@ export async function assertWishlistAcceptingGifts(
   });
 
   if (!item) {
-    throw new Error("This wishlist item is no longer listed.");
+    throw new WishlistGiftBlockedError(
+      "This wishlist item is no longer listed.",
+    );
   }
 
   if (item.wishlist.status !== "active") {
-    throw new Error("This wishlist is archived, so giving is paused.");
+    throw new WishlistGiftBlockedError(
+      "This wishlist is archived, so giving is paused.",
+    );
   }
 
   const targetNaira = item.funding_target
@@ -74,7 +81,9 @@ export async function assertWishlistAcceptingGifts(
   const remaining = Math.max(targetNaira - Number(item.contributed), 0);
 
   if (item.funded_at || remaining <= 0) {
-    throw new Error("This item is fully funded, kindly pick another");
+    throw new WishlistGiftBlockedError(
+      "This item is fully funded, kindly pick another",
+    );
   }
 
   const openItems = await prisma.wishlist_items.findMany({
@@ -103,7 +112,9 @@ export async function assertWishlistAcceptingGifts(
   }, 0);
 
   if (remaining < WISHLIST_CONTRIBUTION_MIN && otherRemaining <= 0) {
-    throw new Error("This item is fully funded, kindly pick another");
+    throw new WishlistGiftBlockedError(
+      "This item is fully funded, kindly pick another",
+    );
   }
 
   const plan = buildFillPlan(
@@ -129,7 +140,7 @@ export async function assertWishlistAcceptingGifts(
   );
 
   if (plan.residue > 0) {
-    throw new Error(
+    throw new WishlistGiftBlockedError(
       otherRemaining > 0
         ? `This item only needs ₦${remaining.toLocaleString()} more; the rest can go to other items, but ₦${amount.toLocaleString()} is more than this wishlist can take right now.`
         : `Only ₦${remaining.toLocaleString()} can be given to this item.`,
@@ -215,7 +226,7 @@ export async function assertWishlistAcceptingGifts(
     const collected = Number(totals._sum.amount ?? 0);
     if (collected + amount > UNVERIFIED_WISHLIST_CAP) {
       const capLeft = Math.max(UNVERIFIED_WISHLIST_CAP - collected, 0);
-      throw new Error(
+      throw new WishlistGiftBlockedError(
         capLeft > 0
           ? `This wishlist has ₦${capLeft.toLocaleString()} left under its ₦${UNVERIFIED_WISHLIST_CAP.toLocaleString()} collection cap.`
           : "This wishlist has reached its ₦500,000 collection cap until the owner verifies their identity.",
