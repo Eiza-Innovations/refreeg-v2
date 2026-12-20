@@ -55,7 +55,7 @@ export default function StepInterests({
   const hasMinimum = selected.length >= MIN_INTERESTS_REQUIRED;
 
   const save = useMutation({
-    mutationFn: () => saveUserInterests(user.id, { interests: selected }),
+    mutationFn: () => saveUserInterests({ interests: selected }),
     onSuccess: () => {
       updateOnboardingData("interests", selected);
       onNext();

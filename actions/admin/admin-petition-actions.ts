@@ -1,328 +1,250 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import { auth } from "@/lib/auth/auth";
-import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import { revalidatePath, revalidateTag } from "next/cache";
+import { requireAdminOrManager } from "@/lib/auth/admin-auth";
 import { DISCOVER_CACHE_TAG } from "@/lib/causes/discover-constants";
+import { logAdminActivity } from "@/lib/admin/activity-log";
+import { recordReviewDecision } from "@/lib/admin/review-decisions";
+import { prisma } from "@/lib/prisma";
+import { petitionDecisionSchema } from "@/lib/schemas/petition-decision.schema";
 import {
   sendPetitionApprovedEmailForUser,
   sendPetitionRejectedEmailForUser,
 } from "@/services/mail";
-import { logAdminActivity } from "@/lib/admin/activity-log";
-import { recordReviewDecision } from "@/lib/admin/review-decisions";
 import type { PetitionStatus } from "@/types/common-types";
+import type {
+  AdminPetitionEdit,
+  AdminPetitionRow,
+  PetitionDecisionResult,
+} from "@/types/petition-types";
 
-type AdminPetitionRow = {
-  id: string;
-  title: string;
-  category: string;
-  goal: number;
-  raised: number;
-  status: string;
-  rejection_reason: string | null;
-  image: string | null;
-  created_at: Date;
-  updated_at: Date;
-  user_id: string;
-  profiles: {
-    full_name: string | null;
-    email: string | null;
-    profile_photo: string | null;
-  };
-};
+const ownerSelect = {
+  fullName: true,
+  email: true,
+  profilePhoto: true,
+} as const;
+
+const toProfiles = (owner: {
+  fullName: string | null;
+  email: string | null;
+  profilePhoto: string | null;
+}) => ({
+  full_name: owner.fullName,
+  email: owner.email,
+  profile_photo: owner.profilePhoto,
+});
 
 export async function listAdminPetitions(
   status?: PetitionStatus,
 ): Promise<AdminPetitionRow[]> {
-  const session = await auth();
+  await requireAdminOrManager();
 
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized");
-  }
-
-  const hasPermission = await isAdminOrManager(session.user.id);
-  if (!hasPermission) {
-    throw new Error("Unauthorized: Admin or Manager role required");
-  }
-
-  const petitions = await prisma.$queryRaw<any[]>(
-    status
-      ? Prisma.sql`
-          SELECT 
-            p.id,
-            p.title,
-            p.category,
-            p.goal,
-            p.raised,
-            p.status,
-            p.rejection_reason,
-            p.image,
-            p.created_at,
-            p.updated_at,
-            p.user_id,
-            pr.full_name,
-            pr.email,
-            pr.profile_photo
-          FROM petitions p
-          LEFT JOIN profiles pr ON p.user_id = pr.id
-          WHERE p.status = ${status}
-          ORDER BY p.created_at DESC
-        `
-      : Prisma.sql`
-          SELECT 
-            p.id,
-            p.title,
-            p.category,
-            p.goal,
-            p.raised,
-            p.status,
-            p.rejection_reason,
-            p.image,
-            p.created_at,
-            p.updated_at,
-            p.user_id,
-            pr.full_name,
-            pr.email,
-            pr.profile_photo
-          FROM petitions p
-          LEFT JOIN profiles pr ON p.user_id = pr.id
-          ORDER BY p.created_at DESC
-        `,
-  );
-
-  return petitions.map((petition) => ({
-    id: petition.id,
-    title: petition.title,
-    category: petition.category,
-    goal: Number(petition.goal),
-    raised: Number(petition.raised),
-    status: petition.status,
-    rejection_reason: petition.rejection_reason,
-    image: petition.image,
-    created_at: petition.created_at,
-    updated_at: petition.updated_at,
-    user_id: petition.user_id,
-    profiles: {
-      full_name: petition.full_name,
-      email: petition.email,
-      profile_photo: petition.profile_photo,
+  const petitions = await prisma.petitions.findMany({
+    where: status ? { status } : undefined,
+    orderBy: { created_at: "desc" },
+    select: {
+      id: true,
+      title: true,
+      category: true,
+      goal: true,
+      raised: true,
+      status: true,
+      rejection_reason: true,
+      image: true,
+      created_at: true,
+      updated_at: true,
+      user_id: true,
+      user: { select: ownerSelect },
     },
+  });
+
+  return petitions.map(({ user, ...petition }) => ({
+    ...petition,
+    profiles: toProfiles(user),
   }));
 }
 
-export async function getPetitionEdits() {
-  const session = await auth();
+export async function getPetitionEdits(): Promise<AdminPetitionEdit[]> {
+  await requireAdminOrManager();
 
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized");
-  }
+  const edits = await prisma.petition_edits.findMany({
+    where: { status: "pending" },
+    orderBy: { created_at: "desc" },
+    select: {
+      id: true,
+      original_petition_id: true,
+      title: true,
+      description: true,
+      category: true,
+      goal: true,
+      image: true,
+      multimedia: true,
+      video_links: true,
+      days_active: true,
+      status: true,
+      rejection_reason: true,
+      created_at: true,
+      updated_at: true,
+      user_id: true,
+      user: { select: ownerSelect },
+      petition_edit_sections: {
+        select: { id: true, heading: true, description: true },
+      },
+    },
+  });
 
-  const hasPermission = await isAdminOrManager(session.user.id);
-  if (!hasPermission) {
-    throw new Error("Unauthorized: Admin or Manager role required");
-  }
+  return edits.map((edit) => ({ ...edit, profiles: toProfiles(edit.user) }));
+}
 
-  const edits = await prisma.$queryRaw<any[]>(Prisma.sql`
-    SELECT 
-      pe.id,
-      pe.original_petition_id,
-      pe.title,
-      pe.description,
-      pe.category,
-      pe.goal,
-      pe.image,
-      pe.multimedia,
-      pe.video_links,
-      pe.days_active,
-      pe.status,
-      pe.rejection_reason,
-      pe.created_at,
-      pe.updated_at,
-      pe.user_id,
-      pr.full_name as "user_fullName",
-      pr.email as "user_email",
-      pr.profile_photo as "user_profilePhoto"
-    FROM petition_edits pe
-    LEFT JOIN profiles pr ON pe.user_id = pr.id
-    WHERE pe.status = 'pending'
-    ORDER BY pe.created_at DESC
-  `);
-
-  const result = await Promise.all(
-    edits.map(async (edit) => {
-      const sections = await prisma.$queryRaw<any[]>(Prisma.sql`
-        SELECT id, heading, description
-        FROM petition_edit_sections
-        WHERE petition_edit_id = ${edit.id}
-      `);
-
-      return {
-        id: edit.id,
-        original_petition_id: edit.original_petition_id,
-        title: edit.title,
-        description: edit.description || "",
-        category: edit.category,
-        goal: Number(edit.goal),
-        image: edit.image,
-        multimedia: edit.multimedia || [],
-        video_links: edit.video_links || [],
-        days_active: edit.days_active,
-        status: edit.status,
-        rejection_reason: edit.rejection_reason,
-        created_at: edit.created_at,
-        updated_at: edit.updated_at,
-        user_id: edit.user_id,
-        profiles: {
-          full_name: edit.user_fullName,
-          email: edit.user_email,
-          profile_photo: edit.user_profilePhoto,
+/** Applies the owner's pending edit, or just flips the status when there is none. */
+async function approvePetition(petitionId: string) {
+  return prisma.$transaction(async (tx) => {
+    const edit = await tx.petition_edits.findFirst({
+      where: { original_petition_id: petitionId, status: "pending" },
+      orderBy: { created_at: "desc" },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        category: true,
+        goal: true,
+        image: true,
+        days_active: true,
+        multimedia: true,
+        video_links: true,
+        petition_edit_sections: {
+          select: { heading: true, description: true },
         },
-        user: {
-          fullName: edit.user_fullName,
-          email: edit.user_email,
-          profilePhoto: edit.user_profilePhoto,
-        },
-        petition_edit_sections: sections,
-      };
-    }),
-  );
+      },
+    });
 
-  return result;
+    if (!edit) {
+      const petition = await tx.petitions.update({
+        where: { id: petitionId },
+        data: { status: "approved", updated_at: new Date() },
+        select: { user_id: true, title: true },
+      });
+      return { petition, editReview: false };
+    }
+
+    const { id: editId, petition_edit_sections: sections, ...fields } = edit;
+    await tx.petition_edit_sections.deleteMany({
+      where: { petition_edit_id: editId },
+    });
+    // Filtering on status makes a second reviewer fail with P2025.
+    await tx.petition_edits.delete({
+      where: { id: editId, status: "pending" },
+    });
+    await tx.petition_sections.deleteMany({
+      where: { petition_id: petitionId },
+    });
+    await tx.petition_sections.createMany({
+      data: sections.map((section) => ({
+        ...section,
+        petition_id: petitionId,
+      })),
+    });
+    const petition = await tx.petitions.update({
+      where: { id: petitionId },
+      data: { ...fields, status: "approved", updated_at: new Date() },
+      select: { user_id: true, title: true },
+    });
+    return { petition, editReview: true };
+  });
+}
+
+async function rejectPetition(petitionId: string, reason: string | null) {
+  return prisma.$transaction(async (tx) => {
+    const edit = await tx.petition_edits.findFirst({
+      where: { original_petition_id: petitionId, status: "pending" },
+      orderBy: { created_at: "desc" },
+      select: { id: true },
+    });
+    if (edit) {
+      await tx.petition_edits.update({
+        where: { id: edit.id, status: "pending" },
+        data: {
+          status: "rejected",
+          rejection_reason: reason,
+          updated_at: new Date(),
+        },
+      });
+    }
+
+    const petition = await tx.petitions.update({
+      where: { id: petitionId },
+      data: {
+        status: "rejected",
+        rejection_reason: reason,
+        updated_at: new Date(),
+      },
+      select: { user_id: true, title: true },
+    });
+    return { petition, editReview: Boolean(edit) };
+  });
 }
 
 export async function updatePetitionStatus(
   petitionId: string,
   status: "approved" | "rejected",
   rejectionReason?: string,
-) {
-  const session = await auth();
+): Promise<PetitionDecisionResult> {
+  const admin = await requireAdminOrManager();
 
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized");
+  const parsed = petitionDecisionSchema.safeParse({
+    petitionId,
+    status,
+    rejectionReason,
+  });
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0].message };
+  }
+  const reason = parsed.data.rejectionReason || null;
+
+  let decision;
+  try {
+    decision =
+      status === "approved"
+        ? await approvePetition(petitionId)
+        : await rejectPetition(petitionId, reason);
+  } catch (error) {
+    console.error("[AdminPetitions] Failed to update status:", error);
+    const gone =
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025";
+    return {
+      success: false,
+      error: gone
+        ? "This petition was already reviewed or no longer exists"
+        : "Couldn't update the petition. Try again.",
+    };
   }
 
-  const hasPermission = await isAdminOrManager(session.user.id);
-  if (!hasPermission) {
-    throw new Error("Unauthorized: Admin or Manager role required");
-  }
-
-  const pendingEdit = await prisma.$queryRaw<any[]>(Prisma.sql`
-    SELECT * FROM petition_edits 
-    WHERE original_petition_id = ${petitionId}
-    AND status = 'pending'
-    ORDER BY created_at DESC
-    LIMIT 1
-  `);
-
-  if (status === "approved") {
-    if (pendingEdit.length > 0) {
-      const edit = pendingEdit[0];
-
-      await prisma.$executeRaw(Prisma.sql`
-        UPDATE petitions 
-        SET 
-          title = ${edit.title},
-          description = ${edit.description},
-          category = ${edit.category},
-          goal = ${edit.goal},
-          image = ${edit.image},
-          days_active = ${edit.days_active},
-          multimedia = ${JSON.stringify(edit.multimedia || [])}::jsonb,
-          video_links = ${JSON.stringify(edit.video_links || [])}::jsonb,
-          status = 'approved',
-          updated_at = NOW()
-        WHERE id = ${petitionId}
-      `);
-
-      await prisma.$executeRaw(Prisma.sql`
-        DELETE FROM petition_sections WHERE petition_id = ${petitionId}
-      `);
-
-      const sections = await prisma.$queryRaw<any[]>(Prisma.sql`
-        SELECT heading, description
-        FROM petition_edit_sections
-        WHERE petition_edit_id = ${edit.id}
-      `);
-
-      for (const section of sections) {
-        await prisma.$executeRaw(Prisma.sql`
-          INSERT INTO petition_sections (petition_id, heading, description, created_at)
-          VALUES (${petitionId}, ${section.heading}, ${section.description ?? ""}, NOW())
-        `);
-      }
-
-      await prisma.$executeRaw(Prisma.sql`
-        DELETE FROM petition_edit_sections WHERE petition_edit_id = ${edit.id}
-      `);
-
-      await prisma.$executeRaw(Prisma.sql`
-        DELETE FROM petition_edits WHERE id = ${edit.id}
-      `);
-    } else {
-      await prisma.$executeRaw(Prisma.sql`
-        UPDATE petitions 
-        SET status = 'approved', updated_at = NOW()
-        WHERE id = ${petitionId}
-      `);
-    }
-
-    const petition = await prisma.$queryRaw<any[]>(Prisma.sql`
-      SELECT user_id, title FROM petitions WHERE id = ${petitionId}
-    `);
-
-    if (petition.length > 0) {
-      await sendPetitionApprovedEmailForUser(petition[0].user_id, {
-        petitionName: petition[0].title,
-      });
-    }
-  }
-
-  if (status === "rejected") {
-    if (pendingEdit.length > 0) {
-      const edit = pendingEdit[0];
-
-      await prisma.$executeRaw(Prisma.sql`
-        UPDATE petition_edits 
-        SET status = 'rejected',
-        rejection_reason = ${rejectionReason ?? null},
-        updated_at = NOW()
-        WHERE id = ${edit.id}
-      `);
-    }
-
-    await prisma.$executeRaw(Prisma.sql`
-      UPDATE petitions 
-      SET status = 'rejected',
-      rejection_reason = ${rejectionReason ?? null},
-      updated_at = NOW()
-      WHERE id = ${petitionId}
-    `);
-
-    const petition = await prisma.$queryRaw<any[]>(Prisma.sql`
-      SELECT user_id, title FROM petitions WHERE id = ${petitionId}
-    `);
-
-    if (petition.length > 0) {
-      await sendPetitionRejectedEmailForUser(petition[0].user_id, {
-        petitionName: petition[0].title,
-        rejectionReason: rejectionReason || "No reason provided",
-      });
-    }
+  const { petition, editReview } = decision;
+  try {
+    await (status === "approved"
+      ? sendPetitionApprovedEmailForUser(petition.user_id, {
+          petitionName: petition.title,
+        })
+      : sendPetitionRejectedEmailForUser(petition.user_id, {
+          petitionName: petition.title,
+          rejectionReason: reason ?? "No reason provided",
+        }));
+  } catch (error) {
+    console.error("[AdminPetitions] Failed to send decision email:", error);
   }
 
   await recordReviewDecision({
-    actorId: session.user.id,
+    actorId: admin.id,
     kind: "petition",
     targetId: petitionId,
     decision: status,
-    editReview: pendingEdit.length > 0,
+    editReview,
   });
-
   await logAdminActivity(
     status === "approved" ? "approve-petition" : "reject-petition",
-    session.user.id,
+    admin.id,
   );
 
   revalidatePath("/dashboard/admin/petitions");

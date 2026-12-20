@@ -18,4 +18,7 @@ export type AdminLogAction =
   | "appoint-admin"
   | "takedown-api-campaign"
   | "approve-organization"
-  | "reject-organization";
+  | "reject-organization"
+  | "request-eiza-supply"
+  | "approve-eiza-supply"
+  | "reject-eiza-supply";

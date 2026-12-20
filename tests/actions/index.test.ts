@@ -28,6 +28,5 @@ describe("actions/index", () => {
     expect(actions.setUserRole).toBeDefined();
     expect(actions.recordEvent).toBeDefined();
     expect(actions.createPledge).toBeDefined();
-    expect(actions.createSubscription).toBeDefined();
   });
 });

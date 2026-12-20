@@ -51,16 +51,19 @@ import {
   hasBankDetails,
   updateProfile,
   checkUsernameAvailability,
-  isProfileComplete,
-  hasCompletedOnboarding,
-  getCurrentOnboardingStep,
-  getOnboardingData,
   getOrganizationOnboardingData,
+  hasKycVerification,
   getOnboardingProgress,
   createOnboardingProfile,
   saveStep1Progress,
   saveStep2Progress,
 } from "@/actions/users/profile-actions";
+import {
+  hasCompletedOnboarding,
+  getCurrentOnboardingStep,
+  getOnboardingData,
+} from "@/lib/users/onboarding-reads";
+import { isProfileCompleteCore } from "@/lib/users/profile-core";
 
 const mockPrisma = prisma as unknown as {
   user: { findUnique: jest.Mock; update: jest.Mock };
@@ -157,6 +160,19 @@ describe("profile-actions", () => {
       const result = await getProfile("user-1");
 
       expect(result).toBeNull();
+    });
+  });
+
+  describe("reads keyed by user id", () => {
+    it("refuses another person's organisation and KYC records", async () => {
+      await expect(getOrganizationOnboardingData("user-2")).rejects.toThrow(
+        "your own profile",
+      );
+      await expect(hasKycVerification("user-2")).rejects.toThrow(
+        "your own profile",
+      );
+      expect(mockPrisma.organization.findFirst).not.toHaveBeenCalled();
+      expect(mockPrisma.kyc_verifications.findFirst).not.toHaveBeenCalled();
     });
   });
 
@@ -259,14 +275,14 @@ describe("profile-actions", () => {
     });
   });
 
-  describe("isProfileComplete", () => {
+  describe("isProfileCompleteCore", () => {
     it("returns complete when full name and photo exist", async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         fullName: "Test User",
         profilePhoto: "photo.jpg",
       });
 
-      const result = await isProfileComplete("user-1");
+      const result = await isProfileCompleteCore("user-1");
 
       expect(result).toEqual({ isComplete: true, missingFields: [] });
     });
@@ -277,7 +293,7 @@ describe("profile-actions", () => {
         profilePhoto: null,
       });
 
-      const result = await isProfileComplete("user-1");
+      const result = await isProfileCompleteCore("user-1");
 
       expect(result.isComplete).toBe(false);
       expect(result.missingFields).toEqual(

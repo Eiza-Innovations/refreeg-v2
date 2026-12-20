@@ -13,6 +13,9 @@ jest.mock("@/lib/donations/create-donation", () => ({
 }));
 
 jest.mock("@/actions/wishlists/wishlist-actions", () => ({
+  getWishlistGiftByReference: jest.fn().mockResolvedValue(null),
+}));
+jest.mock("@/lib/wishlist/contributions", () => ({
   findWishlistPaymentIntent: jest.fn().mockResolvedValue(null),
   recordWishlistContribution: jest.fn(),
 }));

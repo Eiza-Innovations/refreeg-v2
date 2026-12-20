@@ -35,6 +35,10 @@ const transporter = nodemailer.createTransport({
 
 // - hello@: general communication (welcome, organization invitations).
 // refreegcorrespondence@gmail.com is for grants and service admin only and
+import type {
+  AdminActionCodeEmail,
+  EizaSupplyRequestedEmail,
+} from "@/types/eiza-supply-types";
 
 const SENDERS = {
   noreply: process.env.EMAIL_FROM_NOREPLY || "noreply@refreeg.com",
@@ -50,6 +54,8 @@ type SenderKey = keyof typeof SENDERS;
 // noreply@; the footer points at hello@ for anyone who needs help.
 const SENDER_BY_TEMPLATE: Partial<Record<string, SenderKey>> = {
   "otp-verification": "noreply",
+  "admin-action-code": "noreply",
+  "eiza-supply-requested": "noreply",
   "password-reset": "noreply",
   "email-change-confirm": "noreply",
   "login-notification": "noreply",
@@ -1610,6 +1616,34 @@ export async function sendCampaignRemovedDonorEmail(params: {
       causeTitle: params.causeTitle,
       reasonLabel: params.reasonLabel,
       refundLine: params.refundLine,
+      currentYear: new Date().getFullYear(),
+    },
+  });
+}
+
+export async function sendAdminActionCodeEmail(context: AdminActionCodeEmail) {
+  return sendMail({
+    to: context.email,
+    subject: "Your EIZA supply approval code",
+    templateName: "admin-action-code",
+    context: {
+      userName: context.userName,
+      otpCode: context.code,
+      currentYear: new Date().getFullYear(),
+    },
+  });
+}
+
+export async function sendEizaSupplyRequestedEmail(
+  context: EizaSupplyRequestedEmail,
+) {
+  return sendMail({
+    to: context.email,
+    subject: `${context.requesterName} asked you to approve an EIZA ${context.action}`,
+    templateName: "eiza-supply-requested",
+    context: {
+      ...context,
+      reviewUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://www.refreeg.com"}/dashboard/admin/eiza`,
       currentYear: new Date().getFullYear(),
     },
   });

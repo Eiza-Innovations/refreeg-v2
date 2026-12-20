@@ -1,3 +1,7 @@
+import {
+  FOREIGN_PAYOUT_CHECKOUT_ERROR,
+  isForeignPayoutCountry,
+} from "@/lib/payments/payout-country";
 import { NextRequest, NextResponse } from "next/server";
 import { initializeTransaction } from "@/services/payment-provider";
 import type { PaymentProviderType, TransactionData } from "@/types";
@@ -173,7 +177,9 @@ export async function POST(request: NextRequest) {
     data.commission = wishlistCommission;
 
     const ownerUser = await loadOwnerUser(data.causeId, wishlistOwner);
+    const payoutAbroad = isForeignPayoutCountry(ownerUser?.payoutCountry);
     const selection = selectPaymentProvider({
+      ownerPayoutAbroad: payoutAbroad,
       isInternational: data.isInternational,
       currency: data.currency,
       isRecurringPledge: Boolean(data.plan),
@@ -201,7 +207,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: "No payment provider is available right now.",
+          error: payoutAbroad
+            ? FOREIGN_PAYOUT_CHECKOUT_ERROR
+            : "No payment provider is available right now.",
           code: "provider_unavailable",
           fallbackAvailable: false,
         },
@@ -296,7 +304,7 @@ export async function POST(request: NextRequest) {
                   null),
           }
         : undefined;
-      import("@/actions/wishlists/wishlist-actions")
+      import("@/lib/wishlist/contributions")
         .then(({ createWishlistPaymentIntent }) =>
           createWishlistPaymentIntent(response.reference, {
             itemId: data.wishlistItemId!,

@@ -3,7 +3,9 @@ jest.mock("@/lib/prisma", () => ({
     user: {
       findUnique: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
     },
+    $transaction: jest.fn((writes: unknown[]) => Promise.all(writes)),
   },
 }));
 
@@ -27,6 +29,7 @@ import { prisma } from "@/lib/prisma";
 import { uploadToS3 } from "@/lib/s3/s3-utils";
 import {
   createOnboardingProfileCore,
+  updateBankDetailsCore,
   updateProfileCore,
   OnboardingValidationError,
 } from "@/lib/users/profile-core";
@@ -581,6 +584,28 @@ describe("updateProfileCore gender and username rules", () => {
       updateProfileCore("user-1", { username: "takenname" } as never),
     ).rejects.toMatchObject({
       code: "P2002",
+    });
+  });
+});
+
+describe("updateBankDetailsCore after a payout account outside Nigeria", () => {
+  it("drops the foreign country and subaccount before saving", async () => {
+    const updateMany = (prisma.user as unknown as { updateMany: jest.Mock })
+      .updateMany;
+    mockPrisma.user.update.mockResolvedValue({
+      id: "user-1",
+      createdAt: new Date(),
+    });
+
+    await updateBankDetailsCore("user-1", {
+      accountNumber: "0123456789",
+      bankName: "Access Bank",
+      accountName: "Test Creator",
+    });
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: "user-1", payoutCountry: { not: null } },
+      data: { payoutCountry: null, flutterwaveSubAccountId: null },
     });
   });
 });

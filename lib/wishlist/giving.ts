@@ -56,6 +56,7 @@ export async function assertWishlistAcceptingGifts(
               flutterwaveSubAccountId: true,
               accountNumber: true,
               bankName: true,
+              payoutCountry: true,
             },
           },
         },

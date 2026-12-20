@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useMutation } from "@tanstack/react-query";
 import { Building2, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,14 +13,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { clearBankDetails } from "@/actions/users/profile-actions";
+import { Heading, P, Span } from "@/components/marketing/Typography";
 import { useToast } from "@/hooks/use-toast";
 import { BankAccountDialog } from "./bank-account-dialog";
-import {
-  emptyAccount,
-  hasAccount,
-  maskAccount,
-  type BankProfile,
-} from "./bank-account.shared";
+import type { BankProfile } from "@/types/payout-types";
+import { emptyAccount, hasAccount, maskAccount } from "./bank-account.shared";
 import { RemoveBankAccountDialog } from "./remove-bank-account-dialog";
 
 export function BankDetailsForm({
@@ -34,18 +32,15 @@ export function BankDetailsForm({
   const [account, setAccount] = useState(profile);
   const [editor, setEditor] = useState<"create" | "edit" | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-
   useEffect(() => {
     setAccount(profile);
   }, [profile]);
 
   const saved = hasAccount(account);
 
-  const handleDelete = async () => {
-    setIsDeleting(true);
-    try {
-      await clearBankDetails(user.id);
+  const remove = useMutation({
+    mutationFn: () => clearBankDetails(user.id),
+    onSuccess: () => {
       setAccount(emptyAccount);
       setConfirmDelete(false);
       toast({
@@ -53,26 +48,28 @@ export function BankDetailsForm({
         description: "Donations will not be paid out until you add an account.",
       });
       router.refresh();
-    } catch {
+    },
+    onError: () =>
       toast({
         title: "Could not remove account",
         description: "Try again in a moment.",
         variant: "destructive",
-      });
-    } finally {
-      setIsDeleting(false);
-    }
-  };
+      }),
+  });
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-fraunces text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+        <Heading
+          as="h1"
+          size="block"
+          className="font-semibold tracking-tight sm:text-4xl"
+        >
           Payouts
-        </h1>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-ink/55">
+        </Heading>
+        <P className="mt-2 max-w-xl leading-6 text-ink/55">
           Donations to causes you list are paid into this account.
-        </p>
+        </P>
       </div>
 
       <Card
@@ -81,7 +78,7 @@ export function BankDetailsForm({
       >
         <CardContent className="space-y-3 p-4 sm:p-5">
           <div className="flex items-center justify-between px-1">
-            <p className="text-sm font-semibold text-ink">Saved accounts</p>
+            <P className="font-semibold text-ink">Saved accounts</P>
             <Button
               variant="bare"
               size="bare"
@@ -95,19 +92,19 @@ export function BankDetailsForm({
 
           {saved ? (
             <div className="flex items-center gap-3 rounded-xl bg-cream-muted/70 px-3 py-3 sm:px-4">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface text-ink/70">
+              <Span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface text-ink/70">
                 <Building2 className="h-4 w-4" />
-              </span>
+              </Span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-ink">Bank transfer</p>
-                <p className="truncate text-sm text-ink/50">
+                <P className="font-semibold text-ink">Bank transfer</P>
+                <P className="truncate text-ink/50">
                   {account.bank_name} ·{" "}
                   {maskAccount(account.account_number || "")}
-                </p>
+                </P>
               </div>
-              <span className="rounded-md bg-bone px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink/55">
+              <Span className="rounded-md bg-bone px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink/55">
                 Default
-              </span>
+              </Span>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -135,11 +132,11 @@ export function BankDetailsForm({
             </div>
           ) : (
             <div className="rounded-xl bg-cream-muted/70 px-4 py-4">
-              <p className="text-sm font-semibold text-ink">Bank transfer</p>
-              <p className="mt-0.5 text-sm text-ink/50">
+              <P className="font-semibold text-ink">Bank transfer</P>
+              <P className="mt-0.5 text-ink/50">
                 No account yet. Donations to your causes are paid here once you
                 add one.
-              </p>
+              </P>
             </div>
           )}
         </CardContent>
@@ -164,9 +161,9 @@ export function BankDetailsForm({
       <RemoveBankAccountDialog
         open={confirmDelete}
         account={account}
-        isDeleting={isDeleting}
+        isDeleting={remove.isPending}
         onOpenChange={setConfirmDelete}
-        onConfirm={handleDelete}
+        onConfirm={() => remove.mutate()}
       />
     </div>
   );

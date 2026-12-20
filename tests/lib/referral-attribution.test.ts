@@ -26,7 +26,7 @@ jest.mock("next/cache", () => ({
   revalidatePath: jest.fn(),
 }));
 
-import { recordDonorReferralAttribution } from "@/actions/users/referral-attribution";
+import { recordDonorReferralAttribution } from "@/lib/referrals/attribution";
 import { revalidatePath } from "next/cache";
 
 describe("recordDonorReferralAttribution", () => {

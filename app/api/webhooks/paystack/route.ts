@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createSubscription } from "@/actions";
+import { createSubscription } from "@/lib/donations/subscriptions";
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
 import { webhookStatusForCharge } from "@/lib/payments/webhook-outcomes";
 import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";

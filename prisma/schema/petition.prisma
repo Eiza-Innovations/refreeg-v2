@@ -62,6 +62,8 @@ model petition_edit_sections {
   description      String
   created_at       DateTime       @default(now()) @db.Timestamptz(6)
   petition_edit    petition_edits @relation(fields: [petition_edit_id], references: [id])
+
+  @@index([petition_edit_id], map: "idx_petition_edit_sections_edit_id")
 }
 
 model petition_edits {

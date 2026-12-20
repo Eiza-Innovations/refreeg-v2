@@ -52,8 +52,6 @@ jest.mock("@/lib/auth/admin-auth", () => ({
 }));
 
 jest.mock("@/services/mail", () => ({
-  sendPetitionApprovedEmailForUser: jest.fn(),
-  sendPetitionRejectedEmailForUser: jest.fn(),
   sendPetitionSubmissionAdminNotification: jest.fn(),
 }));
 
@@ -74,16 +72,10 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/actions/users/auth-actions";
 import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import {
-  sendPetitionApprovedEmailForUser,
-  sendPetitionRejectedEmailForUser,
-} from "@/services/mail";
-import {
   getPetition,
   listPetitions,
   countPetitions,
   updatePetition,
-  updatePetitionStatus,
-  getPetitionEdits,
   getUserPetitions,
   deletePetition,
   savePetitionShare,
@@ -92,8 +84,6 @@ import {
 
 const mockGetCurrentUser = getCurrentUser as jest.Mock;
 const mockIsAdminOrManager = isAdminOrManager as jest.Mock;
-const mockSendApproved = sendPetitionApprovedEmailForUser as jest.Mock;
-const mockSendRejected = sendPetitionRejectedEmailForUser as jest.Mock;
 const mockPrisma = prisma as unknown as {
   petitions: {
     findUnique: jest.Mock;
@@ -148,8 +138,6 @@ describe("petition-actions", () => {
     jest.clearAllMocks();
     mockGetCurrentUser.mockResolvedValue({ id: "owner-1" });
     mockIsAdminOrManager.mockResolvedValue(false);
-    mockSendApproved.mockResolvedValue(undefined);
-    mockSendRejected.mockResolvedValue(undefined);
   });
 
   describe("getPetition", () => {
@@ -244,98 +232,6 @@ describe("petition-actions", () => {
       expect(mockPrisma.petitions.count).toHaveBeenCalledWith({
         where: { status: "approved", deleted_at: null },
       });
-    });
-  });
-
-  describe("updatePetitionStatus", () => {
-    it("throws when user is not authenticated", async () => {
-      mockGetCurrentUser.mockResolvedValue(null);
-
-      await expect(
-        updatePetitionStatus("petition-1", "approved"),
-      ).rejects.toThrow("Not authenticated");
-    });
-
-    it("approves a petition without pending edits", async () => {
-      mockGetCurrentUser.mockResolvedValue({ id: "admin-1" });
-      mockIsAdminOrManager.mockResolvedValue(true);
-      mockPrisma.petition_edits.findFirst.mockResolvedValue(null);
-      const updated = buildPetition({ status: "approved" });
-      mockPrisma.petitions.update.mockResolvedValue(updated);
-
-      const result = await updatePetitionStatus("petition-1", "approved");
-
-      expect(result.status).toBe("approved");
-      expect(mockSendApproved).toHaveBeenCalledWith("owner-1", {
-        petitionName: "Save the park",
-      });
-      expect(revalidatePath).toHaveBeenCalledWith("/dashboard/admin/petitions");
-    });
-
-    it("rejects a petition and sends rejection email", async () => {
-      mockGetCurrentUser.mockResolvedValue({ id: "admin-1" });
-      mockIsAdminOrManager.mockResolvedValue(true);
-      mockPrisma.petition_edits.findFirst.mockResolvedValue(null);
-      const updated = buildPetition({ status: "rejected" });
-      mockPrisma.petitions.update.mockResolvedValue(updated);
-
-      const result = await updatePetitionStatus(
-        "petition-1",
-        "rejected",
-        "Incomplete details",
-      );
-
-      expect(result.status).toBe("rejected");
-      expect(mockSendRejected).toHaveBeenCalledWith("owner-1", {
-        petitionName: "Save the park",
-        rejectionReason: "Incomplete details",
-      });
-    });
-  });
-
-  describe("getPetitionEdits", () => {
-    it("throws when caller is not an admin or manager", async () => {
-      mockGetCurrentUser.mockResolvedValueOnce(null);
-      await expect(getPetitionEdits()).rejects.toThrow("Not authenticated");
-
-      mockGetCurrentUser.mockResolvedValueOnce({ id: "user-1" });
-      mockIsAdminOrManager.mockResolvedValueOnce(false);
-      await expect(getPetitionEdits()).rejects.toThrow("Unauthorized");
-    });
-
-    it("returns pending edits with mapped fields", async () => {
-      mockGetCurrentUser.mockResolvedValue({ id: "admin-1" });
-      mockIsAdminOrManager.mockResolvedValue(true);
-      const createdAt = new Date("2024-01-01T00:00:00.000Z");
-      const updatedAt = new Date("2024-01-02T00:00:00.000Z");
-      mockPrisma.petition_edits.findMany.mockResolvedValue([
-        {
-          id: "edit-1",
-          goal: 500,
-          created_at: createdAt,
-          updated_at: updatedAt,
-          user: {
-            fullName: "Owner",
-            email: "owner@example.com",
-            profilePhoto: null,
-          },
-          petition_edit_sections: [],
-        },
-      ]);
-
-      const result = await getPetitionEdits();
-
-      expect(result[0]).toEqual(
-        expect.objectContaining({
-          id: "edit-1",
-          goal: 500,
-          profiles: {
-            full_name: "Owner",
-            email: "owner@example.com",
-            profile_photo: null,
-          },
-        }),
-      );
     });
   });
 

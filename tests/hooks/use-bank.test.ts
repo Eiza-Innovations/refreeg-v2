@@ -161,3 +161,89 @@ describe("useBank", () => {
     await waitFor(() => expect(result.current.isSubmitting).toBe(false));
   });
 });
+
+describe("useBank outside Nigeria", () => {
+  const originalFetch = global.fetch;
+  const profile = {
+    account_number: "9030001234567",
+    bank_name: "Stanbic Bank",
+    account_name: "Test Creator",
+    sub_account_code: null,
+    payout_country: "UG",
+  };
+  const respond = (body: object) => ({ json: async () => body });
+
+  const renderUganda = (saveResponse: object) => {
+    jest.clearAllMocks();
+    global.fetch = jest.fn(async (url: string) => {
+      if (url === "/api/banks/subaccount") return respond(saveResponse);
+      if (url.startsWith("/api/banks/branches")) {
+        return respond({
+          success: true,
+          data: [{ name: "Kampala", code: "UG-BRANCH" }],
+        });
+      }
+      return respond({
+        success: true,
+        data: [{ id: 7, name: "Stanbic Bank", code: "UG-BANK" }],
+      });
+    }) as unknown as typeof fetch;
+
+    return renderHook(
+      () =>
+        useBank({
+          userId: "user-1",
+          businessEmail: "user@example.com",
+          initialData: profile,
+        }),
+      { wrapper: createWrapper() },
+    );
+  };
+
+  const submit = async (result: ReturnType<typeof renderUganda>["result"]) => {
+    await waitFor(() => expect(result.current.banks).toHaveLength(1));
+    act(() => {
+      result.current.handleBankChange("UG-BRANCH", "branchCode");
+    });
+    await act(async () => {
+      await result.current.handleBankSubmit({
+        preventDefault: jest.fn(),
+      } as unknown as React.FormEvent);
+    });
+  };
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it("sends country and branch, and lets the route do the saving", async () => {
+    const { result } = renderUganda({ success: true, data: { profile } });
+
+    await submit(result);
+
+    const [, init] = (global.fetch as jest.Mock).mock.calls.find(
+      ([url]) => url === "/api/banks/subaccount",
+    );
+    expect(JSON.parse(init.body)).toEqual(
+      expect.objectContaining({ country: "UG", branch_code: "UG-BRANCH" }),
+    );
+    expect(mockUpdateBankDetails).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Success" }),
+    );
+  });
+
+  it("shows the server's error and no success", async () => {
+    const { result } = renderUganda({
+      success: false,
+      error: "Invalid account",
+    });
+
+    await submit(result);
+
+    await waitFor(() =>
+      expect(result.current.submitError).toBe("Invalid account"),
+    );
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+});

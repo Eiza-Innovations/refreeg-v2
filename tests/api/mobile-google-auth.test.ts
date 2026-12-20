@@ -26,7 +26,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-jest.mock("@/actions/users/auth-actions", () => ({
+jest.mock("@/lib/users/signup-wallet", () => ({
   initializeUserWallet: jest.fn(),
 }));
 

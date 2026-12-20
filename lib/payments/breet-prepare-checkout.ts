@@ -1,5 +1,9 @@
 import "server-only";
 
+import {
+  FOREIGN_PAYOUT_CHECKOUT_ERROR,
+  isForeignPayoutCountry,
+} from "@/lib/payments/payout-country";
 import { breetReceiptEmailSchema } from "@/lib/schemas/breet-donation.schema";
 import { prisma } from "@/lib/prisma";
 import type { PrepareBreetCheckoutInput } from "@/types/breet-checkout-types";
@@ -53,6 +57,7 @@ export async function prepareBreetCheckout({
           id: true,
           accountNumber: true,
           bankName: true,
+          payoutCountry: true,
         },
       },
     },
@@ -70,6 +75,9 @@ export async function prepareBreetCheckout({
   }
 
   const creator = cause.user;
+  if (isForeignPayoutCountry(creator.payoutCountry)) {
+    return { error: FOREIGN_PAYOUT_CHECKOUT_ERROR, status: 422 };
+  }
   const bankAccountNumber = creator.accountNumber;
   const bankName = creator.bankName;
   if (!bankAccountNumber || !/^\d{10}$/.test(bankAccountNumber) || !bankName) {

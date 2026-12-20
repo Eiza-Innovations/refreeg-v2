@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth/auth";
 import { type NextRequest, NextResponse } from "next/server";
-import { hasCompletedOnboarding } from "@/actions/users/profile-actions";
+import { hasCompletedOnboarding } from "@/lib/users/onboarding-reads";
 import { prisma } from "@/lib/prisma";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
 

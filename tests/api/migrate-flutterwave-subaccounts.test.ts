@@ -39,7 +39,7 @@ describe("POST /api/admin/migrate-flutterwave-subaccounts", () => {
     process.env.FLUTTERWAVE_SECRET_KEY = "FLWSECK-placeholder";
     jest
       .spyOn(Flutterwave, "listBanks")
-      .mockResolvedValue([{ name: "Access Bank", code: "044" }]);
+      .mockResolvedValue([{ id: 1, name: "Access Bank", code: "044" }]);
     jest.spyOn(Flutterwave, "getBankCode").mockResolvedValue("044");
     (prisma.user.update as jest.Mock).mockResolvedValue({});
   });

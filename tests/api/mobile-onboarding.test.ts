@@ -14,9 +14,12 @@ jest.mock("@/lib/auth/mobile-auth", () => ({
 }));
 
 jest.mock("@/actions/users/profile-actions", () => ({
+  checkUsernameAvailability: jest.fn(),
+}));
+
+jest.mock("@/lib/users/onboarding-reads", () => ({
   getOnboardingData: jest.fn(),
   getCurrentOnboardingStep: jest.fn(),
-  checkUsernameAvailability: jest.fn(),
 }));
 
 jest.mock("@/lib/users/profile-core", () => {
@@ -49,11 +52,11 @@ import { GET, POST } from "@/app/api/mobile/onboarding/route";
 import { POST as postStep } from "@/app/api/mobile/onboarding/step/route";
 import { POST as postOrganization } from "@/app/api/mobile/onboarding/organization/route";
 import { authenticateMobileRequest } from "@/lib/auth/mobile-auth";
+import { checkUsernameAvailability } from "@/actions/users/profile-actions";
 import {
   getOnboardingData,
   getCurrentOnboardingStep,
-  checkUsernameAvailability,
-} from "@/actions/users/profile-actions";
+} from "@/lib/users/onboarding-reads";
 import {
   createOnboardingProfileCore,
   OnboardingValidationError,

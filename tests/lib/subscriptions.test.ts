@@ -9,10 +9,7 @@ jest.mock("@/lib/prisma", () => ({
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import {
-  createSubscription,
-  updateSubscriptionStatus,
-} from "@/actions/donations/subscription-actions";
+import { createSubscription } from "@/lib/donations/subscriptions";
 
 const mockPrisma = prisma as unknown as {
   subscriptions: {
@@ -21,7 +18,7 @@ const mockPrisma = prisma as unknown as {
   };
 };
 
-describe("subscription-actions", () => {
+describe("subscriptions", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -68,30 +65,6 @@ describe("subscription-actions", () => {
           interval: "monthly",
         }),
       ).rejects.toThrow("Failed to create subscription record");
-    });
-  });
-
-  describe("updateSubscriptionStatus", () => {
-    it("updates subscription status and revalidates the path", async () => {
-      mockPrisma.subscriptions.updateMany.mockResolvedValue({ count: 1 });
-
-      await updateSubscriptionStatus("SUB_123", "cancelled");
-
-      expect(mockPrisma.subscriptions.updateMany).toHaveBeenCalledWith({
-        where: { paystack_subscription_code: "SUB_123" },
-        data: { status: "cancelled" },
-      });
-      expect(revalidatePath).toHaveBeenCalledWith("/dashboard/subscriptions");
-    });
-
-    it("throws when update fails", async () => {
-      mockPrisma.subscriptions.updateMany.mockRejectedValue(
-        new Error("db error"),
-      );
-
-      await expect(
-        updateSubscriptionStatus("SUB_123", "cancelled"),
-      ).rejects.toThrow("Failed to update subscription status");
     });
   });
 });

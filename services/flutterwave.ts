@@ -9,6 +9,7 @@ import type {
   FlutterwaveApiErrorShape,
   FlutterwaveSubaccountApiRecord,
 } from "@/types/payment-types";
+import type { BankBranch, PayoutBank } from "@/types/payout-types";
 
 /** Spaces and leading zeros must not hide an existing Flutterwave subaccount. */
 export function normalizeAccountNumber(value: unknown): string {
@@ -231,7 +232,10 @@ const Flutterwave = {
       business_email: data.business_email || "no-reply@refreeg.com",
       business_mobile: mobile,
       business_contact_mobile: mobile,
-      country: "NG",
+      country: data.country || "NG",
+      ...(data.branch_code
+        ? { meta: [{ bank_branch: data.branch_code }] }
+        : {}),
       split_type: "percentage",
       split_value: 0.02,
     };
@@ -280,18 +284,35 @@ const Flutterwave = {
     }
   },
 
-  listBanks: async function () {
+  listBanks: async function (country = "NG") {
     try {
-      const response = await this.api.get("/banks/NG");
+      const response = await this.api.get(
+        `/banks/${encodeURIComponent(country)}`,
+      );
 
-      return (response.data.data || []).map((bank: any) => ({
-        name: bank.name,
-        code: bank.code,
-      })) as { name: string; code: string }[];
+      return (response.data.data || []).map(
+        (bank: { id: number; name: string; code: string }) => ({
+          id: bank.id,
+          name: bank.name,
+          code: bank.code,
+        }),
+      ) as PayoutBank[];
     } catch (error) {
       console.error("Error fetching banks from Flutterwave:", error);
       return [];
     }
+  },
+
+  listBankBranches: async function (bankId: string) {
+    const response = await this.api.get(
+      `/banks/${encodeURIComponent(bankId)}/branches`,
+    );
+    return (response.data.data || []).map(
+      (branch: { branch_name: string; branch_code: string }) => ({
+        name: branch.branch_name,
+        code: branch.branch_code,
+      }),
+    ) as BankBranch[];
   },
 
   getBankCode: async function (bankName: string) {

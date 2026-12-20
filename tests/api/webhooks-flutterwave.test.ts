@@ -1,6 +1,6 @@
 import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";
 import { createDonation } from "@/lib/donations/create-donation";
-import { recordWishlistContribution } from "@/actions/wishlists/wishlist-actions";
+import { recordWishlistContribution } from "@/lib/wishlist/contributions";
 import {
   processPledgeAuthorizationSuccess,
   processPledgeScheduledChargeSuccess,
@@ -31,7 +31,7 @@ jest.mock("@/lib/donations/create-donation", () => ({
   createDonation: jest.fn(),
 }));
 
-jest.mock("@/actions/wishlists/wishlist-actions", () => ({
+jest.mock("@/lib/wishlist/contributions", () => ({
   recordWishlistContribution: jest.fn(),
 }));
 

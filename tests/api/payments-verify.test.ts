@@ -45,7 +45,7 @@ jest.mock("@/lib/donations/create-donation", () => ({
   createDonation: jest.fn(),
 }));
 
-jest.mock("@/actions/wishlists/wishlist-actions", () => ({
+jest.mock("@/lib/wishlist/contributions", () => ({
   recordWishlistContribution: jest.fn(),
 }));
 

@@ -5,6 +5,7 @@ import {
   findOpenCause,
   lockPartner,
 } from "@/lib/partners/allocation-checks";
+import { addToRaised } from "@/lib/donations/add-to-raised";
 import { PartnerDomainError } from "@/lib/partners/partner-utils";
 import { prisma } from "@/lib/prisma";
 import type { PartnerAllocation } from "@/types/partner-credit-types";
@@ -55,10 +56,7 @@ export function allocatePartnerCredits({
       select: { id: true },
     });
 
-    await tx.cause.update({
-      where: { id: causeId },
-      data: { raised: { increment: amount } },
-    });
+    await addToRaised(tx, causeId, amount);
 
     await tx.partnerCreditTransaction.create({
       data: {
