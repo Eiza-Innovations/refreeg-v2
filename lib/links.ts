@@ -7,7 +7,7 @@ export const quickLinks = [
   {
     key: 2,
     label: "About Us",
-    route: "/about-us/OurMission",
+    route: "/about-us",
   },
 ];
 
