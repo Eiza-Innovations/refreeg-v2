@@ -436,6 +436,15 @@ export async function executeUserAccountDeletion(
 
         await tx.kyc_verifications.deleteMany({ where: { user_id: userId } });
         await tx.device_tokens.deleteMany({ where: { user_id: userId } });
+        await tx.web_push_subscriptions.deleteMany({
+          where: { user_id: userId },
+        });
+        await tx.web_push_preferences.deleteMany({
+          where: { user_id: userId },
+        });
+        await tx.web_push_daily_claims.deleteMany({
+          where: { user_id: userId },
+        });
         await tx.user_saved_cards.deleteMany({ where: { user_id: userId } });
         await tx.notifications.deleteMany({ where: { user_id: userId } });
         await tx.bookmark.deleteMany({ where: { user_id: userId } });

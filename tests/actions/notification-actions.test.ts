@@ -3,6 +3,12 @@
  */
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    $transaction: jest.fn(async (operations) => Promise.all(operations)),
+    notifications: {
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+      updateMany: jest.fn(),
+    },
     user: { findUnique: jest.fn(), update: jest.fn() },
     kyc_verifications: { findFirst: jest.fn() },
     rewardTransaction: { findMany: jest.fn() },

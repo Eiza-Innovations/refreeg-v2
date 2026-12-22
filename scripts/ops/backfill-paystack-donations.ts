@@ -60,19 +60,22 @@ async function backfill(reference: string) {
 
   try {
     // The donor's anonymity choice was lost too, so default to anonymous.
-    await recordDonation({
-      causeId: intent.cause_id,
-      userId: intent.user_id,
-      paystack_reference: reference,
-      payment_provider: "paystack",
-      amount: gift,
-      tip_amount: tip,
-      name: "Anonymous",
-      email,
-      is_anonymous: true,
-      status: "completed",
-      createdAt: new Date(tx.paid_at),
-    });
+    await recordDonation(
+      {
+        causeId: intent.cause_id,
+        userId: intent.user_id,
+        paystack_reference: reference,
+        payment_provider: "paystack",
+        amount: gift,
+        tip_amount: tip,
+        name: "Anonymous",
+        email,
+        is_anonymous: true,
+        status: "completed",
+        createdAt: new Date(tx.paid_at),
+      },
+      false,
+    );
   } catch (error) {
     // A late webhook can record the same reference first.
     if ((error as { code?: string }).code === "P2002") {

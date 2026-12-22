@@ -1,4 +1,5 @@
 import type { cause_edits } from "@prisma/client";
+import { recordWebEvent } from "@/lib/notifications/web-push-events";
 import { prisma } from "@/lib/prisma";
 import { resolveCampaignLocation } from "@/lib/locations/campaign-location";
 import { sendCauseRejectedEmailForUser } from "@/services/mail";
@@ -50,6 +51,12 @@ async function applyPendingEdit(causeId: string, edit: cause_edits) {
     }
 
     await tx.cause_edits.delete({ where: { id: edit.id } });
+    await recordWebEvent(
+      tx,
+      `campaign:published:${causeId}`,
+      "publication",
+      causeId,
+    );
     return updated;
   });
 }
@@ -61,9 +68,18 @@ async function approveCauseAsIs(causeId: string) {
     select: { location: true },
   });
   await resolveCampaignLocation(cause?.location);
-  return prisma.cause.update({
-    where: { id: causeId },
-    data: { status: "approved", updatedAt: new Date() },
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.cause.update({
+      where: { id: causeId },
+      data: { status: "approved", updatedAt: new Date() },
+    });
+    await recordWebEvent(
+      tx,
+      `campaign:published:${causeId}`,
+      "publication",
+      causeId,
+    );
+    return updated;
   });
 }
 

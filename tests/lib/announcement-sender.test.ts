@@ -13,8 +13,17 @@ import {
   sendAnnouncement,
 } from "@/lib/email/announcement-sender";
 
+jest.mock("@/lib/notifications/web-push-events", () => ({
+  recordWebEvent: jest.fn().mockResolvedValue(undefined),
+  recordCampaignFunding: jest.fn().mockResolvedValue(undefined),
+  recordWishlistFunding: jest.fn().mockResolvedValue(undefined),
+}));
+
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    $transaction: jest.fn(async (callback) =>
+      callback(require("@/lib/prisma").prisma),
+    ),
     emailAnnouncement: {
       findUnique: jest.fn(),
       findMany: jest.fn(),

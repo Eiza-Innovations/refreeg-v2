@@ -3,6 +3,7 @@ import { appUrl as getAppUrl } from "@/lib/app-url";
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { recordWishlistFunding } from "@/lib/notifications/web-push-events";
 import { applyAllocationLedger } from "@/lib/wishlist/overflow";
 import { mapPrismaToWishlistContribution } from "@/lib/wishlist/mappers";
 import { wishlistSharePath } from "@/lib/wishlist/payout";
@@ -236,6 +237,13 @@ export async function recordWishlistContribution(
         },
       });
 
+      await recordWishlistFunding(
+        tx,
+        wishlistId,
+        contributionId,
+        settled.grossTotal,
+        settled.parts.filter((part) => part.newlyFunded),
+      );
       return {
         alreadyRecorded: false as const,
         contribution: mapPrismaToWishlistContribution(contributionRow),

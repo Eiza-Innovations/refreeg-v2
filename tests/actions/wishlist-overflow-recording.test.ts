@@ -1,3 +1,9 @@
+jest.mock("@/lib/notifications/web-push-events", () => ({
+  recordWebEvent: jest.fn().mockResolvedValue(undefined),
+  recordCampaignFunding: jest.fn().mockResolvedValue(undefined),
+  recordWishlistFunding: jest.fn().mockResolvedValue(undefined),
+}));
+
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     $transaction: jest.fn(),

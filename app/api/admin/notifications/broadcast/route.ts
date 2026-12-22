@@ -6,7 +6,10 @@ import {
   getDeviceTokenStats,
 } from "@/lib/notifications/device-token-service";
 import { sendPushMulticast } from "@/lib/notifications/fcm-service";
-import { createNotificationsBatch } from "@/lib/notifications/notification-service";
+import { createHash, randomUUID } from "node:crypto";
+import { prisma } from "@/lib/prisma";
+import { recordWebEvent } from "@/lib/notifications/web-push-events";
+import { toSafeNotificationPath } from "@/lib/notifications/safe-path";
 
 const MAX_TITLE_LENGTH = 120;
 const MAX_MESSAGE_LENGTH = 500;
@@ -43,8 +46,11 @@ export async function GET() {
   const { error } = await authorizeAdmin();
   if (error) return error;
 
-  const stats = await getDeviceTokenStats();
-  return jsonSuccess({ stats });
+  const [stats, webSubscriptions] = await Promise.all([
+    getDeviceTokenStats(),
+    prisma.web_push_subscriptions.count(),
+  ]);
+  return jsonSuccess({ stats, webSubscriptions });
 }
 
 /**
@@ -108,47 +114,44 @@ export async function POST(request: NextRequest) {
         : "all";
     const safeUrl = typeof body.url === "string" ? body.url.trim() : "";
 
-    const rows = await getDeviceTokensForBroadcast(safeAudience);
-    if (!rows || rows.length === 0) {
-      return jsonSuccess({
-        message: "No registered devices found for the selected audience.",
-        targetedDevices: 0,
-        sentCount: 0,
-        failureCount: 0,
-      });
-    }
-
-    const tokens = Array.from(new Set(rows.map((r) => r.token)));
-    const uniqueUserIds = Array.from(new Set(rows.map((r) => r.userId)));
-
-    const pushResult = await sendPushMulticast({
-      tokens,
-      title: rawTitle,
-      body: rawMessage,
-      imageUrl: safeImageUrl,
-      data: {
-        type: "general",
-        url: safeUrl,
-        sender: "admin_broadcast",
-      },
-    });
-
-    try {
-      await createNotificationsBatch(uniqueUserIds, {
+    const url = safeUrl ? toSafeNotificationPath(safeUrl) : "/dashboard";
+    if (!url) return jsonError("Link must be a RefreeG page", 400);
+    const requestKey =
+      typeof body.requestId === "string" &&
+      /^[A-Za-z0-9_-]{1,100}$/.test(body.requestId)
+        ? body.requestId
+        : createHash("sha256")
+            .update(JSON.stringify([safeAudience, rawTitle, rawMessage, url]))
+            .digest("hex");
+    await prisma.$transaction((tx) =>
+      recordWebEvent(tx, `broadcast:${requestKey}`, "broadcast", randomUUID(), {
         title: rawTitle,
         message: rawMessage,
-        type: "general",
-        data: {
-          url: safeUrl,
-          sender: "admin_broadcast",
-        },
-      });
-    } catch (notifErr) {
-      console.error("[Broadcast] In-app notification batch error:", notifErr);
-    }
+        audience: safeAudience,
+        url,
+      }),
+    );
+    const rows = await getDeviceTokensForBroadcast(safeAudience);
+    const tokens = Array.from(new Set(rows.map((r) => r.token)));
+    const pushResult = tokens.length
+      ? await sendPushMulticast({
+          tokens,
+          title: rawTitle,
+          body: rawMessage,
+          imageUrl: safeImageUrl,
+          data: {
+            type: "general",
+            url,
+            sender: "admin_broadcast",
+          },
+        })
+      : { sentCount: 0, failureCount: 0, skipped: false };
 
     return jsonSuccess({
-      message: `Broadcast sent to ${tokens.length} device(s)`,
+      message: tokens.length
+        ? "Web broadcast queued; mobile delivery attempted"
+        : "Web broadcast queued; no mobile devices matched",
+      webQueued: true,
       targetedDevices: tokens.length,
       sentCount: pushResult.sentCount,
       failureCount: pushResult.failureCount,

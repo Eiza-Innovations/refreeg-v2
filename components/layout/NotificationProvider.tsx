@@ -1,20 +1,24 @@
 "use client";
 
 import { useEffect } from "react";
-import { useNotifications } from "@/hooks/use-notification";
+import { useSession } from "next-auth/react";
+import { syncPush } from "@/lib/notifications/push-client";
 
 export function NotificationProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { isSupported, requestPermission } = useNotifications();
-
+  const { data, status } = useSession();
+  const userId = data?.user?.id ?? null;
   useEffect(() => {
-    if (isSupported) {
-      requestPermission();
-    }
-  }, [isSupported, requestPermission]);
-
+    if (status === "loading") return;
+    const sync = () => {
+      syncPush(userId).catch(() => {});
+    };
+    sync();
+    window.addEventListener("focus", sync);
+    return () => window.removeEventListener("focus", sync);
+  }, [status, userId]);
   return <>{children}</>;
 }

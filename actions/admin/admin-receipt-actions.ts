@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth/auth";
+import { recordWebEvent } from "@/lib/notifications/web-push-events";
 import { prisma } from "@/lib/prisma";
 import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import {
@@ -193,6 +194,13 @@ export async function verifyReceipt(
       },
     });
 
+    await recordWebEvent(
+      tx,
+      `campaign:update:${receiptId}`,
+      "campaign_update",
+      receipt.cause_id,
+      { receiptId },
+    );
     const remaining = await tx.campaign_proof_requirements.count({
       where: {
         cause_id: receipt.cause_id,

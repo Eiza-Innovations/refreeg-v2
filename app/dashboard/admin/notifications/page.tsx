@@ -1,5 +1,6 @@
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { EmailAdminTabs } from "@/components/admin/email/EmailAdminTabs";
+import { WebBroadcastForm } from "./web-broadcast-form";
 import { WorkspaceFrame } from "@/components/admin/workspace/workspace-frame";
 import { Heading, P } from "@/components/marketing/Typography";
 
@@ -18,6 +19,7 @@ export default function AdminNotificationsPage() {
         </P>
       </div>
       <EmailAdminTabs />
+      <WebBroadcastForm />
     </WorkspaceFrame>
   );
 }
