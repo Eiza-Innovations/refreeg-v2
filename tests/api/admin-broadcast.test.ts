@@ -14,7 +14,16 @@ import { auth } from "@/lib/auth/auth";
 import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import * as deviceTokenService from "@/lib/notifications/device-token-service";
 import * as fcmService from "@/lib/notifications/fcm-service";
-import * as notificationService from "@/lib/notifications/notification-service";
+import { recordWebEvent } from "@/lib/notifications/web-push-events";
+jest.mock("@/lib/prisma", () => ({
+  prisma: {
+    web_push_subscriptions: { count: jest.fn().mockResolvedValue(0) },
+    $transaction: jest.fn(async (callback) => callback({})),
+  },
+}));
+jest.mock("@/lib/notifications/web-push-events", () => ({
+  recordWebEvent: jest.fn().mockResolvedValue(undefined),
+}));
 
 function makeRequest(payload: unknown): NextRequest {
   return {
@@ -155,9 +164,13 @@ describe("Admin Broadcast API: /api/admin/notifications/broadcast", () => {
       expect(json.data.targetedDevices).toBe(0);
       expect(json.data.sentCount).toBe(0);
       expect(fcmService.sendPushMulticast).not.toHaveBeenCalled();
-      expect(
-        notificationService.createNotificationsBatch,
-      ).not.toHaveBeenCalled();
+      expect(recordWebEvent).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.stringMatching(/^broadcast:/),
+        "broadcast",
+        expect.any(String),
+        expect.objectContaining({ audience: "creators" }),
+      );
     });
 
     it("should broadcast once and write deduplicated in-app notifications without double push", async () => {
@@ -196,18 +209,18 @@ describe("Admin Broadcast API: /api/admin/notifications/broadcast", () => {
           body: "Please support affected families in Maiduguri.",
         }),
       );
-      expect(
-        notificationService.createNotificationsBatch,
-      ).toHaveBeenCalledTimes(1);
-      expect(notificationService.createNotificationsBatch).toHaveBeenCalledWith(
-        ["user-1", "user-2"],
+      expect(recordWebEvent).toHaveBeenCalledTimes(1);
+      expect(recordWebEvent).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.stringMatching(/^broadcast:/),
+        "broadcast",
+        expect.any(String),
         expect.objectContaining({
           title: "Urgent Flood Relief",
           message: "Please support affected families in Maiduguri.",
-          type: "general",
+          audience: "all",
         }),
       );
-      expect(notificationService.createNotification).not.toHaveBeenCalled();
       expect(fcmService.sendPushToUser).not.toHaveBeenCalled();
     });
   });

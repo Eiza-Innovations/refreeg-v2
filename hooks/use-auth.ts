@@ -14,6 +14,7 @@ import {
   resetPasswordAction,
   checkCauseUserLoginAction,
 } from "@/actions/users/auth-actions";
+import { disablePush } from "@/lib/notifications/push-client";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
 import { withQuery } from "@/lib/auth/with-query";
 
@@ -165,6 +166,7 @@ export function useAuth() {
 
   const signOut = async () => {
     try {
+      await disablePush().catch(() => {});
       await nextAuthSignOut({ redirect: false });
       window.location.href = "/";
     } catch (error: any) {

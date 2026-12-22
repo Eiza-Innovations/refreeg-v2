@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/session-user";
+import { toSafeNotificationPath } from "@/lib/notifications/safe-path";
 import { causePublicPath } from "@/lib/causes/slug";
 
 export type NotificationItem = {
@@ -42,7 +43,15 @@ export async function getNotifications(): Promise<{
   if (!user) return null;
 
   const now = new Date();
-  const [profile, kyc, rewards, savedCauses, review] = await Promise.all([
+  const [
+    profile,
+    kyc,
+    rewards,
+    savedCauses,
+    review,
+    persisted,
+    persistedUnread,
+  ] = await Promise.all([
     prisma.user.findUnique({
       where: { id: user.id },
       select: { notifications_read_at: true },
@@ -75,6 +84,12 @@ export async function getNotifications(): Promise<{
       select: { id: true, status: true, reviewedAt: true },
       orderBy: { reviewedAt: "desc" },
     }),
+    prisma.notifications.findMany({
+      where: { user_id: user.id },
+      orderBy: { created_at: "desc" },
+      take: MAX_ITEMS,
+    }),
+    prisma.notifications.count({ where: { user_id: user.id, is_read: false } }),
   ]);
 
   const closing = savedCauses.length
@@ -145,17 +160,31 @@ export async function getNotifications(): Promise<{
     });
   }
 
-  const sorted = items
+  const legacy = items.map((item) => ({
+    ...item,
+    unread: !readAt || new Date(item.at) > readAt,
+  }));
+  const stored = persisted.map((row) => {
+    const data = row.data as Record<string, unknown> | null;
+    return {
+      id: row.id,
+      emphasis: row.title + ": ",
+      text: row.message,
+      href:
+        toSafeNotificationPath(data?.url) ??
+        (typeof data?.causeId === "string"
+          ? `/campaigns/${encodeURIComponent(data.causeId)}`
+          : undefined),
+      at: row.created_at.toISOString(),
+      unread: !row.is_read,
+    };
+  });
+  const sorted = [...legacy, ...stored]
     .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, MAX_ITEMS)
-    .map((item) => ({
-      ...item,
-      unread: !readAt || new Date(item.at) > readAt,
-    }));
-
+    .slice(0, MAX_ITEMS);
   return {
     items: sorted,
-    unreadCount: sorted.filter((i) => i.unread).length,
+    unreadCount: persistedUnread + legacy.filter((item) => item.unread).length,
   };
 }
 
@@ -163,8 +192,27 @@ export async function getNotifications(): Promise<{
 export async function markAllNotificationsRead(): Promise<void> {
   const user = await getSessionUser();
   if (!user) return;
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { notifications_read_at: new Date() },
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: user.id },
+      data: { notifications_read_at: new Date() },
+    }),
+    prisma.notifications.updateMany({
+      where: { user_id: user.id, is_read: false },
+      data: { is_read: true, updated_at: new Date() },
+    }),
+  ]);
+}
+
+export async function markNotificationRead(id: string): Promise<void> {
+  const user = await getSessionUser();
+  if (
+    !user ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+  )
+    return;
+  await prisma.notifications.updateMany({
+    where: { id, user_id: user.id },
+    data: { is_read: true, updated_at: new Date() },
   });
 }

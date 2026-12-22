@@ -48,7 +48,7 @@ describe("useNotifications", () => {
     });
   });
 
-  it("requests permission and shows a notification when granted", async () => {
+  it("does not automatically request permission", async () => {
     const notificationCtor = jest.fn();
     class MockNotification {
       static permission: NotificationPermission = "default";
@@ -68,9 +68,11 @@ describe("useNotifications", () => {
       result.current.showNotification("Alert", { body: "Details" });
     });
 
-    await waitFor(() =>
-      expect(MockNotification.requestPermission).toHaveBeenCalled(),
-    );
-    expect(notificationCtor).toHaveBeenCalledWith("Alert", { body: "Details" });
+    expect(MockNotification.requestPermission).not.toHaveBeenCalled();
+    expect(notificationCtor).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith({
+      title: "Alert",
+      description: "Details",
+    });
   });
 });

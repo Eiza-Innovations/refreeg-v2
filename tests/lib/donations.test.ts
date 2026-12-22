@@ -1,6 +1,12 @@
 /**
  * @jest-environment node
  */
+jest.mock("@/lib/notifications/web-push-events", () => ({
+  recordWebEvent: jest.fn().mockResolvedValue(undefined),
+  recordCampaignFunding: jest.fn().mockResolvedValue(undefined),
+  recordWishlistFunding: jest.fn().mockResolvedValue(undefined),
+}));
+
 jest.mock("@/lib/prisma", () => {
   const prismaMock = {
     user: { findUnique: jest.fn() },
@@ -18,6 +24,7 @@ jest.mock("@/lib/prisma", () => {
     pledges: {
       updateMany: jest.fn(),
     },
+    web_push_events: { createManyAndReturn: jest.fn().mockResolvedValue([]) },
     campaign_follows: {
       findMany: jest.fn(),
     },

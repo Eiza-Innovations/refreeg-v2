@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { BrowserPushPrompt } from "./browser-push-prompt";
 import { Bell } from "lucide-react";
 import {
   Popover,
@@ -11,6 +12,7 @@ import {
 import {
   getNotifications,
   markAllNotificationsRead,
+  markNotificationRead,
   type NotificationItem,
 } from "@/actions/users/notification-actions";
 import { cn } from "@/lib/utils";
@@ -91,7 +93,20 @@ export function NotificationsMenu() {
       .catch(() => {});
   }, []);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+    const refresh = () => {
+      if (!document.hidden) load();
+    };
+    const timer = window.setInterval(refresh, 15_000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [load]);
   useEffect(() => {
     if (open) load();
   }, [open, load]);
@@ -105,6 +120,10 @@ export function NotificationsMenu() {
   const unread = items?.filter((i) => i.unread) ?? [];
   const earlier = items?.filter((i) => !i.unread) ?? [];
   const close = () => setOpen(false);
+  const navigate = (item: NotificationItem) => {
+    close();
+    if (item.unread) markNotificationRead(item.id).then(load).catch(load);
+  };
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -144,6 +163,7 @@ export function NotificationsMenu() {
           ) : null}
         </div>
 
+        {open && <BrowserPushPrompt onNavigate={close} />}
         <div className="max-h-[60vh] overflow-y-auto pb-2">
           {items === null ? (
             <div className="space-y-3 px-5 py-5" aria-busy="true">
@@ -158,13 +178,21 @@ export function NotificationsMenu() {
             <>
               <p className={sectionLabel}>New</p>
               {unread.map((item) => (
-                <Row key={item.id} item={item} onNavigate={close} />
+                <Row
+                  key={item.id}
+                  item={item}
+                  onNavigate={() => navigate(item)}
+                />
               ))}
               {earlier.length > 0 && (
                 <>
                   <p className={sectionLabel}>Earlier</p>
                   {earlier.map((item) => (
-                    <Row key={item.id} item={item} onNavigate={close} />
+                    <Row
+                      key={item.id}
+                      item={item}
+                      onNavigate={() => navigate(item)}
+                    />
                   ))}
                 </>
               )}
@@ -172,7 +200,11 @@ export function NotificationsMenu() {
           ) : (
             <div className="pt-2">
               {items.map((item) => (
-                <Row key={item.id} item={item} onNavigate={close} />
+                <Row
+                  key={item.id}
+                  item={item}
+                  onNavigate={() => navigate(item)}
+                />
               ))}
             </div>
           )}

@@ -11,6 +11,9 @@ export async function register() {
       const { startAnnouncementPoller } =
         await import("@/lib/email/announcement-poller");
       startAnnouncementPoller();
+      const { startWebPushPoller } =
+        await import("@/lib/notifications/web-push-poller");
+      startWebPushPoller();
     }
   }
   if (process.env.NEXT_RUNTIME === "edge") {

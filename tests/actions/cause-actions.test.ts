@@ -1,6 +1,12 @@
 /**
  * @jest-environment node
  */
+jest.mock("@/lib/notifications/web-push-events", () => ({
+  recordWebEvent: jest.fn().mockResolvedValue(undefined),
+  recordCampaignFunding: jest.fn().mockResolvedValue(undefined),
+  recordWishlistFunding: jest.fn().mockResolvedValue(undefined),
+}));
+
 jest.mock("@/lib/auth/require-kyc", () => ({
   getCreationBlock: jest.fn().mockResolvedValue(null),
 }));
@@ -561,6 +567,9 @@ describe("cause-actions", () => {
     });
 
     it("approves cause without pending edit", async () => {
+      mockPrisma.$transaction.mockImplementation(async (callback) =>
+        callback({ cause: mockPrisma.cause }),
+      );
       mockGetCurrentUser.mockResolvedValue({ id: "admin-1" });
       mockIsAdminOrManager.mockResolvedValue(true);
       mockPrisma.cause_edits.findFirst.mockResolvedValue(null);

@@ -26,6 +26,7 @@
     ]
   },
   "dependencies": {
+    "web-push": "^3.6.7",
     "@ai-sdk/deepseek": "^2.0.29",
     "@auth/prisma-adapter": "^2.11.2",
     "@aws-sdk/client-ec2": "^3.1041.0",
@@ -113,6 +114,7 @@
     "@img/sharp-linux-arm64": "0.33.5"
   },
   "devDependencies": {
+    "@types/web-push": "^3.6.4",
     "@babel/preset-env": "^7.29.7",
     "@babel/preset-react": "^7.29.7",
     "@babel/preset-typescript": "^7.29.7",

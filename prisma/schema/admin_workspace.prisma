@@ -76,17 +76,20 @@ model device_tokens {
 }
 
 model notifications {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  user_id    String    @db.Uuid
-  title      String
-  message    String
-  type       String    @db.VarChar(50)
-  data       Json?
-  is_read    Boolean   @default(false)
-  created_at DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at DateTime? @default(now()) @db.Timestamptz(6)
-  user       User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  id             String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id        String                @db.Uuid
+  title          String
+  message        String
+  type           String                @db.VarChar(50)
+  data           Json?
+  dedupe_key     String?
+  web_deliveries web_push_deliveries[]
+  is_read        Boolean               @default(false)
+  created_at     DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime?             @default(now()) @db.Timestamptz(6)
+  user           User                  @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
+  @@unique([user_id, dedupe_key])
   @@index([user_id, created_at(sort: Desc)], map: "idx_notifications_user_created")
   @@index([user_id, is_read], map: "idx_notifications_user_read")
 }
@@ -118,4 +121,80 @@ model user_saved_cards {
   user               User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([user_id], map: "idx_user_saved_cards_user_id")
+}
+
+enum WebPushDeliveryStatus {
+  pending
+  sent
+  failed
+  cancelled
+  expired
+}
+
+model web_push_subscriptions {
+  id         String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String                @db.Uuid
+  endpoint   String                @unique
+  p256dh     String
+  auth       String
+  created_at DateTime              @default(now()) @db.Timestamptz(6)
+  user       User                  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  deliveries web_push_deliveries[]
+
+  @@index([user_id])
+}
+
+model web_push_preferences {
+  user_id           String  @id @db.Uuid
+  new_campaigns     Boolean @default(true)
+  campaign_funding  Boolean @default(true)
+  wishlist_activity Boolean @default(true)
+  campaign_updates  Boolean @default(true)
+  product_news      Boolean @default(true)
+  quiet_hours       Boolean @default(true)
+  user              User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model web_push_deliveries {
+  id              String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  notification_id String                 @db.Uuid
+  subscription_id String                 @db.Uuid
+  status          WebPushDeliveryStatus  @default(pending)
+  attempts        Int                    @default(0)
+  next_attempt_at DateTime               @default(now()) @db.Timestamptz(6)
+  lease_until     DateTime?              @db.Timestamptz(6)
+  lease_token     String?                @db.Uuid
+  finished_at     DateTime?              @db.Timestamptz(6)
+  last_error      String?
+  notification    notifications          @relation(fields: [notification_id], references: [id], onDelete: Cascade)
+  subscription    web_push_subscriptions @relation(fields: [subscription_id], references: [id], onDelete: Cascade)
+
+  @@unique([notification_id, subscription_id])
+  @@index([status, next_attempt_at])
+  @@index([status, finished_at])
+  @@index([subscription_id])
+}
+
+/// Durable source event and fan-out cursor. Retain keys after completion.
+model web_push_events {
+  key             String    @id
+  kind            String
+  target_id       String    @db.Uuid
+  payload         Json
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  cursor          String?   @db.Uuid
+  processed_at    DateTime? @db.Timestamptz(6)
+  next_attempt_at DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([processed_at, next_attempt_at])
+}
+
+model web_push_daily_claims {
+  user_id         String   @db.Uuid
+  day             DateTime @db.Date
+  notification_id String   @db.Uuid
+  user            User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([user_id, day])
+  @@index([day])
 }

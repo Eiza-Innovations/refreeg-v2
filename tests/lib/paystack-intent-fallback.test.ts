@@ -15,7 +15,12 @@ jest.mock("@/lib/prisma", () => {
         return rows[rows.length - 1];
       }),
     },
-    cause: { update: jest.fn() },
+    cause: {
+      update: jest
+        .fn()
+        .mockResolvedValue({ id: "cause-1", raised: 5000, goal: 10000 }),
+    },
+    web_push_events: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
     user: { findUnique: jest.fn().mockResolvedValue(null) },
   };
   prisma.$transaction = jest.fn((run) => run(prisma));

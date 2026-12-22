@@ -1,3 +1,4 @@
+import { recordWebEvent } from "@/lib/notifications/web-push-events";
 import { prisma } from "@/lib/prisma";
 import { countAudience, getRecipientBatch } from "@/lib/email/audience";
 import { usedMergeTags } from "@/lib/email/announcement-content";
@@ -108,9 +109,12 @@ export async function sendAnnouncement(id: string) {
       await fail(id, "No email could be delivered; check the mail settings");
       return;
     }
-    await prisma.emailAnnouncement.update({
-      where: { id },
-      data: { status: "sent", completed_at: new Date() },
+    await prisma.$transaction(async (tx) => {
+      await tx.emailAnnouncement.update({
+        where: { id },
+        data: { status: "sent", completed_at: new Date() },
+      });
+      await recordWebEvent(tx, `announcement:${id}`, "announcement", id);
     });
   } catch (error) {
     console.error(`[Announcement ${id}] Run failed:`, error);

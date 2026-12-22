@@ -36,9 +36,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
             defaultTheme="light"
             disableTransitionOnChange
           >
-            <NotificationProvider>
-              <AuthProvider>{children}</AuthProvider>
-            </NotificationProvider>
+            <AuthProvider>
+              <NotificationProvider>{children}</NotificationProvider>
+            </AuthProvider>
           </ThemeProvider>
         </NuqsAdapter>
       </QueryClientProvider>
