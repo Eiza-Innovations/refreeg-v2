@@ -148,9 +148,12 @@ function filterConditions(filters: AudienceFilters) {
 }
 
 /** The WHERE clause for an audience; use it with `FROM profiles p`. */
-export function audienceWhere(spec: AudienceSpec) {
+export function audienceWhere(
+  spec: AudienceSpec,
+  channel: "email" | "web" = "email",
+) {
   const parts = [
-    reachable,
+    channel === "email" ? reachable : sql`p.is_blocked IS NOT TRUE`,
     membership(spec.base, spec),
     ...filterConditions(spec.filters),
     ...spec.excludeGroups.map((group) => sql`NOT (${membership(group, spec)})`),

@@ -1,8 +1,15 @@
 /**
  * @jest-environment node
  */
+jest.mock("@/lib/notifications/web-push-events", () => ({
+  recordWebEvent: jest.fn().mockResolvedValue(undefined),
+  recordCampaignFunding: jest.fn().mockResolvedValue(undefined),
+  recordWishlistFunding: jest.fn().mockResolvedValue(undefined),
+}));
+
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    web_push_events: { createManyAndReturn: jest.fn().mockResolvedValue([]) },
     crypto_donations: {
       create: jest.fn(),
     },

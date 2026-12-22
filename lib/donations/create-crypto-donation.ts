@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
+import { recordCampaignFunding } from "@/lib/notifications/web-push-events";
 import { addToRaised } from "@/lib/donations/add-to-raised";
 
 import { sendCauseDonationEmails } from "@/lib/payments/cause-donation-emails";
@@ -102,7 +103,14 @@ export async function createCryptoDonation(
         },
       });
 
-      await addToRaised(tx, data.cause_id, data.amount_in_naira);
+      const cause = await addToRaised(tx, data.cause_id, data.amount_in_naira);
+      if (data.status === "completed" && breet?.environment !== "sandbox")
+        await recordCampaignFunding(
+          tx,
+          cause,
+          `crypto-donation:${donation.id}`,
+          data.amount_in_naira,
+        );
 
       await recordBreetDeposit(donation.id);
       created = true;
@@ -144,6 +152,13 @@ export async function createCryptoDonation(
     }
 
     if (data.status === "completed" && breet?.environment !== "sandbox") {
+      try {
+        const { notifyFollowersOfFunding } =
+          await import("@/lib/donations/follower-milestones");
+        await notifyFollowersOfFunding(data.cause_id, data.amount_in_naira);
+      } catch (error) {
+        console.error("Crypto follower milestone failed", error);
+      }
       await sendCauseDonationEmails({
         causeId: data.cause_id,
         amount: data.amount_in_naira,

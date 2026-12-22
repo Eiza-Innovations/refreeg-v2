@@ -8,11 +8,17 @@ import { useProfile } from "@/hooks/use-profile";
 import { useMarketingEmails } from "@/hooks/use-marketing-emails";
 import { interestLabel } from "@/lib/causes/interest-categories";
 import { cn } from "@/lib/utils";
+import { useWebPushPreferences } from "@/hooks/use-web-push-preferences";
+import { DevicePushSetting } from "./components/device-push-setting";
+import type { WebPushCategory } from "@/types/web-push-types";
 import { SettingsSwitch } from "./components/settings-switch";
 
 type Channel = "email" | "push" | "sms";
 
 type NotificationRowId =
+  | "new_campaigns"
+  | "campaign_funding"
+  | "wishlist_activity"
   | "campaign_updates"
   | "receipts"
   | "petition_milestones"
@@ -33,12 +39,15 @@ const CHANNELS: { id: Channel; label: string }[] = [
 ];
 
 const DEFAULT_PREFS: NotificationPrefs = {
+  new_campaigns: { email: false, push: true, sms: false },
+  campaign_funding: { email: false, push: true, sms: false },
+  wishlist_activity: { email: false, push: true, sms: false },
   campaign_updates: { email: true, push: true, sms: false },
   receipts: { email: true, push: true, sms: false },
   petition_milestones: { email: true, push: true, sms: false },
   bounty_invites: { email: true, push: true, sms: false },
   eiza_rewards: { email: false, push: true, sms: false },
-  product_news: { email: false, push: false, sms: false },
+  product_news: { email: false, push: true, sms: false },
   quietHours: true,
 };
 
@@ -86,6 +95,7 @@ export function NotificationsForm() {
   const { user } = useAuth();
   const { profile } = useProfile(user?.id);
   const marketingEmails = useMarketingEmails();
+  const web = useWebPushPreferences(user?.id);
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);
   const [hydrated, setHydrated] = useState(false);
 
@@ -113,6 +123,24 @@ export function NotificationsForm() {
     description: string;
     locked?: Partial<Record<Channel, boolean>>;
   }[] = [
+    {
+      id: "new_campaigns",
+      title: "New campaigns",
+      description: "Campaigns matched to your interests",
+      locked: { email: true, sms: true },
+    },
+    {
+      id: "campaign_funding",
+      title: "Your campaign funding",
+      description: "Donations and funding milestones",
+      locked: { email: true, sms: true },
+    },
+    {
+      id: "wishlist_activity",
+      title: "Wishlist activity",
+      description: "Contributions and milestones",
+      locked: { email: true, sms: true },
+    },
     {
       id: "campaign_updates",
       title: "Campaign updates",
@@ -171,6 +199,12 @@ export function NotificationsForm() {
         </p>
       </div>
 
+      <DevicePushSetting userId={user?.id} />
+      {web.error && (
+        <p role="alert" className="text-sm text-rust">
+          {web.error.message}
+        </p>
+      )}
       <Card className="overflow-hidden rounded-2xl border-0 bg-cream-muted/80 shadow-none">
         <CardContent className="space-y-0 p-0">
           <div className="px-5 pb-2 pt-5 sm:px-6 sm:pt-6">
@@ -201,13 +235,16 @@ export function NotificationsForm() {
 
                 {CHANNELS.map((channel) => {
                   const locked = Boolean(row.locked?.[channel.id]);
-                  // Announcement email is the one preference the server
-                  // honours; the rest are still kept in this browser only.
                   const isAnnouncementEmail =
                     row.id === "product_news" && channel.id === "email";
+                  const isWebPush = channel.id === "push";
+                  const category = row.id as WebPushCategory;
+                  const supportsPush = web.prefs && category in web.prefs;
                   const checked = isAnnouncementEmail
                     ? marketingEmails.enabled
-                    : prefs[row.id][channel.id];
+                    : isWebPush
+                      ? Boolean(supportsPush && web.prefs?.[category])
+                      : prefs[row.id][channel.id];
                   return (
                     <div
                       key={channel.id}
@@ -219,9 +256,14 @@ export function NotificationsForm() {
                       <SettingsSwitch
                         checked={checked}
                         locked={locked}
+                        disabled={isWebPush && (!supportsPush || web.pending)}
                         aria-label={`${row.title} ${channel.label}`}
                         onCheckedChange={(value) => {
                           if (locked) return;
+                          if (isWebPush) {
+                            if (supportsPush) web.update({ [category]: value });
+                            return;
+                          }
                           if (isAnnouncementEmail) {
                             marketingEmails.setEnabled(value);
                             return;
@@ -244,8 +286,8 @@ export function NotificationsForm() {
             Quiet hours
           </p>
           <p className="mt-0.5 text-sm leading-5 text-ink/50">
-            Nothing pushes between 22:00 and 07:00. Receipts still arrive by
-            email.
+            Nothing pushes between 22:00 and 07:00 Lagos time. Pushes resume
+            after quiet hours. Receipts still arrive by email.
           </p>
         </div>
 
@@ -253,17 +295,16 @@ export function NotificationsForm() {
           <div
             className={cn(
               "rounded-lg border border-hairline bg-white px-3 py-2 text-sm font-medium tabular-nums text-ink",
-              !prefs.quietHours && "opacity-45",
+              !web.prefs?.quiet_hours && "opacity-45",
             )}
           >
             22:00 – 07:00
           </div>
           <SettingsSwitch
-            checked={prefs.quietHours}
+            checked={Boolean(web.prefs?.quiet_hours)}
+            disabled={web.pending || !web.prefs}
             aria-label="Quiet hours"
-            onCheckedChange={(value) =>
-              setPrefs((prev) => ({ ...prev, quietHours: value }))
-            }
+            onCheckedChange={(value) => web.update({ quiet_hours: value })}
           />
         </div>
       </div>

@@ -39,16 +39,7 @@ export function useNotifications() {
       }
 
       if (permission !== "granted") {
-        requestPermission().then((granted) => {
-          if (granted) {
-            new Notification(title, options);
-          } else {
-            toast({
-              title,
-              description: options?.body,
-            });
-          }
-        });
+        toast({ title, description: options?.body });
         return;
       }
 
@@ -62,7 +53,7 @@ export function useNotifications() {
         });
       }
     },
-    [isSupported, permission, requestPermission],
+    [isSupported, permission],
   );
 
   return {

@@ -3,16 +3,9 @@ import "server-only";
 import { internalApiHeaders } from "@/lib/api/internal-api";
 import { prisma } from "@/lib/prisma";
 
-/** The 50% or 100% mark that this gift took the campaign past, if any. */
-function crossedFollowerMilestone(before: number, after: number) {
-  if (before < 50 && after >= 50 && after < 100) return 50;
-  if (before < 100 && after >= 100) return 100;
-  return null;
-}
-
 export async function notifyFollowersOfFunding(
   causeId: string,
-  amount: number,
+  _amount: number,
 ) {
   const cause = await prisma.cause.findUnique({
     where: { id: causeId },
@@ -22,11 +15,25 @@ export async function notifyFollowersOfFunding(
   if (!cause || !(goal > 0)) return;
 
   const raised = Number(cause.raised);
-  const milestone = crossedFollowerMilestone(
-    ((raised - amount) / goal) * 100,
-    (raised / goal) * 100,
+  const thresholds = [50, 100].filter((n) => raised * 100 >= goal * n);
+  if (!thresholds.length) return;
+  const claimed = await prisma.web_push_events.createManyAndReturn({
+    data: thresholds.map((threshold) => ({
+      key: `email:follower:${causeId}:${threshold}`,
+      kind: "legacy_follower_email",
+      target_id: causeId,
+      payload: { threshold },
+      processed_at: new Date(),
+    })),
+    skipDuplicates: true,
+    select: { payload: true },
+  });
+  const milestone = Math.max(
+    ...claimed.map((row) =>
+      Number((row.payload as { threshold: number }).threshold),
+    ),
   );
-  if (!milestone) return;
+  if (!Number.isFinite(milestone)) return;
 
   const followers = await prisma.campaign_follows.findMany({
     where: { cause_id: causeId },

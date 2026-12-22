@@ -97,6 +97,9 @@ model User {
   bookmarks               Bookmark[]
   alertPreferences        UserAlertPrefs?
   notifications           notifications[]
+  webPushSubscriptions    web_push_subscriptions[]
+  webPushPreferences      web_push_preferences?
+  webPushDailyClaims      web_push_daily_claims[]
   user_saved_cards        user_saved_cards[]
   submittedContentReports content_reports[]  @relation("ContentReportsSubmitted")
   reportedContentReports  content_reports[]  @relation("ContentReportsAgainst")
