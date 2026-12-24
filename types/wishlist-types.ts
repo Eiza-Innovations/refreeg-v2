@@ -1,4 +1,9 @@
 import type { AllocationPart } from "@/lib/wishlist/commission";
+import type {
+  ContributeFormState,
+  OverfundState,
+  PaymentProvider,
+} from "@/lib/wishlist/contribute-helpers";
 
 export interface Wishlist {
   id: string;
@@ -363,6 +368,51 @@ export interface WishlistGiftContributionRow extends WishlistContributionRow {
       user: { username: string | null };
     };
   } | null;
+}
+
+export interface ContributeFormPanelProps {
+  wishlistTitle: string;
+  itemName: string;
+  amount: number;
+  form: ContributeFormState;
+  overfund: OverfundState;
+  remaining: number;
+  busy: boolean;
+  amountError?: string;
+  messageError?: string;
+  showName: boolean;
+  showEmail: boolean;
+  signInHref?: string;
+  nameError?: string;
+  emailError?: string;
+  onName: (value: string) => void;
+  onEmail: (value: string) => void;
+  showFallback: boolean;
+  onPreset: (value: number | "other") => void;
+  onOther: (value: string) => void;
+  onAnonymous: (checked: boolean) => void;
+  onMessage: (value: string) => void;
+  onProvider: (provider: PaymentProvider) => void;
+  onReview: () => void;
+  onFallbackSwitch: (provider: PaymentProvider) => void;
+  onFallbackRetry: () => void;
+}
+
+export interface ConfirmGiftPanelProps {
+  itemName: string;
+  amount: number;
+  serviceFee: number;
+  providerFee: number;
+  giverName: string;
+  receiptEmail?: string;
+  form: ContributeFormState;
+  overfund: OverfundState;
+  busy: boolean;
+  showFallback: boolean;
+  onConfirm: () => void;
+  onBack: () => void;
+  onFallbackSwitch: (provider: PaymentProvider) => void;
+  onFallbackRetry: () => void;
 }
 
 export interface GiftContactFieldsProps {

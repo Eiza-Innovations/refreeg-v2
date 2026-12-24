@@ -4,10 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { Icons } from "@/components/layout/Icons";
 import { formatNaira } from "@/components/giving/format";
-import type {
-  ContributeFormState,
-  OverfundState,
-} from "@/lib/wishlist/contribute-helpers";
+import type { ConfirmGiftPanelProps } from "@/types/wishlist-types";
 
 import { BackToEditButton } from "./back-to-edit-button";
 import { ContributeSheetHeader } from "./contribute-sheet-header";
@@ -28,22 +25,7 @@ export function ConfirmGiftPanel({
   onBack,
   onFallbackSwitch,
   onFallbackRetry,
-}: {
-  itemName: string;
-  amount: number;
-  serviceFee: number;
-  providerFee: number;
-  giverName: string;
-  receiptEmail?: string;
-  form: ContributeFormState;
-  overfund: OverfundState;
-  busy: boolean;
-  showFallback: boolean;
-  onConfirm: () => void;
-  onBack: () => void;
-  onFallbackSwitch: (provider: "paystack" | "flutterwave") => void;
-  onFallbackRetry: () => void;
-}) {
+}: ConfirmGiftPanelProps) {
   const message = form.message.trim();
   const providerName =
     form.provider === "paystack" ? "Paystack" : "Flutterwave";

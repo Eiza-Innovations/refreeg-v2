@@ -10,11 +10,7 @@ import {
   calculateServiceFee,
   calculateProviderFee,
 } from "@/lib/payments/fee-breakdown";
-import type {
-  ContributeFormState,
-  OverfundState,
-  PaymentProvider,
-} from "@/lib/wishlist/contribute-helpers";
+import type { ContributeFormPanelProps } from "@/types/wishlist-types";
 
 import { AmountPicker } from "./amount-picker";
 import { AnonymousToggle, GiftMessageField } from "./gift-fields";
@@ -48,33 +44,7 @@ export function ContributeFormPanel({
   onReview,
   onFallbackSwitch,
   onFallbackRetry,
-}: {
-  wishlistTitle: string;
-  itemName: string;
-  amount: number;
-  form: ContributeFormState;
-  overfund: OverfundState;
-  remaining: number;
-  busy: boolean;
-  amountError?: string;
-  messageError?: string;
-  showName: boolean;
-  showEmail: boolean;
-  signInHref?: string;
-  nameError?: string;
-  emailError?: string;
-  onName: (value: string) => void;
-  onEmail: (value: string) => void;
-  showFallback: boolean;
-  onPreset: (value: number | "other") => void;
-  onOther: (value: string) => void;
-  onAnonymous: (checked: boolean) => void;
-  onMessage: (value: string) => void;
-  onProvider: (provider: PaymentProvider) => void;
-  onReview: () => void;
-  onFallbackSwitch: (provider: "paystack" | "flutterwave") => void;
-  onFallbackRetry: () => void;
-}) {
+}: ContributeFormPanelProps) {
   const { splitNotice } = overfund;
   const itemAlreadyFunded = remaining <= 0;
 

@@ -240,6 +240,50 @@ describe("Admin Broadcast API: /api/admin/notifications/broadcast", () => {
       );
       expect(fcmService.sendPushToUser).not.toHaveBeenCalled();
     });
+    it("uses the complete fingerprint for broadcasts without a request ID", async () => {
+      (auth as jest.Mock).mockResolvedValue({ user: { id: "admin-1" } });
+      (isAdminOrManager as jest.Mock).mockResolvedValue(true);
+      (
+        deviceTokenService.getDeviceTokensForBroadcast as jest.Mock
+      ).mockResolvedValue([]);
+
+      const payload = { title: "Update", message: "News" };
+      const first = await POST(
+        makeRequest({ ...payload, imageUrl: "https://example.com/one.png" }),
+      );
+      expect(first.status).toBe(200);
+      const [a] = events.createMany.mock.calls[0][0].data;
+      const result = await first.json();
+      events.createMany
+        .mockImplementationOnce(async ({ data: [event] }) => ({
+          count: Number(event.key !== a.key),
+        }))
+        .mockImplementationOnce(async ({ data: [event] }) => ({
+          count: Number(event.key !== a.key),
+        }));
+      events.findUnique.mockResolvedValue({
+        request_hash: a.request_hash,
+        mobile_status: "finished",
+        mobile_result: result.data,
+      });
+
+      const second = await POST(
+        makeRequest({ ...payload, imageUrl: "https://example.com/two.png" }),
+      );
+      const retry = await POST(
+        makeRequest({ ...payload, imageUrl: "https://example.com/one.png" }),
+      );
+
+      expect(second.status).toBe(200);
+      expect(retry.status).toBe(200);
+      const [b] = events.createMany.mock.calls[1][0].data;
+      const [c] = events.createMany.mock.calls[2][0].data;
+      expect(a.key).toBe(`broadcast:${a.request_hash}`);
+      expect(b.key).toBe(`broadcast:${b.request_hash}`);
+      expect(a.key).not.toBe(b.key);
+      expect(c.key).toBe(a.key);
+      expect(events.update).toHaveBeenCalledTimes(2);
+    });
     it("does not send FCM a second time for an already claimed request", async () => {
       (auth as jest.Mock).mockResolvedValue({ user: { id: "admin-1" } });
       (isAdminOrManager as jest.Mock).mockResolvedValue(true);

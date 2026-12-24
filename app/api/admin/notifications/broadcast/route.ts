@@ -131,9 +131,7 @@ export async function POST(request: NextRequest) {
       typeof body.requestId === "string" &&
       /^[A-Za-z0-9_-]{1,100}$/.test(body.requestId)
         ? body.requestId
-        : createHash("sha256")
-            .update(JSON.stringify([safeAudience, rawTitle, rawMessage, url]))
-            .digest("hex");
+        : fingerprint;
     const key = `broadcast:${requestKey}`;
     // The insert is the durable single-winner claim. Never resend a possibly
     // delivered FCM multicast after an ambiguous crash/network failure.
