@@ -12,7 +12,9 @@ WHERE EXISTS (
 );
 
 CREATE TABLE "web_push_registration_limits" (
-  "user_id" UUID NOT NULL PRIMARY KEY REFERENCES "profiles"("id") ON DELETE CASCADE,
+"user_id" UUID NOT NULL PRIMARY KEY
+REFERENCES "profiles"("id")
+ON DELETE CASCADE ON UPDATE CASCADE,
   "window_start" TIMESTAMPTZ(6) NOT NULL,
   "attempts" INTEGER NOT NULL
 );
