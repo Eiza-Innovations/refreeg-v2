@@ -96,20 +96,33 @@ const sections: {
     ],
   },
   {
-    title: "12. Suspension and termination",
+    title: "12. Child Safety Standards (CSAE)",
+    body: [
+      "RefreeG (operated by Eiza Innovations Limited, RC 8032815, and published on Google Play by Gbiyede Tega) has zero tolerance for Child Sexual Abuse and Exploitation (CSAE) and Child Sexual Abuse Material (CSAM). These standards apply to all users, campaigns, wishlists, petitions, comments, profiles, and uploaded media on the RefreeG website and mobile app.",
+      "To report child safety concerns in-app, use the report option on any campaign, wishlist, comment, or user profile, or contact our designated child safety point of contact at support@refreeg.com. When we become aware of suspected CSAE or CSAM, we immediately remove the content, suspend or permanently terminate responsible accounts, preserve relevant records, and report confirmed or suspected violations to appropriate regional and national law enforcement authorities in compliance with applicable child safety laws.",
+      "Specifically, users are strictly prohibited from:",
+    ],
+    points: [
+      "creating, uploading, sharing, linking to, or requesting Child Sexual Abuse Material (CSAM) or any sexually explicit content involving minors;",
+      "using RefreeG to engage in, promote, fund, or facilitate Child Sexual Abuse and Exploitation (CSAE), grooming, sextortion, trafficking, or any abuse or endangerment of children;",
+      "posting misleading or exploitative fundraising campaigns, wishlists, or petitions that depict or target minors inappropriately.",
+    ],
+  },
+  {
+    title: "13. Suspension and termination",
     body: [
       "You can delete your account from settings at any time; required financial records are retained as described in the Privacy Policy. We may suspend or terminate an account where these terms are breached, where verification fails, or where the law requires it. Where funds are involved, payouts on legitimately completed gifts are settled before closure, and confirmed fraud forfeits them.",
     ],
   },
   {
-    title: "13. Disclaimers and liability",
+    title: "14. Disclaimers and liability",
     body: [
       'RefreeG is provided "as is". To the extent permitted by law, we are not liable for indirect or consequential losses, for a creator\'s failure to use funds as promised, or for losses arising from events outside our reasonable control.',
       "Nothing in these terms limits liability that cannot lawfully be limited. Our total liability to you for any claim connected to the platform is limited to the total amount you gave or raised through RefreeG in the six months before the claim.",
     ],
   },
   {
-    title: "14. Law, changes and contact",
+    title: "15. Law, changes and contact",
     body: [
       "These terms are governed by the laws of the Federal Republic of Nigeria, and the courts of Nigeria have jurisdiction over disputes.",
       "We may update these terms as the product changes; material changes will be announced on the platform or by email, and continuing to use RefreeG after a change takes effect means you accept the updated terms.",
@@ -128,7 +141,7 @@ export default function TermsPage() {
         Terms of Service
       </h1>
       <p className="mt-3 text-sm text-ink/60">
-        Last updated 11 December 2026 · Eiza Innovations Limited (RC 8032815)
+        Last updated 24 December 2026 · Eiza Innovations Limited (RC 8032815)
       </p>
       <p className="mt-6 text-base leading-7 text-ink/70">
         The rules for giving, raising and being part of RefreeG — written to be
