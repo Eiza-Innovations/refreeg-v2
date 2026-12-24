@@ -185,6 +185,9 @@ model web_push_events {
   cursor          String?   @db.Uuid
   processed_at    DateTime? @db.Timestamptz(6)
   next_attempt_at DateTime  @default(now()) @db.Timestamptz(6)
+  mobile_status   String?
+  mobile_result   Json?
+  request_hash    String?
 
   @@index([processed_at, next_attempt_at])
 }
@@ -193,8 +196,16 @@ model web_push_daily_claims {
   user_id         String   @db.Uuid
   day             DateTime @db.Date
   notification_id String   @db.Uuid
+  sent_at         DateTime? @db.Timestamptz(6)
   user            User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@id([user_id, day])
   @@index([day])
+}
+
+model web_push_registration_limits {
+  user_id      String   @id @db.Uuid
+  window_start DateTime @db.Timestamptz(6)
+  attempts     Int
+  user         User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
 }

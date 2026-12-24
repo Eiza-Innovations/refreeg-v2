@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BrowserPushPrompt } from "./browser-push-prompt";
 import { Bell } from "lucide-react";
@@ -83,14 +83,22 @@ export function NotificationsMenu() {
   const [items, setItems] = useState<NotificationItem[] | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
 
+  const pending = useRef(false);
+  const generation = useRef(0);
   const load = useCallback(() => {
+    if (pending.current) return;
+    pending.current = true;
+    const request = generation.current;
     getNotifications()
       .then((result) => {
-        if (!result) return;
+        if (!result || request !== generation.current) return;
         setItems(result.items);
         setUnreadCount(result.unreadCount);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        pending.current = false;
+      });
   }, []);
 
   useEffect(() => {
@@ -98,7 +106,7 @@ export function NotificationsMenu() {
     const refresh = () => {
       if (!document.hidden) load();
     };
-    const timer = window.setInterval(refresh, 15_000);
+    const timer = window.setInterval(refresh, open ? 30_000 : 120_000);
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
@@ -106,12 +114,10 @@ export function NotificationsMenu() {
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [load]);
-  useEffect(() => {
-    if (open) load();
   }, [open, load]);
 
   const markAllRead = () => {
+    generation.current++;
     setItems((prev) => prev?.map((i) => ({ ...i, unread: false })) ?? prev);
     setUnreadCount(0);
     markAllNotificationsRead().catch(load);

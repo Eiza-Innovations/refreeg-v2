@@ -21,6 +21,10 @@ export function WebBroadcastForm() {
       });
       const result = await res.json();
       if (!res.ok) throw new Error(result.error);
+      if (res.status === 202)
+        throw new Error(
+          "Broadcast already queued. Mobile delivery is still in progress or uncertain; retrying will not resend it.",
+        );
       return result;
     },
     onSuccess: () => {
