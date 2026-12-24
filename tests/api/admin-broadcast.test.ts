@@ -14,15 +14,23 @@ import { auth } from "@/lib/auth/auth";
 import { isAdminOrManager } from "@/lib/auth/admin-auth";
 import * as deviceTokenService from "@/lib/notifications/device-token-service";
 import * as fcmService from "@/lib/notifications/fcm-service";
-import { recordWebEvent } from "@/lib/notifications/web-push-events";
+import { prisma } from "@/lib/prisma";
+const events = prisma.web_push_events as unknown as {
+  createMany: jest.Mock;
+  findUnique: jest.Mock;
+  update: jest.Mock;
+  updateMany: jest.Mock;
+};
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     web_push_subscriptions: { count: jest.fn().mockResolvedValue(0) },
-    $transaction: jest.fn(async (callback) => callback({})),
+    web_push_events: {
+      createMany: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
   },
-}));
-jest.mock("@/lib/notifications/web-push-events", () => ({
-  recordWebEvent: jest.fn().mockResolvedValue(undefined),
 }));
 
 function makeRequest(payload: unknown): NextRequest {
@@ -57,6 +65,7 @@ jest.mock("@/lib/notifications/notification-service", () => ({
 describe("Admin Broadcast API: /api/admin/notifications/broadcast", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    events.createMany.mockResolvedValue({ count: 1 });
   });
 
   describe("GET /api/admin/notifications/broadcast", () => {
@@ -164,12 +173,16 @@ describe("Admin Broadcast API: /api/admin/notifications/broadcast", () => {
       expect(json.data.targetedDevices).toBe(0);
       expect(json.data.sentCount).toBe(0);
       expect(fcmService.sendPushMulticast).not.toHaveBeenCalled();
-      expect(recordWebEvent).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.stringMatching(/^broadcast:/),
-        "broadcast",
-        expect.any(String),
-        expect.objectContaining({ audience: "creators" }),
+      expect(events.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: [
+            expect.objectContaining({
+              kind: "broadcast",
+              payload: expect.objectContaining({ audience: "creators" }),
+            }),
+          ],
+          skipDuplicates: true,
+        }),
       );
     });
 
@@ -209,19 +222,78 @@ describe("Admin Broadcast API: /api/admin/notifications/broadcast", () => {
           body: "Please support affected families in Maiduguri.",
         }),
       );
-      expect(recordWebEvent).toHaveBeenCalledTimes(1);
-      expect(recordWebEvent).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.stringMatching(/^broadcast:/),
-        "broadcast",
-        expect.any(String),
+      expect(events.createMany).toHaveBeenCalledTimes(1);
+      expect(events.createMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          title: "Urgent Flood Relief",
-          message: "Please support affected families in Maiduguri.",
-          audience: "all",
+          data: [
+            expect.objectContaining({
+              key: expect.stringMatching(/^broadcast:/),
+              kind: "broadcast",
+              payload: expect.objectContaining({
+                title: "Urgent Flood Relief",
+                message: "Please support affected families in Maiduguri.",
+                audience: "all",
+              }),
+            }),
+          ],
         }),
       );
       expect(fcmService.sendPushToUser).not.toHaveBeenCalled();
+    });
+    it("uses the complete fingerprint for broadcasts without a request ID", async () => {
+      (auth as jest.Mock).mockResolvedValue({ user: { id: "admin-1" } });
+      (isAdminOrManager as jest.Mock).mockResolvedValue(true);
+      (
+        deviceTokenService.getDeviceTokensForBroadcast as jest.Mock
+      ).mockResolvedValue([]);
+
+      const payload = { title: "Update", message: "News" };
+      const first = await POST(
+        makeRequest({ ...payload, imageUrl: "https://example.com/one.png" }),
+      );
+      expect(first.status).toBe(200);
+      const [a] = events.createMany.mock.calls[0][0].data;
+      const result = await first.json();
+      events.createMany
+        .mockImplementationOnce(async ({ data: [event] }) => ({
+          count: Number(event.key !== a.key),
+        }))
+        .mockImplementationOnce(async ({ data: [event] }) => ({
+          count: Number(event.key !== a.key),
+        }));
+      events.findUnique.mockResolvedValue({
+        request_hash: a.request_hash,
+        mobile_status: "finished",
+        mobile_result: result.data,
+      });
+
+      const second = await POST(
+        makeRequest({ ...payload, imageUrl: "https://example.com/two.png" }),
+      );
+      const retry = await POST(
+        makeRequest({ ...payload, imageUrl: "https://example.com/one.png" }),
+      );
+
+      expect(second.status).toBe(200);
+      expect(retry.status).toBe(200);
+      const [b] = events.createMany.mock.calls[1][0].data;
+      const [c] = events.createMany.mock.calls[2][0].data;
+      expect(a.key).toBe(`broadcast:${a.request_hash}`);
+      expect(b.key).toBe(`broadcast:${b.request_hash}`);
+      expect(a.key).not.toBe(b.key);
+      expect(c.key).toBe(a.key);
+      expect(events.update).toHaveBeenCalledTimes(2);
+    });
+    it("does not send FCM a second time for an already claimed request", async () => {
+      (auth as jest.Mock).mockResolvedValue({ user: { id: "admin-1" } });
+      (isAdminOrManager as jest.Mock).mockResolvedValue(true);
+      events.createMany.mockResolvedValueOnce({ count: 0 });
+      events.findUnique.mockResolvedValue({ mobile_status: "sending" });
+      const response = await POST(
+        makeRequest({ title: "Update", message: "News", requestId: "same" }),
+      );
+      expect(response.status).toBe(202);
+      expect(fcmService.sendPushMulticast).not.toHaveBeenCalled();
     });
   });
 });

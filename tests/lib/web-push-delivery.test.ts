@@ -6,9 +6,16 @@ jest.mock("@/lib/prisma", () => ({
       findUnique: jest.fn(),
       updateMany: jest.fn(),
       deleteMany: jest.fn(),
+      count: jest.fn(),
     },
     web_push_subscriptions: { deleteMany: jest.fn() },
-    web_push_daily_claims: { findMany: jest.fn(), deleteMany: jest.fn() },
+    web_push_daily_claims: {
+      findMany: jest.fn(),
+      deleteMany: jest.fn(),
+      createMany: jest.fn(),
+      findUnique: jest.fn(),
+      updateMany: jest.fn(),
+    },
   },
 }));
 jest.mock("web-push", () => ({
@@ -155,5 +162,33 @@ describe("per-subscription web delivery", () => {
     expect(db.web_push_deliveries.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ["old"] }, status: { not: "pending" } },
     });
+  });
+  it("releases a failed campaign reservation instead of permanently cancelling the next eligible notification", async () => {
+    const row = job("next");
+    row.notification.data.webCategory = "new_campaigns";
+    db.web_push_deliveries.findMany.mockResolvedValue([{ id: row.id }]);
+    db.web_push_deliveries.findUnique.mockResolvedValue(row);
+    db.web_push_deliveries.updateMany.mockImplementation(
+      async ({ data }: any) => {
+        Object.assign(row, data);
+        return { count: 1 };
+      },
+    );
+    db.web_push_daily_claims.findUnique.mockResolvedValue({
+      notification_id: "failed",
+      sent_at: null,
+    });
+    db.web_push_deliveries.count.mockResolvedValue(0);
+    await deliverPendingWebPushes();
+    expect(db.web_push_daily_claims.deleteMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          notification_id: "failed",
+          sent_at: null,
+        }),
+      }),
+    );
+    expect(row.status).toBe("pending");
+    expect(send).not.toHaveBeenCalled();
   });
 });

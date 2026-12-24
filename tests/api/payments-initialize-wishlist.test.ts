@@ -23,6 +23,7 @@ jest.mock("@/lib/prisma", () => ({
       findMany: jest.fn().mockResolvedValue([]),
     },
     wishlist_contributions: {
+      create: jest.fn(),
       aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }),
     },
   },
@@ -77,7 +78,7 @@ function itemRow(overrides: Record<string, unknown> = {}) {
     price: 80000,
     contributed: 52400,
     funded_at: null,
-    wishlist: { status: "active", user: verifiedOwner },
+    wishlist: { status: "active", is_public: true, user: verifiedOwner },
     ...overrides,
   };
 }
@@ -89,6 +90,7 @@ const unverifiedOwner = {
   bankName: null,
 };
 
+let clientNumber = 0;
 function makeRequest(payload: Record<string, unknown>) {
   const cloned = {
     ...payload,
@@ -96,7 +98,12 @@ function makeRequest(payload: Record<string, unknown>) {
       ? { subaccounts: [...payload.subaccounts] }
       : {}),
   };
-  return { json: jest.fn().mockResolvedValue(cloned) } as any;
+  return {
+    json: jest.fn().mockResolvedValue(cloned),
+    headers: new Headers({
+      "x-simulated-client-ip": `wishlist-test-${++clientNumber}`,
+    }),
+  } as any;
 }
 
 async function post(payload: Record<string, unknown>) {
@@ -121,6 +128,7 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (getSessionUser as jest.Mock).mockResolvedValue({ id: "giver-1" });
+    (prisma.wishlist_contributions.create as jest.Mock).mockResolvedValue({});
     (prisma.wishlist_items.findMany as jest.Mock).mockResolvedValue([]);
     (prisma.wishlist_contributions.aggregate as jest.Mock).mockResolvedValue({
       _sum: { amount: 0 },
@@ -235,7 +243,9 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
 
   it("refuses at the ₦500k collection cap for an unverified owner", async () => {
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
-      itemRow({ wishlist: { status: "active", user: unverifiedOwner } }),
+      itemRow({
+        wishlist: { status: "active", is_public: true, user: unverifiedOwner },
+      }),
     );
     (prisma.wishlist_contributions.aggregate as jest.Mock).mockResolvedValue({
       _sum: { amount: 498000 },
@@ -277,7 +287,9 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
 
   it("splits to the platform account when the owner has no payout details", async () => {
     (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
-      itemRow({ wishlist: { status: "active", user: unverifiedOwner } }),
+      itemRow({
+        wishlist: { status: "active", is_public: true, user: unverifiedOwner },
+      }),
     );
     (prisma.wishlist_contributions.aggregate as jest.Mock).mockResolvedValue({
       _sum: { amount: 0 },
@@ -300,6 +312,7 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
         itemRow({
           wishlist: {
             status: "active",
+            is_public: true,
             user: {
               ...verifiedOwner,
               flutterwaveSubAccountId: "RS_flw_existing",
@@ -370,15 +383,108 @@ describe("POST /api/payments/initialize — wishlist gifts", () => {
     }
   });
 
-  it("refuses a wishlist gift from a signed-out visitor", async () => {
+  it("initializes a guest gift without trusting a client-supplied account id", async () => {
     (getSessionUser as jest.Mock).mockResolvedValue(null);
+    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+      itemRow(),
+    );
+
+    const res = await post({
+      ...basePayload,
+      id: "spoofed-user",
+      email: "  guest@example.com  ",
+      full_name: "  Guest Giver  ",
+    });
+
+    expect(res.status).toBe(200);
+    expect(initializeTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: undefined,
+        email: "guest@example.com",
+        full_name: "Guest Giver",
+      }),
+      "paystack",
+    );
+    expect(prisma.wishlist_contributions.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        item_id: "item-9",
+        status: "pending",
+        paystack_reference: "ref_1",
+        email: "guest@example.com",
+        name: "Guest Giver",
+      }),
+    });
+    expect(
+      (prisma.wishlist_contributions.create as jest.Mock).mock.calls[0][0].data,
+    ).not.toHaveProperty("user_id");
+  });
+
+  it("accepts an anonymous guest with no name and keeps their receipt email", async () => {
+    (getSessionUser as jest.Mock).mockResolvedValue(null);
+    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+      itemRow(),
+    );
+
+    const res = await post({
+      ...basePayload,
+      full_name: "",
+      isAnonymous: true,
+    });
+
+    expect(res.status).toBe(200);
+    expect(prisma.wishlist_contributions.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        is_anonymous: true,
+        name: null,
+        email: basePayload.email,
+      }),
+    });
+  });
+
+  it.each([
+    { email: "not-an-email" },
+    { full_name: "" },
+    { full_name: "a".repeat(121) },
+    { message: "a".repeat(281) },
+    { isAnonymous: "false" },
+    { amount: 100.001 },
+  ])("rejects invalid guest fields: %j", async (invalid) => {
+    (getSessionUser as jest.Mock).mockResolvedValue(null);
+    const res = await post({ ...basePayload, ...invalid });
+    expect(res.status).toBe(400);
+    expect(initializeTransaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { is_public: false, deleted_at: null },
+    { is_public: true, deleted_at: new Date() },
+  ])("blocks guests from inaccessible wishlists: %j", async (visibility) => {
+    (getSessionUser as jest.Mock).mockResolvedValue(null);
+    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+      itemRow({
+        wishlist: { status: "active", user: verifiedOwner, ...visibility },
+      }),
+    );
+    const res = await post(basePayload);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("Wishlist not found.");
+    expect(initializeTransaction).not.toHaveBeenCalled();
+  });
+
+  it("does not release a checkout link if the pending intent cannot be saved", async () => {
+    (getSessionUser as jest.Mock).mockResolvedValue(null);
+    (prisma.wishlist_items.findUnique as jest.Mock).mockResolvedValue(
+      itemRow(),
+    );
+    (prisma.wishlist_contributions.create as jest.Mock).mockRejectedValueOnce(
+      new Error("database unavailable"),
+    );
 
     const res = await post(basePayload);
 
-    expect(res.status).toBe(401);
-    expect(res.body.code).toBe("auth_required");
-    expect(res.body.error).toBe("Sign in to give to a wishlist.");
-    expect(initializeTransaction).not.toHaveBeenCalled();
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe("intent_unavailable");
+    expect(res.body.data).toBeUndefined();
   });
 
   it("binds the gift to the session user, not the client-sent id", async () => {

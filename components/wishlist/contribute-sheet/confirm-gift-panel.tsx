@@ -4,10 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { Icons } from "@/components/layout/Icons";
 import { formatNaira } from "@/components/giving/format";
-import type {
-  ContributeFormState,
-  OverfundState,
-} from "@/lib/wishlist/contribute-helpers";
+import type { ConfirmGiftPanelProps } from "@/types/wishlist-types";
 
 import { BackToEditButton } from "./back-to-edit-button";
 import { ContributeSheetHeader } from "./contribute-sheet-header";
@@ -19,6 +16,7 @@ export function ConfirmGiftPanel({
   serviceFee,
   providerFee,
   giverName,
+  receiptEmail,
   form,
   overfund,
   busy,
@@ -27,21 +25,7 @@ export function ConfirmGiftPanel({
   onBack,
   onFallbackSwitch,
   onFallbackRetry,
-}: {
-  itemName: string;
-  amount: number;
-  serviceFee: number;
-  providerFee: number;
-  giverName: string;
-  form: ContributeFormState;
-  overfund: OverfundState;
-  busy: boolean;
-  showFallback: boolean;
-  onConfirm: () => void;
-  onBack: () => void;
-  onFallbackSwitch: (provider: "paystack" | "flutterwave") => void;
-  onFallbackRetry: () => void;
-}) {
+}: ConfirmGiftPanelProps) {
   const message = form.message.trim();
   const providerName =
     form.provider === "paystack" ? "Paystack" : "Flutterwave";
@@ -78,6 +62,14 @@ export function ConfirmGiftPanel({
           <dt className="text-ink/55">From</dt>
           <dd className="text-ink">{giverName}</dd>
         </div>
+        {receiptEmail && (
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="shrink-0 text-ink/55">Receipt email</dt>
+            <dd className="min-w-0 break-all text-right text-ink">
+              {receiptEmail}
+            </dd>
+          </div>
+        )}
         {message && (
           <div className="flex items-start justify-between gap-4">
             <dt className="shrink-0 text-ink/55">Note</dt>

@@ -85,15 +85,21 @@ export const wishlistContributionSchema = z
   .object({
     amount: z
       .number({ invalid_type_error: "Enter an amount in naira." })
+      .finite()
       .min(
         WISHLIST_CONTRIBUTION_MIN,
         `The smallest gift is ₦${WISHLIST_CONTRIBUTION_MIN}.`,
+      )
+      .refine(
+        (amount) => Math.abs(amount * 100 - Math.round(amount * 100)) < 0.00001,
+        "Enter an amount with at most two decimal places.",
       ),
-    name: z.string().trim(),
+    name: z.string().trim().max(120, "Keep your name under 120 characters."),
     email: z
       .string()
       .trim()
       .min(1, "Add your email so we can send your receipt.")
+      .max(254, "Enter a valid email.")
       .email("Enter a valid email."),
     message: z
       .string()
@@ -112,3 +118,11 @@ export const wishlistContributionSchema = z
       });
     }
   });
+
+export const wishlistGiftClaimSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[0-9a-f]{16}$/, "Enter the 16-character code from your email."),
+});

@@ -448,13 +448,15 @@ describe("ContributeSheet", () => {
     );
   });
 
-  it("asks signed-out visitors to sign in instead of taking a gift form", () => {
+  it("lets signed-out visitors give and offers sign-in with a return link", () => {
     renderSheet({ viewer: null });
 
     expect(screen.queryByLabelText("Amount in naira")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Review gift" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Review gift" })).toBeEnabled();
+    expect(screen.getByLabelText("Your name")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email for your receipt")).toBeInTheDocument();
 
-    const link = screen.getByRole("link", { name: "Sign in to give" });
+    const link = screen.getByRole("link", { name: "Sign in" });
     expect(link).toHaveAttribute(
       "href",
       expect.stringContaining("/auth/signin?redirect="),

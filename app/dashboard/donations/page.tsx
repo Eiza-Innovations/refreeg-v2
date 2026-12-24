@@ -10,6 +10,7 @@ import {
   type GivingPeriod,
 } from "@/actions/donations/giving-actions";
 import { GiftsPanel } from "@/components/giving/gifts-panel";
+import { WishlistGiftClaimCard } from "@/components/giving/wishlist-gift-claim-card";
 import { PeriodSelect } from "@/components/giving/period-select";
 import {
   GivenByCauseCard,
@@ -83,7 +84,7 @@ export default async function MyGivingPage({
   if (overview.isEmpty) {
     const saved = overview.savedCount;
     return (
-      <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center px-4 py-12">
+      <div className="flex min-h-[calc(100vh-8rem)] flex-col items-center justify-center gap-6 px-4 py-12">
         <EmptyState
           variant="page"
           icon={<Heart className="h-5 w-5" strokeWidth={1.75} />}
@@ -120,6 +121,9 @@ export default async function MyGivingPage({
             </div>
           }
         />
+        <div className="w-full max-w-xl">
+          <WishlistGiftClaimCard />
+        </div>
       </div>
     );
   }
@@ -163,9 +167,14 @@ export default async function MyGivingPage({
         <StatCards stats={overview.stats} />
       </div>
 
+      <div className="mt-6">
+        <WishlistGiftClaimCard />
+      </div>
+
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section className="lg:col-span-8" aria-labelledby="every-gift">
           <GiftsPanel
+            key={overview.headline.totalGiftCount}
             period={period}
             filter={filter}
             q={q}

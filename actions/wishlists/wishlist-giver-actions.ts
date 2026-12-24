@@ -57,7 +57,10 @@ export async function listWishlistGiftsByUsername(
     if (!owner) return [];
 
     const rows = (await prisma.wishlist_contributions.findMany({
-      where: wishlistGiftDonorFilter(owner.id, owner.email),
+      where: {
+        ...wishlistGiftDonorFilter(owner.id, owner.email),
+        is_anonymous: false,
+      },
       orderBy: { created_at: "desc" },
       select: {
         id: true,
@@ -84,7 +87,10 @@ export async function listWishlistGiftsByUsername(
 
     return rows
       .map(buildGiftEntryFromContributionRow)
-      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+      .filter(
+        (entry): entry is NonNullable<typeof entry> =>
+          entry !== null && !entry.isAnonymous,
+      );
   } catch (error) {
     console.error("Error listing wishlist gifts:", error);
     return [];

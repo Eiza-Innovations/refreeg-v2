@@ -30,7 +30,6 @@ import {
 import { useContributeForm } from "@/hooks/use-contribute-form";
 import { ContributeFormPanel } from "./contribute-sheet/contribute-form-panel";
 import { ConfirmGiftPanel } from "./contribute-sheet/confirm-gift-panel";
-import { SignInPromptPanel } from "./contribute-sheet/sign-in-prompt-panel";
 import { SplitPreviewPanel } from "./contribute-sheet/split-preview-panel";
 
 export interface ContributeSheetProps {
@@ -77,12 +76,13 @@ export function ContributeSheet({
     [item, items, amount],
   );
   const giverName = resolveGiverName(form, viewer?.name);
+  const giverEmail = (viewer?.email || form.email).trim();
 
   const { errors, validate, clearError } = useValidator({
     store: {
       amount,
       name: viewer?.name || form.name,
-      email: viewer?.email || form.email,
+      email: giverEmail,
       message: form.message,
       isAnonymous: form.isAnonymous,
     },
@@ -101,15 +101,18 @@ export function ContributeSheet({
     providerOverride?: PaymentProvider,
     confirmSplit = false,
   ) => {
-    if (busy) return;
+    if (busy || overfund.overfundBlocked || !validate()) {
+      if (!busy) setStage("form");
+      return;
+    }
     const payWith = providerOverride ?? form.provider;
     setRedirecting(true);
     try {
       const outcome = await initializePayment({
-        email: (viewer?.email || form.email).trim(),
+        email: giverEmail,
         amount,
         wishlistItemId: item.id,
-        id: viewer?.id || "",
+        id: viewer?.id,
         full_name: giverName === "Anonymous" ? "" : giverName,
         serviceFee,
         paymentProvider: payWith,
@@ -146,8 +149,8 @@ export function ContributeSheet({
       setStage("form");
       setRedirecting(false);
       setSplitQuote(null);
-      const giverEmail = (viewer?.email || form.email).trim();
-      if (giverEmail) {
+      // Guest contact details are for checkout/receipt only, not remarketing.
+      if (viewer && giverEmail) {
         rememberAbandonedGift({
           email: giverEmail,
           giverName: giverName === "Anonymous" ? "" : giverName,
@@ -164,16 +167,8 @@ export function ContributeSheet({
     onOpenChange(next);
   };
 
-  const signInHref = buildSignInHref({
-    ownerUsername,
-    slug: wishlistSlug,
-    itemId: item.id,
-    amount,
-  });
-
-  const dialogTitle = !viewer
-    ? "Sign in to give"
-    : stage === "form"
+  const dialogTitle =
+    stage === "form"
       ? `Give toward ${item.name}`
       : stage === "split"
         ? "Share your gift across items"
@@ -184,13 +179,7 @@ export function ContributeSheet({
       <ResponsiveDialogContent className="max-h-[92vh] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-none bg-transparent p-0 shadow-none sm:max-w-[452px] [&>button]:hidden">
         <DialogTitle className="sr-only">{dialogTitle}</DialogTitle>
 
-        {!viewer ? (
-          <SignInPromptPanel
-            wishlistTitle={wishlistTitle}
-            itemName={item.name}
-            signInHref={signInHref}
-          />
-        ) : stage === "form" ? (
+        {stage === "form" ? (
           <ContributeFormPanel
             wishlistTitle={wishlistTitle}
             itemName={item.name}
@@ -201,6 +190,28 @@ export function ContributeSheet({
             busy={busy}
             amountError={errors.amount}
             messageError={errors.message}
+            showName={!viewer?.name}
+            showEmail={!viewer?.email}
+            signInHref={
+              viewer
+                ? undefined
+                : buildSignInHref({
+                    ownerUsername,
+                    slug: wishlistSlug,
+                    itemId: item.id,
+                    amount,
+                  })
+            }
+            nameError={errors.name}
+            emailError={errors.email}
+            onName={(value) => {
+              setField("name", value);
+              clearError("name");
+            }}
+            onEmail={(value) => {
+              setField("email", value);
+              clearError("email");
+            }}
             showFallback={showFallback}
             onPreset={(value) => {
               setField("preset", value);
@@ -210,7 +221,10 @@ export function ContributeSheet({
               setField("other", value);
               clearError("amount");
             }}
-            onAnonymous={(checked) => setField("isAnonymous", checked)}
+            onAnonymous={(checked) => {
+              setField("isAnonymous", checked);
+              clearError("name");
+            }}
             onMessage={(value) => setField("message", value)}
             onProvider={(provider) => setField("provider", provider)}
             onReview={review}
@@ -254,6 +268,7 @@ export function ContributeSheet({
             serviceFee={serviceFee}
             providerFee={providerFee}
             giverName={giverName}
+            receiptEmail={!viewer?.email ? giverEmail : undefined}
             form={form}
             overfund={overfund}
             busy={busy}

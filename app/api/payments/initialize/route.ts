@@ -7,6 +7,8 @@ import { initializeTransaction } from "@/services/payment-provider";
 import type { PaymentProviderType, TransactionData } from "@/types";
 import { assertCauseAcceptingDonations } from "@/lib/causes/proof-milestones";
 import { assertWishlistAcceptingGifts } from "@/lib/wishlist/giving";
+import { wishlistContributionSchema } from "@/lib/schemas/wishlist.schema";
+import { createWishlistPaymentIntentCore } from "@/lib/wishlist/wishlist-payment-intent";
 import type {
   WishlistGiftQuote,
   WishlistOwnerSnapshot,
@@ -106,17 +108,6 @@ export async function POST(request: NextRequest) {
 
     const { getSessionUser } = await import("@/lib/auth/session-user");
     const sessionUser = await getSessionUser();
-    if (data.wishlistItemId && !sessionUser) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Sign in to give to a wishlist.",
-          code: "auth_required",
-        },
-        { status: 401 },
-      );
-    }
-
     // Always bind attribution to the authenticated session (or omit for guests).
     data.id = sessionUser?.id;
 
@@ -126,6 +117,33 @@ export async function POST(request: NextRequest) {
         { error: `Minimum donation amount is ₦${MIN_DONATION_AMOUNT}` },
         { status: 400 },
       );
+    }
+
+    if (hasWishlistItemId) {
+      if (data.plan) {
+        return NextResponse.json(
+          { error: "Wishlist gifts are one-time payments." },
+          { status: 400 },
+        );
+      }
+      const gift = wishlistContributionSchema.safeParse({
+        amount: numAmount,
+        name: data.full_name ?? "",
+        email: sessionUser?.email || data.email,
+        message: data.message ?? "",
+        isAnonymous: data.isAnonymous ?? false,
+      });
+      if (!gift.success) {
+        return NextResponse.json(
+          { error: gift.error.issues[0].message },
+          { status: 400 },
+        );
+      }
+      data.full_name = gift.data.isAnonymous ? "" : gift.data.name;
+      data.email = gift.data.email;
+      data.message = gift.data.message ?? "";
+      data.isAnonymous = gift.data.isAnonymous;
+      delete data.causeId;
     }
 
     const parsedTip = data.wishlistItemId ? 0 : Number(data.tipAmount ?? 0);
@@ -145,6 +163,7 @@ export async function POST(request: NextRequest) {
         const snapshot = await assertWishlistAcceptingGifts(
           data.wishlistItemId!,
           numAmount,
+          sessionUser?.id ?? null,
         );
         wishlistOwner = snapshot.owner;
         wishlistQuote = snapshot.quote;
@@ -304,9 +323,11 @@ export async function POST(request: NextRequest) {
                   null),
           }
         : undefined;
-      import("@/lib/wishlist/contributions")
-        .then(({ createWishlistPaymentIntent }) =>
-          createWishlistPaymentIntent(response.reference, {
+      // Never expose checkout until the guest's attribution and quote are durable.
+      try {
+        await createWishlistPaymentIntentCore(
+          response.reference,
+          {
             itemId: data.wishlistItemId!,
             userId: data.id || null,
             amount: numAmount,
@@ -316,11 +337,21 @@ export async function POST(request: NextRequest) {
             message: data.message || "",
             paymentProvider: recordedProvider,
             ...(quoteSnapshot ? { quote: quoteSnapshot } : {}),
-          }),
-        )
-        .catch((intentError) => {
-          console.error("Wishlist payment intent not recorded:", intentError);
-        });
+          },
+          { throwOnError: true },
+        );
+      } catch (intentError) {
+        console.error("Wishlist payment intent not recorded:", intentError);
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Could not prepare your gift. Please try again.",
+            code: "intent_unavailable",
+            fallbackAvailable: false,
+          },
+          { status: 503 },
+        );
+      }
     }
 
     return NextResponse.json({

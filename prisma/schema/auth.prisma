@@ -100,6 +100,7 @@ model User {
   webPushSubscriptions    web_push_subscriptions[]
   webPushPreferences      web_push_preferences?
   webPushDailyClaims      web_push_daily_claims[]
+  webPushRegistrationLimit web_push_registration_limits?
   user_saved_cards        user_saved_cards[]
   submittedContentReports content_reports[]  @relation("ContentReportsSubmitted")
   reportedContentReports  content_reports[]  @relation("ContentReportsAgainst")
