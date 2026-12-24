@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma";
 import {
   assertWishlistAcceptingGifts,
   UNVERIFIED_WISHLIST_CAP,
+  wishlistGiftDonorFilter,
 } from "@/lib/wishlist/giving";
 import type { WishlistOwnerSnapshot } from "@/types/wishlist-types";
 
@@ -202,6 +203,15 @@ describe("assertWishlistAcceptingGifts (checkout guards)", () => {
         status: "completed",
         item: { wishlist: { user_id: "owner-1" } },
       },
+    });
+  });
+});
+
+describe("wishlistGiftDonorFilter", () => {
+  it("never associates a guest receipt email with a registered donor", () => {
+    expect(wishlistGiftDonorFilter("account-1", "guest@example.com")).toEqual({
+      status: "completed",
+      user_id: "account-1",
     });
   });
 });

@@ -1,3 +1,14 @@
+async function matchesPushOwner(recipient) {
+  if (typeof recipient !== "string" || !recipient) return false;
+  try {
+    const cache = await caches.open("refreeg-push-account-v1");
+    const owner = await cache.match("/__refreeg_push_owner__");
+    return Boolean(owner && (await owner.text()) === recipient);
+  } catch {
+    return false;
+  }
+}
+
 self.addEventListener("push", (event) => {
   if (!event.data) return;
   event.waitUntil(
@@ -8,13 +19,14 @@ self.addEventListener("push", (event) => {
       } catch {
         return;
       }
+      if (!(await matchesPushOwner(data.recipient))) return;
       if (typeof data.title !== "string" || typeof data.body !== "string")
         return;
       await self.registration.showNotification(data.title, {
         body: data.body,
         icon: "/icons/push-192.png",
         tag: typeof data.tag === "string" ? data.tag : undefined,
-        data: { url: data.url },
+        data: { url: data.url, recipient: data.recipient },
       });
     })(),
   );
@@ -24,6 +36,7 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(
     (async () => {
+      if (!(await matchesPushOwner(event.notification.data?.recipient))) return;
       let target = new URL("/dashboard", self.location.origin);
       try {
         const url = new URL(

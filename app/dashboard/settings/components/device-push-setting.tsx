@@ -93,7 +93,8 @@ export function DevicePushSetting({ userId }: { userId?: string }) {
     onError: (_error, _enabled, context) =>
       setState((prev) => ({
         ...prev,
-        enabled: context?.previous ?? prev.enabled,
+        enabled:
+          ownsSubscription(userId) && (context?.previous ?? prev.enabled),
       })),
     onSettled: () => {
       busy.current = false;

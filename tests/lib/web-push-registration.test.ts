@@ -108,4 +108,12 @@ describe("push registration lifecycle", () => {
     expect(subscription).toBeNull();
     expect(ownsSubscription("user-1")).toBe(false);
   });
+  it("does not claim successful disable when local unsubscribe and server ownership both fail", async () => {
+    subscription = makeSubscription();
+    (subscription.unsubscribe as jest.Mock).mockResolvedValue(false);
+    localStorage.setItem("refreeg.push.owner", "user-1");
+    (global.fetch as jest.Mock).mockResolvedValueOnce(response(409));
+    await expect(disablePush()).rejects.toThrow("Could not disable");
+    expect(ownsSubscription("user-1")).toBe(false);
+  });
 });

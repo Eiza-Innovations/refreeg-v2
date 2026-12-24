@@ -1,5 +1,21 @@
 const API = "/api/push/subscriptions";
 const OWNER_KEY = "refreeg.push.owner";
+const OWNER_CACHE = "refreeg-push-account-v1";
+const OWNER_PATH = "/__refreeg_push_owner__";
+
+// Service workers cannot read localStorage. This cache entry is local only,
+// never fetched over the network, and is removed before subscription cleanup.
+async function markWorkerOwner(userId: string | null) {
+  if (typeof caches === "undefined") return;
+  const cache = await caches.open(OWNER_CACHE);
+  if (userId) await cache.put(OWNER_PATH, new Response(userId));
+  else await cache.delete(OWNER_PATH);
+  if (!userId && "serviceWorker" in navigator) {
+    const registration = await navigator.serviceWorker.getRegistration("/");
+    const notifications = await registration?.getNotifications?.();
+    notifications?.forEach((notification) => notification.close());
+  }
+}
 const SYNC_INTERVAL_MS = 5 * 60_000;
 
 let inFlight: Promise<unknown> | null = null;
@@ -122,10 +138,15 @@ async function saveSubscription(
       expectedUserId: userId,
     }).catch(() => null);
     if (response?.ok) {
+      await markWorkerOwner(userId);
       localStorage.setItem(OWNER_KEY, userId);
       lastSync = { userId, endpoint: subscription.endpoint, at: Date.now() };
       return;
     }
+    if (response?.status === 429)
+      throw new Error(
+        "Browser registration limit reached. Remove an existing browser or try again later.",
+      );
     if (response && response.status < 500) {
       throw new Error(
         "Could not register browser notifications. Sign in again and retry.",
@@ -139,6 +160,11 @@ async function saveSubscription(
 }
 
 async function removeSubscription(subscription: PushSubscription) {
+  await markWorkerOwner(null).catch(() => {});
+  // Reject automatic re-registration after an explicit disable/account change,
+  // even if the remote cleanup fails.
+  localStorage.removeItem(OWNER_KEY);
+  lastSync = null;
   // Either local unsubscribe or server deletion makes this subscription ineffective.
   let localRemoved = false;
   try {
@@ -230,6 +256,10 @@ export function enablePush(
         oldKey.byteLength === key.byteLength;
       if (!ownsSubscription(userId) || !matches) {
         await removeSubscription(old);
+        if (await config.registration.pushManager.getSubscription())
+          throw new Error(
+            "Could not remove this browser's previous subscription. Please try again.",
+          );
         subscription = null;
       }
     }
@@ -261,6 +291,7 @@ export function enablePush(
 
 export function disablePush() {
   return exclusive(async () => {
+    await markWorkerOwner(null).catch(() => {});
     const subscription = await getSubscription();
     if (subscription) await removeSubscription(subscription);
     else if (typeof window !== "undefined") {
@@ -275,7 +306,10 @@ export function syncPush(userId: string | null) {
   if (inFlight && userId && ownsSubscription(userId)) return Promise.resolve();
   return exclusive(async () => {
     const subscription = await getSubscription();
-    if (!subscription) return;
+    if (!subscription) {
+      await markWorkerOwner(null).catch(() => {});
+      return;
+    }
     if (
       !userId ||
       !ownsSubscription(userId) ||

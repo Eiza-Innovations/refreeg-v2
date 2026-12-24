@@ -16,7 +16,22 @@ import {
 import type { WebPushCategory } from "@/types/web-push-types";
 import type { WebPushDeliveryStatus } from "@prisma/client";
 
-const BATCH_SIZE = 25;
+function boundedInt(value: string | undefined, fallback: number, max: number) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= max
+    ? parsed
+    : fallback;
+}
+const BATCH_SIZE = boundedInt(
+  process.env.WEB_PUSH_DELIVERY_BATCH_SIZE,
+  100,
+  500,
+);
+const CONCURRENCY = boundedInt(
+  process.env.WEB_PUSH_DELIVERY_CONCURRENCY,
+  10,
+  25,
+);
 const LEASE_MS = 60_000;
 
 export function pushConfigured() {
@@ -101,6 +116,10 @@ async function deliver(id: string) {
     await finish(id, lease, "pending", "Quiet hours", quietEnd);
     return;
   }
+  if (!isPushEndpoint(subscription.endpoint)) {
+    await finish(id, lease, "failed", "Invalid push endpoint");
+    return;
+  }
   if (category === "new_campaigns") {
     const day = lagosDay(now);
     await prisma.web_push_daily_claims.createMany({
@@ -117,13 +136,41 @@ async function deliver(id: string) {
       where: { user_id_day: { user_id: notification.user_id, day } },
     });
     if (daily?.notification_id !== notification.id) {
-      await finish(id, lease, "cancelled", "Daily campaign limit reached");
+      if (daily) {
+        const sent = await prisma.web_push_deliveries.count({
+          where: { notification_id: daily.notification_id, status: "sent" },
+        });
+        if (daily.sent_at || sent) {
+          await finish(id, lease, "cancelled", "Daily campaign limit reached");
+          return;
+        }
+        const active = await prisma.web_push_deliveries.count({
+          where: {
+            notification_id: daily.notification_id,
+            status: { in: ["pending", "sent"] },
+          },
+        });
+        if (!active)
+          await prisma.web_push_daily_claims.deleteMany({
+            where: {
+              user_id: notification.user_id,
+              day,
+              notification_id: daily.notification_id,
+              sent_at: null,
+            },
+          });
+      }
+      // Do not consume the day's quota until a notification actually succeeds.
+      // A pending reservation may still succeed, so defer rather than cancel.
+      await finish(
+        id,
+        lease,
+        "pending",
+        "Daily campaign reservation",
+        new Date(now.getTime() + 60_000),
+      );
       return;
     }
-  }
-  if (!isPushEndpoint(subscription.endpoint)) {
-    await finish(id, lease, "failed", "Invalid push endpoint");
-    return;
   }
   const attempted = await prisma.web_push_deliveries.updateMany({
     where: {
@@ -142,10 +189,17 @@ async function deliver(id: string) {
         keys: { p256dh: subscription.p256dh, auth: subscription.auth },
       },
       JSON.stringify({
-        title: notification.title.slice(0, 120),
-        body: notification.message.slice(0, 500),
+        title:
+          category === "campaign_funding" || category === "wishlist_activity"
+            ? "RefreeG activity"
+            : notification.title.slice(0, 120),
+        body:
+          category === "campaign_funding" || category === "wishlist_activity"
+            ? "Open RefreeG to view your latest activity."
+            : notification.message.slice(0, 500),
         url: toSafeNotificationPath(data?.url) ?? "/dashboard",
         tag: notification.id,
+        recipient: notification.user_id,
       }),
       {
         TTL: Math.max(
@@ -164,6 +218,15 @@ async function deliver(id: string) {
         },
       },
     );
+    if (category === "new_campaigns")
+      await prisma.web_push_daily_claims.updateMany({
+        where: {
+          user_id: notification.user_id,
+          day: lagosDay(now),
+          notification_id: notification.id,
+        },
+        data: { sent_at: new Date() },
+      });
     await finish(id, lease, "sent");
   } catch (error) {
     const status = (error as { statusCode?: number }).statusCode;
@@ -209,8 +272,10 @@ export async function deliverPendingWebPushes() {
     orderBy: { next_attempt_at: "asc" },
     take: BATCH_SIZE,
   });
-  for (let i = 0; i < rows.length; i += 5) {
-    await Promise.allSettled(rows.slice(i, i + 5).map((r) => deliver(r.id)));
+  for (let i = 0; i < rows.length; i += CONCURRENCY) {
+    await Promise.allSettled(
+      rows.slice(i, i + CONCURRENCY).map((r) => deliver(r.id)),
+    );
   }
 }
 
@@ -265,6 +330,28 @@ export async function cleanupWebPushDeliveries(now = new Date()) {
   const deletedClaims = claims.length
     ? await prisma.web_push_daily_claims.deleteMany({ where: { OR: claims } })
     : { count: 0 };
+  const retention = Number(process.env.WEB_PUSH_READ_INBOX_RETENTION_DAYS);
+  if (Number.isInteger(retention) && retention >= 30 && retention <= 3650) {
+    const oldRead = await prisma.notifications.findMany({
+      where: {
+        is_read: true,
+        dedupe_key: { not: null },
+        created_at: { lt: new Date(now.getTime() - retention * 86400000) },
+        web_deliveries: { none: { status: "pending" } },
+      },
+      select: { id: true },
+      take: 500,
+      orderBy: { created_at: "asc" },
+    });
+    if (oldRead.length)
+      await prisma.notifications.deleteMany({
+        where: {
+          id: { in: oldRead.map((row) => row.id) },
+          is_read: true,
+          web_deliveries: { none: { status: "pending" } },
+        },
+      });
+  }
   return {
     expiredPending: expiredResult.count,
     deletedTerminal: deletedResult.count,

@@ -177,15 +177,25 @@ async function enqueuePage(
   if (!created.length) return;
   const subscriptions = await tx.web_push_subscriptions.findMany({
     where: { user_id: { in: created.map((n) => n.user_id) } },
-    select: { id: true, user_id: true },
+    select: {
+      id: true,
+      user_id: true,
+      user: { select: { webPushPreferences: true } },
+    },
   });
   const byUser = new Map(created.map((n) => [n.user_id, n.id]));
   if (!subscriptions.length) return;
   await tx.web_push_deliveries.createMany({
-    data: subscriptions.map((s) => ({
-      subscription_id: s.id,
-      notification_id: byUser.get(s.user_id)!,
-    })),
+    data: subscriptions
+      .filter((s) => {
+        const category =
+          ownerId && ownerId !== s.user_id ? "campaign_updates" : msg.category;
+        return s.user.webPushPreferences?.[category] ?? true;
+      })
+      .map((s) => ({
+        subscription_id: s.id,
+        notification_id: byUser.get(s.user_id)!,
+      })),
     skipDuplicates: true,
   });
 }
@@ -317,7 +327,11 @@ async function fanout(tx: Prisma.TransactionClient, event: web_push_events) {
 export async function processWebEvents() {
   const now = new Date();
   const events = await prisma.web_push_events.findMany({
-    where: { processed_at: null, next_attempt_at: { lte: now } },
+    where: {
+      kind: { not: "legacy_follower_email" },
+      processed_at: null,
+      next_attempt_at: { lte: now },
+    },
     orderBy: [{ next_attempt_at: "asc" }, { key: "asc" }],
     take: 20,
   });

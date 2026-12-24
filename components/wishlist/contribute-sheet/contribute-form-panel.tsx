@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { P } from "@/components/marketing/Typography";
 import { Button } from "@/components/ui/button";
 import { ProviderPicker } from "@/components/giving/provider-picker";
 import { WISHLIST_CONTRIBUTION_MIN } from "@/lib/schemas/wishlist.schema";
@@ -8,14 +10,11 @@ import {
   calculateServiceFee,
   calculateProviderFee,
 } from "@/lib/payments/fee-breakdown";
-import type {
-  ContributeFormState,
-  OverfundState,
-  PaymentProvider,
-} from "@/lib/wishlist/contribute-helpers";
+import type { ContributeFormPanelProps } from "@/types/wishlist-types";
 
 import { AmountPicker } from "./amount-picker";
 import { AnonymousToggle, GiftMessageField } from "./gift-fields";
+import { GiftContactFields } from "./gift-contact-fields";
 import { ContributeSheetHeader } from "./contribute-sheet-header";
 import { PaystackFallbackCard } from "./paystack-fallback-card";
 
@@ -29,6 +28,13 @@ export function ContributeFormPanel({
   busy,
   amountError,
   messageError,
+  showName,
+  showEmail,
+  signInHref,
+  nameError,
+  emailError,
+  onName,
+  onEmail,
   showFallback,
   onPreset,
   onOther,
@@ -38,26 +44,7 @@ export function ContributeFormPanel({
   onReview,
   onFallbackSwitch,
   onFallbackRetry,
-}: {
-  wishlistTitle: string;
-  itemName: string;
-  amount: number;
-  form: ContributeFormState;
-  overfund: OverfundState;
-  remaining: number;
-  busy: boolean;
-  amountError?: string;
-  messageError?: string;
-  showFallback: boolean;
-  onPreset: (value: number | "other") => void;
-  onOther: (value: string) => void;
-  onAnonymous: (checked: boolean) => void;
-  onMessage: (value: string) => void;
-  onProvider: (provider: PaymentProvider) => void;
-  onReview: () => void;
-  onFallbackSwitch: (provider: "paystack" | "flutterwave") => void;
-  onFallbackRetry: () => void;
-}) {
+}: ContributeFormPanelProps) {
   const { splitNotice } = overfund;
   const itemAlreadyFunded = remaining <= 0;
 
@@ -84,6 +71,30 @@ export function ContributeFormPanel({
       />
 
       <AnonymousToggle checked={form.isAnonymous} onChange={onAnonymous} />
+
+      <GiftContactFields
+        form={form}
+        showName={showName && !form.isAnonymous}
+        showEmail={showEmail}
+        nameError={nameError}
+        emailError={emailError}
+        disabled={busy}
+        onName={onName}
+        onEmail={onEmail}
+      />
+
+      {signInHref && (
+        <P className="mt-3 text-ink/70">
+          Already have an account?{" "}
+          <Link
+            href={signInHref}
+            className="font-semibold text-blue-accent underline"
+          >
+            Sign in
+          </Link>{" "}
+          or claim this gift later from My giving.
+        </P>
+      )}
 
       <GiftMessageField
         value={form.message}
