@@ -364,3 +364,20 @@ export interface WishlistGiftContributionRow extends WishlistContributionRow {
     };
   } | null;
 }
+
+export interface GiftContactFieldsProps {
+  form: { name: string; email: string };
+  showName: boolean;
+  showEmail: boolean;
+  nameError?: string;
+  emailError?: string;
+  disabled: boolean;
+  onName: (value: string) => void;
+  onEmail: (value: string) => void;
+}
+
+export type WishlistGiftClaimRequestResult =
+  { success: true } | { success: false; error: string };
+
+export type WishlistGiftClaimResult =
+  { success: true; count: number } | { success: false; error: string };

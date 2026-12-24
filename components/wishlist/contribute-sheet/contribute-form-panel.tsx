@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { P } from "@/components/marketing/Typography";
 import { Button } from "@/components/ui/button";
 import { ProviderPicker } from "@/components/giving/provider-picker";
 import { WISHLIST_CONTRIBUTION_MIN } from "@/lib/schemas/wishlist.schema";
@@ -16,6 +18,7 @@ import type {
 
 import { AmountPicker } from "./amount-picker";
 import { AnonymousToggle, GiftMessageField } from "./gift-fields";
+import { GiftContactFields } from "./gift-contact-fields";
 import { ContributeSheetHeader } from "./contribute-sheet-header";
 import { PaystackFallbackCard } from "./paystack-fallback-card";
 
@@ -29,6 +32,13 @@ export function ContributeFormPanel({
   busy,
   amountError,
   messageError,
+  showName,
+  showEmail,
+  signInHref,
+  nameError,
+  emailError,
+  onName,
+  onEmail,
   showFallback,
   onPreset,
   onOther,
@@ -48,6 +58,13 @@ export function ContributeFormPanel({
   busy: boolean;
   amountError?: string;
   messageError?: string;
+  showName: boolean;
+  showEmail: boolean;
+  signInHref?: string;
+  nameError?: string;
+  emailError?: string;
+  onName: (value: string) => void;
+  onEmail: (value: string) => void;
   showFallback: boolean;
   onPreset: (value: number | "other") => void;
   onOther: (value: string) => void;
@@ -84,6 +101,30 @@ export function ContributeFormPanel({
       />
 
       <AnonymousToggle checked={form.isAnonymous} onChange={onAnonymous} />
+
+      <GiftContactFields
+        form={form}
+        showName={showName && !form.isAnonymous}
+        showEmail={showEmail}
+        nameError={nameError}
+        emailError={emailError}
+        disabled={busy}
+        onName={onName}
+        onEmail={onEmail}
+      />
+
+      {signInHref && (
+        <P className="mt-3 text-ink/70">
+          Already have an account?{" "}
+          <Link
+            href={signInHref}
+            className="font-semibold text-blue-accent underline"
+          >
+            Sign in
+          </Link>{" "}
+          or claim this gift later from My giving.
+        </P>
+      )}
 
       <GiftMessageField
         value={form.message}

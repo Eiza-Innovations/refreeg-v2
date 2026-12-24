@@ -19,6 +19,7 @@ export function ConfirmGiftPanel({
   serviceFee,
   providerFee,
   giverName,
+  receiptEmail,
   form,
   overfund,
   busy,
@@ -33,6 +34,7 @@ export function ConfirmGiftPanel({
   serviceFee: number;
   providerFee: number;
   giverName: string;
+  receiptEmail?: string;
   form: ContributeFormState;
   overfund: OverfundState;
   busy: boolean;
@@ -78,6 +80,14 @@ export function ConfirmGiftPanel({
           <dt className="text-ink/55">From</dt>
           <dd className="text-ink">{giverName}</dd>
         </div>
+        {receiptEmail && (
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="shrink-0 text-ink/55">Receipt email</dt>
+            <dd className="min-w-0 break-all text-right text-ink">
+              {receiptEmail}
+            </dd>
+          </div>
+        )}
         {message && (
           <div className="flex items-start justify-between gap-4">
             <dt className="shrink-0 text-ink/55">Note</dt>

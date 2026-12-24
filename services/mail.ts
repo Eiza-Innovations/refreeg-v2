@@ -65,6 +65,7 @@ const SENDER_BY_TEMPLATE: Partial<Record<string, SenderKey>> = {
   "wishlist-contribution-received": "noreply",
   "wishlist-item-funded": "noreply",
   "wishlist-gift-receipt": "noreply",
+  "wishlist-gift-claim": "noreply",
   "welcome-email": "hello",
   announcement: "announcements",
   "organization-invitation": "hello",
@@ -159,6 +160,19 @@ export async function sendOtpEmail(
       currentYear,
     },
     timeoutMs: options.timeoutMs,
+  });
+}
+
+export async function sendWishlistGiftClaimEmail(context: {
+  email: string;
+  code: string;
+}) {
+  return sendMail({
+    to: context.email,
+    subject: "Confirm your guest wishlist gifts",
+    templateName: "wishlist-gift-claim",
+    context: { code: context.code },
+    text: `Your RefreeG guest gift claim code is ${context.code}. It expires in 10 minutes. Enter it in My giving. Ignore this email if you did not request it.`,
   });
 }
 

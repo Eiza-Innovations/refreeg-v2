@@ -20,6 +20,7 @@ export class WishlistGiftBlockedError extends Error {}
 export async function assertWishlistAcceptingGifts(
   wishlistItemId: string,
   amount: number,
+  viewerId?: string | null,
 ): Promise<{
   owner: WishlistOwnerSnapshot;
   remaining: number;
@@ -45,6 +46,8 @@ export async function assertWishlistAcceptingGifts(
       wishlist: {
         select: {
           status: true,
+          is_public: true,
+          deleted_at: true,
           user: {
             select: {
               id: true,
@@ -68,6 +71,15 @@ export async function assertWishlistAcceptingGifts(
     throw new WishlistGiftBlockedError(
       "This wishlist item is no longer listed.",
     );
+  }
+
+  if (
+    item.wishlist.deleted_at ||
+    (viewerId !== undefined &&
+      !item.wishlist.is_public &&
+      viewerId !== item.wishlist.user.id)
+  ) {
+    throw new WishlistGiftBlockedError("Wishlist not found.");
   }
 
   if (item.wishlist.status !== "active") {
@@ -240,20 +252,8 @@ export async function assertWishlistAcceptingGifts(
 
 export function wishlistGiftDonorFilter(
   userId: string,
-  email: string | null | undefined,
+  _email: string | null | undefined,
 ): Prisma.wishlist_contributionsWhereInput {
-  const byUser: Prisma.wishlist_contributionsWhereInput = { user_id: userId };
-  const trimmedEmail = email?.trim();
-
-  return {
-    status: "completed",
-    ...(trimmedEmail
-      ? {
-          OR: [
-            byUser,
-            { email: { equals: trimmedEmail, mode: "insensitive" } },
-          ],
-        }
-      : byUser),
-  };
+  // Checkout email is a receipt address, not proof of account ownership.
+  return { status: "completed", user_id: userId };
 }
