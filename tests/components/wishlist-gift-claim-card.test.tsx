@@ -55,10 +55,7 @@ it("requests email confirmation and refreshes giving history only after a succes
     screen.getByRole("button", { name: "Confirm and claim gifts" }),
   );
   await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1));
-  expect(mockClaim).toHaveBeenCalledWith(
-    { code: "0123456789abcdef" },
-    expect.anything(),
-  );
+  expect(mockClaim).toHaveBeenCalledWith({ code: "0123456789abcdef" });
   expect(
     screen.getByText("2 guest gifts added to your giving history."),
   ).toBeInTheDocument();
