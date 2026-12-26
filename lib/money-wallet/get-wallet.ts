@@ -40,9 +40,7 @@ export async function getWalletSummary(userId: string): Promise<WalletSummary> {
   const sent = wallet?.withdrawals[0];
 
   return {
-    sending: sent
-      ? { ...sent, netKobo: Number(sent.netKobo), accountName: null }
-      : null,
+    sending: sent ? { ...sent, netKobo: Number(sent.netKobo) } : null,
     availableKobo: Number(wallet?.availableKobo ?? 0),
     pendingKobo: Number(wallet?.pendingKobo ?? 0),
     movements: (wallet?.entries ?? []).map((entry) => ({

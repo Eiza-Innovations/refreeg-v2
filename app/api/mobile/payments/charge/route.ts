@@ -353,6 +353,7 @@ export async function POST(request: NextRequest) {
       return apiError("Unsupported payment channel", 400);
     }
 
+    const toWallet = !isCardSetup && settlesToWallet(data.causeId);
     const metadata = {
       fee_policy: "independent-v1",
       is_international: isInternational,
@@ -366,9 +367,7 @@ export async function POST(request: NextRequest) {
       channel,
       ...(authUser ? { user_id: authUser.id } : {}),
       ...(isCardSetup ? { purpose: "card_setup" } : {}),
-      ...(!isCardSetup && settlesToWallet(data.causeId)
-        ? { settlement: "wallet" }
-        : {}),
+      ...(toWallet ? { settlement: "wallet" } : {}),
     };
 
     const chargePayload: Record<string, any> = {
@@ -377,12 +376,7 @@ export async function POST(request: NextRequest) {
       metadata,
     };
 
-    if (
-      !isCardSetup &&
-      causeSubAccountCode &&
-      breakdown &&
-      !settlesToWallet(data.causeId)
-    ) {
+    if (!isCardSetup && causeSubAccountCode && breakdown && !toWallet) {
       chargePayload.subaccount = causeSubAccountCode;
       chargePayload.bearer = "subaccount";
       chargePayload.transaction_charge = Math.round(

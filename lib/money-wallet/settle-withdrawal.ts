@@ -1,11 +1,18 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { alertWallet } from "@/lib/money-wallet/alert";
-import { applyWalletEntry } from "@/lib/money-wallet/post-entry";
+import { applyWalletEntries } from "@/lib/money-wallet/post-entry";
 import Paystack from "@/services/paystack";
 
 /** A transfer Paystack never received still has no record after this long. */
 const NEVER_SENT_AFTER_MS = 10 * 60_000;
+
+const findForLedger = (tx: Prisma.TransactionClient, reference: string) =>
+  tx.withdrawal.findUniqueOrThrow({
+    where: { reference },
+    select: { walletId: true, amountKobo: true, bankName: true },
+  });
 
 /**
  * Applies Paystack's final word on a transfer. A failed or reversed one returns
@@ -37,19 +44,21 @@ export async function settleWithdrawal(
     });
     if (changed.count === 0 || status === "success") return;
 
-    const withdrawal = await tx.withdrawal.findUniqueOrThrow({
-      where: { reference },
-      select: { walletId: true, amountKobo: true, bankName: true },
-    });
+    const withdrawal = await findForLedger(tx, reference);
     const earlier = await tx.moneyWalletEntry.count({
-      where: { key: { startsWith: `reversal:${reference}` } },
+      where: {
+        walletId: withdrawal.walletId,
+        key: { startsWith: `reversal:${reference}` },
+      },
     });
-    await applyWalletEntry(tx, withdrawal.walletId, {
-      type: "reversal",
-      amountKobo: withdrawal.amountKobo,
-      key: `reversal:${reference}${earlier ? `:${earlier}` : ""}`,
-      title: `Returned · transfer to ${withdrawal.bankName} failed`,
-    });
+    await applyWalletEntries(tx, withdrawal.walletId, [
+      {
+        type: "reversal",
+        amountKobo: withdrawal.amountKobo,
+        key: `reversal:${reference}${earlier ? `:${earlier}` : ""}`,
+        title: `Returned · transfer to ${withdrawal.bankName} failed`,
+      },
+    ]);
   });
 }
 
@@ -68,16 +77,15 @@ async function redebitSentTransfer(reference: string) {
     });
     if (changed.count === 0) return false;
 
-    const withdrawal = await tx.withdrawal.findUniqueOrThrow({
-      where: { reference },
-      select: { walletId: true, amountKobo: true, bankName: true },
-    });
-    await applyWalletEntry(tx, withdrawal.walletId, {
-      type: "clawback",
-      amountKobo: withdrawal.amountKobo,
-      key: `redebit:${reference}`,
-      title: `Transfer to ${withdrawal.bankName} went through after all`,
-    });
+    const withdrawal = await findForLedger(tx, reference);
+    await applyWalletEntries(tx, withdrawal.walletId, [
+      {
+        type: "clawback",
+        amountKobo: withdrawal.amountKobo,
+        key: `redebit:${reference}`,
+        title: `Transfer to ${withdrawal.bankName} went through after all`,
+      },
+    ]);
     return true;
   });
 

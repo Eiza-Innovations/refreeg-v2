@@ -10,3 +10,5 @@ export const withdrawalSchema = z.object({
     .trim()
     .regex(/^\d{6}$/, "Enter the 6-digit code"),
 });
+
+export type WithdrawalInput = z.infer<typeof withdrawalSchema>;

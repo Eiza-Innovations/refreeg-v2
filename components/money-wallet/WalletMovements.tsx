@@ -1,8 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, RotateCcw, Wallet } from "lucide-react";
-import { P, Span, Strong } from "@/components/marketing/Typography";
+import {
+  ArrowDown,
+  ArrowUp,
+  RotateCcw,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import { Heading, P, Span } from "@/components/marketing/Typography";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -15,7 +21,7 @@ import type {
   WalletMovementsProps,
 } from "@/types/money-wallet-types";
 
-const icons = {
+const icons: Record<WalletMovement["type"], LucideIcon> = {
   donation: ArrowUp,
   release: ArrowUp,
   withdrawal: ArrowDown,
@@ -36,7 +42,7 @@ export function WalletMovements({ movements }: WalletMovementsProps) {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Strong>Every movement</Strong>
+        <Heading size="panel">Every movement</Heading>
         <div className="flex gap-2">
           {movementFilterOptions.map((option) => (
             <Button

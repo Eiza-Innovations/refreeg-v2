@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Landmark } from "lucide-react";
 import { P, Span, Strong } from "@/components/marketing/Typography";
 import { Card } from "@/components/ui/card";
+import { accountLabel } from "@/lib/money-wallet/amounts";
 import type { PayoutAccountCardProps } from "@/types/money-wallet-types";
 
 export function PayoutAccountCard({ account }: PayoutAccountCardProps) {
@@ -20,7 +21,7 @@ export function PayoutAccountCard({ account }: PayoutAccountCardProps) {
           </div>
           <div>
             <P className="text-sm font-medium text-ink">
-              {account.bankName} · {account.last4}
+              {accountLabel(account.bankName, account.last4)}
             </P>
             <Span className="text-xs text-ink/60">Withdrawals only</Span>
           </div>

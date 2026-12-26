@@ -23,6 +23,7 @@ model MoneyWallet {
   entries       MoneyWalletEntry[]
   withdrawals   Withdrawal[]
 
+  @@index([updatedAt], map: "idx_money_wallets_updated")
   @@map("money_wallets")
 }
 
@@ -64,5 +65,6 @@ model Withdrawal {
   wallet     MoneyWallet      @relation(fields: [walletId], references: [id], onDelete: Restrict)
 
   @@index([walletId, status, createdAt], map: "idx_withdrawals_wallet_status_created")
+  @@index([status, createdAt], map: "idx_withdrawals_status_created")
   @@map("withdrawals")
 }

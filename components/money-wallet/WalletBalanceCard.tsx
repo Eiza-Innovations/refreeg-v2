@@ -1,9 +1,10 @@
 import { Download } from "lucide-react";
 import { Heading, P, Span } from "@/components/marketing/Typography";
+import { WalletRow } from "@/components/money-wallet/WalletRow";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Eyebrow } from "@/components/ui/eyebrow";
-import { formatKobo } from "@/lib/money-wallet/amounts";
+import { accountLabel, formatKobo } from "@/lib/money-wallet/amounts";
 import type { WalletBalanceCardProps } from "@/types/money-wallet-types";
 
 export function WalletBalanceCard({
@@ -31,20 +32,23 @@ export function WalletBalanceCard({
         )}
         {sending && (
           <P className="text-xs text-ink-foreground/60">
-            {formatKobo(sending.netKobo)} on its way to {sending.bankName} ·{" "}
-            {sending.last4}
+            {formatKobo(sending.netKobo)} on its way to{" "}
+            {accountLabel(sending.bankName, sending.last4)}. Bank transfers
+            usually arrive within minutes.
           </P>
         )}
       </div>
       <div className="space-y-2 text-sm">
-        <P className="flex justify-between">
-          <Span className="text-ink-foreground/60">Settling</Span>
-          <Span className="text-gold">{formatKobo(pendingKobo)}</Span>
-        </P>
-        <P className="flex justify-between">
-          <Span className="text-ink-foreground/60">Free to withdraw</Span>
-          <Span className="text-lime">{formatKobo(free)}</Span>
-        </P>
+        <WalletRow
+          label={<Span className="text-ink-foreground/60">Settling</Span>}
+          value={<Span className="text-gold">{formatKobo(pendingKobo)}</Span>}
+        />
+        <WalletRow
+          label={
+            <Span className="text-ink-foreground/60">Free to withdraw</Span>
+          }
+          value={<Span className="text-lime">{formatKobo(free)}</Span>}
+        />
         <div className="flex h-1 overflow-hidden rounded-full bg-ink-foreground/10">
           <div className="bg-gold" style={{ width: `${pendingShare}%` }} />
           {total > 0 && <div className="flex-1 bg-lime" />}

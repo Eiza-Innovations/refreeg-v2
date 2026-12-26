@@ -5,7 +5,7 @@ import { Heading } from "@/components/marketing/Typography";
 import { PayoutAccountCard } from "@/components/money-wallet/PayoutAccountCard";
 import { WalletBalanceCard } from "@/components/money-wallet/WalletBalanceCard";
 import { WalletMovements } from "@/components/money-wallet/WalletMovements";
-import { WithdrawDialog } from "@/components/money-wallet/withdraw-dialog";
+import { WithdrawDialog } from "@/components/money-wallet/WithdrawDialog";
 import type { WalletViewProps } from "@/types/money-wallet-types";
 
 export function WalletView({ wallet }: WalletViewProps) {

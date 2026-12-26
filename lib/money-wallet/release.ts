@@ -1,32 +1,39 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { HOLD_HOURS } from "@/lib/money-wallet/config";
-import { postWalletEntry } from "@/lib/money-wallet/post-entry";
+import { applyWalletEntries, lockWallet } from "@/lib/money-wallet/post-entry";
 
-/** Moves donations past the hold from pending to available. */
+/** Moves donations past the hold from pending to available, all or none. */
 export async function releaseSettledDonations(userId: string) {
-  const due = await prisma.moneyWalletEntry.findMany({
-    where: {
-      wallet: { userId },
-      type: "donation",
-      releasedAt: null,
-      createdAt: { lte: new Date(Date.now() - HOLD_HOURS * 3_600_000) },
-    },
-    take: 100,
-    select: { id: true, key: true, title: true, amountKobo: true },
+  const wallet = await prisma.moneyWallet.findUnique({
+    where: { userId },
+    select: { id: true },
   });
+  if (!wallet) return;
 
-  for (const donation of due) {
-    await postWalletEntry({
-      userId,
-      type: "release",
-      amountKobo: donation.amountKobo,
-      key: `release:${donation.key}`,
-      title: donation.title,
-    });
-    await prisma.moneyWalletEntry.update({
-      where: { id: donation.id },
+  await prisma.$transaction(async (tx) => {
+    await lockWallet(tx, wallet.id);
+    const due = await tx.moneyWalletEntry.updateManyAndReturn({
+      where: {
+        walletId: wallet.id,
+        type: "donation",
+        releasedAt: null,
+        createdAt: { lte: new Date(Date.now() - HOLD_HOURS * 3_600_000) },
+      },
       data: { releasedAt: new Date() },
+      select: { key: true, title: true, amountKobo: true },
     });
-  }
+    if (due.length === 0) return;
+
+    await applyWalletEntries(
+      tx,
+      wallet.id,
+      due.map(({ key, title, amountKobo }) => ({
+        type: "release",
+        key: `release:${key}`,
+        title,
+        amountKobo,
+      })),
+    );
+  });
 }

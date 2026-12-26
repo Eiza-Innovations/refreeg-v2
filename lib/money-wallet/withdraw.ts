@@ -1,19 +1,26 @@
 import "server-only";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
-import { formatKobo, withdrawalBreakdown } from "@/lib/money-wallet/amounts";
+import {
+  accountLabel,
+  formatKobo,
+  withdrawalBreakdown,
+} from "@/lib/money-wallet/amounts";
 import { MIN_PAYOUT_KOBO } from "@/lib/money-wallet/config";
-import { applyWalletEntry } from "@/lib/money-wallet/post-entry";
+import {
+  applyWalletEntries,
+  INSUFFICIENT_BALANCE,
+} from "@/lib/money-wallet/post-entry";
 import { settleWithdrawal } from "@/lib/money-wallet/settle-withdrawal";
 import { getLatestKycStatus } from "@/lib/auth/require-kyc";
 import { consumeAdminActionCode } from "@/lib/auth/admin-action-code";
 import { getOrganizationGate } from "@/lib/organizations/verification-gate";
 import { isForeignPayoutCountry } from "@/lib/payments/payout-country";
 import Paystack from "@/services/paystack";
-import type {
-  WithdrawalInput,
-  WithdrawalResult,
-} from "@/types/money-wallet-types";
+import type { WithdrawalInput } from "@/lib/schemas/withdrawal.schema";
+import type { WithdrawalResult } from "@/types/money-wallet-types";
+
+const TOO_MUCH = "That is more than you can withdraw.";
 
 /** The request never reached the bank, so the money can safely go back. */
 function wasRejected(error: unknown) {
@@ -68,7 +75,7 @@ export async function withdrawFromWallet(
     return { success: false, error: "Withdrawals need a Nigerian account." };
   }
   if (!wallet || wallet.availableKobo < BigInt(amountKobo)) {
-    return { success: false, error: "That is more than you can withdraw." };
+    return { success: false, error: TOO_MUCH };
   }
 
   const bank = (await Paystack.listBanks()).find(
@@ -102,16 +109,19 @@ export async function withdrawFromWallet(
   const reference = `wd_${randomUUID().replaceAll("-", "")}`;
   const last4 = profile.accountNumber.slice(-4);
   const bankName = profile.bankName;
+  const account = accountLabel(bankName, last4);
 
   // The money leaves the wallet before Paystack hears about the transfer.
   try {
     await prisma.$transaction(async (tx) => {
-      await applyWalletEntry(tx, wallet.id, {
-        type: "withdrawal",
-        amountKobo: BigInt(amountKobo),
-        key: `withdrawal:${reference}`,
-        title: `Withdrawn to ${bankName} · ${last4}`,
-      });
+      await applyWalletEntries(tx, wallet.id, [
+        {
+          type: "withdrawal",
+          amountKobo: BigInt(amountKobo),
+          key: `withdrawal:${reference}`,
+          title: `Withdrawn to ${account}`,
+        },
+      ]);
       await tx.withdrawal.create({
         data: {
           walletId: wallet.id,
@@ -126,7 +136,12 @@ export async function withdrawFromWallet(
     });
   } catch (error) {
     console.error("[Wallet] Could not debit wallet:", error);
-    return { success: false, error: "That is more than you can withdraw." };
+    const short =
+      error instanceof Error && error.message === INSUFFICIENT_BALANCE;
+    return {
+      success: false,
+      error: short ? TOO_MUCH : "We could not start the withdrawal. Try again.",
+    };
   }
 
   try {

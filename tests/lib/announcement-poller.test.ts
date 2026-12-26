@@ -6,7 +6,7 @@ import {
   startAnnouncementPoller,
 } from "@/lib/email/announcement-poller";
 
-const KEY = "__refreegAnnouncementPoller";
+const KEY = "__refreegCronPoller:announcements";
 const scope = globalThis as unknown as Record<
   string,
   NodeJS.Timeout | undefined

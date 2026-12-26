@@ -1,4 +1,5 @@
 import type { MoneyWalletEntryType } from "@prisma/client";
+import type { ReactNode } from "react";
 import type { movementFilterOptions } from "@/lib/options/money-wallet.options";
 
 export type MovementFilter = (typeof movementFilterOptions)[number]["value"];
@@ -30,10 +31,12 @@ export type WalletSummary = {
   pendingKobo: number;
   movements: WalletMovement[];
   payoutAccount: PayoutAccount | null;
-  sending: (PayoutAccount & { netKobo: number }) | null;
+  sending:
+    | (Pick<PayoutAccount, "bankName" | "last4"> & {
+        netKobo: number;
+      })
+    | null;
 };
-
-export type WithdrawalInput = { amountNaira: number; code: string };
 
 export type WithdrawalResult = { success: boolean; error?: string };
 
@@ -70,3 +73,7 @@ export type PaystackDispute = {
   refund_amount?: number | string | null;
   transaction?: { reference?: string } | null;
 };
+
+export type WalletRowProps = { label: ReactNode; value: ReactNode };
+
+export type WalletDriftRow = { id: string };

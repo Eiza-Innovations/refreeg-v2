@@ -9,6 +9,7 @@ import { sendPledgeConfirmationEmail } from "@/services/mail";
 import { PLEDGE_VERIFICATION_AMOUNT_NGN } from "@/lib/payments/pledge-constants";
 import { calculateServiceFee } from "@/lib/payments/fee-breakdown";
 import type { PaymentProviderType } from "@/types";
+import type { VerifiedPaystackTx } from "@/types/payment-types";
 
 export { PLEDGE_VERIFICATION_AMOUNT_NGN } from "@/lib/payments/pledge-constants";
 
@@ -125,13 +126,10 @@ export async function processPledgeScheduledChargeSuccess(
   reference: string,
   provider: PaymentProviderType = "paystack",
 ) {
-  const full = (await verifyTransactionFull(reference, provider)) as {
-    status?: string;
-    metadata?: Record<string, string | number | boolean | undefined>;
-    meta?: Record<string, string | number | boolean | undefined>;
-    amount?: number;
-    subaccount?: { subaccount_code?: string };
-  };
+  const full = (await verifyTransactionFull(
+    reference,
+    provider,
+  )) as VerifiedPaystackTx & { meta?: VerifiedPaystackTx["metadata"] };
 
   const isSuccess =
     provider === "flutterwave"

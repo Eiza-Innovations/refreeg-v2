@@ -7,16 +7,19 @@ import {
   requestWithdrawal,
   sendWithdrawalCode,
 } from "@/actions/users/wallet-actions";
-import { Heading, P, Span } from "@/components/marketing/Typography";
+import { Heading, Span } from "@/components/marketing/Typography";
+import { WalletRow } from "@/components/money-wallet/WalletRow";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ResponsiveDialogContent } from "@/components/ui/responsive-dialog-content";
 import { useValidator } from "@/hooks/use-validator";
 import { formatThousands } from "@/lib/format-number-input";
 import {
+  accountLabel,
   formatKobo,
   WITHDRAWAL_FEE_PERCENT,
   withdrawalBreakdown,
@@ -43,7 +46,8 @@ export function WithdrawDialog({
     store: values,
     schema: withdrawalSchema,
   });
-  const { feeKobo, netKobo } = withdrawalBreakdown(values.amountNaira * 100);
+  const amountKobo = values.amountNaira * 100;
+  const { feeKobo, netKobo } = withdrawalBreakdown(amountKobo);
 
   const sendCode = useMutation({ mutationFn: sendWithdrawalCode });
   const withdraw = useMutation({
@@ -75,10 +79,13 @@ export function WithdrawDialog({
             withdraw.mutate(values);
           }}
         >
-          <label className="block space-y-2">
-            <Eyebrow>Amount (₦)</Eyebrow>
+          <div className="space-y-2">
+            <Label htmlFor="withdraw-amount">
+              <Eyebrow>Amount (₦)</Eyebrow>
+            </Label>
             <div className="flex items-center gap-2">
               <Input
+                id="withdraw-amount"
                 inputMode="numeric"
                 value={form.amount}
                 onChange={(event) =>
@@ -100,32 +107,37 @@ export function WithdrawDialog({
                 All free funds
               </Button>
             </div>
-          </label>
+          </div>
           <FieldError message={errors.amountNaira} />
 
           <div className="space-y-2 rounded-lg bg-cream p-4 text-sm">
-            <P className="flex justify-between">
-              <Span>To</Span>
-              <Span>
-                {account
-                  ? `${account.bankName} · ${account.last4}`
-                  : "No payout account"}
-              </Span>
-            </P>
-            <P className="flex justify-between">
-              <Span>Withdrawal fee ({WITHDRAWAL_FEE_PERCENT}%)</Span>
-              <Span>{formatKobo(feeKobo)}</Span>
-            </P>
-            <P className="flex justify-between font-semibold text-ink">
-              <Span>You receive</Span>
-              <Span>{formatKobo(netKobo)}</Span>
-            </P>
+            <WalletRow
+              label={<Span>To</Span>}
+              value={
+                account
+                  ? accountLabel(account.bankName, account.last4)
+                  : "No payout account"
+              }
+            />
+            <WalletRow
+              label={<Span>Withdrawal fee ({WITHDRAWAL_FEE_PERCENT}%)</Span>}
+              value={formatKobo(feeKobo)}
+            />
+            <div className="font-semibold text-ink">
+              <WalletRow
+                label={<Span>You receive</Span>}
+                value={formatKobo(netKobo)}
+              />
+            </div>
           </div>
 
-          <label className="block space-y-2">
-            <Eyebrow>Code from your email</Eyebrow>
+          <div className="space-y-2">
+            <Label htmlFor="withdraw-code">
+              <Eyebrow>Code from your email</Eyebrow>
+            </Label>
             <div className="flex items-center gap-2">
               <Input
+                id="withdraw-code"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 maxLength={6}
@@ -141,7 +153,7 @@ export function WithdrawDialog({
                 {sendCode.data?.success ? "Sent" : "Send code"}
               </Button>
             </div>
-          </label>
+          </div>
           <FieldError
             message={
               errors.code ??
@@ -160,7 +172,7 @@ export function WithdrawDialog({
           >
             {withdraw.isPending
               ? "Sending…"
-              : `Withdraw ${formatKobo(values.amountNaira * 100)}`}
+              : `Withdraw ${formatKobo(amountKobo)}`}
           </Button>
         </form>
       </ResponsiveDialogContent>

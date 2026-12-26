@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { alertWallet } from "@/lib/money-wallet/alert";
 import { formatKobo } from "@/lib/money-wallet/amounts";
-import { applyWalletEntry } from "@/lib/money-wallet/post-entry";
+import { applyWalletEntries, lockWallet } from "@/lib/money-wallet/post-entry";
 import { koboToReturn } from "@/lib/money-wallet/returns";
 import Paystack from "@/services/paystack";
 
@@ -35,13 +35,10 @@ export async function syncChargeReturns(reference: string) {
   const prefix = `return:${reference}:`;
 
   const taken = await prisma.$transaction(async (tx) => {
-    // Locks the wallet row, so two syncs of one charge run one after the other.
-    await tx.moneyWallet.update({
-      where: { id: walletId },
-      data: { updatedAt: new Date() },
-    });
+    // Two syncs of one charge must run one after the other.
+    await lockWallet(tx, walletId);
     const posted = await tx.moneyWalletEntry.findMany({
-      where: { key: { startsWith: prefix } },
+      where: { walletId, key: { startsWith: prefix } },
       select: { type: true, amountKobo: true },
     });
     const already = posted.reduce(
@@ -61,23 +58,23 @@ export async function syncChargeReturns(reference: string) {
     // Money still on hold is released first, so it is only ever taken from
     // the available balance.
     if (!released) {
-      await applyWalletEntry(tx, walletId, {
-        type: "release",
-        amountKobo,
-        key: releaseKey,
-        title: donation.title,
-      });
+      await applyWalletEntries(tx, walletId, [
+        { type: "release", amountKobo, key: releaseKey, title: donation.title },
+      ]);
       await tx.moneyWalletEntry.update({
         where: { id: donation.id },
         data: { releasedAt: new Date() },
       });
     }
-    await applyWalletEntry(tx, walletId, {
-      type: change > 0n ? "clawback" : "restore",
-      amountKobo: change > 0n ? change : -change,
-      key: `${prefix}${posted.length}`,
-      title: `${change > 0n ? "Refunded or disputed" : "Returned to you"} · ${donation.title}`,
-    });
+    const takingBack = change > 0n;
+    await applyWalletEntries(tx, walletId, [
+      {
+        type: takingBack ? "clawback" : "restore",
+        amountKobo: takingBack ? change : -change,
+        key: `${prefix}${posted.length}`,
+        title: `${takingBack ? "Refunded or disputed" : "Returned to you"} · ${donation.title}`,
+      },
+    ]);
     return change;
   });
 

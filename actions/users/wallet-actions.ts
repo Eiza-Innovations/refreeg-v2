@@ -5,12 +5,12 @@ import { auth } from "@/lib/auth/auth";
 import { issueAdminActionCode } from "@/lib/auth/admin-action-code";
 import { isMoneyWalletEnabled } from "@/lib/money-wallet/config";
 import { withdrawFromWallet } from "@/lib/money-wallet/withdraw";
-import { withdrawalSchema } from "@/lib/schemas/withdrawal.schema";
+import {
+  withdrawalSchema,
+  type WithdrawalInput,
+} from "@/lib/schemas/withdrawal.schema";
 import { sendOtpEmail } from "@/services/mail";
-import type {
-  WithdrawalInput,
-  WithdrawalResult,
-} from "@/types/money-wallet-types";
+import type { WithdrawalResult } from "@/types/money-wallet-types";
 
 export async function sendWithdrawalCode(): Promise<WithdrawalResult> {
   const session = await auth();
@@ -25,11 +25,17 @@ export async function sendWithdrawalCode(): Promise<WithdrawalResult> {
   const issued = await issueAdminActionCode(session.user.id);
   if ("error" in issued) return { success: false, error: issued.error };
 
-  await sendOtpEmail({
+  const sent = await sendOtpEmail({
     email: session.user.email,
     userName: session.user.name ?? "there",
     otpCode: issued.code,
   });
+  if (!sent.success) {
+    return {
+      success: false,
+      error: "We could not email your code. Try again.",
+    };
+  }
   return { success: true };
 }
 
