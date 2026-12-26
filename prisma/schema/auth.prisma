@@ -111,6 +111,7 @@ model User {
   requestedEizaSupply     EizaSupplyRequest[] @relation("EizaSupplyRequester")
   approverEizaSupply      EizaSupplyRequest[] @relation("EizaSupplyApprover")
   adminActionCodes        AdminActionCode[]
+  moneyWallet             MoneyWallet?
 
   @@index([isBlocked], map: "idx_profiles_is_blocked")
   @@index([createdAt], map: "idx_profiles_created_at")

@@ -58,14 +58,17 @@ const sections: {
     title: "6. Fees",
     body: [
       "RefreeG charges givers a platform service fee of 2% of the donation, capped at ₦10,000, on top of the amount they choose to give. Payment processing fees charged by Paystack or Flutterwave also apply and are shown to the giver, with the total, before payment.",
-      "Campaign and petition creators receive the full amount the giver chooses. Wishlist gifts additionally carry a 5% commission, deducted from the amount the creator raises: givers give toward the item price, the wishlist owner receives 95% of what is raised, and the 5% commission is RefreeG's share. For example, a fully funded ₦10,000 item raises ₦10,000 and the owner receives ₦9,500. The commission is disclosed to the creator when an item is created or edited, applies to wishlists only, and is settled inside the creator's payout subaccount at the transaction level. Gifts raised before a commission change keep their original split, and completed or fully funded items are unaffected.",
+      "Campaign and petition creators are credited the full amount the giver chooses. Each withdrawal from a RefreeG Wallet carries a 5% withdrawal fee, separate from the platform service fee. Wishlist gifts additionally carry a 5% commission, deducted from the amount the creator raises: givers give toward the item price, the wishlist owner receives 95% of what is raised, and the 5% commission is RefreeG's share. For example, a fully funded ₦10,000 item raises ₦10,000 and the owner receives ₦9,500. The commission is disclosed to the creator when an item is created or edited, applies to wishlists only, and is settled inside the creator's payout subaccount at the transaction level. Gifts raised before a commission change keep their original split, and completed or fully funded items are unaffected.",
       "Our full, current fee schedule, including the wishlist commission and any future changes, lives on the Fee Policy page, which forms part of these terms.",
     ],
   },
   {
     title: "7. Payouts and holds",
     body: [
-      "Funds you raise are paid out to the bank account or sub-account registered on your profile, subject to verification. We may hold or delay a payout where identity or bank details are unverified or mismatched, where we receive credible reports of fraud, where a chargeback or dispute is in progress, or where the law requires it.",
+      "Naira donations paid through Paystack to your campaign are credited to your RefreeG Wallet, not sent straight to your bank. They become available to withdraw once the payment has settled with us.",
+      "You can withdraw your available balance to the verified bank account on your profile. RefreeG deducts 5% of each amount withdrawn and sends you the rest: withdrawing ₦10,000 sends ₦9,500 to your bank. If a withdrawal fails or is reversed, the full amount, including the fee, returns to your wallet.",
+      "Your wallet balance is money raised for your campaigns. It is not a bank deposit, earns no interest, cannot be topped up or transferred to another user, and is not used by RefreeG as revenue.",
+      "Other funds you raise, including wishlist gifts and crypto donations, are paid out to the bank account or sub-account registered on your profile, subject to verification. We may hold or delay a payout or withdrawal where identity or bank details are unverified or mismatched, where we receive credible reports of fraud, where a chargeback or dispute is in progress, or where the law requires it.",
       "Wishlists have a collection cap until the owner completes payout verification; the cap is lifted automatically once verification completes.",
     ],
   },
@@ -141,7 +144,7 @@ export default function TermsPage() {
         Terms of Service
       </h1>
       <p className="mt-3 text-sm text-ink/60">
-        Last updated 24 December 2026 · Eiza Innovations Limited (RC 8032815)
+        Last updated 26 December 2026 · Eiza Innovations Limited (RC 8032815)
       </p>
       <p className="mt-6 text-base leading-7 text-ink/70">
         The rules for giving, raising and being part of RefreeG — written to be

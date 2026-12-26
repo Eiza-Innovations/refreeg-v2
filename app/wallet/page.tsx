@@ -1,15 +1,27 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Wallet } from "lucide-react";
 import { ComingSoonPage } from "@/components/app-shell/coming-soon-page";
 import { Button } from "@/components/ui/button";
+import { WalletView } from "@/components/money-wallet/WalletView";
+import { auth } from "@/lib/auth/auth";
+import { isMoneyWalletEnabled } from "@/lib/money-wallet/config";
+import { getWalletSummary } from "@/lib/money-wallet/get-wallet";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Wallet",
-  description: "Your points, balances, and payout details in one place.",
+  description: "Your campaign funds, withdrawals and payout account.",
 };
 
-export default function WalletPage() {
+export default async function WalletPage() {
+  if (isMoneyWalletEnabled) {
+    const session = await auth();
+    if (!session?.user?.id) redirect("/auth/signin");
+
+    return <WalletView wallet={await getWalletSummary(session.user.id)} />;
+  }
+
   return (
     <ComingSoonPage
       title="Wallet"

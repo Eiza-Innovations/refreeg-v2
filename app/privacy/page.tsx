@@ -26,6 +26,7 @@ const sections: {
       "Account data: name, email, phone number, username, profile photo, password (hashed), account type and onboarding answers (gender, location, interests).",
       "Identity verification (KYC) data: the identity document images and details you submit, verification session results and decision notes from our verification provider (Didit).",
       "Payout data: bank account number, bank name and account holder details, plus provider sub-account codes (Paystack/Flutterwave) when you register to receive funds.",
+      "Wallet data: your RefreeG Wallet balance, credits, withdrawals, withdrawal fees and transfer references.",
       "Giving data: donation and wishlist gift amounts, recipient campaign or wishlist, payment references, referral codes, and — for guest gifts — the name and email you entered at checkout.",
       "Petition data: signatures and any message you add to a petition you sign.",
       "Wishlist data: wishlist titles, item lists, prices and images you publish.",
@@ -35,7 +36,7 @@ const sections: {
   {
     title: "3. Why we process it",
     body: [
-      "We process your data to run the platform: to create and secure your account, verify identity before payouts, move money through our payment providers, deliver receipts, show your public profile, attribute gifts to your giving history, administer referral rewards, provide support, and prevent fraud and abuse.",
+      "We process your data to run the platform: to create and secure your account, verify identity before payouts, keep your wallet records and process withdrawals, move money through our payment providers, deliver receipts, show your public profile, attribute gifts to your giving history, administer referral rewards, provide support, and prevent fraud and abuse.",
       "Where Nigerian law requires a legal basis, we rely on: performance of a contract (running your account and payments), legitimate interests (security, fraud prevention, product improvement), consent (marketing emails and optional data uses), and legal obligations (financial and tax record-keeping).",
     ],
   },
@@ -43,7 +44,7 @@ const sections: {
     title: "4. Who we share it with",
     body: ["We only share what is needed, with:"],
     points: [
-      "Payment processors — Paystack and Flutterwave — to charge and settle donations and payouts.",
+      "Payment processors — Paystack and Flutterwave — to charge and settle donations, payouts and wallet withdrawals.",
       "Identity verification provider (Didit) for KYC checks and status syncs.",
       "Infrastructure providers — hosting, database, object storage and email delivery — under contract to process data only on our instructions.",
       "Error monitoring (Sentry) for crash and error reporting, filtered to exclude browser-extension noise.",
@@ -117,7 +118,7 @@ export default function PrivacyPage() {
         Privacy Policy
       </h1>
       <p className="mt-3 text-sm text-ink/60">
-        Last updated 28 November 2026 · Eiza Innovations Limited (RC 8032815)
+        Last updated 26 December 2026 · Eiza Innovations Limited (RC 8032815)
       </p>
       <p className="mt-6 text-base leading-7 text-ink/70">
         What we collect, why, who sees it, and how to get it back. Written for

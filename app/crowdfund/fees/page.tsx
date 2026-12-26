@@ -48,6 +48,14 @@ const rows: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "RefreeG Wallet withdrawal fee (5%)",
+    body: [
+      "Naira donations paid through Paystack to a campaign are credited to the creator's RefreeG Wallet. Each withdrawal from the wallet carries a 5% fee, deducted from the amount withdrawn. It is separate from the platform service fee and the payment processing fee that givers pay.",
+      "For example, withdrawing ₦10,000 takes ₦10,000 from the wallet and sends ₦9,500 to the creator's bank account. RefreeG covers the provider's transfer fee out of its ₦500.",
+      "A failed or reversed withdrawal costs nothing: the full amount, including the fee, returns to the wallet.",
+    ],
+  },
+  {
     title: "Cryptocurrency donations (USDT)",
     body: [
       "RefreeG accepts USDT on the Solana network through Breet. RefreeG requires a minimum donation of 15 USDT to account for crypto processing and settlement costs.",
@@ -67,7 +75,7 @@ const rows: { title: string; body: string[] }[] = [
   {
     title: "Wishlist commission (5%)",
     body: [
-      "Wishlist items carry a 5% commission that RefreeG deducts from the amount the creator raises through their wishlist. It is separate from the 2% platform service fee and from the payment provider's processing fee, and it applies to wishlists only — campaign and petition donations are unchanged. Givers always pay the item price: the commission comes out of the creator's payout, and it is disclosed to the creator when an item is created or edited.",
+      "Wishlist items carry a 5% commission that RefreeG deducts from the amount the creator raises through their wishlist. It is separate from the 2% platform service fee and from the payment provider's processing fee, and it applies to wishlists only, not to campaign or petition donations. Givers always pay the item price: the commission comes out of the creator's payout, and it is disclosed to the creator when an item is created or edited.",
       "When a creator sets an item price, gifts are collected toward that price and the creator receives 95% of what is raised. For example, a ₦10,000 item that is fully funded raises ₦10,000: the creator receives ₦9,500 and the ₦500 commission is RefreeG's share.",
       "The commission is settled inside the creator's payout subaccount at the transaction level. There is no escrow or separate custody: the giver's payment is split so the subaccount receives the creator's 95% share and RefreeG receives the commission together with the platform service fee.",
       "At checkout, the giver's total is the gift plus the 2% platform service fee and the provider's processing fee. Fully funding the ₦10,000 example costs ₦10,000 (the gift) + ₦200 platform service fee + ₦257 Paystack processing fee = ₦10,457. The creator receives ₦9,500.",
@@ -77,7 +85,7 @@ const rows: { title: string; body: string[] }[] = [
   {
     title: "Payouts",
     body: [
-      "Fiat donations are settled through the registered Paystack or Flutterwave sub-account. Eligible crypto donations are converted and auto-settled by Breet to the organizer’s linked bank account. Payouts are in Naira to Nigerian bank accounts, subject to verification and provider requirements. A recorded crypto donation does not necessarily mean bank settlement has completed.",
+      "Campaign donations paid through Paystack are held in the creator's RefreeG Wallet until the creator withdraws them. Other fiat donations are settled through the registered Paystack or Flutterwave sub-account. Eligible crypto donations are converted and auto-settled by Breet to the organizer’s linked bank account. Payouts are in Naira to Nigerian bank accounts, subject to verification and provider requirements. A recorded crypto donation does not necessarily mean bank settlement has completed.",
       "Payouts may be delayed or restricted where verification is incomplete or mismatched, where a fraud report, chargeback or dispute is open, or where the law requires it. Wishlists with unverified owners are capped (see above) rather than blocked.",
     ],
   },
@@ -106,7 +114,7 @@ export default function FeePolicyPage() {
         Fee Policy
       </h1>
       <p className="mt-3 text-sm text-ink/60">
-        Last updated 11 December 2026 · Eiza Innovations Limited (RC 8032815)
+        Last updated 26 December 2026 · Eiza Innovations Limited (RC 8032815)
       </p>
       <p className="mt-6 text-base leading-7 text-ink/70">
         Every fee on RefreeG, up front. No hidden charges, no fine print

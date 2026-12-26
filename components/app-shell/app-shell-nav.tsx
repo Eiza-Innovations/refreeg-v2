@@ -7,7 +7,7 @@ import {
   Compass,
   HeartHandshake,
   CreditCard,
-  // Wallet,
+  Wallet,
   Flag,
   Trophy,
   Bookmark,
@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { withQuery } from "@/lib/auth/with-query";
+import { isMoneyWalletEnabled } from "@/lib/money-wallet/config";
 
 type NavItem = {
   title: string;
@@ -63,8 +64,9 @@ const mainNavItems: NavItem[] = [
     icon: User,
     requiresAuth: true,
   },
-  // Hidden: RefreeG does not store money, so there is no wallet to show.
-  // { title: "Wallet", href: "/wallet", icon: Wallet, requiresAuth: true },
+  ...(isMoneyWalletEnabled
+    ? [{ title: "Wallet", href: "/wallet", icon: Wallet, requiresAuth: true }]
+    : []),
   {
     title: "Payouts",
     href: "/dashboard/payouts",

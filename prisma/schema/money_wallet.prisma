@@ -1,0 +1,36 @@
+enum MoneyWalletEntryType {
+  donation
+  release
+  withdrawal
+  reversal
+}
+
+/// Creator money held by RefreeG, in kobo. Reward points live in UserWallet.
+/// Both balances carry a CHECK (>= 0) constraint added in the migration.
+model MoneyWallet {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String             @unique @map("user_id") @db.Uuid
+  availableKobo BigInt             @default(0) @map("available_kobo")
+  pendingKobo   BigInt             @default(0) @map("pending_kobo")
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user          User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  entries       MoneyWalletEntry[]
+
+  @@map("money_wallets")
+}
+
+/// Append-only. `key` makes a repeated webhook or retry post only once.
+model MoneyWalletEntry {
+  id         String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  walletId   String               @map("wallet_id") @db.Uuid
+  type       MoneyWalletEntryType
+  amountKobo BigInt               @map("amount_kobo")
+  key        String               @unique
+  title      String
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  wallet     MoneyWallet          @relation(fields: [walletId], references: [id], onDelete: Restrict)
+
+  @@index([walletId, createdAt], map: "idx_money_wallet_entries_wallet_created")
+  @@map("money_wallet_entries")
+}
