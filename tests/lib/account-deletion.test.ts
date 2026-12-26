@@ -49,6 +49,7 @@ const mockTx = {
   campaign_funnel_events: { updateMany: jest.fn() },
   userStreak: { deleteMany: jest.fn() },
   userWallet: { deleteMany: jest.fn() },
+  moneyWallet: { findUnique: jest.fn() },
   rewardTransaction: { deleteMany: jest.fn() },
   eiza_transactions: { deleteMany: jest.fn() },
   events: { deleteMany: jest.fn() },

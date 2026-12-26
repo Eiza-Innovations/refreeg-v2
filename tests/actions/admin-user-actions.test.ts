@@ -18,6 +18,7 @@ jest.mock("@/lib/prisma", () => ({
       delete: jest.fn(),
     },
     logs: { create: jest.fn() },
+    moneyWallet: { findUnique: jest.fn() },
     kyc_verifications: {
       deleteMany: jest.fn(),
       findFirst: jest.fn(),
