@@ -199,10 +199,11 @@ export async function processSuccessfulCharge(
     return { ok: false, reason: "amount_mismatch" };
   }
 
-  // A charge that lost its metadata and was not split is still owed to the creator.
-  const owedToWallet = intentMeta
-    ? isMoneyWalletEnabled && !full.subaccount?.subaccount_code
-    : meta.settlement === "wallet";
+  // Never credit a split charge: the creator already has it, whatever the metadata
+  // says. A charge that lost its metadata is owed when the wallet is on.
+  const owedToWallet =
+    !full.subaccount?.subaccount_code &&
+    (intentMeta ? isMoneyWalletEnabled : meta.settlement === "wallet");
 
   await createDonation(
     String(donationMeta.cause_id),

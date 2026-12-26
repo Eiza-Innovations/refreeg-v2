@@ -56,3 +56,17 @@ export type WithdrawDialogProps = {
   availableKobo: number;
   account: PayoutAccount | null;
 };
+
+/** The parts of Paystack's refund and dispute records the wallet reads. */
+export type PaystackRefund = {
+  amount: number | string;
+  status: string;
+  transaction_reference?: string;
+};
+
+export type PaystackDispute = {
+  status: string;
+  resolution?: string | null;
+  refund_amount?: number | string | null;
+  transaction?: { reference?: string } | null;
+};

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createSubscription } from "@/lib/donations/subscriptions";
 import { settleWithdrawal } from "@/lib/money-wallet/settle-withdrawal";
+import { syncChargeReturns } from "@/lib/money-wallet/sync-returns";
+import { isMoneyWalletEnabled } from "@/lib/money-wallet/config";
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
 import { webhookStatusForCharge } from "@/lib/payments/webhook-outcomes";
 import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";
@@ -10,6 +12,8 @@ interface PaystackWebhookData {
   event: string;
   data: {
     reference?: string;
+    transaction_reference?: string;
+    transaction?: { reference?: string };
     subscription_code?: string;
     email_token?: string;
     amount: number;
@@ -131,6 +135,25 @@ export async function POST(request: Request) {
         }
         return new NextResponse(
           JSON.stringify({ message: "Transfer recorded" }),
+          { status: 200 },
+        );
+      }
+
+      case "refund.pending":
+      case "refund.processing":
+      case "refund.processed":
+      case "refund.failed":
+      case "refund.needs-attention":
+      case "charge.dispute.create":
+      case "charge.dispute.remind":
+      case "charge.dispute.resolve": {
+        const reference =
+          data?.transaction_reference ?? data?.transaction?.reference;
+        if (reference && isMoneyWalletEnabled) {
+          await syncChargeReturns(reference);
+        }
+        return new NextResponse(
+          JSON.stringify({ message: "Return recorded" }),
           { status: 200 },
         );
       }

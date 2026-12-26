@@ -7,13 +7,16 @@ import type { WalletEntryInput } from "@/types/money-wallet-types";
 function balanceChange(type: WalletEntryInput["type"], amount: bigint) {
   if (type === "donation") return { available: 0n, pending: amount };
   if (type === "release") return { available: amount, pending: -amount };
-  if (type === "withdrawal") return { available: -amount, pending: 0n };
+  if (type === "withdrawal" || type === "clawback") {
+    return { available: -amount, pending: 0n };
+  }
   return { available: amount, pending: 0n };
 }
 
 /**
- * The only way a balance changes. Throws, rolling the transaction back, when a
- * balance would go below zero or `key` was already posted.
+ * The only way a balance changes. Throws, rolling the transaction back, when
+ * `key` was already posted, or a withdrawal or release asks for more than there
+ * is. Only a clawback may leave the available balance below zero.
  */
 export async function applyWalletEntry(
   tx: Prisma.TransactionClient,
@@ -29,8 +32,8 @@ export async function applyWalletEntry(
   const updated = await tx.moneyWallet.updateMany({
     where: {
       id: walletId,
-      availableKobo: { gte: -available },
-      pendingKobo: { gte: -pending },
+      ...(type === "withdrawal" && { availableKobo: { gte: amountKobo } }),
+      ...(type === "release" && { pendingKobo: { gte: amountKobo } }),
     },
     data: {
       availableKobo: { increment: available },

@@ -3,10 +3,15 @@ enum MoneyWalletEntryType {
   release
   withdrawal
   reversal
+  /// Money taken back: a refund, a dispute, or a transfer that did go through.
+  clawback
+  /// A dispute RefreeG won, or a refund that failed.
+  restore
 }
 
 /// Creator money held by RefreeG, in kobo. Reward points live in UserWallet.
-/// Both balances carry a CHECK (>= 0) constraint added in the migration.
+/// A CHECK keeps pending >= 0. Available goes negative when money a creator
+/// already withdrew is refunded or disputed; later donations repay it.
 model MoneyWallet {
   id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId        String             @unique @map("user_id") @db.Uuid

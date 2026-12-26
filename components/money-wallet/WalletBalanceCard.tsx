@@ -12,7 +12,8 @@ export function WalletBalanceCard({
   sending,
   onWithdraw,
 }: WalletBalanceCardProps) {
-  const total = availableKobo + pendingKobo;
+  const free = Math.max(availableKobo, 0);
+  const total = free + pendingKobo;
   const pendingShare = total ? (pendingKobo / total) * 100 : 0;
 
   return (
@@ -22,6 +23,12 @@ export function WalletBalanceCard({
         <Heading as="p" size="block" className="text-ink-foreground">
           {formatKobo(availableKobo)}
         </Heading>
+        {availableKobo < 0 && (
+          <P className="text-xs text-gold">
+            A donation you had withdrawn was refunded or disputed. New donations
+            repay this first.
+          </P>
+        )}
         {sending && (
           <P className="text-xs text-ink-foreground/60">
             {formatKobo(sending.netKobo)} on its way to {sending.bankName} ·{" "}
@@ -36,7 +43,7 @@ export function WalletBalanceCard({
         </P>
         <P className="flex justify-between">
           <Span className="text-ink-foreground/60">Free to withdraw</Span>
-          <Span className="text-lime">{formatKobo(availableKobo)}</Span>
+          <Span className="text-lime">{formatKobo(free)}</Span>
         </P>
         <div className="flex h-1 overflow-hidden rounded-full bg-ink-foreground/10">
           <div className="bg-gold" style={{ width: `${pendingShare}%` }} />
@@ -47,7 +54,7 @@ export function WalletBalanceCard({
         variant="surface"
         className="w-full"
         onClick={onWithdraw}
-        disabled={availableKobo === 0}
+        disabled={availableKobo <= 0}
       >
         <Download className="mr-2 h-4 w-4" />
         Withdraw

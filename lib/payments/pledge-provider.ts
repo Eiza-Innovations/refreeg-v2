@@ -129,6 +129,8 @@ export async function processPledgeScheduledChargeSuccess(
     status?: string;
     metadata?: Record<string, string | number | boolean | undefined>;
     meta?: Record<string, string | number | boolean | undefined>;
+    amount?: number;
+    subaccount?: { subaccount_code?: string };
   };
 
   const isSuccess =
@@ -146,8 +148,7 @@ export async function processPledgeScheduledChargeSuccess(
   }
 
   const pledgeId = metadata.pledge_id ? String(metadata.pledge_id) : "";
-  const causeId = metadata.cause_id ? String(metadata.cause_id) : "";
-  if (!pledgeId || !causeId) {
+  if (!pledgeId) {
     return { ok: false as const, reason: "missing_ids" };
   }
 
@@ -156,6 +157,8 @@ export async function processPledgeScheduledChargeSuccess(
     select: {
       id: true,
       status: true,
+      cause_id: true,
+      amount: true,
       user_id: true,
       paystack_payment_status: true,
     },
@@ -171,9 +174,21 @@ export async function processPledgeScheduledChargeSuccess(
     return { ok: true as const, reason: "already_fulfilled" };
   }
 
-  const amount = Number(metadata.amount);
+  // Anyone can write charge metadata: trust only the pledge and the money paid.
+  const causeId = pledge.cause_id;
+  const amount = Number(pledge.amount);
+  if (
+    provider === "paystack" &&
+    Number(full.amount) !==
+      Math.round((amount + calculateServiceFee(amount)) * 100)
+  ) {
+    console.error(`[Paystack] Pledge amount mismatch for ${reference}`);
+    return { ok: false as const, reason: "amount_mismatch" };
+  }
+
   // Before the donation: this flow has no donation reference to make a retry safe.
-  if (metadata.settlement === "wallet") {
+  // A split charge has already paid the creator.
+  if (metadata.settlement === "wallet" && !full.subaccount?.subaccount_code) {
     await creditWalletForDonation(reference, causeId, amount);
   }
   await createDonation(

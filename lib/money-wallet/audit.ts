@@ -1,0 +1,51 @@
+import "server-only";
+import { prisma } from "@/lib/prisma";
+import { alertWallet } from "@/lib/money-wallet/alert";
+import { formatKobo } from "@/lib/money-wallet/amounts";
+import Paystack from "@/services/paystack";
+
+/**
+ * Two checks: every balance equals the sum of its entries, and Paystack holds
+ * at least what creators are owed.
+ */
+export async function auditWallets() {
+  const problems: string[] = [];
+
+  // One statement, so both sides are read at the same moment.
+  const drifted = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT w.id::text AS id
+    FROM money_wallets w
+    LEFT JOIN money_wallet_entries e ON e.wallet_id = w.id
+    GROUP BY w.id
+    HAVING w.available_kobo <> COALESCE(SUM(CASE
+             WHEN e.type::text IN ('release', 'reversal', 'restore') THEN e.amount_kobo
+             WHEN e.type::text IN ('withdrawal', 'clawback') THEN -e.amount_kobo
+             ELSE 0 END), 0)
+        OR w.pending_kobo <> COALESCE(SUM(CASE
+             WHEN e.type::text = 'donation' THEN e.amount_kobo
+             WHEN e.type::text = 'release' THEN -e.amount_kobo
+             ELSE 0 END), 0)`;
+  for (const { id } of drifted) {
+    problems.push(`Wallet ${id} does not match its own entries`);
+  }
+
+  const [balances, sending, held] = await Promise.all([
+    prisma.$queryRaw<{ owed: bigint }[]>`
+      SELECT COALESCE(SUM(GREATEST(available_kobo, 0) + pending_kobo), 0)::bigint AS owed
+      FROM money_wallets`,
+    prisma.withdrawal.aggregate({
+      where: { status: "pending" },
+      _sum: { netKobo: true },
+    }),
+    Paystack.getBalanceKobo(),
+  ]);
+  const owed = Number(balances[0].owed) + Number(sending._sum.netKobo ?? 0);
+  if (held < owed) {
+    problems.push(
+      `Paystack balance ${formatKobo(held)} is below the ${formatKobo(owed)} owed to creators`,
+    );
+  }
+
+  for (const problem of problems) await alertWallet(problem);
+  return problems;
+}

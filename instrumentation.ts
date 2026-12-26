@@ -14,6 +14,9 @@ export async function register() {
       const { startWebPushPoller } =
         await import("@/lib/notifications/web-push-poller");
       startWebPushPoller();
+      const { startWalletPoller } =
+        await import("@/lib/money-wallet/reconcile-poller");
+      startWalletPoller();
     }
   }
   if (process.env.NEXT_RUNTIME === "edge") {

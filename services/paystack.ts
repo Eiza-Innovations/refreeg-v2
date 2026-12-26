@@ -1,3 +1,7 @@
+import type {
+  PaystackDispute,
+  PaystackRefund,
+} from "@/types/money-wallet-types";
 import { ICreateSubaccount, TransactionData } from "@/types";
 import axios, { type AxiosInstance } from "axios";
 import { getBaseURL } from "@/lib/utils";
@@ -221,6 +225,32 @@ const Paystack = {
       recordFailure("paystack");
       throw error;
     }
+  },
+
+  /** Refunds for one transaction id, or the latest hundred. */
+  listRefunds: async function (
+    transactionId?: number,
+  ): Promise<PaystackRefund[]> {
+    const response = await this.api.get("/refund", {
+      params: { transaction: transactionId, perPage: 100 },
+    });
+    return response.data.data;
+  },
+
+  listDisputes: async function (
+    transactionId?: number,
+  ): Promise<PaystackDispute[]> {
+    const response = await this.api.get("/dispute", {
+      params: { transaction: transactionId, perPage: 100 },
+    });
+    return response.data.data;
+  },
+
+  getBalanceKobo: async function (): Promise<number> {
+    const response = await this.api.get("/balance");
+    const balances: { currency: string; balance: number }[] =
+      response.data.data;
+    return balances.find(({ currency }) => currency === "NGN")?.balance ?? 0;
   },
 
   createTransferRecipient: async function (params: {

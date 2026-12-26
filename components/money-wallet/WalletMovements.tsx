@@ -11,6 +11,7 @@ import { formatKobo } from "@/lib/money-wallet/amounts";
 import { movementFilterOptions } from "@/lib/options/money-wallet.options";
 import type {
   MovementFilter,
+  WalletMovement,
   WalletMovementsProps,
 } from "@/types/money-wallet-types";
 
@@ -19,13 +20,17 @@ const icons = {
   release: ArrowUp,
   withdrawal: ArrowDown,
   reversal: RotateCcw,
+  clawback: ArrowDown,
+  restore: RotateCcw,
 };
+
+const isMoneyOut = (type: WalletMovement["type"]) =>
+  type === "withdrawal" || type === "clawback";
 
 export function WalletMovements({ movements }: WalletMovementsProps) {
   const [filter, setFilter] = useState<MovementFilter>("all");
   const visible = movements.filter(
-    ({ type }) =>
-      filter === "all" || (filter === "out") === (type === "withdrawal"),
+    ({ type }) => filter === "all" || (filter === "out") === isMoneyOut(type),
   );
 
   return (
@@ -57,7 +62,7 @@ export function WalletMovements({ movements }: WalletMovementsProps) {
         <Card variant="surface" className="divide-y divide-hairline px-4">
           {visible.map((movement) => {
             const Icon = icons[movement.type];
-            const isOut = movement.type === "withdrawal";
+            const isOut = isMoneyOut(movement.type);
 
             return (
               <div key={movement.id} className="flex items-center gap-3 py-4">

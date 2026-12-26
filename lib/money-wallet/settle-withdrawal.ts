@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { alertWallet } from "@/lib/money-wallet/alert";
 import { applyWalletEntry } from "@/lib/money-wallet/post-entry";
 import Paystack from "@/services/paystack";
 
@@ -14,6 +15,15 @@ export async function settleWithdrawal(
   reference: string,
   outcome: "success" | "failed" | "reversed",
 ) {
+  const current = await prisma.withdrawal.findUnique({
+    where: { reference },
+    select: { status: true },
+  });
+  if (!current) return;
+  if (outcome === "success" && current.status === "failed") {
+    return redebitSentTransfer(reference);
+  }
+
   await prisma.$transaction(async (tx) => {
     const status = outcome === "success" ? "success" : "failed";
     const changed = await tx.withdrawal.updateMany({
@@ -31,24 +41,63 @@ export async function settleWithdrawal(
       where: { reference },
       select: { walletId: true, amountKobo: true, bankName: true },
     });
+    const earlier = await tx.moneyWalletEntry.count({
+      where: { key: { startsWith: `reversal:${reference}` } },
+    });
     await applyWalletEntry(tx, withdrawal.walletId, {
       type: "reversal",
       amountKobo: withdrawal.amountKobo,
-      key: `reversal:${reference}`,
+      key: `reversal:${reference}${earlier ? `:${earlier}` : ""}`,
       title: `Returned · transfer to ${withdrawal.bankName} failed`,
     });
   });
 }
 
-/** Catches up on transfers whose webhook never arrived. */
-export async function reconcileWithdrawals(userId: string) {
+/**
+ * A "success" for a withdrawal already returned to the wallet would pay the
+ * creator twice. Paystack is asked again, in case the event is simply old.
+ */
+async function redebitSentTransfer(reference: string) {
+  const { status } = await Paystack.verifyTransfer(reference);
+  if (status !== "success") return;
+
+  const redebited = await prisma.$transaction(async (tx) => {
+    const changed = await tx.withdrawal.updateMany({
+      where: { reference, status: "failed" },
+      data: { status: "success" },
+    });
+    if (changed.count === 0) return false;
+
+    const withdrawal = await tx.withdrawal.findUniqueOrThrow({
+      where: { reference },
+      select: { walletId: true, amountKobo: true, bankName: true },
+    });
+    await applyWalletEntry(tx, withdrawal.walletId, {
+      type: "clawback",
+      amountKobo: withdrawal.amountKobo,
+      key: `redebit:${reference}`,
+      title: `Transfer to ${withdrawal.bankName} went through after all`,
+    });
+    return true;
+  });
+
+  if (redebited) {
+    await alertWallet(
+      `Transfer ${reference} succeeded after being marked failed; the wallet was debited again`,
+    );
+  }
+}
+
+/** Catches up on transfers whose webhook never arrived, one user's or all. */
+export async function reconcileWithdrawals(userId?: string) {
   const pending = await prisma.withdrawal.findMany({
     where: {
-      wallet: { userId },
+      ...(userId && { wallet: { userId } }),
       status: "pending",
       createdAt: { lte: new Date(Date.now() - 60_000) },
     },
-    take: 5,
+    orderBy: { createdAt: "asc" },
+    take: userId ? 5 : 200,
     select: { reference: true, createdAt: true },
   });
 
