@@ -10,6 +10,12 @@ export async function getWalletSummary(userId: string): Promise<WalletSummary> {
       select: {
         availableKobo: true,
         pendingKobo: true,
+        withdrawals: {
+          where: { status: "pending" },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { netKobo: true, bankName: true, last4: true },
+        },
         entries: {
           // A release only moves money from pending to available.
           where: { type: { not: "release" } },
@@ -31,7 +37,12 @@ export async function getWalletSummary(userId: string): Promise<WalletSummary> {
     }),
   ]);
 
+  const sent = wallet?.withdrawals[0];
+
   return {
+    sending: sent
+      ? { ...sent, netKobo: Number(sent.netKobo), accountName: null }
+      : null,
     availableKobo: Number(wallet?.availableKobo ?? 0),
     pendingKobo: Number(wallet?.pendingKobo ?? 0),
     movements: (wallet?.entries ?? []).map((entry) => ({

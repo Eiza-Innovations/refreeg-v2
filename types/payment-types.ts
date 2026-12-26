@@ -45,6 +45,7 @@ export type PaystackChargeResult =
   | { ok: false; reason: string };
 
 export interface VerifiedPaystackTx {
+  subaccount?: { subaccount_code?: string };
   status?: string;
   amount?: number;
   currency?: string;

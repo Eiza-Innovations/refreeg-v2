@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSubscription } from "@/lib/donations/subscriptions";
+import { settleWithdrawal } from "@/lib/money-wallet/settle-withdrawal";
 import { processSuccessfulCharge } from "@/lib/payments/paystack-charge-processing";
 import { webhookStatusForCharge } from "@/lib/payments/webhook-outcomes";
 import { recordPaymentOutcome } from "@/lib/campaign-analytics/funnel-server";
@@ -115,6 +116,22 @@ export async function POST(request: Request) {
             reason: result.reason,
           }),
           { status: webhookStatusForCharge(result.reason) },
+        );
+      }
+
+      case "transfer.success":
+      case "transfer.failed":
+      case "transfer.reversed": {
+        if (data?.reference) {
+          await settleWithdrawal(
+            data.reference,
+            event.slice("transfer.".length) as
+              "success" | "failed" | "reversed",
+          );
+        }
+        return new NextResponse(
+          JSON.stringify({ message: "Transfer recorded" }),
+          { status: 200 },
         );
       }
 

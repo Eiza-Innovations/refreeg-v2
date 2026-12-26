@@ -1,4 +1,6 @@
 import { createDonation } from "@/lib/donations/create-donation";
+import { creditWalletForDonation } from "@/lib/money-wallet/credit-donation";
+import { isMoneyWalletEnabled } from "@/lib/money-wallet/config";
 import { revalidateLiveAnnouncements } from "@/lib/causes/live-announcements";
 import { verifyTransactionFull } from "@/services/payment-provider";
 import { findPaystackIntentMetadata } from "@/lib/payments/paystack-payment-intent";
@@ -174,9 +176,10 @@ export async function processSuccessfulCharge(
     return { ok: true, reason: "card_setup_verified" };
   }
 
-  const donationMeta = meta.cause_id
-    ? meta
+  const intentMeta = meta.cause_id
+    ? null
     : (await findPaystackIntentMetadata(reference))?.metadata;
+  const donationMeta = meta.cause_id ? meta : intentMeta;
   if (!donationMeta?.cause_id) {
     return { ok: false, reason: "missing_cause_id" };
   }
@@ -196,6 +199,11 @@ export async function processSuccessfulCharge(
     return { ok: false, reason: "amount_mismatch" };
   }
 
+  // A charge that lost its metadata and was not split is still owed to the creator.
+  const owedToWallet = intentMeta
+    ? isMoneyWalletEnabled && !full.subaccount?.subaccount_code
+    : meta.settlement === "wallet";
+
   await createDonation(
     String(donationMeta.cause_id),
     donationMeta.user_id ? String(donationMeta.user_id) : null,
@@ -212,6 +220,14 @@ export async function processSuccessfulCharge(
     "paystack",
     donationMeta.ref_v1 ? String(donationMeta.ref_v1) : undefined,
   );
+  // After the donation: a retry skips the existing row and lands here again.
+  if (owedToWallet) {
+    await creditWalletForDonation(
+      reference,
+      String(donationMeta.cause_id),
+      donationNaira,
+    );
+  }
   revalidateLiveAnnouncements();
 
   return { ok: true, reason: "donation_created" };

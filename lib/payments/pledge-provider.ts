@@ -1,4 +1,5 @@
 import { createDonation } from "@/lib/donations/create-donation";
+import { creditWalletForDonation } from "@/lib/money-wallet/credit-donation";
 import { revalidateLiveAnnouncements } from "@/lib/causes/live-announcements";
 import { prisma } from "@/lib/prisma";
 import { isForeignPayoutCountry } from "@/lib/payments/payout-country";
@@ -171,6 +172,10 @@ export async function processPledgeScheduledChargeSuccess(
   }
 
   const amount = Number(metadata.amount);
+  // Before the donation: this flow has no donation reference to make a retry safe.
+  if (metadata.settlement === "wallet") {
+    await creditWalletForDonation(reference, causeId, amount);
+  }
   await createDonation(
     causeId,
     pledge.user_id ?? null,

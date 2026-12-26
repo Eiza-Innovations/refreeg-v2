@@ -16,6 +16,7 @@ model MoneyWallet {
   updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
   user          User               @relation(fields: [userId], references: [id], onDelete: Restrict)
   entries       MoneyWalletEntry[]
+  withdrawals   Withdrawal[]
 
   @@map("money_wallets")
 }
@@ -29,8 +30,34 @@ model MoneyWalletEntry {
   key        String               @unique
   title      String
   createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Set on a donation once it has moved from pending to available.
+  releasedAt DateTime?            @map("released_at") @db.Timestamptz(6)
   wallet     MoneyWallet          @relation(fields: [walletId], references: [id], onDelete: Restrict)
 
   @@index([walletId, createdAt], map: "idx_money_wallet_entries_wallet_created")
   @@map("money_wallet_entries")
+}
+
+enum WithdrawalStatus {
+  pending
+  success
+  failed
+}
+
+model Withdrawal {
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  walletId   String           @map("wallet_id") @db.Uuid
+  amountKobo BigInt           @map("amount_kobo")
+  feeKobo    BigInt           @map("fee_kobo")
+  netKobo    BigInt           @map("net_kobo")
+  bankName   String           @map("bank_name")
+  last4      String
+  reference  String           @unique
+  status     WithdrawalStatus @default(pending)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  wallet     MoneyWallet      @relation(fields: [walletId], references: [id], onDelete: Restrict)
+
+  @@index([walletId, status, createdAt], map: "idx_withdrawals_wallet_status_created")
+  @@map("withdrawals")
 }

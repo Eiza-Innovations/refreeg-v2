@@ -99,6 +99,16 @@ export async function deleteUserAsAdmin(
   }
 
   try {
+    const moneyWallet = await prisma.moneyWallet.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+    if (moneyWallet) {
+      return {
+        error: "This user has wallet money records and cannot be deleted",
+      };
+    }
+
     await prisma.kyc_verifications.deleteMany({
       where: { user_id: userId },
     });

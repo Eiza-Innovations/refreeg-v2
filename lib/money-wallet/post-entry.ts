@@ -12,19 +12,39 @@ function balanceChange(type: WalletEntryInput["type"], amount: bigint) {
 }
 
 /**
- * The only way a balance changes. Returns false when `key` was already posted.
- * Throws, writing nothing, when a balance would go below zero.
+ * The only way a balance changes. Throws, rolling the transaction back, when a
+ * balance would go below zero or `key` was already posted.
  */
-export async function postWalletEntry({
-  userId,
-  type,
-  amountKobo,
-  key,
-  title,
-}: WalletEntryInput): Promise<boolean> {
+export async function applyWalletEntry(
+  tx: Prisma.TransactionClient,
+  walletId: string,
+  { type, amountKobo, key, title }: Omit<WalletEntryInput, "userId">,
+) {
   if (amountKobo <= 0n) throw new Error("Amount must be above zero");
 
   const { available, pending } = balanceChange(type, amountKobo);
+  await tx.moneyWalletEntry.create({
+    data: { walletId, type, amountKobo, key, title },
+  });
+  const updated = await tx.moneyWallet.updateMany({
+    where: {
+      id: walletId,
+      availableKobo: { gte: -available },
+      pendingKobo: { gte: -pending },
+    },
+    data: {
+      availableKobo: { increment: available },
+      pendingKobo: { increment: pending },
+    },
+  });
+  if (updated.count === 0) throw new Error("Insufficient wallet balance");
+}
+
+/** Posts one entry. Returns false when `key` was already posted. */
+export async function postWalletEntry({
+  userId,
+  ...entry
+}: WalletEntryInput): Promise<boolean> {
   const { id: walletId } = await prisma.moneyWallet.upsert({
     where: { userId },
     update: {},
@@ -33,23 +53,7 @@ export async function postWalletEntry({
   });
 
   try {
-    await prisma.$transaction(async (tx) => {
-      await tx.moneyWalletEntry.create({
-        data: { walletId, type, amountKobo, key, title },
-      });
-      const updated = await tx.moneyWallet.updateMany({
-        where: {
-          id: walletId,
-          availableKobo: { gte: -available },
-          pendingKobo: { gte: -pending },
-        },
-        data: {
-          availableKobo: { increment: available },
-          pendingKobo: { increment: pending },
-        },
-      });
-      if (updated.count === 0) throw new Error("Insufficient wallet balance");
-    });
+    await prisma.$transaction((tx) => applyWalletEntry(tx, walletId, entry));
     return true;
   } catch (error) {
     if (

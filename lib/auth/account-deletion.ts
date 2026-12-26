@@ -121,6 +121,24 @@ export async function executeUserAccountDeletion(
           };
         }
 
+        // Money records must outlive the account, so they block deletion.
+        const moneyWallet = await tx.moneyWallet.findUnique({
+          where: { userId },
+          select: { id: true },
+        });
+        if (moneyWallet) {
+          return {
+            ok: false,
+            result: {
+              success: false,
+              statusCode: 409,
+              error:
+                "Your account has a RefreeG Wallet history. Email support@refreeg.com to close it.",
+              code: "HAS_MONEY_WALLET",
+            },
+          };
+        }
+
         const activeFundedCause = await tx.cause.findFirst({
           where: {
             userId,

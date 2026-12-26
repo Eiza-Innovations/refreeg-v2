@@ -1,6 +1,7 @@
 import { ICreateSubaccount, TransactionData } from "@/types";
 import axios, { type AxiosInstance } from "axios";
 import { getBaseURL } from "@/lib/utils";
+import { settlesToWallet } from "@/lib/money-wallet/config";
 import { resolveProviderChargeSplit } from "@/lib/payments/fee-breakdown";
 import type {
   PaystackChargeAuthorizationInput,
@@ -59,10 +60,13 @@ const Paystack = {
       }
       const baseUrl = await getBaseURL();
       const split = resolveProviderChargeSplit(data, "paystack");
-      const primarySubaccount = data.subaccounts
-        ?.find((entry) => entry?.subaccount?.trim().length)
-        ?.subaccount?.trim();
       const isWishlist = Boolean(data.wishlistItemId);
+      const toWallet = !isWishlist && settlesToWallet(data.causeId);
+      const primarySubaccount = toWallet
+        ? undefined
+        : data.subaccounts
+            ?.find((entry) => entry?.subaccount?.trim().length)
+            ?.subaccount?.trim();
 
       const requestData = {
         currency: "NGN",
@@ -88,6 +92,7 @@ const Paystack = {
         channels: split.channels,
         metadata: {
           fee_policy: "independent-v1",
+          ...(toWallet ? { settlement: "wallet" } : {}),
           is_international: split.isInternational,
           amount: data.amount,
           tip_amount: split.tipAmount,
@@ -178,7 +183,10 @@ const Paystack = {
       const feeKobo = Math.round(
         (params.transactionChargeNgn ?? params.serviceFeeNgn) * 100,
       );
-      const primarySubaccount = params.subaccount?.trim();
+      const toWallet = settlesToWallet(params.causeId);
+      const primarySubaccount = toWallet
+        ? undefined
+        : params.subaccount?.trim();
 
       const body: Record<string, unknown> = {
         authorization_code: params.authorizationCode,
@@ -186,7 +194,10 @@ const Paystack = {
         amount: totalKobo,
         reference: params.reference,
         currency: "NGN",
-        metadata: params.metadata,
+        metadata: {
+          ...params.metadata,
+          ...(toWallet ? { settlement: "wallet" } : {}),
+        },
       };
 
       if (primarySubaccount) {
@@ -208,6 +219,60 @@ const Paystack = {
       };
     } catch (error) {
       recordFailure("paystack");
+      throw error;
+    }
+  },
+
+  createTransferRecipient: async function (params: {
+    name: string;
+    accountNumber: string;
+    bankCode: string;
+  }) {
+    const data = await postWithCircuit<{ recipient_code: string }>(
+      this.api,
+      "/transferrecipient",
+      {
+        type: "nuban",
+        name: params.name,
+        account_number: params.accountNumber,
+        bank_code: params.bankCode,
+        currency: "NGN",
+      },
+      "Failed to create transfer recipient",
+    );
+    return data.recipient_code;
+  },
+
+  /** Throws the raw HTTP error: the caller must know if Paystack refused it. */
+  initiateTransfer: async function (params: {
+    amountKobo: number;
+    recipient: string;
+    reference: string;
+    reason: string;
+  }) {
+    checkCircuit("paystack");
+    try {
+      const response = await this.api.post("/transfer", {
+        source: "balance",
+        amount: params.amountKobo,
+        recipient: params.recipient,
+        reference: params.reference,
+        reason: params.reason,
+      });
+      recordSuccess("paystack");
+      return response.data.data as { status: string };
+    } catch (error) {
+      recordFailure("paystack");
+      throw error;
+    }
+  },
+
+  verifyTransfer: async function (reference: string) {
+    try {
+      const response = await this.api.get(`/transfer/verify/${reference}`);
+      return response.data.data as { status: string };
+    } catch (error: any) {
+      if (error.response?.status === 404) return { status: "not_found" };
       throw error;
     }
   },

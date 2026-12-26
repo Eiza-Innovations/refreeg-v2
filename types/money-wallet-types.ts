@@ -30,13 +30,19 @@ export type WalletSummary = {
   pendingKobo: number;
   movements: WalletMovement[];
   payoutAccount: PayoutAccount | null;
+  sending: (PayoutAccount & { netKobo: number }) | null;
 };
+
+export type WithdrawalInput = { amountNaira: number; code: string };
+
+export type WithdrawalResult = { success: boolean; error?: string };
 
 export type WalletViewProps = { wallet: WalletSummary };
 
 export type WalletBalanceCardProps = {
   availableKobo: number;
   pendingKobo: number;
+  sending: WalletSummary["sending"];
   onWithdraw: () => void;
 };
 

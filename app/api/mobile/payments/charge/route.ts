@@ -1,3 +1,4 @@
+import { settlesToWallet } from "@/lib/money-wallet/config";
 import { NextRequest } from "next/server";
 import {
   apiSuccess,
@@ -365,6 +366,9 @@ export async function POST(request: NextRequest) {
       channel,
       ...(authUser ? { user_id: authUser.id } : {}),
       ...(isCardSetup ? { purpose: "card_setup" } : {}),
+      ...(!isCardSetup && settlesToWallet(data.causeId)
+        ? { settlement: "wallet" }
+        : {}),
     };
 
     const chargePayload: Record<string, any> = {
@@ -373,7 +377,12 @@ export async function POST(request: NextRequest) {
       metadata,
     };
 
-    if (!isCardSetup && causeSubAccountCode && breakdown) {
+    if (
+      !isCardSetup &&
+      causeSubAccountCode &&
+      breakdown &&
+      !settlesToWallet(data.causeId)
+    ) {
       chargePayload.subaccount = causeSubAccountCode;
       chargePayload.bearer = "subaccount";
       chargePayload.transaction_charge = Math.round(

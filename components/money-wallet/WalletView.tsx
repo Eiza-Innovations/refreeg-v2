@@ -20,6 +20,7 @@ export function WalletView({ wallet }: WalletViewProps) {
         <WalletBalanceCard
           availableKobo={wallet.availableKobo}
           pendingKobo={wallet.pendingKobo}
+          sending={wallet.sending}
           onWithdraw={() => setWithdrawOpen(true)}
         />
         <PayoutAccountCard account={wallet.payoutAccount} />

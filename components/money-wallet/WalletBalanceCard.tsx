@@ -9,6 +9,7 @@ import type { WalletBalanceCardProps } from "@/types/money-wallet-types";
 export function WalletBalanceCard({
   availableKobo,
   pendingKobo,
+  sending,
   onWithdraw,
 }: WalletBalanceCardProps) {
   const total = availableKobo + pendingKobo;
@@ -21,6 +22,12 @@ export function WalletBalanceCard({
         <Heading as="p" size="block" className="text-ink-foreground">
           {formatKobo(availableKobo)}
         </Heading>
+        {sending && (
+          <P className="text-xs text-ink-foreground/60">
+            {formatKobo(sending.netKobo)} on its way to {sending.bankName} ·{" "}
+            {sending.last4}
+          </P>
+        )}
       </div>
       <div className="space-y-2 text-sm">
         <P className="flex justify-between">
