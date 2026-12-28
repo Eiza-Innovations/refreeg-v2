@@ -1,188 +1,153 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LegalPage } from "@/components/legal/legal-page";
 import { DATA_RETENTION_POLICY } from "@/lib/config/retention";
+import { businessAddress } from "@/lib/links";
+import type { LegalPageProps } from "@/types/legal-types";
 
 export const metadata: Metadata = {
   title: "Privacy Policy - RefreeG",
   description:
-    "How RefreeG collects, uses, shares and protects your data — written for Nigerian data protection law (NDPA 2023).",
+    "How RefreeG processes personal data under the Nigerian NDPA and, where applicable, the GDPR.",
 };
 
-const sections: {
-  title: string;
-  body: string[];
-  points?: string[];
-}[] = [
+const sections: LegalPageProps["sections"] = [
   {
-    title: "1. Who we are",
+    id: "controller",
+    title: "Who controls your data",
     body: [
-      "RefreeG is operated by Eiza Innovations Limited (RC 8032815), Nigeria. We are the data controller for personal data processed through refreeg.com and the RefreeG mobile app. Questions or requests about your data go to support@refreeg.com.",
+      "Eiza Innovations Limited (RC 8032815) operates RefreeG and controls personal data used for our website, mobile app and related services.",
+      `Our business address is ${businessAddress}.`,
+      "This notice covers registered users, guests, beneficiaries, signatories and people mentioned in content. It applies under the Nigeria Data Protection Act 2023 (NDPA) and, where applicable, the EU General Data Protection Regulation (GDPR).",
+      "Email support for privacy questions, requests, or contact with our data protection officer or applicable representative. You can contact us even if you have no account.",
     ],
   },
   {
-    title: "2. Information we collect",
-    body: ["What we collect depends on what you do on RefreeG:"],
-    points: [
-      "Account data: name, email, phone number, username, profile photo, password (hashed), account type and onboarding answers (gender, location, interests).",
-      "Identity verification (KYC) data: the identity document images and details you submit, verification session results and decision notes from our verification provider (Didit).",
-      "Payout data: bank account number, bank name and account holder details, plus provider sub-account codes (Paystack/Flutterwave) when you register to receive funds.",
-      "Giving data: donation and wishlist gift amounts, recipient campaign or wishlist, payment references, referral codes, and — for guest gifts — the name and email you entered at checkout.",
-      "Petition data: signatures and any message you add to a petition you sign.",
-      "Wishlist data: wishlist titles, item lists, prices and images you publish.",
-      "Technical data: IP address, device and browser information, error logs and crash reports (via Sentry), and product analytics.",
-    ],
-  },
-  {
-    title: "3. Why we process it",
+    id: "collection",
+    title: "What we collect and why",
     body: [
-      "We process your data to run the platform: to create and secure your account, verify identity before payouts, move money through our payment providers, deliver receipts, show your public profile, attribute gifts to your giving history, administer referral rewards, provide support, and prevent fraud and abuse.",
-      "Where Nigerian law requires a legal basis, we rely on: performance of a contract (running your account and payments), legitimate interests (security, fraud prevention, product improvement), consent (marketing emails and optional data uses), and legal obligations (financial and tax record-keeping).",
+      "We collect information from you, your device, other users, organisations, payment and verification providers, and public transaction records. We receive reports and supporting evidence from users and generate activity, security and verification records as you use RefreeG.",
+      "For accounts and organisations, we use names, contact details, usernames, hashed passwords, login records, profile photos, biographies, social links, roles and organisation documents to identify users, authenticate access and administer services. Optional interests, gender and location help personalise your experience.",
+      "For fundraising, giving and advocacy, we process campaigns, proof updates, receipts, wishlists, item prices, petition signatures, messages, comments, images, videos and beneficiary details. We record donation amounts, referrals, rewards, payment references, pledges, recurring gifts, settlement status, refunds and disputes. Guest checkout uses your email for receipts and eligible gift claims.",
+      "For payouts, we process bank details, account holder names, provider subaccount identifiers and verification results. For saved payments we use provider tokens and card details such as the last four digits. Crypto payments may involve wallet addresses, network details, amounts and transaction hashes.",
+      "For security, support and moderation we process IP addresses, device and browser details, login attempts, diagnostics, activity logs, support correspondence, reports, blocks, evidence and decisions. For notifications we use contact details, preferences and device or browser push tokens.",
     ],
   },
   {
-    title: "4. Who we share it with",
-    body: ["We only share what is needed, with:"],
-    points: [
-      "Payment processors — Paystack and Flutterwave — to charge and settle donations and payouts.",
-      "Identity verification provider (Didit) for KYC checks and status syncs.",
-      "Infrastructure providers — hosting, database, object storage and email delivery — under contract to process data only on our instructions.",
-      "Error monitoring (Sentry) for crash and error reporting, filtered to exclude browser-extension noise.",
-      "Law enforcement, regulators or courts where the law requires it, or to protect users and the platform from fraud.",
-      "Public surfaces: your public profile, campaigns, wishlists and petitions show the information you chose to publish.",
-    ],
-  },
-  {
-    title: "5. Cookies and local storage",
+    id: "purposes",
+    title: "Legal grounds and choices",
     body: [
-      "We use essential cookies and browser local storage to keep you signed in, remember where you were in onboarding, attribute gifts you make while logged out to the right email, and track referral codes (the ref_v1 cookie) so referral rewards are credited. We do not run third-party advertising trackers.",
+      "We rely on contract performance or steps you request before a contract to provide accounts, publish requested content, process gifts, administer pledges and rewards, deliver receipts and settle payments. Without required account, payment or verification information we may be unable to provide the relevant feature.",
+      "We rely on legal obligations for applicable tax, accounting, anti-money laundering, reporting and safeguarding duties. We use legitimate interests for security, fraud prevention, dispute resolution, moderation, service reliability and proportionate usage analysis after weighing the impact on your rights. Where necessary and lawful we act to protect life or prevent serious harm.",
+      "We rely on consent for optional marketing and other uses requiring permission. You may decline or withdraw consent without affecting earlier lawful processing. Use the unsubscribe link, change your preferences or email support. Essential service and security notices may still reach you.",
     ],
   },
   {
-    title: "6. How long we keep data",
+    id: "verification",
+    title: "Identity checks and sensitive information",
     body: [
-      "We keep personal data only as long as needed for the purposes above and the retention windows required by law. The current retention schedule by data category is:",
-    ],
-    points: Object.entries(DATA_RETENTION_POLICY).map(([category, value]) => {
-      const unit = /YEARS$/.test(category)
-        ? "years"
-        : /DAYS$/.test(category)
-          ? "days"
-          : "months";
-      return `${category
-        .replace(/_/g, " ")
-        .toLowerCase()
-        .replace(/ years$| days$| months$/, "")}: ${String(value)} ${unit}.`;
-    }),
-  },
-  {
-    title: "7. Your rights",
-    body: [
-      "Under the Nigeria Data Protection Act 2023 you can ask us to: confirm what we hold about you; give you a copy; correct inaccurate data; delete your data where the law allows; object to or restrict certain processing; and withdraw consent where processing is based on consent.",
-      "You can do most of this yourself: edit profile and payout details in settings, delete your account from settings (account deletion), and unsubscribe from emails. For anything else, email support@refreeg.com and we will respond within the statutory window. If you are not satisfied, you can complain to the Nigeria Data Protection Commission (NDPC).",
+      "Didit may collect government ID details and images, selfies and liveness recordings. It can compare facial features with ID photos, check document authenticity and conduct applicable screening. We receive session identifiers, verification results, scores, decision notes and supporting records. These checks help prevent impersonation and determine payout eligibility. Failed or incomplete checks can delay or prevent payouts.",
+      "Health stories, petition activity and identity checks may reveal sensitive information, including health, political beliefs or biometric data used to identify you. We require a lawful basis and a permitted condition for sensitive processing, such as explicit consent or a specific legal authorisation. Public posting is optional. Avoid sensitive details unless necessary and authorised.",
+      "Automated checks can flag discrepancies or affect verification status. You can ask for an explanation, correct information, contest a decision and request human review by emailing support. Where required, we apply safeguards against solely automated decisions with legal or similarly significant effects.",
     ],
   },
   {
-    title: "8. Security",
+    id: "recipients",
+    title: "Providers and other recipients",
     body: [
-      "We encrypt data in transit, hash passwords, restrict access to production data to roles that need it, and log administrative actions (including KYC decisions and admin activity) for accountability. No system is perfectly secure; if a breach affects your data, we will notify you and the NDPC as required by law.",
+      "Paystack and Flutterwave receive relevant contact, transaction, bank, payout and verification details to process payments, save payment methods, settle funds and handle reversals. Breet receives relevant crypto transaction and settlement details to convert eligible USDT gifts and pay organisers. Didit processes identity and verification information for the checks described above.",
+      "Amazon Web Services (AWS) provides hosting and storage, including S3 storage for uploaded media and documents. Sentry receives diagnostic and error reports. Database, email and notification providers process the records, addresses, message content and tokens needed to deliver their services.",
+      "Processors act on our instructions under contractual safeguards. Providers may also act as independent controllers for their own legal, security or financial duties. Their own notices govern those uses. We may disclose necessary information to banks, advisers, regulators, courts, law enforcement and child safety authorities where lawful and necessary.",
+      "Creators and authorised organisation members may see relevant giving records and messages. Public profiles, campaigns, wishlists, petitions and comments can be viewed, copied or shared by others. Check visibility before posting. An anonymous display name hides your public identity for that gift while we and payment providers may still identify you. Public blockchain records may remain accessible indefinitely.",
     ],
   },
   {
-    title: "9. Children",
+    id: "devices",
+    title: "Cookies and device permissions",
     body: [
-      "RefreeG is not for anyone under 18. We do not knowingly collect data from children; if we learn we hold data of someone under 18, we delete it.",
+      "We use cookies and local storage for sign-in, onboarding, guest checkout and referrals. The ref_v1 referral cookie lasts 30 minutes. You can clear browser storage or disable cookies, which may interrupt these features. We use campaign activity, share and funnel events to measure usage and improve the service.",
+      "Where you enable them, device permissions support notifications, taking photos or choosing files for uploads and verification. You can revoke permissions in device settings. Revoking a permission does not erase earlier submissions.",
     ],
   },
   {
-    title: "10. International transfers",
+    id: "retention",
+    title: "How long we keep information",
     body: [
-      "Some of our providers operate outside Nigeria, so your data may be processed in other countries. We use providers that protect data to standards equivalent to Nigerian law and contract with them accordingly.",
+      "We retain account and verification data while needed to operate your account, verify eligibility and meet legal duties. We keep support, moderation and safety records for as long as needed to resolve the matter, prevent repeat abuse, protect people and meet applicable legal requirements. We limit access to retained records.",
+      `We retain financial and audit records for ${DATA_RETENTION_POLICY.FINANCIAL_RECORDS_RETENTION_YEARS} years after account or record deletion for accounting, tax, fraud prevention and regulatory purposes. We retain records of removed campaigns, petitions and wishlists and related activity for ${DATA_RETENTION_POLICY.SOFT_DELETED_RECORD_RETENTION_YEARS} years after removal to preserve historical totals.`,
+      `We keep identifying links in campaign funnel and sharing events for up to ${DATA_RETENTION_POLICY.ANALYTICS_EVENT_RETENTION_MONTHS} months from the event. We then remove session, user and reference links. Server and security logs rotate after ${DATA_RETENTION_POLICY.SECURITY_LOGS_RETENTION_DAYS} days. We may keep aggregate statistics that contain no personal data indefinitely.`,
+      "We may retain necessary records longer for a legal hold, investigation, outstanding payment or claim. When the reason ends we delete or anonymise the data unless another lawful purpose applies. Providers may retain their own records under separate obligations.",
     ],
   },
   {
-    title: "11. Changes to this policy",
+    id: "deletion",
+    title: "Account and data deletion",
     body: [
-      'We update this policy as the product changes. The "last updated" date at the top always reflects the current version; material changes will be announced on the platform.',
+      "In the app, open You → Settings → Security → Close account. On the website, open Dashboard → Settings → Security → Delete Account. Pause or close any active, unpaused campaign with funds first. For help, loss of access, guest data or specific deletion requests, email support. We may verify your identity before acting.",
+      "Closure ends account access and removes profile details, saved credentials, verification records and personal settings. We remove or redact unfunded pages and replace identifying details on historical giving records where possible. Campaigns with financial history and wishlists with gifts may remain, including previously published content. Contact us to request removal of personal details from those pages.",
+      "After closure we request cleanup of eligible AWS files and Didit sessions. Provider cleanup may take longer than account closure. We cannot erase public blockchain entries or copies held by others. We restrict retained data to the purposes described above and explain any applicable limits on your request.",
+    ],
+  },
+  {
+    id: "rights",
+    title: "Your rights and complaints",
+    body: [
+      "You can ask whether we process your data, learn its sources, purposes, recipients and retention periods, obtain a copy, correct errors, request erasure or restrict processing. Where applicable you can receive a portable, machine-readable copy and request transfer to another controller. You can object to processing based on legitimate interests and object to direct marketing at any time.",
+      "Email support with your request and enough detail to locate the records. We may verify your identity or a representative’s authority. We respond without undue delay within applicable deadlines. Under the GDPR we respond within one month of receipt. For complex or numerous requests we may extend by up to two further months and explain why within the first month. We explain any refusal and available remedies.",
+      "You can complain directly to the Nigeria Data Protection Commission (NDPC) or, where the GDPR applies, the supervisory authority where you live, work or believe a violation occurred. You may also seek judicial relief.",
+    ],
+  },
+  {
+    id: "transfers",
+    title: "International transfers",
+    body: [
+      "Our providers may store or access data outside Nigeria, including in countries with different privacy laws. We require an applicable transfer mechanism, such as an adequacy decision or recognised contractual safeguards. For transfers subject to the GDPR, these may include European Commission standard contractual clauses. We use a statutory exception only where its conditions apply. Email support for the relevant destinations, transfer basis and a copy of applicable safeguards.",
+    ],
+  },
+  {
+    id: "security",
+    title: "Security and breaches",
+    body: [
+      "We use encryption in transit, password hashing, access controls and administrative audit logs. We investigate incidents and notify the NDPC, other competent authorities and affected individuals when required, within applicable deadlines. Report suspected compromise to support promptly.",
+    ],
+  },
+  {
+    id: "children",
+    title: "Children and safeguarding",
+    body: [
+      "Accounts are for adults aged 18 or older. Adults may raise funds for children with appropriate authority and any required parent or guardian consent. Share only necessary details and protect the child’s privacy. If we discover an underage account, we restrict access and remove personal data unless retention is necessary for safety, legal or financial reasons.",
+      "Report concerns through the app or email our child safety contact. We may preserve evidence securely and disclose it to competent authorities as described in our Child Safety Standards.",
+    ],
+  },
+  {
+    id: "changes",
+    title: "Changes to this notice",
+    body: [
+      "We publish the date of each update and announce material changes on RefreeG or by email. We give notice before using personal data for a new purpose and obtain fresh consent where required.",
     ],
   },
 ];
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink/60">
-        Legal
-      </p>
-      <h1 className="mt-3 font-fraunces text-4xl font-medium text-ink sm:text-5xl">
-        Privacy Policy
-      </h1>
-      <p className="mt-3 text-sm text-ink/60">
-        Last updated 28 November 2026 · Eiza Innovations Limited (RC 8032815)
-      </p>
-      <p className="mt-6 text-base leading-7 text-ink/70">
-        What we collect, why, who sees it, and how to get it back. Written for
-        Nigerian data protection law. Pair it with our{" "}
-        <Link
-          href="/terms"
-          className="font-medium text-blue-accent underline underline-offset-2"
-        >
-          terms of service
-        </Link>
-        .
-      </p>
-
-      <div className="mt-10 space-y-8">
-        {sections.map((section) => (
-          <section
-            key={section.title}
-            className="rounded-xl border border-hairline bg-surface p-6 shadow-subtle sm:p-8"
-          >
-            <h2 className="text-lg font-semibold text-ink">{section.title}</h2>
-            {section.body.map((paragraph) => (
-              <p
-                key={paragraph.slice(0, 24)}
-                className="mt-3 text-sm leading-7 text-ink/70"
-              >
-                {paragraph}
-              </p>
-            ))}
-            {section.points ? (
-              <ul className="mt-3 space-y-2">
-                {section.points.map((point) => (
-                  <li
-                    key={point.slice(0, 24)}
-                    className="flex gap-2.5 text-sm leading-7 text-ink/70"
-                  >
-                    <span
-                      aria-hidden
-                      className="mt-[0.55rem] h-1.5 w-1.5 shrink-0 rounded-full bg-forest"
-                    />
-                    <span>{point}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
-        ))}
-      </div>
-
-      <div className="mt-10 rounded-xl border border-hairline bg-bone p-6">
-        <p className="text-sm font-semibold text-ink">Related policies</p>
-        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <Link
-            href="/terms"
-            className="text-blue-accent underline underline-offset-2"
-          >
-            Terms of service
-          </Link>
-          <Link
-            href="/crowdfund/fees"
-            className="text-blue-accent underline underline-offset-2"
-          >
-            Fee policy
-          </Link>
-        </div>
-      </div>
-    </main>
+    <LegalPage
+      title="Privacy Policy"
+      updated="28 December 2026"
+      sections={sections}
+    >
+      This notice explains how RefreeG handles your data. See the{" "}
+      <Link className="text-blue-accent underline" href="/terms">
+        Terms of Service
+      </Link>
+      ,{" "}
+      <Link className="text-blue-accent underline" href="/terms#child-safety">
+        Child Safety Standards
+      </Link>{" "}
+      and{" "}
+      <Link className="text-blue-accent underline" href="/delete-account">
+        account deletion instructions
+      </Link>
+      .
+    </LegalPage>
   );
 }

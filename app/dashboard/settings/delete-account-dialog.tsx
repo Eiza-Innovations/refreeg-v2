@@ -36,7 +36,7 @@ export function DeleteAccountDialog({
       toast({
         title: "Account deleted",
         description:
-          "Your account and personal data have been permanently deleted.",
+          "Your account is closed. Provider cleanup may take longer.",
       });
       await signOut({ redirect: false });
       window.location.assign("/");
@@ -64,14 +64,14 @@ export function DeleteAccountDialog({
             Close this account?
           </AlertDialogTitle>
           <AlertDialogDescription className="text-ink/70">
-            This permanently deletes{" "}
+            This permanently closes{" "}
             {email ? (
               <Span className="font-medium text-ink">{email}</Span>
             ) : (
               "your account"
             )}
-            , its personal data, KYC documents, and sign-in details. Payment
-            records stay, anonymized. This can&apos;t be undone.
+            . We retain financial records and pages with financial history may
+            remain visible. This can&apos;t be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <FieldError message={remove.data?.error ?? remove.error?.message} />

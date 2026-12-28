@@ -11,6 +11,9 @@ export const quickLinks = [
   },
 ];
 
+export const businessAddress =
+  "No. 5 Stephen Oronsaye Street (4th Avenue, Gwarinpa, Abuja), Nigeria";
+
 export const contactLinks = [
   {
     key: 1,
@@ -24,7 +27,7 @@ export const contactLinks = [
   },
   {
     key: 3,
-    label: "Abuja, Nigeria",
+    label: businessAddress,
     route: "/",
   },
 ];
