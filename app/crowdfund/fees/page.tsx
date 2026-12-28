@@ -11,12 +11,12 @@ const processingFees = [
   {
     provider: "Paystack",
     detail:
-      "1.5% of the payment, plus a ₦100 flat fee on payments of ₦2,500 or more (the flat fee is waived below ₦2,500). Capped at ₦2,000 per transaction.",
+      "Local payments cost 1.5% of the payment, plus ₦100 on payments of ₦2,500 or more, capped at ₦2,000 per transaction. International payments cost 3.9% plus ₦100 without the local cap.",
   },
   {
     provider: "Flutterwave",
     detail:
-      "1.4% of the payment (the amount is adjusted so the net lands whole). This fee is not capped.",
+      "For local payments, the 2% fee includes a 1.4% transaction fee and a 0.6% platform fee. VAT of 7.5% on the fee brings the effective rate to 2.15%. International rates may differ. Depending on the payment method, Flutterwave may add its fee at checkout.",
   },
   {
     provider: "Breet (USDT on Solana)",
@@ -30,7 +30,7 @@ const rows: { title: string; body: string[] }[] = [
     title: "What giving costs",
     body: [
       "For Naira donations, you pay the amount you choose to give, plus a platform service fee and a payment processing fee charged by the payment provider (Paystack or Flutterwave). Both fees are calculated in Naira and shown, with your total, before you confirm. The total updates if you switch between Paystack and Flutterwave. Crypto donations follow the separate fee model below.",
-      "Guest giving works the same way: you do not need an account, and the receipt goes to the email you enter.",
+      "Where offered, you can add an optional tip for RefreeG. It increases the total and may increase the processing fee. Guest giving works the same way. You do not need an account and the receipt goes to the email you enter.",
     ],
   },
   {
@@ -44,7 +44,7 @@ const rows: { title: string; body: string[] }[] = [
   {
     title: "Payment processing fees (charged by providers)",
     body: [
-      "The provider fee breakdown below lists the processing charges separately from RefreeG’s fees.",
+      "When RefreeG covers the provider charge from the payment, we calculate the total so the amount left after processing covers your gift, service fee and any tip. Check the final amount at checkout before authorising payment.",
     ],
   },
   {
@@ -85,7 +85,7 @@ const rows: { title: string; body: string[] }[] = [
     title: "Failed and reversed payments",
     body: [
       "Failed fiat charges cost nothing: no fee is charged and nothing is recorded against the campaign or wishlist.",
-      "If a completed fiat transaction is refunded or charged back, the processing fee is not returned by the provider, so refunds are net of the processing fee. Confirmed fraud is refunded from available funds and the responsible account is suspended.",
+      "Voluntary Naira refunds exclude processing fees the provider does not return. We refund confirmed fraud and duplicate payments from available funds. Mandatory refund rights take priority, including where funds have already been paid out. Your bank or card issuer determines the outcome of a chargeback.",
     ],
   },
   {
@@ -106,7 +106,7 @@ export default function FeePolicyPage() {
         Fee Policy
       </h1>
       <p className="mt-3 text-sm text-ink/60">
-        Last updated 11 December 2026 · Eiza Innovations Limited (RC 8032815)
+        Last updated 28 December 2026 · Eiza Innovations Limited (RC 8032815)
       </p>
       <p className="mt-6 text-base leading-7 text-ink/70">
         Every fee on RefreeG, up front. No hidden charges, no fine print

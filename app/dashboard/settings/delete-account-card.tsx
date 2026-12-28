@@ -18,25 +18,34 @@ export function DeleteAccountCard({ email }: AccountEmailProps) {
       destructive
       icon={Trash2}
       title="Close account"
-      description="Permanently delete your account and personal data. This can't be undone."
+      description="Permanently close your account and remove your sign-in details. This can't be undone."
     >
       <div className="space-y-4">
         <div>
           <Span className="block text-sm font-medium text-ink">
-            Closing your account deletes:
+            What happens when you close your account
           </Span>
           <ul className="mt-2 list-inside list-disc space-y-1 font-montserrat text-sm text-ink/70">
-            <li>Your profile information, photos, and social links</li>
-            <li>KYC verification documents and Didit liveness session</li>
-            <li>Saved bank details, device tokens, and unfunded campaigns</li>
+            <li>
+              We remove your profile details, saved bank details and device
+              tokens.
+            </li>
+            <li>
+              We remove verification records and request eligible AWS and Didit
+              cleanup.
+            </li>
+            <li>
+              We redact unfunded pages. Pages with financial history may remain
+              visible.
+            </li>
           </ul>
         </div>
 
         <CalloutBanner
           variant="neutral"
           icon={<Info className="mt-0.5 h-4 w-4 shrink-0 text-ink/60" />}
-          title="Payment records are kept without your name"
-          description={`Completed donations, pledges, and crypto settlements are anonymized as “${DATA_RETENTION_POLICY.DELETED_ACCOUNT_DISPLAY_NAME}” and kept for ${DATA_RETENTION_POLICY.FINANCIAL_RECORDS_RETENTION_YEARS} years for financial and tax audits. Pause or close active campaigns that have raised funds before closing your account.`}
+          title="We retain financial records"
+          description={`We keep financial records for ${DATA_RETENTION_POLICY.FINANCIAL_RECORDS_RETENTION_YEARS} years for audits and tax purposes, subject to legal holds. Pause or close active campaigns that have raised funds before closing your account.`}
         />
 
         <Button variant="rust" onClick={() => setOpen(true)}>

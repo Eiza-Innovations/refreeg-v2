@@ -14,7 +14,7 @@ import { DATA_RETENTION_POLICY } from "@/lib/config/retention";
 export const metadata = {
   title: "Delete Your Account | RefreeG",
   description:
-    "Instructions for deleting your RefreeG account and understanding what personal data is deleted and how financial records are anonymized.",
+    "How to close your RefreeG account, request data deletion and understand which records we keep.",
 };
 
 export default function DeleteAccountInfoPage() {
@@ -35,9 +35,10 @@ export default function DeleteAccountInfoPage() {
               </div>
             </div>
             <p className="leading-relaxed text-ink/70">
-              You can permanently delete your RefreeG account and personal data
-              at any time directly from the RefreeG mobile app or the RefreeG
-              website.
+              Close your account in the RefreeG app or on the website. Pause or
+              close any active, unpaused campaign with funds first. You can also
+              email support to request deletion of specific data, including
+              guest records, without closing an account.
             </p>
           </CardContent>
         </Card>
@@ -101,7 +102,7 @@ export default function DeleteAccountInfoPage() {
               <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-forest" />
               <div>
                 <h2 className="mb-2 font-fraunces text-lg text-ink">
-                  What Data Is Permanently Deleted Immediately
+                  What account closure removes
                 </h2>
                 <ul className="list-inside list-disc space-y-1.5 text-sm text-ink/70">
                   <li>
@@ -109,17 +110,16 @@ export default function DeleteAccountInfoPage() {
                     address, phone number, bio, profile photo, and social links)
                   </li>
                   <li>
-                    KYC verification records, uploaded government ID images,
-                    live selfie files in cloud storage, and Didit verification
-                    sessions
+                    Verification records in RefreeG. We request cleanup of
+                    eligible AWS files and Didit sessions after closure.
                   </li>
                   <li>
                     Saved payout bank details, saved payment card tokens, and
                     push notification device tokens
                   </li>
                   <li>
-                    Comments, petitions, wishlists, bookmarks, saved searches,
-                    and unfunded campaigns
+                    Comments, bookmarks and saved searches. We remove or redact
+                    petitions and pages without financial history.
                   </li>
                 </ul>
               </div>
@@ -129,35 +129,34 @@ export default function DeleteAccountInfoPage() {
               <AlertCircle className="mt-0.5 h-6 w-6 shrink-0 text-gold-foreground" />
               <div>
                 <h2 className="mb-2 font-fraunces text-lg text-ink">
-                  What Financial Records Are Anonymized &amp; Retained
+                  What we retain
                 </h2>
                 <p className="mb-2 text-sm leading-relaxed text-ink/70">
-                  To comply with financial audit, tax, and anti-fraud
-                  regulations, historical transaction records (donations,
-                  recurring pledges, and crypto donation settlements) are{" "}
-                  <strong>anonymized rather than deleted</strong>:
+                  We keep financial records for audit, tax and fraud prevention.
+                  We may also retain evidence for safety, disputes or legal
+                  duties.
                 </p>
                 <ul className="list-inside list-disc space-y-1.5 text-sm text-ink/70">
                   <li>
-                    Your user ID is unlinked, your name is replaced with{" "}
+                    We remove identifying details from historical gifts where
+                    possible. We replace names with{" "}
                     <code>
                       {DATA_RETENTION_POLICY.DELETED_ACCOUNT_DISPLAY_NAME}
-                    </code>
-                    , and your email is replaced with a non-identifiable
-                    placeholder.
+                    </code>{" "}
+                    and emails with placeholders.
                   </li>
                   <li>
-                    Anonymized financial ledger entries are retained for{" "}
+                    Financial records are retained for{" "}
                     <strong>
                       {DATA_RETENTION_POLICY.FINANCIAL_RECORDS_RETENTION_YEARS}{" "}
                       years
-                    </strong>
-                    .
+                    </strong>{" "}
+                    after deletion, subject to legal holds.
                   </li>
                   <li>
-                    If you have an active, unpaused campaign that has raised
-                    funds, you must pause or close that campaign before deleting
-                    your account.
+                    Campaigns with financial history and wishlists with gifts
+                    may remain visible. Contact support to request removal of
+                    personal details from those pages.
                   </li>
                 </ul>
               </div>
