@@ -25,8 +25,7 @@ export async function DELETE(request: NextRequest) {
     return apiSuccess({
       deleted: true,
       isStoreReviewDemo: true,
-      message:
-        "Your account and personal data have been permanently deleted, and historical financial records have been anonymized.",
+      message: "Demo account closure simulated.",
     });
   }
 
@@ -41,6 +40,6 @@ export async function DELETE(request: NextRequest) {
   return apiSuccess({
     deleted: true,
     message:
-      "Your account and personal data have been permanently deleted, and historical financial records have been anonymized.",
+      "Your account is closed. Financial records and pages with financial history may remain. Provider cleanup may take longer.",
   });
 }
