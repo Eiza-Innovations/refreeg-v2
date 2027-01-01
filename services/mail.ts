@@ -1,5 +1,6 @@
 // Server only. Never add "use server" here: it would let any browser send mail
 // to any address. Browser requests go through actions/mail.
+import { appUrl } from "@/lib/app-url";
 import nodemailer from "nodemailer";
 import { headers } from "next/headers";
 import { getClientIp } from "@/lib/api/client-ip";
@@ -310,8 +311,7 @@ export async function sendPetitionApprovedEmailForUser(
   const profile = await getProfile(userId);
   if (!profile?.email) throw new Error("Recipient email not found");
 
-  const petitionLink =
-    "https://www.refreeg.com/dashboard/petitions?status=approved";
+  const petitionLink = `${appUrl()}/dashboard/petitions?status=approved`;
 
   return sendMail({
     to: profile.email,
@@ -334,8 +334,7 @@ export async function sendPetitionRejectedEmailForUser(
   const profile = await getProfile(userId);
   if (!profile?.email) throw new Error("Recipient email not found");
 
-  const petitionResubmitLink =
-    "https://www.refreeg.com/dashboard/petitions?status=rejected";
+  const petitionResubmitLink = `${appUrl()}/dashboard/petitions?status=rejected`;
 
   return sendMail({
     to: profile.email,
@@ -401,7 +400,7 @@ export async function sendKycSubmittedEmail(
       userName: formatBrandUserName(userName),
       organizationName: "RefreeG",
       reviewTimeframe: "3-5 business days",
-      dashboardUrl: "https://www.refreeg.com/dashboard/settings?tab=kyc",
+      dashboardUrl: `${appUrl()}/dashboard/settings?tab=kyc`,
       currentYear,
     },
   });
@@ -419,7 +418,7 @@ export async function sendKycApprovedEmail(
     context: {
       userName: formatBrandUserName(userName),
       organizationName: "RefreeG",
-      createCauseUrl: "https://www.refreeg.com/dashboard/settings?tab=kyc",
+      createCauseUrl: `${appUrl()}/dashboard/settings?tab=kyc`,
       currentYear,
     },
   });
@@ -439,7 +438,7 @@ export async function sendKycRejectedEmail(
       userName: formatBrandUserName(userName),
       organizationName: "RefreeG",
       rejectionReason,
-      kycResubmitLink: "https://www.refreeg.com/dashboard/settings?tab=kyc",
+      kycResubmitLink: `${appUrl()}/dashboard/settings?tab=kyc`,
       currentYear,
     },
   });
@@ -459,7 +458,7 @@ export async function sendKycResubmittedEmail(
       userName: formatBrandUserName(userName),
       organizationName: "RefreeG",
       resubmitReason,
-      kycResubmitLink: "https://www.refreeg.com/dashboard/settings?tab=kyc",
+      kycResubmitLink: `${appUrl()}/dashboard/settings?tab=kyc`,
       currentYear,
     },
   });
@@ -1046,7 +1045,7 @@ export async function sendKycReminderEmail(
     templateName: "kyc-reminder",
     context: {
       userName,
-      kycUrl: "https://www.refreeg.com/dashboard/settings?tab=kyc",
+      kycUrl: `${appUrl()}/dashboard/settings?tab=kyc`,
       currentYear,
     },
   });

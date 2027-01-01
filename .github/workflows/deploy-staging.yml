@@ -1,0 +1,333 @@
+name: Deploy Staging
+
+# See docs/STAGING.md. Anything sensitive is read from a STAGING_* secret, so a
+# missing value stays empty instead of falling back to the live one.
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-deploy
+  cancel-in-progress: false
+
+env:
+  STAGING_URL: https://staging.refreeg.com
+  APP_DIR: /mnt/data/refreeg
+  SSH_USER: root
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run lint
+      - run: pnpm run test:no-coverage
+
+  build-and-deploy:
+    needs: test
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refuse to run against live resources
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          LIVE_DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          EC2_HOST: ${{ secrets.STAGING_EC2_HOST }}
+          LIVE_EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.STAGING_EC2_SSH_KEY }}
+          AUTH_SECRET: ${{ secrets.STAGING_AUTH_SECRET }}
+          LIVE_AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          S3_BUCKET: ${{ secrets.STAGING_AWS_S3_BUCKET }}
+          LIVE_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
+          PAYSTACK_SECRET_KEY: ${{ secrets.STAGING_PAYSTACK_SECRET_KEY }}
+          PAYSTACK_PUBLIC_KEY: ${{ secrets.STAGING_NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY }}
+          FLUTTERWAVE_SECRET_KEY: ${{ secrets.STAGING_FLUTTERWAVE_SECRET_KEY }}
+        run: |
+          node <<'EOF'
+          const e = process.env;
+          const errors = [];
+          for (const k of ["DATABASE_URL", "EC2_HOST", "EC2_SSH_KEY", "AUTH_SECRET"]) {
+            if (!e[k]) errors.push(`STAGING_${k} is not set`);
+          }
+          const db = (v) => {
+            const u = new URL(v);
+            return `${u.hostname}:${u.port || 5432}${u.pathname}`;
+          };
+          // A database on the live box would be localhost on both, so only compare remote hosts.
+          if (e.DATABASE_URL && e.LIVE_DATABASE_URL) {
+            const local = ["localhost", "127.0.0.1"].includes(new URL(e.DATABASE_URL).hostname);
+            if (!local && db(e.DATABASE_URL) === db(e.LIVE_DATABASE_URL)) {
+              errors.push("STAGING_DATABASE_URL points at the live database");
+            }
+          }
+          for (const [k, live] of [["EC2_HOST", "LIVE_EC2_HOST"], ["AUTH_SECRET", "LIVE_AUTH_SECRET"], ["S3_BUCKET", "LIVE_S3_BUCKET"]]) {
+            if (e[k] && e[k] === e[live]) errors.push(`${k} matches the live value`);
+          }
+          for (const [k, prefix] of [["PAYSTACK_SECRET_KEY", "sk_test_"], ["PAYSTACK_PUBLIC_KEY", "pk_test_"], ["FLUTTERWAVE_SECRET_KEY", "FLWSECK_TEST"]]) {
+            if (e[k] && !e[k].startsWith(prefix)) errors.push(`${k} is not a test key (${prefix}...)`);
+          }
+          for (const msg of errors) console.log(`::error::${msg}`);
+          process.exit(errors.length ? 1 : 0);
+          EOF
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+
+      - uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.STAGING_EC2_SSH_KEY }}
+
+      - name: Add host to known_hosts
+        env:
+          EC2_HOST: ${{ secrets.STAGING_EC2_HOST }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Apply database migrations
+        env:
+          EC2_HOST: ${{ secrets.STAGING_EC2_HOST }}
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          DB_HOST=$(node -e "console.log(new URL(process.env.DATABASE_URL).hostname)")
+          DB_PORT=$(node -e "console.log(new URL(process.env.DATABASE_URL).port || 5432)")
+          ssh -f -N -L "15432:${DB_HOST}:${DB_PORT}" "$SSH_USER@$EC2_HOST"
+          TUNNELED_URL=$(node -e "
+            const u = new URL(process.env.DATABASE_URL);
+            u.hostname = '127.0.0.1';
+            u.port = '15432';
+            console.log(u.toString());
+          ")
+          DATABASE_URL="$TUNNELED_URL" pnpm exec prisma migrate deploy
+          pkill -f "15432:${DB_HOST}:${DB_PORT}" 2>/dev/null || true
+
+      # NEXT_PUBLIC_* values are baked into the bundle here.
+      - name: Build application
+        env:
+          NEXT_PUBLIC_BASE_URL: ${{ env.STAGING_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ env.STAGING_URL }}
+          NEXT_PUBLIC_SITE_URL: ${{ env.STAGING_URL }}
+          NEXT_PUBLIC_REFREEG_SERVICE_FEE: ${{ secrets.NEXT_PUBLIC_REFREEG_SERVICE_FEE }}
+          NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES: ${{ secrets.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES }}
+          NEXT_PUBLIC_S3_DIRECT_UPLOAD: ${{ secrets.NEXT_PUBLIC_S3_DIRECT_UPLOAD }}
+          NEXT_PUBLIC_BREET_ENV: sandbox
+          NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY: ${{ secrets.STAGING_NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY }}
+          NEXT_PUBLIC_PAYSTACK_PLAN_ID_MONTHLY: ${{ secrets.STAGING_NEXT_PUBLIC_PAYSTACK_PLAN_ID_MONTHLY }}
+          NEXT_PUBLIC_PAYSTACK_PLAN_ID_WEEKLY: ${{ secrets.STAGING_NEXT_PUBLIC_PAYSTACK_PLAN_ID_WEEKLY }}
+          NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
+          NEXT_PUBLIC_SENTRY_ENVIRONMENT: staging
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.STAGING_NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
+        run: pnpm run build
+
+      # Same packaging as deploy.yml (linux-x64 server).
+      - name: Create deployment tarball
+        run: |
+          cp -r public .next/standalone/public
+          mkdir -p .next/standalone/.next
+          cp -r .next/static .next/standalone/.next/static
+          cp ecosystem.config.js .next/standalone/ecosystem.config.js
+
+          STANDALONE_NM=".next/standalone/node_modules"
+          rm -rf "$STANDALONE_NM"/sharp "$STANDALONE_NM"/detect-libc "$STANDALONE_NM"/semver \
+                 "$STANDALONE_NM"/color "$STANDALONE_NM"/color-convert "$STANDALONE_NM"/color-string \
+                 "$STANDALONE_NM"/color-name "$STANDALONE_NM"/simple-swizzle "$STANDALONE_NM"/is-arrayish \
+                 "$STANDALONE_NM"/@img
+          mkdir -p "$STANDALONE_NM/@img"
+
+          SHARP_DIR=$(dirname "$(readlink -f node_modules/sharp)")
+          COLOR_DIR=$(dirname "$(readlink -f "$SHARP_DIR/color")")
+          COLOR_STRING_DIR=$(dirname "$(readlink -f "$COLOR_DIR/color-string")")
+          SWIZZLE_DIR=$(dirname "$(readlink -f "$COLOR_STRING_DIR/simple-swizzle")")
+
+          for pkg in sharp color detect-libc semver; do
+            cp -rL "$SHARP_DIR/$pkg" "$STANDALONE_NM/$pkg"
+          done
+          cp -rL "$SHARP_DIR/@img/sharp-linux-x64" "$STANDALONE_NM/@img/sharp-linux-x64"
+          cp -rL "$SHARP_DIR/@img/sharp-libvips-linux-x64" "$STANDALONE_NM/@img/sharp-libvips-linux-x64"
+
+          cp -rL "$COLOR_DIR/color-convert" "$STANDALONE_NM/color-convert"
+          cp -rL "$COLOR_DIR/color-string" "$STANDALONE_NM/color-string"
+          cp -rL "$COLOR_STRING_DIR/color-name" "$STANDALONE_NM/color-name"
+          cp -rL "$COLOR_STRING_DIR/simple-swizzle" "$STANDALONE_NM/simple-swizzle"
+          cp -rL "$SWIZZLE_DIR/is-arrayish" "$STANDALONE_NM/is-arrayish"
+
+          TARBALL="deploy-${{ github.sha }}.tar.gz"
+          tar -czf "$TARBALL" -C .next/standalone .
+          echo "TARBALL=$TARBALL" >> "$GITHUB_ENV"
+
+      - name: Create secrets env file
+        env:
+          # Shared with live (not sensitive)
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          NEXT_PUBLIC_REFREEG_SERVICE_FEE: ${{ secrets.NEXT_PUBLIC_REFREEG_SERVICE_FEE }}
+          NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES: ${{ secrets.NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES }}
+          NEXT_PUBLIC_S3_DIRECT_UPLOAD: ${{ secrets.NEXT_PUBLIC_S3_DIRECT_UPLOAD }}
+          NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          PUSH_DELIVERY_RETENTION_DAYS: ${{ vars.PUSH_DELIVERY_RETENTION_DAYS }}
+          # Staging only
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          AUTH_SECRET: ${{ secrets.STAGING_AUTH_SECRET }}
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.STAGING_NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
+          AWS_S3_BUCKET: ${{ secrets.STAGING_AWS_S3_BUCKET }}
+          AWS_CLOUDFRONT_DOMAIN: ${{ secrets.STAGING_AWS_CLOUDFRONT_DOMAIN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.STAGING_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.STAGING_AWS_SECRET_ACCESS_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.STAGING_GOOGLE_CLIENT_ID }}
+          DIDIT_CLIENT_ID: ${{ secrets.STAGING_DIDIT_CLIENT_ID }}
+          DIDIT_CLIENT_SECRET: ${{ secrets.STAGING_DIDIT_CLIENT_SECRET }}
+          DIDIT_WORKFLOW_ID: ${{ secrets.STAGING_DIDIT_WORKFLOW_ID }}
+          DIDIT_WEBHOOK_SECRET: ${{ secrets.STAGING_DIDIT_WEBHOOK_SECRET }}
+          BREET_APP_ID: ${{ secrets.STAGING_BREET_APP_ID }}
+          BREET_APP_SECRET: ${{ secrets.STAGING_BREET_APP_SECRET }}
+          BREET_WEBHOOK_SECRET: ${{ secrets.STAGING_BREET_WEBHOOK_SECRET }}
+          PAYSTACK_SECRET_KEY: ${{ secrets.STAGING_PAYSTACK_SECRET_KEY }}
+          NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY: ${{ secrets.STAGING_NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY }}
+          NEXT_PUBLIC_PAYSTACK_PLAN_ID_MONTHLY: ${{ secrets.STAGING_NEXT_PUBLIC_PAYSTACK_PLAN_ID_MONTHLY }}
+          NEXT_PUBLIC_PAYSTACK_PLAN_ID_WEEKLY: ${{ secrets.STAGING_NEXT_PUBLIC_PAYSTACK_PLAN_ID_WEEKLY }}
+          FLUTTERWAVE_PUBLIC_KEY: ${{ secrets.STAGING_FLUTTERWAVE_PUBLIC_KEY }}
+          FLUTTERWAVE_SECRET_KEY: ${{ secrets.STAGING_FLUTTERWAVE_SECRET_KEY }}
+          FLUTTERWAVE_WEBHOOK_HASH: ${{ secrets.STAGING_FLUTTERWAVE_WEBHOOK_HASH }}
+          EMAIL_FROM: ${{ secrets.STAGING_EMAIL_FROM }}
+          SMTP_HOST: ${{ secrets.STAGING_SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.STAGING_SMTP_PORT }}
+          SMTP_USER: ${{ secrets.STAGING_SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.STAGING_SMTP_PASSWORD }}
+          CONVERTKIT_API_KEY: ${{ secrets.STAGING_CONVERTKIT_API_KEY }}
+          CONVERTKIT_API_SECRET: ${{ secrets.STAGING_CONVERTKIT_API_SECRET }}
+          CONVERTKIT_FORM_ID: ${{ secrets.STAGING_CONVERTKIT_FORM_ID }}
+          DEEPSEEK_API_KEY: ${{ secrets.STAGING_DEEPSEEK_API_KEY }}
+          HEALTH_CHECK_TOKEN: ${{ secrets.STAGING_HEALTH_CHECK_TOKEN }}
+          CRON_SECRET: ${{ secrets.STAGING_CRON_SECRET }}
+          INTERNAL_API_KEY: ${{ secrets.STAGING_INTERNAL_API_KEY }}
+          UNSUBSCRIBE_SECRET: ${{ secrets.STAGING_UNSUBSCRIBE_SECRET }}
+          VAPID_PUBLIC_KEY: ${{ secrets.STAGING_VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.STAGING_VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.STAGING_VAPID_SUBJECT }}
+          FIREBASE_SERVICE_ACCOUNT_KEY: ${{ secrets.STAGING_FIREBASE_SERVICE_ACCOUNT_KEY }}
+          REFREEG_ALERT_URL: ${{ secrets.STAGING_REFREEG_ALERT_URL }}
+          REFREEG_REPORTER_KEY: ${{ secrets.STAGING_REFREEG_REPORTER_KEY }}
+        run: |
+          FIREBASE_SERVICE_ACCOUNT_KEY=$(node -e 'const v = process.env.FIREBASE_SERVICE_ACCOUNT_KEY || ""; try { process.stdout.write(v ? JSON.stringify(JSON.parse(v)) : ""); } catch { process.stdout.write(v.replace(/\r?\n/g, "")); }')
+          cat > secrets.env <<EOF
+          AWS_REGION=${AWS_REGION}
+          NEXT_PUBLIC_REFREEG_SERVICE_FEE=${NEXT_PUBLIC_REFREEG_SERVICE_FEE}
+          NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES=${NEXT_PUBLIC_FLUTTERWAVE_CUSTOMER_BORNE_FEES}
+          NEXT_PUBLIC_S3_DIRECT_UPLOAD=${NEXT_PUBLIC_S3_DIRECT_UPLOAD}
+          NEXT_PUBLIC_SENTRY_DSN=${NEXT_PUBLIC_SENTRY_DSN}
+          NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging
+          SENTRY_DSN=${SENTRY_DSN}
+          PUSH_DELIVERY_RETENTION_DAYS=${PUSH_DELIVERY_RETENTION_DAYS:-30}
+          NEXT_PUBLIC_BASE_URL=${STAGING_URL}
+          NEXT_PUBLIC_APP_URL=${STAGING_URL}
+          NEXT_PUBLIC_SITE_URL=${STAGING_URL}
+          AUTH_URL=${STAGING_URL}
+          AUTH_TRUST_HOST=true
+          BREET_ENV=sandbox
+          NEXT_PUBLIC_BREET_ENV=sandbox
+          BREET_ALLOW_SANDBOX=true
+          STORE_REVIEW_DEMO_ENABLED=false
+          ANNOUNCEMENT_MAX_RECIPIENTS=50
+          DATABASE_URL=${DATABASE_URL}
+          AUTH_SECRET=${AUTH_SECRET}
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}
+          AWS_S3_BUCKET=${AWS_S3_BUCKET}
+          AWS_CLOUDFRONT_DOMAIN=${AWS_CLOUDFRONT_DOMAIN}
+          AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+          AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+          GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+          DIDIT_CLIENT_ID=${DIDIT_CLIENT_ID}
+          DIDIT_CLIENT_SECRET=${DIDIT_CLIENT_SECRET}
+          DIDIT_WORKFLOW_ID=${DIDIT_WORKFLOW_ID}
+          DIDIT_WEBHOOK_SECRET=${DIDIT_WEBHOOK_SECRET}
+          BREET_APP_ID=${BREET_APP_ID}
+          BREET_APP_SECRET=${BREET_APP_SECRET}
+          BREET_WEBHOOK_SECRET=${BREET_WEBHOOK_SECRET}
+          PAYSTACK_SECRET_KEY=${PAYSTACK_SECRET_KEY}
+          NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=${NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY}
+          NEXT_PUBLIC_PAYSTACK_PLAN_ID_MONTHLY=${NEXT_PUBLIC_PAYSTACK_PLAN_ID_MONTHLY}
+          NEXT_PUBLIC_PAYSTACK_PLAN_ID_WEEKLY=${NEXT_PUBLIC_PAYSTACK_PLAN_ID_WEEKLY}
+          FLUTTERWAVE_PUBLIC_KEY=${FLUTTERWAVE_PUBLIC_KEY}
+          FLUTTERWAVE_SECRET_KEY=${FLUTTERWAVE_SECRET_KEY}
+          FLUTTERWAVE_WEBHOOK_HASH=${FLUTTERWAVE_WEBHOOK_HASH}
+          EMAIL_FROM=${EMAIL_FROM}
+          SMTP_HOST=${SMTP_HOST}
+          SMTP_PORT=${SMTP_PORT}
+          SMTP_USER=${SMTP_USER}
+          SMTP_PASSWORD=${SMTP_PASSWORD}
+          CONVERTKIT_API_KEY=${CONVERTKIT_API_KEY}
+          CONVERTKIT_API_SECRET=${CONVERTKIT_API_SECRET}
+          CONVERTKIT_FORM_ID=${CONVERTKIT_FORM_ID}
+          DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}
+          HEALTH_CHECK_TOKEN=${HEALTH_CHECK_TOKEN}
+          CRON_SECRET=${CRON_SECRET}
+          INTERNAL_API_KEY=${INTERNAL_API_KEY}
+          UNSUBSCRIBE_SECRET=${UNSUBSCRIBE_SECRET}
+          VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY}
+          VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY}
+          VAPID_SUBJECT=${VAPID_SUBJECT}
+          FIREBASE_SERVICE_ACCOUNT_KEY=${FIREBASE_SERVICE_ACCOUNT_KEY}
+          REFREEG_ALERT_URL=${REFREEG_ALERT_URL}
+          REFREEG_REPORTER_KEY=${REFREEG_REPORTER_KEY}
+          NODE_ENV=production
+          PORT=3000
+          EOF
+          chmod 600 secrets.env
+
+      - name: Transfer artifacts
+        env:
+          EC2_HOST: ${{ secrets.STAGING_EC2_HOST }}
+        run: |
+          ssh "$SSH_USER@$EC2_HOST" \
+            "sudo mkdir -p $APP_DIR && sudo chown $SSH_USER:$SSH_USER $APP_DIR && mkdir -p $APP_DIR/releases $APP_DIR/shared/logs"
+          scp "$TARBALL" secrets.env ./scripts/remote-deploy.sh ./scripts/rollback.sh \
+            "$SSH_USER@$EC2_HOST:$APP_DIR/"
+
+      - name: Deploy
+        id: deploy
+        env:
+          EC2_HOST: ${{ secrets.STAGING_EC2_HOST }}
+        run: |
+          ssh "$SSH_USER@$EC2_HOST" \
+            "RELEASE_ID='${{ github.sha }}' TARBALL='$TARBALL' bash $APP_DIR/remote-deploy.sh"
+
+      - name: Health check
+        run: |
+          sleep 30
+          curl -fsS --retry 3 --retry-delay 10 --retry-all-errors -o /dev/null "$STAGING_URL/api/health"
+          curl -fsSI "$STAGING_URL/" | grep -i '^x-robots-tag:.*noindex' \
+            || { echo "::error::staging is indexable: X-Robots-Tag noindex is missing"; exit 1; }
+
+      - name: Rollback on failure
+        if: failure() && steps.deploy.outcome != 'skipped'
+        env:
+          EC2_HOST: ${{ secrets.STAGING_EC2_HOST }}
+        run: ssh "$SSH_USER@$EC2_HOST" "bash $APP_DIR/rollback.sh"
+
+      - name: Remove local secrets file
+        if: always()
+        run: rm -f secrets.env

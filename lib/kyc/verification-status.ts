@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/app-url";
 import { parseDiditSessionId } from "@/lib/didit";
 import { syncDiditSessionForRow } from "@/lib/didit-processing";
 import { prisma } from "@/lib/prisma";
@@ -17,7 +18,8 @@ export function isAllowedKycCallbackUrl(rawUrl: string): boolean {
     if (parsed.protocol === "refreeg:") return true;
     return (
       parsed.protocol === "https:" &&
-      ALLOWED_KYC_CALLBACK_HOSTS.has(parsed.hostname.toLowerCase())
+      (ALLOWED_KYC_CALLBACK_HOSTS.has(parsed.hostname.toLowerCase()) ||
+        parsed.hostname === new URL(appUrl()).hostname)
     );
   } catch {
     return false;

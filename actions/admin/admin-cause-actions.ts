@@ -1,5 +1,6 @@
 "use server";
 
+import { appUrl } from "@/lib/app-url";
 import { syncMilestoneRequirementsSafely } from "@/lib/causes/proof-milestones";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
@@ -425,8 +426,7 @@ export async function updateCauseStatus(
       await sendCauseRejectedEmailForUser(cause.userId, {
         causeName: cause.title,
         rejectionReason: rejectionReason || "No reason provided",
-        dashboardUrl:
-          "https://www.refreeg.com/dashboard/causes?status=rejected",
+        dashboardUrl: `${appUrl()}/dashboard/causes?status=rejected`,
       });
     } catch (err) {
       console.error("Email send failed:", err);
