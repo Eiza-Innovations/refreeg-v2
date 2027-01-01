@@ -38,7 +38,7 @@ jobs:
     needs: test
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     environment: staging
 
     steps:
@@ -307,7 +307,19 @@ jobs:
         run: |
           ssh "$SSH_USER@$EC2_HOST" \
             "sudo mkdir -p $APP_DIR && sudo chown $SSH_USER:$SSH_USER $APP_DIR && mkdir -p $APP_DIR/releases $APP_DIR/shared/logs"
-          scp "$TARBALL" secrets.env ./scripts/remote-deploy.sh ./scripts/rollback.sh \
+          # One connection is very slow on this route, so the tarball goes up in parallel parts.
+          split -n 4 "$TARBALL" "$TARBALL.part-"
+          pids=()
+          for part in "$TARBALL".part-*; do
+            scp "$part" "$SSH_USER@$EC2_HOST:$APP_DIR/" &
+            pids+=($!)
+            sleep 1
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          SUM=$(sha256sum "$TARBALL" | cut -d' ' -f1)
+          ssh "$SSH_USER@$EC2_HOST" \
+            "cd $APP_DIR && cat $TARBALL.part-* > $TARBALL && rm $TARBALL.part-* && echo '$SUM  $TARBALL' | sha256sum -c -"
+          scp secrets.env ./scripts/remote-deploy.sh ./scripts/rollback.sh \
             "$SSH_USER@$EC2_HOST:$APP_DIR/"
 
       - name: Deploy
