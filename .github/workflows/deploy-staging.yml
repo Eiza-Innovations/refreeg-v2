@@ -117,6 +117,9 @@ jobs:
             const u = new URL(process.env.DATABASE_URL);
             u.hostname = '127.0.0.1';
             u.port = '15432';
+            // SSH already encrypts the tunnel; Prisma's 5s default is too short for this distance.
+            u.searchParams.set('sslmode', 'disable');
+            u.searchParams.set('connect_timeout', '30');
             console.log(u.toString());
           ")
           DATABASE_URL="$TUNNELED_URL" pnpm exec prisma migrate deploy
