@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/app-url";
 import type { cause_edits } from "@prisma/client";
 import { recordWebEvent } from "@/lib/notifications/web-push-events";
 import { prisma } from "@/lib/prisma";
@@ -123,8 +124,7 @@ export async function rejectCause(causeId: string, rejectionReason?: string) {
       await sendCauseRejectedEmailForUser(data.userId, {
         causeName: data.title,
         rejectionReason,
-        dashboardUrl:
-          "https://www.refreeg.com/dashboard/causes?status=rejected",
+        dashboardUrl: `${appUrl()}/dashboard/causes?status=rejected`,
       });
     } catch (emailError) {
       console.error("Error sending cause rejection email:", emailError);
