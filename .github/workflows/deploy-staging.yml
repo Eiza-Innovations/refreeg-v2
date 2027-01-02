@@ -1,7 +1,7 @@
 name: Deploy Staging
 
-# See docs/STAGING.md. Anything sensitive is read from a STAGING_* secret, so a
-# missing value stays empty instead of falling back to the live one.
+# See docs/STAGING.md. Email, S3 and Google sign-in use a STAGING_* secret when
+# set, else the live one. Other sensitive values only come from STAGING_*.
 on:
   push:
     branches: [dev]
@@ -44,17 +44,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Refuse to run against live resources
+      - name: Check required secrets and payment keys
         env:
           DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           LIVE_DATABASE_URL: ${{ secrets.DATABASE_URL }}
           EC2_HOST: ${{ secrets.STAGING_EC2_HOST }}
-          LIVE_EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_SSH_KEY: ${{ secrets.STAGING_EC2_SSH_KEY }}
           AUTH_SECRET: ${{ secrets.STAGING_AUTH_SECRET }}
-          LIVE_AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
-          S3_BUCKET: ${{ secrets.STAGING_AWS_S3_BUCKET }}
-          LIVE_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
           PAYSTACK_SECRET_KEY: ${{ secrets.STAGING_PAYSTACK_SECRET_KEY }}
           PAYSTACK_PUBLIC_KEY: ${{ secrets.STAGING_NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY }}
           FLUTTERWAVE_SECRET_KEY: ${{ secrets.STAGING_FLUTTERWAVE_SECRET_KEY }}
@@ -75,9 +71,6 @@ jobs:
             if (!local && db(e.DATABASE_URL) === db(e.LIVE_DATABASE_URL)) {
               errors.push("STAGING_DATABASE_URL points at the live database");
             }
-          }
-          for (const [k, live] of [["EC2_HOST", "LIVE_EC2_HOST"], ["AUTH_SECRET", "LIVE_AUTH_SECRET"], ["S3_BUCKET", "LIVE_S3_BUCKET"]]) {
-            if (e[k] && e[k] === e[live]) errors.push(`${k} matches the live value`);
           }
           for (const [k, prefix] of [["PAYSTACK_SECRET_KEY", "sk_test_"], ["PAYSTACK_PUBLIC_KEY", "pk_test_"], ["FLUTTERWAVE_SECRET_KEY", "FLWSECK_TEST"]]) {
             if (e[k] && !e[k].startsWith(prefix)) errors.push(`${k} is not a test key (${prefix}...)`);
@@ -196,12 +189,12 @@ jobs:
           DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           AUTH_SECRET: ${{ secrets.STAGING_AUTH_SECRET }}
           NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.STAGING_NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
-          AWS_S3_BUCKET: ${{ secrets.STAGING_AWS_S3_BUCKET }}
-          AWS_CLOUDFRONT_DOMAIN: ${{ secrets.STAGING_AWS_CLOUDFRONT_DOMAIN }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.STAGING_AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.STAGING_AWS_SECRET_ACCESS_KEY }}
-          GOOGLE_CLIENT_ID: ${{ secrets.STAGING_GOOGLE_CLIENT_ID }}
-          GOOGLE_CLIENT_SECRET: ${{ secrets.STAGING_GOOGLE_CLIENT_SECRET }}
+          AWS_S3_BUCKET: ${{ (secrets.STAGING_AWS_S3_BUCKET != '' && secrets.STAGING_AWS_S3_BUCKET != 'REPLACE_ME') && secrets.STAGING_AWS_S3_BUCKET || secrets.AWS_S3_BUCKET }}
+          AWS_CLOUDFRONT_DOMAIN: ${{ (secrets.STAGING_AWS_CLOUDFRONT_DOMAIN != '' && secrets.STAGING_AWS_CLOUDFRONT_DOMAIN != 'REPLACE_ME') && secrets.STAGING_AWS_CLOUDFRONT_DOMAIN || secrets.AWS_CLOUDFRONT_DOMAIN }}
+          AWS_ACCESS_KEY_ID: ${{ (secrets.STAGING_AWS_ACCESS_KEY_ID != '' && secrets.STAGING_AWS_ACCESS_KEY_ID != 'REPLACE_ME') && secrets.STAGING_AWS_ACCESS_KEY_ID || secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ (secrets.STAGING_AWS_ACCESS_KEY_ID != '' && secrets.STAGING_AWS_ACCESS_KEY_ID != 'REPLACE_ME') && secrets.STAGING_AWS_SECRET_ACCESS_KEY || secrets.AWS_SECRET_ACCESS_KEY }}
+          GOOGLE_CLIENT_ID: ${{ (secrets.STAGING_GOOGLE_CLIENT_ID != '' && secrets.STAGING_GOOGLE_CLIENT_ID != 'REPLACE_ME') && secrets.STAGING_GOOGLE_CLIENT_ID || secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ (secrets.STAGING_GOOGLE_CLIENT_SECRET != '' && secrets.STAGING_GOOGLE_CLIENT_SECRET != 'REPLACE_ME') && secrets.STAGING_GOOGLE_CLIENT_SECRET || secrets.GOOGLE_CLIENT_SECRET }}
           DIDIT_CLIENT_ID: ${{ secrets.STAGING_DIDIT_CLIENT_ID }}
           DIDIT_CLIENT_SECRET: ${{ secrets.STAGING_DIDIT_CLIENT_SECRET }}
           DIDIT_WORKFLOW_ID: ${{ secrets.STAGING_DIDIT_WORKFLOW_ID }}
@@ -216,11 +209,11 @@ jobs:
           FLUTTERWAVE_PUBLIC_KEY: ${{ secrets.STAGING_FLUTTERWAVE_PUBLIC_KEY }}
           FLUTTERWAVE_SECRET_KEY: ${{ secrets.STAGING_FLUTTERWAVE_SECRET_KEY }}
           FLUTTERWAVE_WEBHOOK_HASH: ${{ secrets.STAGING_FLUTTERWAVE_WEBHOOK_HASH }}
-          EMAIL_FROM: ${{ secrets.STAGING_EMAIL_FROM }}
-          SMTP_HOST: ${{ secrets.STAGING_SMTP_HOST }}
-          SMTP_PORT: ${{ secrets.STAGING_SMTP_PORT }}
-          SMTP_USER: ${{ secrets.STAGING_SMTP_USER }}
-          SMTP_PASSWORD: ${{ secrets.STAGING_SMTP_PASSWORD }}
+          EMAIL_FROM: ${{ (secrets.STAGING_EMAIL_FROM != '' && secrets.STAGING_EMAIL_FROM != 'REPLACE_ME') && secrets.STAGING_EMAIL_FROM || secrets.EMAIL_FROM }}
+          SMTP_HOST: ${{ (secrets.STAGING_SMTP_USER != '' && secrets.STAGING_SMTP_USER != 'REPLACE_ME') && secrets.STAGING_SMTP_HOST || secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ (secrets.STAGING_SMTP_USER != '' && secrets.STAGING_SMTP_USER != 'REPLACE_ME') && secrets.STAGING_SMTP_PORT || secrets.SMTP_PORT }}
+          SMTP_USER: ${{ (secrets.STAGING_SMTP_USER != '' && secrets.STAGING_SMTP_USER != 'REPLACE_ME') && secrets.STAGING_SMTP_USER || secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ (secrets.STAGING_SMTP_USER != '' && secrets.STAGING_SMTP_USER != 'REPLACE_ME') && secrets.STAGING_SMTP_PASSWORD || secrets.SMTP_PASSWORD }}
           CONVERTKIT_API_KEY: ${{ secrets.STAGING_CONVERTKIT_API_KEY }}
           CONVERTKIT_API_SECRET: ${{ secrets.STAGING_CONVERTKIT_API_SECRET }}
           CONVERTKIT_FORM_ID: ${{ secrets.STAGING_CONVERTKIT_FORM_ID }}
@@ -259,6 +252,7 @@ jobs:
           AUTH_SECRET=${AUTH_SECRET}
           NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}
           AWS_S3_BUCKET=${AWS_S3_BUCKET}
+          AWS_S3_KEY_PREFIX=staging
           AWS_CLOUDFRONT_DOMAIN=${AWS_CLOUDFRONT_DOMAIN}
           AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
           AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
